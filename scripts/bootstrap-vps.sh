@@ -16,12 +16,19 @@ cd "$APP_DIR"
 
 if [ ! -f .env ]; then
   read -rp "Domain name (e.g. pokeranch.example.com): " DOMAIN
-  read -rp "E-mail for the HTTPS certificate: " ACME_EMAIL
   cp .env.example .env
   rand() { head -c 48 /dev/urandom | base64 | tr -d '/+=\n' | head -c 40; }
-  sed -i "s|^DOMAIN=.*|DOMAIN=$DOMAIN|; s|^ACME_EMAIL=.*|ACME_EMAIL=$ACME_EMAIL|; s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(rand)|; s|^SESSION_SECRET=.*|SESSION_SECRET=$(rand)|" .env
+  sed -i "s|^DOMAIN=.*|DOMAIN=$DOMAIN|; s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(rand)|; s|^SESSION_SECRET=.*|SESSION_SECRET=$(rand)|" .env
   grep -q '^DOMAIN=' .env || echo "DOMAIN=$DOMAIN" >> .env
-  grep -q '^ACME_EMAIL=' .env || echo "ACME_EMAIL=$ACME_EMAIL" >> .env
-  echo ".env created. Fill in DISCORD_*, GOOGLE_*, SMTP_* and ADMIN_IDS in $APP_DIR/.env, then run ./scripts/deploy.sh again."
+  echo ".env created. Fill in DISCORD_*, GOOGLE_*, SMTP_* and ADMIN_IDS in $APP_DIR/.env (PROXY_NETWORK: the Docker network of Nginx Proxy Manager)."
 fi
 ./scripts/deploy.sh
+DOMAIN=$(grep -E '^DOMAIN=' .env | cut -d= -f2)
+NETWORK=$(grep -E '^PROXY_NETWORK=' .env | cut -d= -f2 || true)
+cat <<MSG
+
+Next, in Nginx Proxy Manager:
+  Proxy Hosts > Add Proxy Host: domain ${DOMAIN}, scheme http, Forward Hostname pokeranch-web, port 80,
+  Websockets Support ON; SSL tab: Request a new Let's Encrypt certificate + Force SSL.
+  NPM must be on the Docker network "${NETWORK:-proxy}":  docker network connect ${NETWORK:-proxy} <npm container>
+MSG

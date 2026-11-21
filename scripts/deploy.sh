@@ -5,6 +5,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 DC=(docker compose -f docker-compose.prod.yml --env-file .env)
 
+# The Docker network shared with Nginx Proxy Manager (the web container joins it): created once if it does not exist
+PROXY_NETWORK=$(grep -E '^PROXY_NETWORK=' .env 2>/dev/null | cut -d= -f2 || true)
+PROXY_NETWORK=${PROXY_NETWORK:-proxy}
+docker network inspect "$PROXY_NETWORK" >/dev/null 2>&1 || docker network create "$PROXY_NETWORK" >/dev/null
+
 PREVIOUS=$(git rev-parse HEAD)
 git fetch --quiet origin main
 git merge --ff-only origin/main

@@ -13,7 +13,7 @@
 - Inspirations : **RpgMasters** (ouverture de coffres, collection, fusion des doublons, PvE/PvP, chat) + **Clash of Clans / Rise of Kingdoms** (base à développer et à défendre, attaques asynchrones).
 - Objectif de design n°1 : **un maximum de dopamine**. Chaque action doit être récompensée vite, visuellement et avec du son.
 - Règle technique n°1 : **le serveur fait foi sur tout** (aléatoire, économie, combats). Le client n'affiche que.
-- Stack : **TypeScript monorepo**, Phaser 3 + React côté client, Fastify + Socket.IO + PostgreSQL + Redis côté serveur, Docker Compose + Traefik sur VPS.
+- Stack : **TypeScript monorepo**, Phaser 3 + React côté client, Fastify + Socket.IO + PostgreSQL + Redis côté serveur, Docker Compose sur VPS derrière Nginx Proxy Manager.
 
 ---
 
@@ -216,6 +216,16 @@ Une seule carte de 160 × 160 cases pour tous les joueurs, vue en **3D isométri
 - 5 fouilles par jour (`MINING.dailyDigs`, compteur Redis, remis à zéro à minuit heure de Paris ; un compte à rebours indique quand elles reviennent) ; reprendre une fouille en cours est gratuit. Tout est généré et jugé côté serveur (la paroi vient d'une graine, le client ne reçoit que les cases dégagées) : `game/mining.ts`, `modules/mining/`, table `mining_sessions`, tests `test/mining.test.ts`.
 - Idées pour la suite : fossiles à ressusciter (objet + laboratoire), minerais utiles (pierres d'évolution), outils améliorables, murs plus grands/rares, mine partagée en guilde.
 
+### Nginx Proxy Manager (production)
+
+La production tourne derrière **Nginx Proxy Manager** (NPM), qui gère le nom de domaine et le HTTPS ; il n'y a plus de Traefik. La pile expose **une seule porte**, le conteneur `pokeranch-web` (port 80), qui sert le site et renvoie `/api` et `/socket.io` vers le serveur (`docker/nginx.conf`) : NPM n'a donc qu'un hôte à configurer, sans emplacements personnalisés.
+
+1. NPM et l'application partagent un réseau Docker (`PROXY_NETWORK` dans `.env`, `proxy` par défaut, créé par `scripts/deploy.sh` s'il n'existe pas). Si NPM est sur un autre réseau, mets son nom dans `PROXY_NETWORK`, ou connecte-le : `docker network connect proxy <conteneur NPM>`.
+2. Dans NPM, **Proxy Hosts > Add Proxy Host** : _Domain Names_ = ton domaine, _Scheme_ http, _Forward Hostname_ `pokeranch-web`, _Forward Port_ 80, **Websockets Support activé** (le chat et les notifications en dépendent), _Block Common Exploits_ activé.
+3. Onglet **SSL** : _Request a new SSL Certificate_ (Let's Encrypt), **Force SSL**, HTTP/2. Le serveur est en `NODE_ENV=production` : les cookies de session sont `secure`, le site ne marche donc qu'en HTTPS.
+4. Variante sans réseau partagé (NPM installé directement sur l'hôte) : transfère vers `127.0.0.1` port `WEB_PORT` (8081 par défaut).
+5. Pour la connexion Discord / Google, l'URI de redirection est `https://TON_DOMAINE/api/auth/<discord|google>/callback`.
+
 ### Déploiement (automatique)
 
 - **À chaque push sur `main`** (GitHub Actions, `.github/workflows/ci.yml`) : lint, typecheck et tests, construction des trois images Docker, puis déploiement par SSH sur le VPS avec `scripts/deploy.sh` : nouveau code, **téléchargement automatique des assets** (sprites, artworks, cris, objets, types, décors, badges, feuilles de sprites : seul ce qui manque est téléchargé, long la première fois seulement, dans le volume Docker `assets`), redémarrage, **contrôle de santé** (`/api/health`) et **retour automatique à la version précédente** si la nouvelle ne répond pas. Les migrations de base de données s'appliquent au démarrage du serveur.
@@ -292,7 +302,7 @@ Stockés dans des sorted sets Redis, reconstructibles à partir de PostgreSQL.
 | Auth                                    | Google et Discord OAuth2 (whitelist de guild pour Discord), sessions en cookie httpOnly |
 | Tests                                   | Vitest (moteur de combat et économie en priorité), Playwright pour quelques parcours    |
 | Qualité                                 | ESLint + Prettier, Husky + lint-staged                                                  |
-| Déploiement                             | Docker Compose + Traefik (HTTPS) sur le VPS, CI/CD GitHub Actions                       |
+| Déploiement                             | Docker Compose sur le VPS derrière Nginx Proxy Manager (HTTPS), CI/CD GitHub Actions    |
 
 ---
 
@@ -399,7 +409,7 @@ Chaque phase doit aboutir à quelque chose de **jouable et déployé**.
 - Chat Socket.IO + annonces automatiques.
 - Webhook Discord.
 - Profils publics.
-- Déploiement prod (Traefik, CI/CD, sauvegardes Postgres nocturnes).
+- Déploiement prod (Nginx Proxy Manager, CI/CD, sauvegardes Postgres nocturnes).
 - ✅ Critère : les potes jouent en prod, et un shiny poste un message sur Discord.
 
 ### Phase 3 — Combat et PvE
