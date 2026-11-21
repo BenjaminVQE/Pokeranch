@@ -222,6 +222,8 @@ export interface PveState {
   zones: (import('@pokeranch/shared').Zone & { unlocked: boolean })[];
   gyms: (import('@pokeranch/shared').Gym & { beaten: boolean; unlocked: boolean })[];
   nextFloor: import('@pokeranch/shared').TowerFloor;
+  /** Rematches of cleared Arenas left today */
+  rematch: { left: number; max: number; resetsAt: string };
   partner: {
     instanceId: string;
     speciesId: number;

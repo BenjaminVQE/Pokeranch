@@ -20,7 +20,7 @@ import { registerCaught } from '../pokedex/service';
 type Session = typeof miningSessions.$inferSelect;
 
 /** The day of the daily digs: the calendar day in France (like the weekly ranking), so it resets at local midnight */
-const parisDay = (d: Date) => d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
+export const parisDay = (d: Date) => d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
 const dayKey = (userId: string) => `mine:${userId}:${parisDay(new Date())}`;
 
 /** When the digs of the day come back: the next midnight in France */

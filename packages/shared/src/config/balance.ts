@@ -229,6 +229,8 @@ export const PVE_REWARDS = {
   grassPokedollarsPower: 0.75,
   /** A won Arena fight that was already cleared: levels of the enemy team × this */
   gymRepeatPokedollarsPerLevel: 4,
+  /** Rematches of an Arena already cleared, per trainer and per day (the rest of the money comes from the tall grass) */
+  gymRematchesPerDay: 2,
   towerPokedollars: (floor: number) => 100 + floor * 25,
   /** Extra Balls on milestone floors */
   towerBalls: (floor: number): Partial<Record<BallType, number>> =>

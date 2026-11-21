@@ -166,6 +166,10 @@ function GymsView({ pve, busy, onFight }: { pve: PveState; busy: boolean; onFigh
           Termine la Ligue de {regions[region - 1]?.name} pour débloquer {sel.name}.
         </p>
       )}
+      <p className="hint rematch-note">
+        Revanches du jour : <b>{pve.rematch.left}</b> / {pve.rematch.max}
+        {pve.rematch.left === 0 ? ' — reviens demain, ou fais un tour dans les Hautes herbes !' : ''}
+      </p>
       <div className="badge-case">
         {sel.gyms
           .filter((g) => !g.isLeague)
@@ -235,10 +239,11 @@ function GymsView({ pve, busy, onFight }: { pve: PveState; busy: boolean; onFigh
                 {g.unlocked ? (
                   <button
                     className={`btn ${g.beaten ? 'btn-ghost' : 'btn-gold'}`}
-                    disabled={busy}
+                    disabled={busy || (g.beaten && pve.rematch.left === 0)}
+                    title={g.beaten && pve.rematch.left === 0 ? 'Plus de revanche aujourd’hui' : undefined}
                     onClick={() => onFight(g)}
                   >
-                    {g.beaten ? 'Revanche' : 'Défier'}
+                    {g.beaten ? `Revanche (${pve.rematch.left})` : 'Défier'}
                   </button>
                 ) : (
                   <span className="lock">🔒</span>

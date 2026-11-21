@@ -82,6 +82,20 @@ describe('PvE', () => {
     expect((await getPveState(u)).badges).toBe(1);
   });
 
+  it('rematches of a cleared gym are limited to 2 a day; the first clear and the other modes are not', async () => {
+    const u = await newUser();
+    await give(u, 9, 80);
+    expect((await getPveState(u)).rematch).toMatchObject({ left: 2, max: 2 });
+    await fightGym(u, 0, key()); // first clear: not a rematch
+    expect((await getPveState(u)).rematch.left).toBe(2);
+    await fightGym(u, 0, key());
+    await fightGym(u, 0, key());
+    expect((await getPveState(u)).rematch.left).toBe(0);
+    await expect(fightGym(u, 0, key())).rejects.toThrow(/Plus de revanche/);
+    // The tall grass is still open
+    await expect(fightGrass(u, 'route-1', key())).resolves.toBeTruthy();
+  });
+
   it('losing gives no badge and reduced XP', async () => {
     const u = await newUser();
     await give(u, 10, 2);

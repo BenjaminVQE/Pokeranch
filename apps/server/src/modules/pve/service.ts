@@ -26,7 +26,9 @@ import { evolveByLevel } from '../../lib/evolve';
 import { gameEvents } from '../../lib/events';
 import { withIdempotency } from '../../lib/idempotency';
 import { cryptoRandom } from '../../lib/rng';
+import { redis } from '../../lib/redis';
 import { getBalls } from '../player/service';
+import { nextDigReset, parisDay } from '../mining/service';
 
 type Mode = 'grass' | 'gym' | 'tower';
 
@@ -96,6 +98,17 @@ async function registerSeen(tx: Tx, userId: string, speciesIds: number[]) {
     .onConflictDoNothing();
 }
 
+/** Rematches of already cleared Arenas: a few a day, so that the tall grass stays the way to make money */
+const rematchKey = (userId: string) => `gym:rematch:${userId}:${parisDay(new Date())}`;
+async function rematchesLeft(userId: string) {
+  const used = Number((await redis.get(rematchKey(userId))) ?? 0);
+  return {
+    left: Math.max(0, PVE_REWARDS.gymRematchesPerDay - used),
+    max: PVE_REWARDS.gymRematchesPerDay,
+    resetsAt: nextDigReset().toISOString(),
+  };
+}
+
 export async function getPveState(userId: string) {
   const [w] = await db.select().from(wallets).where(eq(wallets.userId, userId));
   if (!w) throw new GameError(404, 'Joueur introuvable.');
@@ -109,6 +122,7 @@ export async function getPveState(userId: string) {
     zones: ZONES.map((z) => ({ ...z, unlocked: p.gymBadges >= z.requiredBadges })),
     gyms: GYMS.map((g) => ({ ...g, beaten: p.gymBadges > g.index, unlocked: p.gymBadges >= g.index })),
     nextFloor: towerFloor(p.towerMaxFloor + 1),
+    rematch: await rematchesLeft(userId),
     partner: await loadPartner(db, userId),
   };
 }
@@ -293,8 +307,21 @@ export async function fightGym(userId: string, gymIndex: number, key: string) {
   const gym = GYMS[gymIndex];
   if (!gym) throw new GameError(400, 'Arène inconnue.');
   let firstClear = false;
+  let counted = false;
   const r = await fight(userId, key, async (tx) => {
     const p = await getProgress(tx, userId, true);
+    // An Arena already cleared is a rematch: limited per day (checked under the player's lock, so two clicks cannot slip by)
+    if (gymIndex < p.gymBadges) {
+      const k = rematchKey(userId);
+      if (Number((await redis.get(k)) ?? 0) >= PVE_REWARDS.gymRematchesPerDay)
+        throw new GameError(
+          429,
+          `Plus de revanche aujourd’hui (${PVE_REWARDS.gymRematchesPerDay} par jour) : va dans les Hautes herbes, elles reviennent demain !`,
+        );
+      await redis.incr(k);
+      await redis.expire(k, 60 * 60 * 48);
+      counted = true;
+    }
     if (gymIndex > p.gymBadges) {
       const prev = GYMS[p.gymBadges];
       throw new GameError(
@@ -324,6 +351,10 @@ export async function fightGym(userId: string, gymIndex: number, key: string) {
         return { pokedollars: lv * PVE_REWARDS.gymRepeatPokedollarsPerLevel, firstClear: false };
       },
     };
+  }).catch(async (e) => {
+    // The fight did not happen (error after the check): the rematch is given back
+    if (counted) await redis.decr(rematchKey(userId));
+    throw e;
   });
   afterBattle(userId, r);
   // A region's Champion is beaten for the first time: announce it
