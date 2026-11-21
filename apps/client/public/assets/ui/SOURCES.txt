@@ -1,0 +1,13 @@
+grass.png : sprite "Hautes herbes" (Pokémon : Let's Go, Pikachu et Évoli) from Poképédia
+            https://www.pokepedia.fr/Hautes_herbes (CC BY-NC-SA). Resized to 256 px, otherwise untouched.
+gym.png : 3D gym logo (Pokémon GO team Valor model, user-provided zip "Gym Logos"), rendered with three.js to 128px.
+badges/100-103.webp : original drawings (Alola Grand Trials have no badges in the games), made for this project.
+tower.png : Castelia City Gym building (Pokémon Black 2 / White 2), 3D model from the user-provided zip, rendered isometrically with three.js to 128px.
+collection.png : Pokédex book (Pokémon Quest), 3D model from the user-provided zip, rendered isometrically with three.js to 128px.
+pokedex.png : Pokédex 4th generation (Pokémon Customs, Custom/Edited), 3D model from the user-provided zip (Collada 1.5 converted to 1.4 for three.js), rendered with three.js to 128px.
+intro/chen.png : sprite "Professeur Chen (Intro)" (Pokémon Rouge Feu / Vert Feuille) from Poképédia
+            https://www.pokepedia.fr/Professeur_Chen (CC BY-NC-SA). Untouched, shown upscaled without smoothing.
+music.mp3 : "Pokémon Red/Blue - Pallet Town" theme, provided by the project owner (copyrighted soundtrack, used for the private fan game intro only; not redistributable).
+world/water.png : water reflections tile from "Nintendo Switch - Animal Crossing: New Horizons - Miscellaneous - Water" (mWater_Alb.png), user-provided zip; converted to a light-on-transparent tileable overlay (256x256), animated on the World map water.
+guild.png, ranking.png : 3D icons (banner and trophy) modelled and rendered for this project with three.js, in the same flat-lit style as the other menu icons; 128px.
+balls.png, world.png, mine.png : 3D icons (Poké Ball, globe, pickaxe on rocks) modelled and rendered for this project with three.js, in the same flat-lit style as the other menu icons; 128px.

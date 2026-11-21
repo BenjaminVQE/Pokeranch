@@ -215,6 +215,13 @@ Une seule carte de 160 × 160 cases pour tous les joueurs, vue en **3D isométri
 - 5 fouilles par jour (`MINING.dailyDigs`, compteur Redis, remis à zéro à minuit heure de Paris ; un compte à rebours indique quand elles reviennent) ; reprendre une fouille en cours est gratuit. Tout est généré et jugé côté serveur (la paroi vient d'une graine, le client ne reçoit que les cases dégagées) : `game/mining.ts`, `modules/mining/`, table `mining_sessions`, tests `test/mining.test.ts`.
 - Idées pour la suite : fossiles à ressusciter (objet + laboratoire), minerais utiles (pierres d'évolution), outils améliorables, murs plus grands/rares, mine partagée en guilde.
 
+### Déploiement (automatique)
+
+- **À chaque push sur `main`** (GitHub Actions, `.github/workflows/ci.yml`) : lint, typecheck et tests, construction des trois images Docker, puis déploiement par SSH sur le VPS avec `scripts/deploy.sh` : nouveau code, **téléchargement automatique des assets** (sprites, artworks, cris, objets, types, décors, badges, feuilles de sprites : seul ce qui manque est téléchargé, long la première fois seulement, dans le volume Docker `assets`), redémarrage, **contrôle de santé** (`/api/health`) et **retour automatique à la version précédente** si la nouvelle ne répond pas. Les migrations de base de données s'appliquent au démarrage du serveur.
+- **Ce qui est dans le dépôt** : le code, et les quelques images faites ou fournies pour le projet (`assets/ui`, `assets/intro` avec la musique, badges d'Alola 100-103). Tout le reste des assets est régénéré par `pnpm assets:fetch` (aussi utilisé en production par la tâche `assets` de `docker-compose.prod.yml`).
+- **Version publiée** : `git tag v1.0.0 && git push --tags` crée une release GitHub avec les notes générées depuis les commits (`.github/workflows/release.yml`).
+- **Première installation d'un VPS** : `scripts/bootstrap-vps.sh` (Docker, code, `.env` avec secrets générés, premier déploiement). Secrets GitHub à créer : `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY`, `VPS_APP_DIR`.
+
 ### Tests de charge
 
 `apps/server/scripts/load/` : de faux joueurs (comptes de dev) jouent comme de vrais joueurs (tirages, combats, Tour, carte du Monde, armées, chat, classements) sur un serveur **à part** (port 3200, base `pokeranch_load`, Redis base 5), jamais sur le serveur de dev. Trois commandes, depuis `apps/server` :

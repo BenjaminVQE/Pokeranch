@@ -1,4 +1,5 @@
 # Production stack: docker compose -f docker-compose.prod.yml --env-file .env up -d --build
+# First install and every deploy: ./scripts/deploy.sh (it also fills the `assets` volume, see the `assets` job below)
 # Requires in .env: DOMAIN, ACME_EMAIL, POSTGRES_PASSWORD, SESSION_SECRET, DISCORD_* (see .env.example)
 services:
   traefik:
@@ -73,7 +74,7 @@ services:
   web:
     build: { context: ., dockerfile: docker/web.Dockerfile }
     volumes:
-      - ./apps/client/public/assets:/usr/share/nginx/html/assets:ro
+      - assets:/usr/share/nginx/html/assets:ro
     labels:
       - traefik.enable=true
       - traefik.http.routers.web.rule=Host(`${DOMAIN}`)
@@ -81,6 +82,16 @@ services:
       - traefik.http.routers.web.tls.certresolver=le
       - traefik.http.services.web.loadbalancer.server.port=80
     restart: unless-stopped
+
+  # One-shot job (`docker compose run --rm assets`, done by scripts/deploy.sh): downloads the Pokémon sprites, artwork,
+  # cries, items... into the `assets` volume and builds the sprite sheets. Idempotent: what is there is skipped, so only
+  # the first run is long (about 1 000 Pokémon). The pictures and the intro music made for the project come with the image.
+  assets:
+    build: { context: ., dockerfile: docker/assets.Dockerfile }
+    profiles: [tools]
+    volumes:
+      - assets:/app/apps/client/public/assets
+      - assetcache:/app/.cache
 
   # Nightly PostgreSQL dumps, kept 7 days / 4 weeks / 6 months
   backup:
@@ -103,3 +114,5 @@ volumes:
   pgdata:
   redisdata:
   letsencrypt:
+  assets:
+  assetcache:

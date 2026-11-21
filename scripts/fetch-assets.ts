@@ -7,6 +7,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import sharp from 'sharp';
 import { BALLS } from '../packages/shared/src/config/balance';
 import { GYMS } from '../packages/shared/src/pve/gyms';
+import { FOSSILS, MINERALS } from '../packages/shared/src/game/mining';
 import { TYPE_SLUGS } from '../packages/shared/src/types/pokemon';
 import { exists, fetchWithRetry, pool, sleep } from './lib/http';
 
@@ -43,6 +44,9 @@ const ids = ONLY ?? Array.from({ length: MAX }, (_, i) => i + 1);
 
 const ITEMS = [
   ...Object.values(BALLS).map((b) => b.itemSlug),
+  // The Mine: fossils and minerals (read from the game data, so a new one is fetched without touching this list)
+  ...FOSSILS.map((f) => f.item),
+  ...MINERALS.map((m) => m.item),
   'oran-berry',
   'sitrus-berry',
   'razz-berry',

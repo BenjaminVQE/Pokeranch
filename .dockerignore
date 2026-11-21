@@ -2,7 +2,10 @@ node_modules
 **/node_modules
 .cache
 .git
-apps/client/public/assets
+apps/client/public/assets/*
+!apps/client/public/assets/ui
+!apps/client/public/assets/intro
+!apps/client/public/assets/badges
 apps/client/dist
 backups
 .env

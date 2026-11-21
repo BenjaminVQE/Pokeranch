@@ -26,18 +26,30 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
 
-  deploy:
+  # Docker images build (what the VPS builds, checked here before it gets there)
+  images:
     needs: check
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - run: docker build -f docker/server.Dockerfile -t pokeranch-server .
+      - run: docker build -f docker/web.Dockerfile -t pokeranch-web .
+      - run: docker build -f docker/assets.Dockerfile -t pokeranch-assets .
+
+  deploy:
+    needs: [check, images]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    concurrency: { group: deploy, cancel-in-progress: false }
+    steps:
+      # scripts/deploy.sh: new code, assets, restart, health check, rollback if the new version does not answer
       - uses: appleboy/ssh-action@v1.2.0
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
+          command_timeout: 60m
           script: |
             cd ${{ secrets.VPS_APP_DIR }}
-            git pull --ff-only
-            docker compose -f docker-compose.prod.yml --env-file .env up -d --build
-            docker image prune -f
+            ./scripts/deploy.sh
