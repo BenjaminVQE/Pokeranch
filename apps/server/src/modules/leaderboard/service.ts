@@ -64,7 +64,8 @@ async function computeScores(userId: string) {
     .reduce((t, v) => t + v, 0);
   const [city] = await db.select({ k: cities.killPoints }).from(cities).where(eq(cities.userId, userId));
   return {
-    worldPower: worldPow,
+    // Only players who are in the World (they have a city) are ranked there
+    worldPower: city ? worldPow : 0,
     kills: city?.k ?? 0,
     tower: pve?.tower ?? 0,
     pokedex: dex?.n ?? 0,

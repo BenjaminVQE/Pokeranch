@@ -16,6 +16,7 @@ import {
   weekKey,
   weeklyKey,
 } from '../src/modules/leaderboard/service';
+import { getWorldState } from '../src/modules/world/service';
 import { getProfile, setShowcase, updateProfile } from '../src/modules/profile/service';
 
 const newUser = async (name = 'Red') => (await upsertUser(`test:${randomUUID()}`, name, null)).id;
@@ -40,6 +41,20 @@ describe('leaderboards', () => {
     await refreshUserScores(u);
     const lb = await getLeaderboard('pokedex', u);
     expect(lb.me?.score).toBeGreaterThan(0);
+  });
+});
+
+describe('World boards', () => {
+  it('only players who are in the World (they have a city) are ranked on the World power board', async () => {
+    const outsider = await newUser();
+    await openBalls(outsider, 'poke', 10, randomUUID());
+    await refreshUserScores(outsider);
+    expect((await getLeaderboard('worldPower', outsider)).me).toBeNull();
+    const settler = await newUser();
+    await openBalls(settler, 'poke', 10, randomUUID());
+    await getWorldState(settler); // the city is created on the first visit (tests: not a guided start)
+    await refreshUserScores(settler);
+    expect((await getLeaderboard('worldPower', settler)).me?.score).toBeGreaterThan(0);
   });
 });
 
