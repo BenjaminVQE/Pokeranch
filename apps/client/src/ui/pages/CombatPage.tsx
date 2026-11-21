@@ -457,6 +457,11 @@ function TowerView({ pve, busy, onFight }: { pve: PveState; busy: boolean; onFig
           <div key={i} className="tower-mon">
             <PokeSprite id={m.speciesId} size={96} />
             <b>{getSpecies(m.speciesId).name}</b>
+            <span className="tower-types">
+              {getSpecies(m.speciesId).types.map((t) => (
+                <TypeBadge key={t} type={t} small />
+              ))}
+            </span>
             <small>Niv. {m.level}</small>
             <Stars n={m.stars} />
           </div>

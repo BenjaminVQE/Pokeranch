@@ -8398,3 +8398,12 @@ main:has(.world-page) {
   -webkit-appearance: none;
   margin: 0;
 }
+
+/* Types of the Tour de Combat's Pokémon */
+.tower-mon .tower-types {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  margin: 4px 0;
+}
