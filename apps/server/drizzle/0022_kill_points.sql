@@ -1,0 +1,1 @@
+ALTER TABLE "cities" ADD COLUMN "kill_points" integer DEFAULT 0 NOT NULL;

@@ -1,0 +1,191 @@
+import { desc, eq } from 'drizzle-orm';
+import type { Server } from 'socket.io';
+import {
+  ACHIEVEMENT_BY_ID,
+  GYMS,
+  RARITY_COLOR,
+  SOCIAL,
+  getSpecies,
+  type ChatMessage,
+} from '@pokeranch/shared';
+import { db } from '../../db/client';
+import { chatMessages, users } from '../../db/schema';
+import { env } from '../../env';
+import { postToDiscord } from '../../lib/discord';
+import { cosmeticsOf } from '../achievements/service';
+import type { Announcement } from '../../lib/events';
+
+let io: Server | null = null;
+export const setIo = (server: Server) => (io = server);
+export const getIo = () => io;
+
+export async function getHistory(): Promise<ChatMessage[]> {
+  const rows = await db
+    .select({
+      id: chatMessages.id,
+      type: chatMessages.type,
+      content: chatMessages.content,
+      createdAt: chatMessages.createdAt,
+      payload: chatMessages.payload,
+      userId: users.id,
+      pseudo: users.pseudo,
+      avatar: users.avatar,
+      titleAchievement: users.titleAchievement,
+    })
+    .from(chatMessages)
+    .leftJoin(users, eq(users.id, chatMessages.userId))
+    .orderBy(desc(chatMessages.id))
+    .limit(SOCIAL.chatHistory);
+  return rows.reverse().map(toMessage);
+}
+
+function toMessage(r: {
+  id: number;
+  type: string;
+  content: string;
+  createdAt: Date;
+  payload: unknown;
+  userId: string | null;
+  pseudo: string | null;
+  avatar: string | null;
+  titleAchievement?: string | null;
+}): ChatMessage {
+  return {
+    id: r.id,
+    type: r.type as ChatMessage['type'],
+    content: r.content,
+    createdAt: r.createdAt.toISOString(),
+    user: r.userId
+      ? {
+          id: r.userId,
+          pseudo: r.pseudo ?? '?',
+          avatar: r.avatar,
+          ...cosmeticsOf({ titleAchievement: r.titleAchievement ?? null }),
+        }
+      : null,
+    payload: (r.payload as ChatMessage['payload']) ?? null,
+  };
+}
+
+export async function postMessage(
+  userId: string | null,
+  content: string,
+  type: ChatMessage['type'] = 'message',
+  payload: ChatMessage['payload'] = null,
+) {
+  const [row] = await db.insert(chatMessages).values({ userId, content, type, payload }).returning();
+  const [u] = userId ? await db.select().from(users).where(eq(users.id, userId)) : [];
+  const msg = toMessage({
+    ...row!,
+    userId: u?.id ?? null,
+    pseudo: u?.pseudo ?? null,
+    avatar: u?.avatar ?? null,
+    titleAchievement: u?.titleAchievement ?? null,
+  });
+  io?.to('global').emit('chat:message', msg);
+  return msg;
+}
+
+/** Turns a game event into a chat announcement + Discord embed. */
+export async function announce(a: Announcement) {
+  const [u] = await db.select().from(users).where(eq(users.id, a.userId));
+  const who = u?.pseudo ?? 'Un dresseur';
+  let text: string;
+  let color = 0xe3350d;
+  let speciesId: number | undefined;
+  let shiny = false;
+  let parts: { before: string; hl: string; after: string; hlColor: string };
+  switch (a.kind) {
+    case 'shiny':
+      speciesId = a.speciesId;
+      shiny = true;
+      text = `✦ ${who} a obtenu un ${getSpecies(a.speciesId).name} CHROMATIQUE !`;
+      color = 0xffd000;
+      parts = {
+        before: 'a obtenu un',
+        hl: getSpecies(a.speciesId).name,
+        after: '(Chromatique ✦)',
+        hlColor: '#facc15',
+      };
+      break;
+    case 'legendary':
+      speciesId = a.speciesId;
+      shiny = a.shiny;
+      text = `${a.rarity === 'mythical' ? '🌈' : '👑'} ${who} a obtenu ${getSpecies(a.speciesId).name}${a.shiny ? ' ✦ CHROMATIQUE' : ''}, un Pokémon ${a.rarity === 'mythical' ? 'Fabuleux' : 'Légendaire'} !`;
+      color = parseInt(RARITY_COLOR[a.rarity].slice(1), 16);
+      parts = {
+        before: 'a obtenu',
+        hl: getSpecies(a.speciesId).name,
+        after: `(${a.rarity === 'mythical' ? 'Fabuleux' : 'Légendaire'}${a.shiny ? ' ✦ Chromatique' : ''})`,
+        hlColor: RARITY_COLOR[a.rarity],
+      };
+      break;
+    case 'gym': {
+      const g = GYMS[a.gymIndex];
+      text = `🏆 ${who} a battu ${g?.leader ?? 'le Maître'} et conquiert la Ligue de ${g?.region ?? '?'} !`;
+      color = 0xf59e0b;
+      parts = {
+        before: 'a conquis la Ligue de',
+        hl: g?.region ?? '?',
+        after: `(${g?.leader ?? 'le Maître'})`,
+        hlColor: '#f59e0b',
+      };
+      break;
+    }
+    case 'fusion': {
+      speciesId = a.speciesId;
+      shiny = a.shiny;
+      const name = getSpecies(a.speciesId).name;
+      text = `${a.stars >= 6 ? '🌈' : '🌟'} ${who} a fusionné un ${name}${a.shiny ? ' ✦' : ''} en ${'★'.repeat(a.stars)} !`;
+      color = a.stars >= 6 ? 0xec4899 : 0xfb7185;
+      parts = {
+        before: 'a fusionné un',
+        hl: name,
+        after: `en ${'★'.repeat(a.stars)}`,
+        hlColor: a.stars >= 6 ? '#f472b6' : '#fb7185',
+      };
+      break;
+    }
+    case 'tower':
+      text = `🗼 ${who} a atteint l’étage ${a.floor} de la Tour de Combat !`;
+      color = 0x6366f1;
+      parts = {
+        before: 'a atteint l’étage',
+        hl: String(a.floor),
+        after: 'de la Tour de Combat',
+        hlColor: '#818cf8',
+      };
+      break;
+    case 'charm':
+      text = `✨ ${who} a complété TOUT le Pokédex et obtient le Charme Chroma ! Ses chances de Chromatique sont triplées !`;
+      color = 0xffd000;
+      parts = { before: 'a obtenu le', hl: 'Charme Chroma', after: '(Pokédex complet)', hlColor: '#facc15' };
+      break;
+    case 'achievement': {
+      const ach = ACHIEVEMENT_BY_ID[a.achievementId];
+      text = `🏅 ${who} débloque le succès « ${ach?.name ?? a.achievementId} »${ach?.title ? ` et le titre « ${ach.title} »` : ''} !`;
+      color = ach?.tier === 'legendary' ? 0xec4899 : 0xf59e0b;
+      parts = {
+        before: 'a débloqué',
+        hl: `« ${ach?.name ?? a.achievementId} »`,
+        after: ach?.title ? `(titre « ${ach.title} »)` : '',
+        hlColor: ach?.tier === 'legendary' ? '#f472b6' : '#f59e0b',
+      };
+      break;
+    }
+    case 'weekly':
+      text = `📅 ${who} termine n°${a.rank} du classement hebdomadaire !`;
+      color = 0xa855f7;
+      parts = { before: 'termine n°' + a.rank, hl: 'du classement hebdo', after: '', hlColor: '#c084fc' };
+      break;
+  }
+  await postMessage(a.userId, text, 'announce', { speciesId, shiny, kind: a.kind, parts });
+  await postToDiscord({
+    title: 'PokéRanch',
+    description: text,
+    color,
+    thumbnail: speciesId
+      ? { url: `${env.PUBLIC_URL}/assets/artwork/${shiny ? 'shiny/' : ''}${speciesId}.webp` }
+      : undefined,
+  });
+}

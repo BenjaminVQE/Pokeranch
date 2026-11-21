@@ -1,0 +1,396 @@
+import type { EmblemId } from '@pokeranch/shared';
+import type { ReactNode } from 'react';
+
+/**
+ * Original emblems drawn for the title medallions (64×64 vector art, no emoji, no game sprite).
+ * Colours come from the banner (--c1 light / --c2 dark) through the e-* classes in titles.css:
+ *   e-a = main colour · e-b = dark colour · e-w = white highlight · e-k = deep outline
+ *   e-sa / e-sb / e-sw = same colours as strokes
+ */
+const EMBLEM: Record<EmblemId, ReactNode> = {
+  pokeball: (
+    <>
+      <circle cx="32" cy="32" r="27" className="e-k" />
+      <path d="M5 32a27 27 0 0 1 54 0z" className="e-a" />
+      <path d="M5 32a27 27 0 0 0 54 0z" className="e-w" />
+      <rect x="5" y="29" width="54" height="6" className="e-k" />
+      <circle cx="32" cy="32" r="10" className="e-k" />
+      <circle cx="32" cy="32" r="6" className="e-w" />
+      <path
+        d="M13 24a22 22 0 0 1 14-12"
+        className="e-sw"
+        strokeWidth="3"
+        strokeLinecap="round"
+        opacity=".7"
+      />
+    </>
+  ),
+  leaf: (
+    <>
+      <path d="M10 54C8 26 26 8 56 8c0 28-16 46-40 46z" className="e-k" />
+      <path d="M13 51C12 28 28 12 52 12c-1 24-14 38-34 38z" className="e-a" />
+      <path d="M13 51C26 38 38 26 52 12c-1 24-14 38-34 38z" className="e-b" opacity=".35" />
+      <path d="M10 56C22 40 36 26 52 12" className="e-sw" strokeWidth="2.5" strokeLinecap="round" />
+      <path
+        d="M26 40l10 2M32 32l9 1M22 46l4-6"
+        className="e-sw"
+        strokeWidth="2"
+        strokeLinecap="round"
+        opacity=".8"
+      />
+    </>
+  ),
+  clover: (
+    <>
+      <path d="M32 36C34 46 38 54 44 58" className="e-sb" strokeWidth="4" strokeLinecap="round" />
+      {[
+        [22, 22],
+        [42, 22],
+        [22, 42],
+        [42, 42],
+      ].map(([x, y], i) => (
+        <g key={i}>
+          <circle cx={x} cy={y} r="13" className="e-k" />
+          <circle cx={x} cy={y} r="10.5" className="e-a" />
+          <circle cx={x! - 3} cy={y! - 3} r="3.5" className="e-w" opacity=".55" />
+        </g>
+      ))}
+      <circle cx="32" cy="32" r="5" className="e-b" />
+    </>
+  ),
+  mountain: (
+    <>
+      <path d="M2 56L22 18l11 18 9-13 20 33z" className="e-k" />
+      <path d="M6 54L22 22l10 16 10-14 16 30z" className="e-b" />
+      <path d="M22 22l-7 14 5-3 4 4 4-5-4-8z" className="e-w" />
+      <path d="M42 24l-6 10 4-2 3 3 3-4z" className="e-w" />
+      <path d="M22 18V6l12 4-12 4" className="e-a" />
+      <path d="M22 18V6" className="e-sk" strokeWidth="2" />
+    </>
+  ),
+  heart: (
+    <>
+      <path d="M32 58C8 42 4 24 14 14c8-7 16-3 18 5 2-8 10-12 18-5 10 10 6 28-18 44z" className="e-k" />
+      <path d="M32 54C12 40 9 26 17 18c6-5 13-2 15 5 2-7 9-10 15-5 8 8 5 22-15 36z" className="e-a" />
+      <path d="M19 22c2-4 6-5 9-2" className="e-sw" strokeWidth="3" strokeLinecap="round" opacity=".7" />
+      <path d="M32 24c0 12-6 20-6 28" className="e-sb" strokeWidth="2" opacity=".35" />
+    </>
+  ),
+  book: (
+    <>
+      <path d="M4 14c12-4 22-2 28 4 6-6 16-8 28-4v38c-12-4-22-2-28 4-6-6-16-8-28-4z" className="e-k" />
+      <path d="M8 17c10-2 18 0 24 5v30c-6-5-14-7-24-5z" className="e-w" />
+      <path d="M56 17c-10-2-18 0-24 5v30c6-5 14-7 24-5z" className="e-w" opacity=".88" />
+      <path
+        d="M13 26c5-1 9 0 14 2M13 33c5-1 9 0 14 2M13 40c5-1 9 0 14 2M37 28c5-2 9-3 14-2M37 35c5-2 9-3 14-2"
+        className="e-sa"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+      />
+      <path d="M32 22v30" className="e-sb" strokeWidth="2.5" />
+    </>
+  ),
+  globe: (
+    <>
+      <circle cx="32" cy="32" r="26" className="e-k" />
+      <circle cx="32" cy="32" r="23" className="e-a" />
+      <path
+        d="M9 32h46M32 9c-12 8-12 38 0 46M32 9c12 8 12 38 0 46M14 20h36M14 44h36"
+        className="e-sb"
+        strokeWidth="2.2"
+        fill="none"
+      />
+      <path d="M20 16c4 4 2 8 8 9s5 6 1 8-9 2-10-3-5-6-3-11z" className="e-b" opacity=".55" />
+      <ellipse
+        cx="32"
+        cy="32"
+        rx="30"
+        ry="8"
+        className="e-sw"
+        strokeWidth="2.4"
+        transform="rotate(-25 32 32)"
+        opacity=".85"
+      />
+    </>
+  ),
+  sparkle: (
+    <>
+      <path d="M32 2l8 22 22 8-22 8-8 22-8-22L2 32l22-8z" className="e-k" />
+      <path d="M32 7l6.5 18.5L57 32l-18.5 6.5L32 57l-6.5-18.5L7 32l18.5-6.5z" className="e-a" />
+      <path d="M32 7l6.5 18.5L32 32z M7 32l18.5-6.5L32 32z" className="e-w" opacity=".6" />
+      <path d="M50 8l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" className="e-w" />
+      <path d="M12 46l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5z" className="e-w" opacity=".85" />
+    </>
+  ),
+  feather: (
+    <>
+      <path d="M52 6C28 8 12 24 12 46l-4 10 8-4c22 0 38-18 36-46z" className="e-k" />
+      <path d="M49 10C30 12 16 26 16 44c14-2 26-14 33-34z" className="e-a" />
+      <path d="M49 10C38 22 28 36 16 50c20-2 34-18 33-40z" className="e-b" opacity=".45" />
+      <path d="M50 8C36 22 22 38 10 58" className="e-sw" strokeWidth="2.4" strokeLinecap="round" />
+      <path
+        d="M26 36l-7-1M34 26l-8-1M41 18l-7-2"
+        className="e-sw"
+        strokeWidth="2"
+        strokeLinecap="round"
+        opacity=".8"
+      />
+    </>
+  ),
+  eye: (
+    <>
+      <path d="M2 32C12 14 22 8 32 8s20 6 30 24C52 50 42 56 32 56S12 50 2 32z" className="e-k" />
+      <path d="M6 32C15 17 24 12 32 12s17 5 26 20C49 47 40 52 32 52S15 47 6 32z" className="e-w" />
+      <circle cx="32" cy="32" r="13" className="e-b" />
+      <circle cx="32" cy="32" r="10" className="e-a" />
+      <circle cx="32" cy="32" r="5" className="e-k" />
+      <circle cx="27" cy="27" r="3" className="e-w" />
+      <path d="M32 2v5M14 8l3 4M50 8l-3 4" className="e-sa" strokeWidth="3" strokeLinecap="round" />
+    </>
+  ),
+  fusion: (
+    <>
+      <circle cx="23" cy="26" r="17" className="e-b" opacity=".9" />
+      <circle cx="41" cy="26" r="17" className="e-a" opacity=".9" />
+      <circle cx="32" cy="42" r="17" className="e-w" opacity=".85" />
+      <circle cx="23" cy="26" r="17" className="e-sk" strokeWidth="2" />
+      <circle cx="41" cy="26" r="17" className="e-sk" strokeWidth="2" />
+      <circle cx="32" cy="42" r="17" className="e-sk" strokeWidth="2" />
+      <path d="M32 24l3 7 7 1-5 5 1 8-6-4-6 4 1-8-5-5 7-1z" className="e-k" />
+      <path d="M32 27l2 5 5 .6-4 3.6 1 5-4-2.6-4 2.6 1-5-4-3.6 5-.6z" className="e-a" />
+    </>
+  ),
+  chevrons: (
+    <>
+      {[40, 26, 12].map((y, i) => (
+        <g key={y}>
+          <path d={`M6 ${y + 14}l26-${14}l26 ${14}l-8 6l-18-${9}l-18 ${9}z`} className="e-k" />
+          <path
+            d={`M10 ${y + 14}l22-${11}l22 ${11}l-4 3.5l-18-${8.5}l-18 ${8.5}z`}
+            className={i === 2 ? 'e-w' : 'e-a'}
+            opacity={i === 0 ? 0.65 : 1}
+          />
+        </g>
+      ))}
+    </>
+  ),
+  swords: (
+    <>
+      <g transform="translate(32 32) rotate(45) scale(1.12) translate(-32 -32)">
+        <path d="M32 -3l4.5 7v33h-9V4z" className="e-k" />
+        <path d="M32 1l2.4 4.6V35h-4.8V5.6z" className="e-w" />
+        <rect x="19" y="36" width="26" height="6" rx="3" className="e-k" />
+        <rect x="21" y="37.5" width="22" height="3" rx="1.5" className="e-b" />
+        <rect x="29" y="42" width="6" height="13" className="e-k" />
+        <rect x="30.5" y="43" width="3" height="11" className="e-a" />
+        <circle cx="32" cy="58" r="4.6" className="e-k" />
+        <circle cx="32" cy="58" r="2.8" className="e-a" />
+      </g>
+      <g transform="translate(32 32) rotate(-45) scale(1.12) translate(-32 -32)">
+        <path d="M32 -3l4.5 7v33h-9V4z" className="e-k" />
+        <path d="M32 1l2.4 4.6V35h-4.8V5.6z" className="e-a" />
+        <rect x="19" y="36" width="26" height="6" rx="3" className="e-k" />
+        <rect x="21" y="37.5" width="22" height="3" rx="1.5" className="e-b" />
+        <rect x="29" y="42" width="6" height="13" className="e-k" />
+        <rect x="30.5" y="43" width="3" height="11" className="e-w" />
+        <circle cx="32" cy="58" r="4.6" className="e-k" />
+        <circle cx="32" cy="58" r="2.8" className="e-w" />
+      </g>
+    </>
+  ),
+  shield: (
+    <>
+      <path d="M32 2l26 9v20c0 16-11 25-26 31C17 56 6 47 6 31V11z" className="e-k" />
+      <path d="M32 7l21 7.5V31c0 12-8.5 19.5-21 25C19.5 50.5 11 43 11 31V14.5z" className="e-a" />
+      <path d="M32 7l21 7.5V31c0 12-8.5 19.5-21 25z" className="e-b" opacity=".45" />
+      <path d="M32 18l4.6 9.6 10.4 1.4-7.6 7.2 2 10.4-9.4-5-9.4 5 2-10.4-7.6-7.2 10.4-1.4z" className="e-w" />
+    </>
+  ),
+  crown: (
+    <>
+      <path d="M4 50L8 16l14 16 10-22 10 22 14-16 4 34z" className="e-k" />
+      <path d="M9 46L12 24l11 13 9-19 9 19 11-13 3 22z" className="e-a" />
+      <path d="M9 46L12 24l11 13 9-19v28z" className="e-w" opacity=".35" />
+      <rect x="6" y="48" width="52" height="9" rx="2" className="e-k" />
+      <rect x="9" y="50" width="46" height="5" rx="1.5" className="e-b" />
+      <circle cx="32" cy="14" r="4.5" className="e-w" />
+      <circle cx="8" cy="16" r="3.5" className="e-w" />
+      <circle cx="56" cy="16" r="3.5" className="e-w" />
+      <circle cx="20" cy="52.5" r="2" className="e-w" />
+      <circle cx="32" cy="52.5" r="2" className="e-w" />
+      <circle cx="44" cy="52.5" r="2" className="e-w" />
+    </>
+  ),
+  trophy: (
+    <>
+      <path d="M16 6h32v18c0 10-7 17-16 17S16 34 16 24z" className="e-k" />
+      <path d="M19 9h26v15c0 8-5.5 14-13 14S19 32 19 24z" className="e-a" />
+      <path d="M19 9h10v28c-6-2-10-7-10-13z" className="e-w" opacity=".4" />
+      <path
+        d="M16 12H6c0 12 4 18 12 20M48 12h10c0 12-4 18-12 20"
+        className="e-sk"
+        strokeWidth="6"
+        fill="none"
+      />
+      <path
+        d="M16 12H6c0 12 4 18 12 20M48 12h10c0 12-4 18-12 20"
+        className="e-sa"
+        strokeWidth="3"
+        fill="none"
+      />
+      <rect x="28" y="40" width="8" height="10" className="e-k" />
+      <rect x="29.5" y="40" width="5" height="10" className="e-b" />
+      <rect x="16" y="50" width="32" height="9" rx="2" className="e-k" />
+      <rect x="18.5" y="52" width="27" height="5" rx="1.5" className="e-a" />
+      <path d="M32 14l2.4 5 5.4.8-4 3.8 1 5.4-4.8-2.6-4.8 2.6 1-5.4-4-3.8 5.4-.8z" className="e-w" />
+    </>
+  ),
+  tower: (
+    <>
+      <path d="M14 60V22h-6V8h10v6h6V8h8v6h6V8h10v14h-6v38z" className="e-k" />
+      <path d="M17 58V20h-6V11h4v6h10v-6h4v6h10v-6h4v9h-6v38z" className="e-a" transform="translate(0 0)" />
+      <path d="M17 58V24h30v34z" className="e-b" opacity=".55" />
+      <path d="M26 58V44a6 6 0 0 1 12 0v14z" className="e-k" />
+      <rect x="29" y="28" width="6" height="9" rx="3" className="e-k" />
+      <path d="M44 24v34" className="e-sw" strokeWidth="2" opacity=".4" />
+    </>
+  ),
+  dex: (
+    <>
+      <rect x="6" y="6" width="52" height="52" rx="10" className="e-k" />
+      <rect x="9" y="9" width="46" height="46" rx="8" className="e-a" />
+      <path d="M9 36h46v11a8 8 0 0 1-8 8H17a8 8 0 0 1-8-8z" className="e-b" opacity=".5" />
+      <circle cx="32" cy="26" r="15" className="e-k" />
+      <circle cx="32" cy="26" r="11.5" className="e-w" />
+      <circle cx="32" cy="26" r="8" className="e-b" />
+      <circle cx="28.5" cy="22.5" r="3" className="e-w" opacity=".85" />
+      <circle cx="16" cy="14" r="2.6" className="e-k" />
+      <circle cx="24" cy="14" r="2.6" className="e-w" />
+      <rect x="16" y="44" width="14" height="4" rx="2" className="e-k" />
+      <rect x="34" y="44" width="14" height="4" rx="2" className="e-k" />
+    </>
+  ),
+  gem: (
+    <>
+      <path d="M16 6h32l14 16-30 38L2 22z" className="e-k" />
+      <path d="M18 10h28l11 13-25 31L7 23z" className="e-a" />
+      <path d="M7 23h50L32 54z" className="e-b" opacity=".55" />
+      <path d="M18 10l-5 13h14zM46 10l5 13H37zM27 23l5-13 5 13z" className="e-w" opacity=".7" />
+      <path d="M27 23L32 54M37 23L32 54" className="e-sk" strokeWidth="1.2" opacity=".5" />
+      <path d="M55 5l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" className="e-w" />
+    </>
+  ),
+  burst: (
+    <>
+      <path
+        d="M32 0l6 14 14-8-4 15 15 4-12 10 10 12-15-1 1 15-13-9-13 9 1-15-15 1 10-12L1 25l15-4-4-15 14 8z"
+        className="e-k"
+      />
+      <path
+        d="M32 6l5 12 12-7-3 13 13 3-10 9 8 10-13-1 1 13-11-7-11 7 1-13-13 1 8-10-10-9 13-3-3-13 12 7z"
+        className="e-a"
+      />
+      <circle cx="32" cy="32" r="12" className="e-k" />
+      <circle cx="32" cy="32" r="9" className="e-w" />
+      <circle cx="32" cy="32" r="5" className="e-b" />
+    </>
+  ),
+  pantheon: (
+    <>
+      <path d="M2 22L32 4l30 18z" className="e-k" />
+      <path d="M8 20L32 8l24 12z" className="e-a" />
+      <circle cx="32" cy="15" r="3.2" className="e-w" />
+      <rect x="6" y="24" width="52" height="5" className="e-k" />
+      <rect x="8" y="25" width="48" height="3" className="e-w" />
+      {[12, 24, 36, 48].map((x) => (
+        <g key={x}>
+          <rect x={x - 1} y="30" width="8" height="22" className="e-k" />
+          <rect x={x + 1} y="30" width="4" height="22" className="e-w" />
+        </g>
+      ))}
+      <rect x="4" y="52" width="56" height="8" rx="1.5" className="e-k" />
+      <rect x="6.5" y="54" width="51" height="4" className="e-b" />
+    </>
+  ),
+  crystal: (
+    <>
+      <path d="M14 58c2-6 8-9 18-9s16 3 18 9z" className="e-k" />
+      <path d="M17 57c3-4 8-5 15-5s12 1 15 5z" className="e-b" />
+      <circle cx="32" cy="29" r="24" className="e-k" />
+      <circle cx="32" cy="29" r="21" className="e-a" />
+      <circle cx="32" cy="29" r="21" className="e-b" opacity=".4" />
+      <path d="M16 20a18 18 0 0 1 14-9" className="e-sw" strokeWidth="4" strokeLinecap="round" opacity=".8" />
+      <path d="M28 30l4-8 4 8-4 8z" className="e-w" opacity=".75" />
+      <circle cx="42" cy="38" r="2" className="e-w" opacity=".7" />
+    </>
+  ),
+  compass: (
+    <>
+      <circle cx="32" cy="32" r="28" className="e-k" />
+      <circle cx="32" cy="32" r="24" className="e-b" opacity=".6" />
+      <circle cx="32" cy="32" r="24" className="e-sa" strokeWidth="3" />
+      <path d="M32 6l7 19 19 7-19 7-7 19-7-19-19-7 19-7z" className="e-k" />
+      <path d="M32 9l5.5 17.5L55 32l-17.5 5.5L32 55l-5.5-17.5L9 32l17.5-5.5z" className="e-w" />
+      <path d="M32 9l5.5 17.5L32 32z M32 55l-5.5-17.5L32 32z" className="e-a" />
+      <circle cx="32" cy="32" r="4" className="e-k" />
+    </>
+  ),
+  wingcrown: (
+    <>
+      {[
+        [11, 20, -38],
+        [8, 30, -18],
+        [9, 40, 4],
+      ].map(([x, y, r], i) => (
+        <g key={i}>
+          <ellipse cx={x} cy={y} rx="11.5" ry="4.8" transform={`rotate(${r} ${x} ${y})`} className="e-k" />
+          <ellipse cx={x} cy={y} rx="9.6" ry="3.3" transform={`rotate(${r} ${x} ${y})`} className="e-w" />
+          <ellipse
+            cx={63 - x!}
+            cy={y}
+            rx="11.5"
+            ry="4.8"
+            transform={`rotate(${-r!} ${63 - x!} ${y})`}
+            className="e-k"
+          />
+          <ellipse
+            cx={63 - x!}
+            cy={y}
+            rx="9.6"
+            ry="3.3"
+            transform={`rotate(${-r!} ${63 - x!} ${y})`}
+            className="e-w"
+          />
+        </g>
+      ))}
+      <path d="M16 56L18 26l9 9 5-15 5 15 9-9 2 30z" className="e-k" />
+      <path d="M20 52L21 33l7 7 4-11 4 11 7-7 1 19z" className="e-a" />
+      <rect x="16" y="52" width="32" height="7" rx="2" className="e-k" />
+      <rect x="18" y="54" width="28" height="3.2" rx="1.4" className="e-b" />
+      <circle cx="32" cy="22" r="3.4" className="e-w" />
+    </>
+  ),
+  towerbolt: (
+    <>
+      <path d="M17 60V26h-5V12h8v5h5v-5h8v5h5v-5h8v14h-5v34z" className="e-k" />
+      <path d="M20 58V24h-5v-8h3v5h9v-5h4v5h9v-5h3v8h-5v34z" className="e-b" opacity=".7" />
+      <path d="M36 6L22 34h9l-5 24 18-30h-10l8-22z" className="e-k" transform="translate(2 0)" />
+      <path
+        d="M36 9L25 32h9l-3.5 18 14-24H35l6-17z"
+        className="e-a"
+        transform="translate(2 0) translate(-1 0)"
+      />
+      <path d="M38 12l-6 15" className="e-sw" strokeWidth="2" opacity=".7" />
+    </>
+  ),
+};
+
+export function TitleEmblem({ id }: { id: EmblemId }) {
+  return (
+    <svg className="tb-emblem" viewBox="0 0 64 64" aria-hidden focusable="false">
+      {EMBLEM[id]}
+    </svg>
+  );
+}
+
+export const EMBLEM_IDS = Object.keys(EMBLEM) as EmblemId[];

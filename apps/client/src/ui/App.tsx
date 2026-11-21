@@ -1,0 +1,163 @@
+import { useEffect, useState } from 'react';
+import { useMe } from '../api/hooks';
+import { useUi, type Tab } from '../stores/ui';
+import { EvolutionOverlay } from './components/EvolutionOverlay';
+import { AchievementPopup } from './components/AchievementPopup';
+import { BossEventPopup } from './components/BossEventPopup';
+import { Chat } from './components/Chat';
+import { OpeningOverlay } from './components/OpeningOverlay';
+import { ProfileModal } from './components/ProfileModal';
+import { Toasts } from './components/Toasts';
+import { ConfirmHost } from './components/ConfirmHost';
+import { AnnounceTicker } from './components/AnnounceTicker';
+import { TopBar } from './components/TopBar';
+import { CollectionPage } from './pages/CollectionPage';
+import { CombatPage } from './pages/CombatPage';
+import { GuildPage } from './pages/GuildPage';
+import { WorldPage } from './pages/WorldPage';
+import { SettingsPage } from './pages/SettingsPage';
+import { BattleOverlay } from './components/BattleOverlay';
+import { AdminPage } from './pages/AdminPage';
+import { GachaPage } from './pages/GachaPage';
+import { IntroPage } from './pages/IntroPage';
+import { LoginPage } from './pages/LoginPage';
+import { ResetPasswordPage } from './components/EmailAuth';
+import { MiningPage } from './pages/MiningPage';
+import { PokedexPage } from './pages/PokedexPage';
+import { ProfilePage } from './pages/ProfilePage';
+import { RankingPage } from './pages/RankingPage';
+import { StarterPage } from './pages/StarterPage';
+import { TestAssetsPage } from './pages/TestAssetsPage';
+import { OrnamentsPreview } from './pages/OrnamentsPreview';
+import { TitleReview } from './pages/TitleReview';
+
+function Footer() {
+  return (
+    <footer className="footer">Fan game non officiel, non affilié à Nintendo / The Pokémon Company.</footer>
+  );
+}
+
+/** The welcome cinematic plays every time a visitor who is not signed in arrives (except when coming back from a
+ * login attempt or a password-recovery link, where the person is already past it) */
+const skipIntro = () => {
+  const q = new URLSearchParams(location.search);
+  return q.has('error') || q.has('reset');
+};
+
+export function App() {
+  const { data, isLoading } = useMe();
+  const { tab, setTab } = useUi();
+  const [intro, setIntro] = useState(() => !skipIntro());
+  // The link of the recovery e-mail (`/?reset=…`): the token is taken out of the address bar right away
+  const [resetToken, setResetToken] = useState<string | null>(() =>
+    new URLSearchParams(location.search).get('reset'),
+  );
+  useEffect(() => {
+    if (new URLSearchParams(location.search).has('reset'))
+      history.replaceState(null, '', location.pathname + location.hash);
+  }, []);
+  const endIntro = () => setIntro(false);
+
+  // The pages that fit the window (the World) need the real height of what sits above them: top bar + news ticker
+  useEffect(() => {
+    const set = () => {
+      const m = document.querySelector('main');
+      if (m)
+        document.documentElement.style.setProperty(
+          '--topbar-h',
+          `${Math.round(m.getBoundingClientRect().top + window.scrollY)}px`,
+        );
+    };
+    set();
+    const ro = new ResizeObserver(set);
+    for (const el of document.querySelectorAll('.topbar, .ticker')) ro.observe(el);
+    // the ticker appears once its data is loaded: look again when the page's elements change
+    const mo = new MutationObserver(() => {
+      set();
+      for (const el of document.querySelectorAll('.topbar, .ticker')) ro.observe(el);
+    });
+    mo.observe(document.body, { childList: true, subtree: true });
+    window.addEventListener('resize', set);
+    return () => {
+      ro.disconnect();
+      mo.disconnect();
+      window.removeEventListener('resize', set);
+    };
+  }, [data, tab]);
+  useEffect(() => {
+    const onHash = () => setTab((location.hash.replace('#/', '') as Tab) || 'balls');
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, [setTab]);
+
+  if (tab === 'titres')
+    return (
+      <>
+        <TitleReview />
+        <Footer />
+      </>
+    );
+  if (tab === 'ornaments')
+    return (
+      <>
+        <OrnamentsPreview />
+        <Footer />
+      </>
+    );
+  if (tab === 'test')
+    return (
+      <>
+        <TestAssetsPage />
+        <Footer />
+      </>
+    );
+  if (isLoading) return <div className="loading full">Chargement…</div>;
+  if (!data?.user && resetToken)
+    return <ResetPasswordPage token={resetToken} onDone={() => setResetToken(null)} />;
+  if (!data?.user && intro) return <IntroPage onDone={endIntro} />;
+  if (!data?.user)
+    return (
+      <>
+        <LoginPage />
+        <Footer />
+      </>
+    );
+
+  if (data.user.starterSpeciesId === null)
+    return (
+      <>
+        <StarterPage />
+        <Footer />
+      </>
+    );
+
+  return (
+    <div className="app">
+      <TopBar />
+      <AnnounceTicker />
+      <main>
+        {tab === 'balls' && <GachaPage />}
+        {tab === 'collection' && <CollectionPage />}
+        {(tab === 'grass' || tab === 'gyms' || tab === 'tower') && <CombatPage sub={tab} />}
+        {tab === 'world' && <WorldPage />}
+        {tab === 'guild' && <GuildPage />}
+        {tab === 'settings' && <SettingsPage />}
+        {tab === 'admin' && data.user.isAdmin && <AdminPage />}
+        {tab === 'pokedex' && <PokedexPage />}
+        {tab === 'mine' && <MiningPage />}
+        {tab === 'ranking' && <RankingPage />}
+        {tab === 'profile' && <ProfilePage />}
+      </main>
+      <Footer />
+      <Chat />
+      <ProfileModal />
+      <OpeningOverlay />
+      <EvolutionOverlay />
+      <BattleOverlay />
+      <AchievementPopup />
+      <BossEventPopup />
+      <Toasts />
+      <ConfirmHost />
+    </div>
+  );
+}

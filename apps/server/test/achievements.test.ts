@@ -1,0 +1,195 @@
+import { randomUUID } from 'node:crypto';
+import { afterAll, describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
+import { db, sql } from '../src/db/client';
+import { ballsInventory, pokedexEntries, pokemonInstances, pveProgress, wallets } from '../src/db/schema';
+import { redis } from '../src/lib/redis';
+import { upsertUser } from '../src/modules/auth/service';
+import { openBalls } from '../src/modules/gacha/service';
+import { equip, getAchievements, syncAchievements } from '../src/modules/achievements/service';
+import { getProfile } from '../src/modules/profile/service';
+import { getHistory, postMessage } from '../src/modules/chat/service';
+
+const newUser = async () => (await upsertUser(`test:${randomUUID()}`, 'Gold', null)).id;
+
+afterAll(async () => {
+  await sql.end();
+  redis.disconnect();
+});
+
+describe('Discord achievement', () => {
+  it('a Discord account gets the title and the gift once; a development login does not', async () => {
+    // A fresh Discord-like id (a long number) on every run
+    const snowflake = `9${String(Math.floor(Math.random() * 1e17)).padStart(17, '0')}`;
+    const discord = (await upsertUser(snowflake, 'Dis', null)).id;
+    const dev = (await upsertUser(`dev:${randomUUID()}`, 'Dev', null)).id;
+    const before = (await db.select().from(wallets).where(eq(wallets.userId, discord)))[0]!.pokedollars;
+    const r = await syncAchievements(discord);
+    expect(r.unlocked).toContain('discord');
+    const after = (await db.select().from(wallets).where(eq(wallets.userId, discord)))[0]!.pokedollars;
+    expect(after - before).toBe(3000);
+    const balls = await db.select().from(ballsInventory).where(eq(ballsInventory.userId, discord));
+    expect(balls.find((b) => b.ballType === 'poke')!.quantity).toBeGreaterThanOrEqual(10);
+    expect((await syncAchievements(discord)).unlocked).toEqual([]); // paid once
+    expect((await syncAchievements(dev)).unlocked).not.toContain('discord');
+    // The title can be equipped
+    const list = await getAchievements(discord);
+    expect(list.achievements.find((a) => a.id === 'discord')!.title).toBe('Membre du Discord');
+  });
+});
+
+describe('achievements', () => {
+  it('unlocks reached achievements once', async () => {
+    const u = await newUser();
+    await openBalls(u, 'poke', 10, randomUUID());
+    const first = await syncAchievements(u);
+    expect(first.stats.totalOpened).toBe(10);
+    await db.insert(pveProgress).values({ userId: u, gymBadges: 8 });
+    const second = await syncAchievements(u);
+    expect(second.unlocked).toEqual(expect.arrayContaining(['badges-1', 'badges-8']));
+    expect((await syncAchievements(u)).unlocked).toEqual([]);
+    const list = await getAchievements(u);
+    expect(list.achievements.find((a) => a.id === 'badges-8')?.unlockedAt).not.toBeNull();
+    expect(list.achievements.find((a) => a.id === 'league')).toMatchObject({
+      current: 8,
+      target: 13,
+      unlockedAt: null,
+    });
+    // the title carries its ornament
+    expect(list.titles.find((t) => t.id === 'badges-8')).toMatchObject({
+      title: 'Maître des Arènes',
+      ornament: 'neon',
+    });
+    expect(list.titles.find((t) => t.id === 'badges-1')?.ornament).toBeNull();
+  });
+
+  it('only unlocked titles can be equipped; the title shows its ornament everywhere', async () => {
+    const u = await newUser();
+    await expect(equip(u, { title: 'league' })).rejects.toThrow(/non débloqué/);
+    await db.insert(pveProgress).values({ userId: u, gymBadges: 8 });
+    await syncAchievements(u);
+    await equip(u, { title: 'badges-8' });
+    const p = await getProfile(u);
+    expect(p.user.title).toEqual({
+      text: 'Maître des Arènes',
+      tier: 'gold',
+      ornament: 'neon',
+      elite: false,
+      ball: null,
+    });
+    await postMessage(u, 'Salut !');
+    const h = await getHistory();
+    expect(h.at(-1)?.user?.title?.ornament).toBe('neon');
+    await equip(u, { title: null });
+    expect((await getProfile(u)).user.title).toBeNull();
+  });
+
+  it('pays the reward once, even with concurrent syncs', async () => {
+    const { rewardOf } = await import('@pokeranch/shared');
+    const { getPlayerState } = await import('../src/modules/player/service');
+    const u = await newUser();
+    await db.insert(pokemonInstances).values({ userId: u, speciesId: 3, stars: 3, level: 5 });
+    const before = await getPlayerState(u);
+    const rs = await Promise.all([syncAchievements(u), syncAchievements(u), syncAchievements(u)]);
+    expect(rs.flatMap((r) => r.unlocked)).toEqual(['stars-3']); // unlocked exactly once overall
+    const after = await getPlayerState(u);
+    const r = rewardOf({ id: 'stars-3' });
+    expect(r.pokedollars).toBeGreaterThan(0);
+    expect(after.pokedollars).toBe(before.pokedollars + r.pokedollars);
+    // its Balls are paid too
+    for (const [b, n] of Object.entries(r.balls))
+      expect(after.balls[b as keyof typeof after.balls]).toBe(
+        before.balls[b as keyof typeof before.balls] + n!,
+      );
+    expect((await syncAchievements(u)).unlocked).toEqual([]);
+  });
+
+  it('rewards are mixed: some only money/Balls, some only a title, harder ones pay more kinds', async () => {
+    const { ACHIEVEMENTS, LEGEND_GROUPS, rewardOf } = await import('@pokeranch/shared');
+    const kinds = (a: (typeof ACHIEVEMENTS)[number]) => {
+      const r = rewardOf(a);
+      return (a.title ? 1 : 0) + (r.pokedollars > 0 ? 1 : 0) + (Object.keys(r.balls).length > 0 ? 1 : 0);
+    };
+    // every achievement gives something
+    for (const a of ACHIEVEMENTS) expect(kinds(a)).toBeGreaterThan(0);
+    // all three combinations exist
+    expect(ACHIEVEMENTS.some((a) => !a.title)).toBe(true); // money / Balls only
+    expect(ACHIEVEMENTS.some((a) => a.title && kinds(a) === 1)).toBe(true); // title only
+    expect(ACHIEVEMENTS.some((a) => kinds(a) === 3)).toBe(true); // title + money + Balls
+    // difficulty: the average number of reward kinds grows with the tier
+    const avg = (tier: string) => {
+      // the Legendary-group titles are title-only by design: they are left out of this comparison
+      const l = ACHIEVEMENTS.filter(
+        (a) => a.tier === tier && !LEGEND_GROUPS.some((g) => `legend-${g.id}` === a.id),
+      );
+      return l.reduce((s, a) => s + kinds(a), 0) / l.length;
+    };
+    expect(avg('bronze')).toBeLessThan(avg('silver') + 0.01);
+    expect(avg('silver')).toBeLessThan(avg('gold') + 0.01);
+    expect(avg('gold')).toBeLessThan(avg('legendary') + 0.01);
+    expect(avg('legendary')).toBeGreaterThanOrEqual(2.5);
+    // ornaments only come with a title; Silver and above have one
+    for (const a of ACHIEVEMENTS) {
+      if (!a.title) expect(a.ornament).toBeUndefined();
+      else if (a.tier === 'bronze') expect(a.ornament).toBeUndefined();
+      else expect(a.ornament).toBeDefined();
+    }
+  });
+
+  it('an achievement without a title cannot be equipped', async () => {
+    const u = await newUser();
+    await db.insert(pokemonInstances).values({ userId: u, speciesId: 3, stars: 3, level: 5 });
+    await syncAchievements(u);
+    await expect(equip(u, { title: 'stars-3' })).rejects.toThrow(/non débloqué/);
+  });
+
+  it('stars & level achievements read the collection', async () => {
+    const u = await newUser();
+    await db.insert(pokemonInstances).values({ userId: u, speciesId: 3, stars: 6, level: 100 });
+    const { unlocked } = await syncAchievements(u);
+    expect(unlocked).toEqual(expect.arrayContaining(['stars-3', 'stars-6', 'level-100']));
+    void eq;
+  });
+});
+
+describe('title styles', () => {
+  it('exactly the 5 hardest achievements are elite, and all of them are legendary', async () => {
+    const { ACHIEVEMENTS } = await import('@pokeranch/shared');
+    const elite = ACHIEVEMENTS.filter((a) => a.elite);
+    expect(elite.map((a) => a.id).sort()).toEqual([
+      'charm',
+      'dex-all',
+      'leagues-all',
+      'open-5000',
+      'tower-100',
+    ]);
+    expect(elite.every((a) => a.tier === 'legendary')).toBe(true);
+  });
+});
+
+describe('Ball titles', () => {
+  it('the harder the Ball-opening title, the better the Ball shown in it', async () => {
+    const { ACHIEVEMENTS } = await import('@pokeranch/shared');
+    const balls = ACHIEVEMENTS.filter((a) => a.ball).sort((a, b) => a.target - b.target);
+    expect(balls.map((a) => [a.title, a.tier, a.ball])).toEqual([
+      ['Lanceur de Balls', 'bronze', 'poke'],
+      ['Accro aux Balls', 'silver', 'great'],
+      ['Magnat des Balls', 'gold', 'ultra'],
+      ['Seigneur des Balls', 'legendary', 'master'],
+    ]);
+  });
+
+  it('Legendary-group titles pay nothing but the title, and unlock when every species of the group is caught', async () => {
+    const { ACHIEVEMENTS, LEGEND_GROUPS, rewardOf } = await import('@pokeranch/shared');
+    const g = LEGEND_GROUPS.find((x) => x.id === 'eon')!;
+    const a = ACHIEVEMENTS.find((x) => x.id === 'legend-eon')!;
+    expect(a.title).toBe(g.title);
+    expect(rewardOf(a)).toEqual({ pokedollars: 0, balls: {} });
+    const u = await newUser();
+    await db.insert(pokemonInstances).values({ userId: u, speciesId: g.species[0]!, level: 5 });
+    await db.insert(pokedexEntries).values({ userId: u, speciesId: g.species[0]!, seen: true, caught: true });
+    expect((await syncAchievements(u)).unlocked).not.toContain('legend-eon');
+    await db.insert(pokedexEntries).values({ userId: u, speciesId: g.species[1]!, seen: true, caught: true });
+    expect((await syncAchievements(u)).unlocked).toContain('legend-eon');
+  });
+});

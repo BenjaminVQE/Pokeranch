@@ -1,0 +1,1066 @@
+import { ACHIEVEMENT_REWARDS } from './config/balance';
+import { GYMS, REGION_END, REGION_NAMES } from './pve/gyms';
+import type { BallType } from './types/pokemon';
+
+/**
+ * Achievements: evaluated on the server from the player's stats.
+ * Each one grants a title, the most prestigious also grant an animated ornament.
+ */
+export type AchievementTier = 'bronze' | 'silver' | 'gold' | 'legendary';
+export const TIER_LABEL: Record<AchievementTier, string> = {
+  bronze: 'Bronze',
+  silver: 'Argent',
+  gold: 'Or',
+  legendary: 'Légendaire',
+};
+
+/** Every ornament is unique: exactly one achievement grants it */
+export const ORNAMENTS = {
+  // Bronze
+  pokeball: 'Poké Ball en orbite',
+  // Silver
+  stardust: 'Poussière d’étoile',
+  bubbles: 'Bulles',
+  petals: 'Pétales de cerisier',
+  wind: 'Bourrasque',
+  hearts: 'Cœurs',
+  // Gold
+  aurora: 'Aurore boréale',
+  globe: 'Planète en orbite',
+  comet: 'Comète',
+  fireworks: 'Feu d’artifice',
+  halo: 'Halo divin',
+  psywaves: 'Ondes psychiques',
+  'fusion-core': 'Noyau de fusion',
+  lightning: 'Éclairs',
+  neon: 'Néon électrique',
+  crown: 'Couronne royale',
+  laurels: 'Lauriers d’or',
+  vortex: 'Tourbillon',
+  'dragon-wings': 'Ailes de dragon',
+  // Legendary
+  galaxy: 'Galaxie',
+  rainbow: 'Arc-en-ciel prismatique',
+  'angel-wings': 'Ailes célestes',
+  eclipse: 'Éclipse',
+  'cosmic-crown': 'Couronne cosmique',
+  meteor: 'Pluie de météores',
+  'shiny-aura': 'Aura chromatique',
+  masterball: 'Aura Master Ball',
+  runes: 'Runes anciennes',
+  // Regional Leagues (Johto … Paldea)
+  'league-johto': 'Cloches de Johto',
+  'league-hoenn': 'Marées de Hoenn',
+  'league-sinnoh': 'Neiges de Sinnoh',
+  'league-unys': 'Foudre d’Unys',
+  'league-kalos': 'Roses de Kalos',
+  'league-alola': 'Soleil d’Alola',
+  'league-galar': 'Flammes de Galar',
+  'league-paldea': 'Éclats de Paldea',
+  // Legendary groups
+  'legend-birds': 'Ailes du Trio',
+  'legend-beasts': 'Flammes des Bêtes',
+  'legend-golems': 'Sceaux anciens',
+  'legend-eon': 'Duo d’Éon',
+  'legend-weather': 'Colère du climat',
+  'legend-lakes': 'Reflets des Lacs',
+  'legend-creation': 'Fil du Temps',
+  'legend-justice': 'Épées de justice',
+  'legend-truth': 'Vérité et Idéal',
+  'legend-tapus': 'Esprits d’Alola',
+  'legend-genetic': 'Hélice génétique',
+  'legend-sunmoon': 'Soleil et Lune',
+  'legend-swordshield': 'Épée et Bouclier',
+  'legend-paradox': 'Énergie paradoxe',
+  'legend-guardians': 'Souffle du Ciel',
+  'legend-kalos': 'Équilibre de Kalos',
+} as const;
+export type OrnamentId = keyof typeof ORNAMENTS;
+
+/** Particle families used by the title plaques */
+export type OrnamentFx =
+  | 'sparkle'
+  | 'flame'
+  | 'bubble'
+  | 'rain'
+  | 'orbit'
+  | 'bolt'
+  | 'petal'
+  | 'heart'
+  | 'note'
+  | 'rune'
+  | 'wave'
+  | 'leaf'
+  | 'star'
+  | 'ember'
+  | 'cloud'
+  | 'wind';
+/** Original vector emblems drawn for the title medallions (see ui/components/TitleEmblem.tsx) */
+export const EMBLEMS = [
+  'pokeball',
+  'leaf',
+  'clover',
+  'mountain',
+  'heart',
+  'book',
+  'globe',
+  'sparkle',
+  'feather',
+  'eye',
+  'fusion',
+  'chevrons',
+  'swords',
+  'shield',
+  'crown',
+  'trophy',
+  'tower',
+  'dex',
+  'gem',
+  'burst',
+  'pantheon',
+  'crystal',
+  'compass',
+  'wingcrown',
+  'towerbolt',
+] as const;
+export type EmblemId = (typeof EMBLEMS)[number];
+
+/** Side ornaments drawn for the plaques (see ui/components/TitleFlourish.tsx) */
+export const FLOURISHES = [
+  'feathers',
+  'blades',
+  'horns',
+  'scroll',
+  'laurel',
+  'arcs',
+  'bolts',
+  'waves',
+] as const;
+export type FlourishId = (typeof FLOURISHES)[number];
+
+export interface OrnamentStyle {
+  /** Symbol drawn in the medallion above the plaque (or "item:<slug>" for an official item sprite) */
+  glyph: string;
+  /** Original emblem drawn in the medallion above the plaque */
+  emblem: EmblemId;
+  /** Ornate side decoration of the plaque (Gold and above) */
+  flourish: FlourishId | null;
+  /** Main / secondary colours */
+  c1: string;
+  c2: string;
+  fx: OrnamentFx;
+}
+/** Look of each title: its own emblem + palette + particle family */
+export const ORNAMENT_STYLE: Record<OrnamentId, OrnamentStyle> = {
+  pokeball: {
+    glyph: 'item:poke-ball',
+    emblem: 'pokeball',
+    flourish: null,
+    c1: '#f87171',
+    c2: '#b91c1c',
+    fx: 'orbit',
+  },
+  petals: { glyph: '✿', emblem: 'leaf', flourish: null, c1: '#fbcfe8', c2: '#ec4899', fx: 'leaf' },
+  stardust: { glyph: '★', emblem: 'clover', flourish: null, c1: '#fde047', c2: '#a16207', fx: 'rain' },
+  bubbles: { glyph: '○', emblem: 'pokeball', flourish: null, c1: '#bae6fd', c2: '#0ea5e9', fx: 'bubble' },
+  wind: { glyph: '≋', emblem: 'mountain', flourish: null, c1: '#e0f2fe', c2: '#38bdf8', fx: 'wind' },
+  hearts: { glyph: '♥', emblem: 'heart', flourish: null, c1: '#fda4af', c2: '#e11d48', fx: 'heart' },
+  aurora: { glyph: '❖', emblem: 'book', flourish: 'waves', c1: '#5eead4', c2: '#8b5cf6', fx: 'wave' },
+  globe: { glyph: '⊕', emblem: 'globe', flourish: 'arcs', c1: '#93c5fd', c2: '#1d4ed8', fx: 'orbit' },
+  comet: { glyph: '☄', emblem: 'sparkle', flourish: 'bolts', c1: '#fef08a', c2: '#f59e0b', fx: 'orbit' },
+  fireworks: {
+    glyph: '✺',
+    emblem: 'sparkle',
+    flourish: 'scroll',
+    c1: '#fde047',
+    c2: '#92400e',
+    fx: 'sparkle',
+  },
+  halo: { glyph: '☼', emblem: 'feather', flourish: 'laurel', c1: '#fef9c3', c2: '#eab308', fx: 'star' },
+  psywaves: { glyph: '☯', emblem: 'eye', flourish: 'scroll', c1: '#f0abfc', c2: '#a21caf', fx: 'wave' },
+  'fusion-core': {
+    glyph: '⚛',
+    emblem: 'fusion',
+    flourish: 'feathers',
+    c1: '#fde68a',
+    c2: '#6d28d9',
+    fx: 'orbit',
+  },
+  lightning: { glyph: '⚡', emblem: 'chevrons', flourish: 'bolts', c1: '#fde047', c2: '#2563eb', fx: 'bolt' },
+  'dragon-wings': {
+    glyph: '⚔',
+    emblem: 'swords',
+    flourish: 'blades',
+    c1: '#fca5a5',
+    c2: '#7f1d1d',
+    fx: 'flame',
+  },
+  neon: { glyph: '◈', emblem: 'shield', flourish: 'arcs', c1: '#67e8f9', c2: '#c026d3', fx: 'bolt' },
+  crown: { glyph: '♛', emblem: 'crown', flourish: 'laurel', c1: '#fde047', c2: '#b45309', fx: 'sparkle' },
+  laurels: { glyph: '❧', emblem: 'trophy', flourish: 'scroll', c1: '#fde68a', c2: '#ca8a04', fx: 'leaf' },
+  vortex: { glyph: '֍', emblem: 'tower', flourish: 'waves', c1: '#c4b5fd', c2: '#6d28d9', fx: 'orbit' },
+  galaxy: { glyph: '✧', emblem: 'dex', flourish: 'feathers', c1: '#a5b4fc', c2: '#7c3aed', fx: 'star' },
+  'shiny-aura': {
+    glyph: '✦',
+    emblem: 'gem',
+    flourish: 'feathers',
+    c1: '#fff7a8',
+    c2: '#facc15',
+    fx: 'sparkle',
+  },
+  rainbow: { glyph: '☀', emblem: 'burst', flourish: 'laurel', c1: '#f9a8d4', c2: '#3b82f6', fx: 'sparkle' },
+  masterball: { glyph: 'Ⓜ', emblem: 'burst', flourish: 'horns', c1: '#f0abfc', c2: '#7e22ce', fx: 'sparkle' },
+  'angel-wings': {
+    glyph: '✝',
+    emblem: 'pantheon',
+    flourish: 'feathers',
+    c1: '#f8fafc',
+    c2: '#7dd3fc',
+    fx: 'star',
+  },
+  runes: { glyph: 'ᛟ', emblem: 'crystal', flourish: 'scroll', c1: '#67e8f9', c2: '#0e7490', fx: 'rune' },
+  eclipse: { glyph: '☾', emblem: 'compass', flourish: 'horns', c1: '#fdba74', c2: '#431407', fx: 'ember' },
+  'cosmic-crown': {
+    glyph: '♚',
+    emblem: 'wingcrown',
+    flourish: 'feathers',
+    c1: '#e879f9',
+    c2: '#4f46e5',
+    fx: 'orbit',
+  },
+  meteor: { glyph: '☄', emblem: 'towerbolt', flourish: 'blades', c1: '#fde68a', c2: '#ea580c', fx: 'rain' },
+  'league-johto': {
+    glyph: '✧',
+    emblem: 'feather',
+    flourish: 'scroll',
+    c1: '#fde68a',
+    c2: '#78716c',
+    fx: 'sparkle',
+  },
+  'league-hoenn': {
+    glyph: '≈',
+    emblem: 'globe',
+    flourish: 'waves',
+    c1: '#38bdf8',
+    c2: '#b91c1c',
+    fx: 'wave',
+  },
+  'league-sinnoh': {
+    glyph: '❄',
+    emblem: 'crystal',
+    flourish: 'arcs',
+    c1: '#c7d2fe',
+    c2: '#4f46e5',
+    fx: 'star',
+  },
+  'league-unys': {
+    glyph: '◐',
+    emblem: 'chevrons',
+    flourish: 'blades',
+    c1: '#e5e7eb',
+    c2: '#111827',
+    fx: 'bolt',
+  },
+  'league-kalos': {
+    glyph: '⚜',
+    emblem: 'sparkle',
+    flourish: 'laurel',
+    c1: '#fbcfe8',
+    c2: '#be185d',
+    fx: 'petal',
+  },
+  'league-alola': {
+    glyph: '☀',
+    emblem: 'burst',
+    flourish: 'feathers',
+    c1: '#fdba74',
+    c2: '#0e7490',
+    fx: 'leaf',
+  },
+  'league-galar': {
+    glyph: '♛',
+    emblem: 'crown',
+    flourish: 'horns',
+    c1: '#f472b6',
+    c2: '#4338ca',
+    fx: 'flame',
+  },
+  'league-paldea': {
+    glyph: '✪',
+    emblem: 'compass',
+    flourish: 'bolts',
+    c1: '#fb923c',
+    c2: '#7c3aed',
+    fx: 'orbit',
+  },
+  'legend-birds': {
+    glyph: '✦',
+    emblem: 'feather',
+    flourish: 'feathers',
+    c1: '#bae6fd',
+    c2: '#7c2d12',
+    fx: 'wind',
+  },
+  'legend-beasts': {
+    glyph: '♨',
+    emblem: 'burst',
+    flourish: 'horns',
+    c1: '#fcd34d',
+    c2: '#7f1d1d',
+    fx: 'ember',
+  },
+  'legend-golems': {
+    glyph: '◆',
+    emblem: 'shield',
+    flourish: 'blades',
+    c1: '#d6d3d1',
+    c2: '#44403c',
+    fx: 'rune',
+  },
+  'legend-eon': { glyph: '♡', emblem: 'heart', flourish: 'arcs', c1: '#fca5a5', c2: '#1d4ed8', fx: 'heart' },
+  'legend-weather': {
+    glyph: '☁',
+    emblem: 'globe',
+    flourish: 'bolts',
+    c1: '#34d399',
+    c2: '#991b1b',
+    fx: 'bolt',
+  },
+  'legend-lakes': {
+    glyph: '◎',
+    emblem: 'gem',
+    flourish: 'waves',
+    c1: '#c4b5fd',
+    c2: '#0e7490',
+    fx: 'bubble',
+  },
+  'legend-creation': {
+    glyph: '⌛',
+    emblem: 'compass',
+    flourish: 'scroll',
+    c1: '#a5b4fc',
+    c2: '#4c1d95',
+    fx: 'orbit',
+  },
+  'legend-justice': {
+    glyph: '⚔',
+    emblem: 'swords',
+    flourish: 'blades',
+    c1: '#93c5fd',
+    c2: '#166534',
+    fx: 'sparkle',
+  },
+  'legend-truth': {
+    glyph: '☯',
+    emblem: 'chevrons',
+    flourish: 'bolts',
+    c1: '#f8fafc',
+    c2: '#1e293b',
+    fx: 'bolt',
+  },
+  'legend-tapus': {
+    glyph: '✿',
+    emblem: 'leaf',
+    flourish: 'laurel',
+    c1: '#fde68a',
+    c2: '#0f766e',
+    fx: 'leaf',
+  },
+  'legend-genetic': {
+    glyph: '⚛',
+    emblem: 'fusion',
+    flourish: 'arcs',
+    c1: '#f0abfc',
+    c2: '#581c87',
+    fx: 'wave',
+  },
+  'legend-sunmoon': {
+    glyph: '☾',
+    emblem: 'sparkle',
+    flourish: 'feathers',
+    c1: '#fde047',
+    c2: '#3730a3',
+    fx: 'star',
+  },
+  'legend-swordshield': {
+    glyph: '⛨',
+    emblem: 'shield',
+    flourish: 'horns',
+    c1: '#7dd3fc',
+    c2: '#9f1239',
+    fx: 'flame',
+  },
+  'legend-paradox': {
+    glyph: '✺',
+    emblem: 'burst',
+    flourish: 'scroll',
+    c1: '#fb923c',
+    c2: '#6d28d9',
+    fx: 'orbit',
+  },
+  'legend-guardians': {
+    glyph: '✧',
+    emblem: 'wingcrown',
+    flourish: 'feathers',
+    c1: '#e0f2fe',
+    c2: '#b45309',
+    fx: 'cloud',
+  },
+  'legend-kalos': {
+    glyph: '❖',
+    emblem: 'trophy',
+    flourish: 'laurel',
+    c1: '#86efac',
+    c2: '#7f1d1d',
+    fx: 'petal',
+  },
+};
+
+export interface AchievementReward {
+  pokedollars: number;
+  balls: Partial<Record<BallType, number>>;
+}
+/** Money / Balls paid when the achievement unlocks (may be empty: some achievements only grant a title) */
+export const rewardOf = (a: { id: string }): AchievementReward => ({
+  pokedollars: ACHIEVEMENT_REWARDS[a.id]?.pokedollars ?? 0,
+  balls: ACHIEVEMENT_REWARDS[a.id]?.balls ?? {},
+});
+export const hasReward = (a: { id: string }) => {
+  const r = rewardOf(a);
+  return r.pokedollars > 0 || Object.values(r.balls).some((q) => !!q);
+};
+
+/** Values the server computes for each player */
+export interface AchievementStats {
+  pokedex: number;
+  regionsDone: number;
+  shinyDex: number;
+  shinyCharm: boolean;
+  totalOpened: number;
+  legendaryCaught: number;
+  mythicalCaught: number;
+  maxStars: number;
+  maxLevel: number;
+  battlesWon: number;
+  badges: number;
+  tower: number;
+  chatMessages: number;
+  /** The account was created through Discord (not a development login) */
+  discordLinked: boolean;
+  /** How many species of each Legendary group the player has caught (see LEGEND_GROUPS) */
+  groups: Record<string, number>;
+}
+
+export type AchievementStat = Exclude<keyof AchievementStats, 'groups'> | `group:${string}`;
+
+export type AchievementCategory =
+  'Pokédex' | 'Chromatiques' | 'Balls' | 'Légendes' | 'Fusion' | 'Combat' | 'Tour de Combat' | 'Social';
+
+export interface Achievement {
+  id: string;
+  name: string;
+  description: string;
+  category: AchievementCategory;
+  tier: AchievementTier;
+  /** Title unlocked (some achievements only pay money / Balls) */
+  title?: string;
+  /** Ball sprite shown inside the title (Ball-opening titles: the harder, the better the Ball) */
+  ball?: BallType;
+  /** The 5 hardest achievements: their title gets the most elaborate plaque */
+  elite?: boolean;
+  /** Ornament unlocked (optional) */
+  ornament?: OrnamentId;
+  /** Progress: current value and target */
+  stat: AchievementStat;
+  target: number;
+}
+
+/** Legendary groups: each one gives a title only (no Pokédollars, no Balls), for catching every species of the group */
+export const LEGEND_GROUPS: { id: string; title: string; description: string; species: number[] }[] = [
+  {
+    id: 'birds',
+    title: 'Maître des Oiseaux',
+    description: 'Capturer Artikodin, Électhor et Sulfura',
+    species: [144, 145, 146],
+  },
+  {
+    id: 'beasts',
+    title: 'Gardien des Bêtes',
+    description: 'Capturer Raikou, Entei et Suicune',
+    species: [243, 244, 245],
+  },
+  {
+    id: 'golems',
+    title: 'Briseur de Sceaux',
+    description: 'Capturer Regirock, Regice et Registeel',
+    species: [377, 378, 379],
+  },
+  { id: 'eon', title: 'Compagnon d’Éon', description: 'Capturer Latias et Latios', species: [380, 381] },
+  {
+    id: 'weather',
+    title: 'Maître du Climat',
+    description: 'Capturer Kyogre, Groudon et Rayquaza',
+    species: [382, 383, 384],
+  },
+  {
+    id: 'lakes',
+    title: 'Esprit des Lacs',
+    description: 'Capturer Créhelf, Créfollet et Créfadet',
+    species: [480, 481, 482],
+  },
+  {
+    id: 'creation',
+    title: 'Maître du Temps',
+    description: 'Capturer Dialga, Palkia et Giratina',
+    species: [483, 484, 487],
+  },
+  {
+    id: 'justice',
+    title: 'Chevalier de la Justice',
+    description: 'Capturer Cobaltium, Terrakium et Viridium',
+    species: [638, 639, 640],
+  },
+  {
+    id: 'truth',
+    title: 'Héros d’Unys',
+    description: 'Capturer Reshiram, Zekrom et Kyurem',
+    species: [643, 644, 646],
+  },
+  {
+    id: 'tapus',
+    title: 'Esprit d’Alola',
+    description: 'Capturer les quatre Tokorico, Tokopiyon, Tokotoro et Tokopisco',
+    species: [785, 786, 787, 788],
+  },
+  { id: 'genetic', title: 'Prodige Génétique', description: 'Capturer Mewtwo et Mew', species: [150, 151] },
+  { id: 'sunmoon', title: 'Soleil et Lune', description: 'Capturer Solgaleo et Lunala', species: [791, 792] },
+  {
+    id: 'swordshield',
+    title: 'Héros de Galar',
+    description: 'Capturer Zacian et Zamazenta',
+    species: [888, 889],
+  },
+  {
+    id: 'paradox',
+    title: 'Légende de Paldea',
+    description: 'Capturer Koraidon et Miraidon',
+    species: [1007, 1008],
+  },
+  { id: 'guardians', title: 'Gardien du Ciel', description: 'Capturer Lugia et Ho-Oh', species: [249, 250] },
+  {
+    id: 'kalos',
+    title: 'Équilibre de Kalos',
+    description: 'Capturer Xerneas, Yveltal et Zygarde',
+    species: [716, 717, 718],
+  },
+];
+
+const a = (x: Achievement) => x;
+
+export const ACHIEVEMENTS: Achievement[] = [
+  // Pokédex
+  a({
+    id: 'dex-10',
+    name: 'Premiers pas',
+    description: 'Capturer 10 espèces',
+    category: 'Pokédex',
+    tier: 'bronze',
+    stat: 'pokedex',
+    target: 10,
+  }),
+  a({
+    id: 'dex-100',
+    name: 'Collectionneur',
+    description: 'Capturer 100 espèces',
+    category: 'Pokédex',
+    tier: 'silver',
+    title: 'Collectionneur',
+    ornament: 'pokeball',
+    stat: 'pokedex',
+    target: 100,
+  }),
+  a({
+    id: 'dex-250',
+    name: 'Naturaliste',
+    description: 'Capturer 250 espèces',
+    category: 'Pokédex',
+    tier: 'silver',
+    title: 'Naturaliste',
+    ornament: 'petals',
+    stat: 'pokedex',
+    target: 250,
+  }),
+  a({
+    id: 'dex-500',
+    name: 'Encyclopédie vivante',
+    description: 'Capturer 500 espèces',
+    category: 'Pokédex',
+    tier: 'gold',
+    title: 'Érudit Pokémon',
+    ornament: 'aurora',
+    stat: 'pokedex',
+    target: 500,
+  }),
+  a({
+    id: 'dex-all',
+    name: 'Maître du Pokédex',
+    description: 'Capturer les 1025 espèces',
+    category: 'Pokédex',
+    tier: 'legendary',
+    elite: true,
+    title: 'Maître du Pokédex',
+    ornament: 'galaxy',
+    stat: 'pokedex',
+    target: 1025,
+  }),
+  a({
+    id: 'charm',
+    name: 'Charme Chroma',
+    description: 'Obtenir le Charme Chroma',
+    category: 'Pokédex',
+    tier: 'legendary',
+    elite: true,
+    title: 'Porteur du Charme',
+    ornament: 'shiny-aura',
+    stat: 'shinyCharm',
+    target: 1,
+  }),
+  a({
+    id: 'region-1',
+    name: 'Spécialiste régional',
+    description: 'Compléter le Pokédex d’une région',
+    category: 'Pokédex',
+    tier: 'silver',
+    stat: 'regionsDone',
+    target: 1,
+  }),
+  a({
+    id: 'region-5',
+    name: 'Globe-trotter',
+    description: 'Compléter le Pokédex de 5 régions',
+    category: 'Pokédex',
+    tier: 'gold',
+    title: 'Globe-trotter',
+    ornament: 'globe',
+    stat: 'regionsDone',
+    target: 5,
+  }),
+  // Chromatiques
+  a({
+    id: 'shiny-1',
+    name: 'Ça brille !',
+    description: 'Obtenir un Pokémon chromatique',
+    category: 'Chromatiques',
+    tier: 'silver',
+    title: 'Chanceux',
+    ornament: 'stardust',
+    stat: 'shinyDex',
+    target: 1,
+  }),
+  a({
+    id: 'shiny-10',
+    name: 'Chasseur de Chromatiques',
+    description: 'Obtenir 10 espèces chromatiques',
+    category: 'Chromatiques',
+    tier: 'gold',
+    title: 'Chasseur de Chromatiques',
+    ornament: 'comet',
+    stat: 'shinyDex',
+    target: 10,
+  }),
+  a({
+    id: 'shiny-50',
+    name: 'Galaxie chromatique',
+    description: 'Obtenir 50 espèces chromatiques',
+    category: 'Chromatiques',
+    tier: 'legendary',
+    title: 'Étoile Chromatique',
+    ornament: 'rainbow',
+    stat: 'shinyDex',
+    target: 50,
+  }),
+  // Balls
+  a({
+    id: 'open-50',
+    name: 'Lanceur de Balls',
+    description: 'Ouvrir 50 Balls',
+    category: 'Balls',
+    tier: 'bronze',
+    title: 'Lanceur de Balls',
+    ball: 'poke',
+    stat: 'totalOpened',
+    target: 50,
+  }),
+  a({
+    id: 'open-500',
+    name: 'Pluie de Balls',
+    description: 'Ouvrir 500 Balls',
+    category: 'Balls',
+    tier: 'silver',
+    title: 'Accro aux Balls',
+    ball: 'great',
+    ornament: 'bubbles',
+    stat: 'totalOpened',
+    target: 500,
+  }),
+  a({
+    id: 'open-2000',
+    name: 'Usine à Balls',
+    description: 'Ouvrir 2000 Balls',
+    category: 'Balls',
+    tier: 'gold',
+    title: 'Magnat des Balls',
+    ball: 'ultra',
+    ornament: 'fireworks',
+    stat: 'totalOpened',
+    target: 2000,
+  }),
+  a({
+    id: 'open-5000',
+    name: 'Légende du Gacha',
+    description: 'Ouvrir 5000 Balls',
+    category: 'Balls',
+    tier: 'legendary',
+    elite: true,
+    title: 'Seigneur des Balls',
+    ball: 'master',
+    ornament: 'masterball',
+    stat: 'totalOpened',
+    target: 5000,
+  }),
+  // Légendes
+  a({
+    id: 'legend-1',
+    name: 'Rencontre légendaire',
+    description: 'Obtenir un Pokémon Légendaire',
+    category: 'Légendes',
+    tier: 'gold',
+    title: 'Élu des Légendes',
+    ornament: 'halo',
+    stat: 'legendaryCaught',
+    target: 1,
+  }),
+  a({
+    id: 'legend-20',
+    name: 'Panthéon',
+    description: 'Obtenir 20 espèces Légendaires',
+    category: 'Légendes',
+    tier: 'legendary',
+    title: 'Gardien du Panthéon',
+    ornament: 'angel-wings',
+    stat: 'legendaryCaught',
+    target: 20,
+  }),
+  a({
+    id: 'mythical-1',
+    name: 'Mythe vivant',
+    description: 'Obtenir un Pokémon Fabuleux',
+    category: 'Légendes',
+    tier: 'gold',
+    title: 'Gardien des Mythes',
+    ornament: 'psywaves',
+    stat: 'mythicalCaught',
+    target: 1,
+  }),
+  a({
+    id: 'mythical-10',
+    name: 'Archéologue des Mythes',
+    description: 'Obtenir 10 espèces Fabuleuses',
+    category: 'Légendes',
+    tier: 'legendary',
+    title: 'Oracle',
+    ornament: 'runes',
+    stat: 'mythicalCaught',
+    target: 10,
+  }),
+  // Fusion & entraînement
+  a({
+    id: 'stars-3',
+    name: 'Évolution !',
+    description: 'Fusionner un Pokémon jusqu’à ★★★',
+    category: 'Fusion',
+    tier: 'bronze',
+    stat: 'maxStars',
+    target: 3,
+  }),
+  a({
+    id: 'stars-6',
+    name: 'Perfection',
+    description: 'Fusionner un Pokémon jusqu’à ★★★★★★',
+    category: 'Fusion',
+    tier: 'legendary',
+    title: 'Maître de la Fusion',
+    ornament: 'fusion-core',
+    stat: 'maxStars',
+    target: 6,
+  }),
+  a({
+    id: 'level-50',
+    name: 'Entraînement sérieux',
+    description: 'Entraîner un Pokémon jusqu’au niveau 50',
+    category: 'Fusion',
+    tier: 'bronze',
+    stat: 'maxLevel',
+    target: 50,
+  }),
+  a({
+    id: 'level-100',
+    name: 'Niveau 100',
+    description: 'Entraîner un Pokémon jusqu’au niveau 100',
+    category: 'Fusion',
+    tier: 'gold',
+    title: 'Entraîneur d’Élite',
+    ornament: 'lightning',
+    stat: 'maxLevel',
+    target: 100,
+  }),
+  // Combat
+  a({
+    id: 'wins-10',
+    name: 'Premiers combats',
+    description: 'Gagner 10 combats',
+    category: 'Combat',
+    tier: 'bronze',
+    title: 'Combattant',
+    stat: 'battlesWon',
+    target: 10,
+  }),
+  a({
+    id: 'wins-200',
+    name: 'Vétéran',
+    description: 'Gagner 200 combats',
+    category: 'Combat',
+    tier: 'silver',
+    stat: 'battlesWon',
+    target: 200,
+  }),
+  a({
+    id: 'wins-1000',
+    name: 'Invaincu',
+    description: 'Gagner 1000 combats',
+    category: 'Combat',
+    tier: 'gold',
+    title: 'Seigneur de Guerre',
+    ornament: 'dragon-wings',
+    stat: 'battlesWon',
+    target: 1000,
+  }),
+  a({
+    id: 'badges-1',
+    name: 'Premier badge',
+    description: 'Battre un Champion d’Arène',
+    category: 'Combat',
+    tier: 'bronze',
+    title: 'Challenger',
+    stat: 'badges',
+    target: 1,
+  }),
+  a({
+    id: 'badges-8',
+    name: 'Huit badges',
+    description: 'Obtenir les 8 badges de Kanto',
+    category: 'Combat',
+    tier: 'gold',
+    title: 'Maître des Arènes',
+    ornament: 'neon',
+    stat: 'badges',
+    target: 8,
+  }),
+  a({
+    id: 'league',
+    name: 'Maître de Kanto',
+    description: 'Battre la Ligue de Kanto',
+    category: 'Combat',
+    tier: 'gold',
+    title: 'Maître de la Ligue',
+    ornament: 'crown',
+    stat: 'badges',
+    target: REGION_END[0]!,
+  }),
+  // One badge set and one League per region after Kanto (the ones above cover Kanto)
+  ...REGION_NAMES.slice(1).flatMap((region, i) => {
+    const r = i + 1;
+    const key = region.toLowerCase() as 'johto';
+    const gyms = GYMS.filter((g) => g.regionIndex === r && !g.isLeague).length;
+    const of = region === 'Unys' ? 'd’Unys' : region === 'Alola' ? 'd’Alola' : `de ${region}`;
+    return [
+      a({
+        id: `badges-r${r}`,
+        name: `Badges ${of}`,
+        description: `Obtenir les ${gyms} badges ${of}`,
+        category: 'Combat',
+        tier: 'silver',
+        stat: 'badges',
+        target: REGION_END[r - 1]! + gyms,
+      }),
+      a({
+        id: `league-r${r}`,
+        name: `Maître ${of}`,
+        description: `Battre la Ligue ${of}`,
+        category: 'Combat',
+        tier: 'gold',
+        title: `Champion ${of}`,
+        ornament: `league-${key}` as OrnamentId,
+        stat: 'badges',
+        target: REGION_END[r]!,
+      }),
+    ];
+  }),
+  a({
+    id: 'leagues-3',
+    name: 'Triple Couronne',
+    description: 'Conquérir les Ligues de Kanto, Johto et Hoenn',
+    category: 'Combat',
+    tier: 'gold',
+    title: 'Triple Champion',
+    ornament: 'laurels',
+    stat: 'badges',
+    target: REGION_END[2]!,
+  }),
+  a({
+    id: 'leagues-6',
+    name: 'Grand Voyageur',
+    description: 'Conquérir 6 Ligues',
+    category: 'Combat',
+    tier: 'legendary',
+    title: 'Conquérant des Régions',
+    ornament: 'eclipse',
+    stat: 'badges',
+    target: REGION_END[5]!,
+  }),
+  a({
+    id: 'leagues-all',
+    name: 'Maître Pokémon',
+    description: 'Conquérir les Ligues des 9 régions',
+    category: 'Combat',
+    tier: 'legendary',
+    elite: true,
+    title: 'Maître Pokémon Suprême',
+    ornament: 'cosmic-crown',
+    stat: 'badges',
+    target: REGION_END[8]!,
+  }),
+  // Legendary groups (title only)
+  ...LEGEND_GROUPS.map((g) =>
+    a({
+      id: `legend-${g.id}`,
+      name: g.title,
+      description: g.description,
+      category: 'Légendes',
+      tier: 'gold',
+      title: g.title,
+      ornament: `legend-${g.id}` as OrnamentId,
+      stat: `group:${g.id}`,
+      target: g.species.length,
+    }),
+  ),
+  // Tour
+  a({
+    id: 'tower-10',
+    name: 'Grimpeur',
+    description: 'Atteindre l’étage 10 de la Tour de Combat',
+    category: 'Tour de Combat',
+    tier: 'bronze',
+    stat: 'tower',
+    target: 10,
+  }),
+  a({
+    id: 'tower-25',
+    name: 'Haute altitude',
+    description: 'Atteindre l’étage 25 de la Tour de Combat',
+    category: 'Tour de Combat',
+    tier: 'silver',
+    title: 'Alpiniste',
+    ornament: 'wind',
+    stat: 'tower',
+    target: 25,
+  }),
+  a({
+    id: 'tower-50',
+    name: 'Vertige',
+    description: 'Atteindre l’étage 50 de la Tour de Combat',
+    category: 'Tour de Combat',
+    tier: 'gold',
+    title: 'Conquérant de la Tour',
+    ornament: 'vortex',
+    stat: 'tower',
+    target: 50,
+  }),
+  a({
+    id: 'tower-100',
+    name: 'Sommet du Pilier',
+    description: 'Atteindre l’étage 100 de la Tour de Combat',
+    category: 'Tour de Combat',
+    tier: 'legendary',
+    elite: true,
+    title: 'Maître de la Tour',
+    ornament: 'meteor',
+    stat: 'tower',
+    target: 100,
+  }),
+  // Social
+  a({
+    id: 'discord',
+    name: 'Sur le serveur',
+    description: 'Se connecter avec son compte Discord',
+    category: 'Social',
+    tier: 'bronze',
+    title: 'Membre du Discord',
+    stat: 'discordLinked',
+    target: 1,
+  }),
+  a({
+    id: 'chat-50',
+    name: 'Bavard',
+    description: 'Envoyer 50 messages dans le chat',
+    category: 'Social',
+    tier: 'bronze',
+    title: 'Pipelette',
+    stat: 'chatMessages',
+    target: 50,
+  }),
+  a({
+    id: 'chat-500',
+    name: 'Âme de la bande',
+    description: 'Envoyer 500 messages dans le chat',
+    category: 'Social',
+    tier: 'silver',
+    title: 'Cœur du groupe',
+    ornament: 'hearts',
+    stat: 'chatMessages',
+    target: 500,
+  }),
+];
+
+export const ACHIEVEMENT_BY_ID = Object.fromEntries(ACHIEVEMENTS.map((x) => [x.id, x])) as Record<
+  string,
+  Achievement
+>;
+
+/** Value of a stat as a number (booleans count as 0/1) */
+export const statValue = (s: AchievementStats, k: AchievementStat) =>
+  k.startsWith('group:')
+    ? (s.groups[k.slice(6)] ?? 0)
+    : Number(s[k as Exclude<keyof AchievementStats, 'groups'>]);
+
+/** Ids of the achievements reached with these stats */
+export function reachedAchievements(s: AchievementStats): string[] {
+  return ACHIEVEMENTS.filter((x) => statValue(s, x.stat) >= x.target).map((x) => x.id);
+}
+
+/** Titles a player can equip from unlocked achievement ids (the ornament comes with its title) */
+export function unlockedCosmetics(ids: string[]) {
+  const list = ids
+    .map((id) => ACHIEVEMENT_BY_ID[id])
+    .filter((x): x is Achievement & { title: string } => !!x?.title);
+  return {
+    titles: list.map((x) => ({
+      id: x.id,
+      title: x.title,
+      tier: x.tier,
+      ornament: x.ornament ?? null,
+      elite: !!x.elite,
+      ball: x.ball ?? null,
+    })),
+  };
+}

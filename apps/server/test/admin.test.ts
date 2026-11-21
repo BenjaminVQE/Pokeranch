@@ -1,0 +1,249 @@
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
+import { db, sql } from '../src/db/client';
+import { adminLog, ballsInventory, pokemonInstances, users, wallets } from '../src/db/schema';
+import { buildApp } from '../src/app';
+import { redis } from '../src/lib/redis';
+
+let app: Awaited<ReturnType<typeof buildApp>>;
+const ip = () => `10.1.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`;
+const call = (method: 'GET' | 'POST' | 'DELETE', url: string, cookie: string, payload?: object) =>
+  app.inject({ method, url, payload, headers: { cookie }, remoteAddress: ip() });
+const login = async (name: string) => {
+  const r = await app.inject({
+    method: 'POST',
+    url: '/api/auth/dev-login',
+    payload: { name },
+    remoteAddress: ip(),
+  });
+  const c = r.cookies.find((x) => x.name === 'sid')!;
+  return { cookie: `sid=${c.value}`, res: r };
+};
+const meOf = async (cookie: string) => (await call('GET', '/api/auth/me', cookie)).json().user;
+
+let admin: string;
+beforeAll(async () => {
+  app = await buildApp();
+  admin = (await login('AdminTest')).cookie;
+});
+afterAll(async () => {
+  await app.close();
+  await sql.end();
+  redis.disconnect();
+});
+
+describe('admin access', () => {
+  it('only the listed account is an admin, and everyone else gets "not found"', async () => {
+    expect((await meOf(admin)).isAdmin).toBe(true);
+    const { cookie } = await login(`Joueur${randomUUID().slice(0, 5)}`);
+    expect((await meOf(cookie)).isAdmin).toBe(false);
+    expect((await call('GET', '/api/admin/players', cookie)).statusCode).toBe(404);
+    expect((await call('GET', '/api/admin/codes', cookie)).statusCode).toBe(404);
+    expect(
+      (
+        await call('POST', '/api/admin/codes', cookie, {
+          label: 'x',
+          rewards: { pokedollars: 5 },
+          expiresInHours: 1,
+        })
+      ).statusCode,
+    ).toBe(404);
+    expect(
+      (await app.inject({ method: 'GET', url: '/api/admin/players', remoteAddress: ip() })).statusCode,
+    ).toBe(401);
+  });
+});
+
+describe('gift codes', () => {
+  const redeem = (cookie: string, code: string) =>
+    call('POST', '/api/codes/redeem', cookie, { code, idempotencyKey: randomUUID() });
+
+  it('an admin creates a code, a player redeems it once and gets the rewards', async () => {
+    const code = `TEST-${randomUUID().slice(0, 6).toUpperCase()}`;
+    const made = await call('POST', '/api/admin/codes', admin, {
+      code,
+      label: 'Test',
+      rewards: { pokedollars: 500, baies: 20, balls: { great: 3 } },
+      expiresInHours: 24,
+    });
+    expect(made.statusCode).toBe(200);
+    const p = await login(`Joueur${randomUUID().slice(0, 5)}`);
+    const id = (await meOf(p.cookie)).id as string;
+    const before = (await db.select().from(wallets).where(eq(wallets.userId, id)))[0]!;
+    // Typed in any case, with spaces
+    const ok = await redeem(p.cookie, ` ${code.toLowerCase()} `);
+    expect(ok.statusCode).toBe(200);
+    const after = (await db.select().from(wallets).where(eq(wallets.userId, id)))[0]!;
+    expect(after.pokedollars - before.pokedollars).toBe(500);
+    expect(after.baies - before.baies).toBe(20);
+    const great = (await db.select().from(ballsInventory).where(eq(ballsInventory.userId, id))).find(
+      (b) => b.ballType === 'great',
+    )!;
+    expect(great.quantity).toBeGreaterThanOrEqual(3);
+    expect((await redeem(p.cookie, code)).statusCode).toBe(409); // once per player
+    // Another player can use it too
+    const q = await login(`Joueur${randomUUID().slice(0, 5)}`);
+    expect((await redeem(q.cookie, code)).statusCode).toBe(200);
+    const list = (await call('GET', '/api/admin/codes', admin))
+      .json()
+      .codes.find((c: { code: string }) => c.code === code);
+    expect(list.uses).toBe(2);
+  });
+
+  it('an expired or switched-off code, and an unknown one, all say the same thing', async () => {
+    const code = `OLD-${randomUUID().slice(0, 6).toUpperCase()}`;
+    const made = (
+      await call('POST', '/api/admin/codes', admin, {
+        code,
+        label: '',
+        rewards: { baies: 5 },
+        expiresInHours: 1,
+      })
+    ).json().code;
+    const p = await login(`Joueur${randomUUID().slice(0, 5)}`);
+    // Switched off
+    await call('POST', `/api/admin/codes/${made.id}/active`, admin, { active: false });
+    const off = await redeem(p.cookie, code);
+    expect(off.statusCode).toBe(404);
+    await call('POST', `/api/admin/codes/${made.id}/active`, admin, { active: true });
+    // Expired
+    const { giftCodes } = await import('../src/db/schema');
+    await db
+      .update(giftCodes)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(eq(giftCodes.id, made.id));
+    const expired = await redeem(p.cookie, code);
+    const unknown = await redeem(p.cookie, 'PAS-UN-CODE');
+    expect(expired.statusCode).toBe(404);
+    expect(expired.json().error).toBe(off.json().error);
+    expect(unknown.json().error).toBe(off.json().error);
+  });
+
+  it('a code without expiry never expires, a duplicate name is refused, empty rewards are refused', async () => {
+    const code = `FOREVER-${randomUUID().slice(0, 5).toUpperCase()}`;
+    expect(
+      (await call('POST', '/api/admin/codes', admin, { code, rewards: { baies: 1 }, expiresInHours: null }))
+        .statusCode,
+    ).toBe(200);
+    expect(
+      (await call('POST', '/api/admin/codes', admin, { code, rewards: { baies: 1 }, expiresInHours: null }))
+        .statusCode,
+    ).toBe(409);
+    expect(
+      (await call('POST', '/api/admin/codes', admin, { rewards: {}, expiresInHours: 1 })).statusCode,
+    ).toBe(400);
+    const generated = (
+      await call('POST', '/api/admin/codes', admin, { rewards: { baies: 1 }, expiresInHours: 1 })
+    ).json().code;
+    expect(generated.code).toMatch(/^PKR-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+  });
+
+  it('pauses a player who keeps guessing codes', async () => {
+    const p = await login(`Joueur${randomUUID().slice(0, 5)}`);
+    for (let i = 0; i < 15; i++) await redeem(p.cookie, `FAUX-${i}`);
+    expect((await redeem(p.cookie, 'ENCORE-UN')).statusCode).toBe(429);
+  });
+});
+
+describe('player moderation', () => {
+  const newPlayer = async () => {
+    const pseudo = `Cible${randomUUID().slice(0, 5)}`;
+    const p = await login(pseudo);
+    return { ...p, pseudo, id: (await meOf(p.cookie)).id as string };
+  };
+
+  it('finds players, gives money / Balls / Pokémon, takes some back, and logs it', async () => {
+    const t = await newPlayer();
+    const found = (await call('GET', `/api/admin/players?q=${t.pseudo.slice(0, 7)}`, admin)).json();
+    expect(found.players.some((x: { id: string }) => x.id === t.id)).toBe(true);
+    const before = (await call('GET', `/api/admin/players/${t.id}`, admin)).json();
+    expect(
+      (
+        await call('POST', `/api/admin/players/${t.id}/grant`, admin, {
+          pokedollars: 1000,
+          baies: 50,
+          balls: { master: 2 },
+          note: 'compensation',
+        })
+      ).statusCode,
+    ).toBe(200);
+    expect(
+      (
+        await call('POST', `/api/admin/players/${t.id}/pokemon`, admin, {
+          speciesId: 25,
+          level: 30,
+          stars: 3,
+          shiny: true,
+          count: 2,
+        })
+      ).statusCode,
+    ).toBe(200);
+    const after = (await call('GET', `/api/admin/players/${t.id}`, admin)).json();
+    expect(after.pokedollars - before.pokedollars).toBe(1000);
+    expect(after.baies - before.baies).toBe(50);
+    expect(after.balls.master - before.balls.master).toBe(2);
+    const pikas = after.pokemon.filter((m: { speciesId: number }) => m.speciesId === 25);
+    expect(pikas).toHaveLength(2);
+    expect(pikas[0]).toMatchObject({ level: 30, stars: 3, shiny: true });
+    // Take some back, but never below zero
+    expect(
+      (await call('POST', `/api/admin/players/${t.id}/grant`, admin, { pokedollars: -400 })).statusCode,
+    ).toBe(200);
+    expect(
+      (await call('POST', `/api/admin/players/${t.id}/grant`, admin, { pokedollars: -999_999 })).statusCode,
+    ).toBe(400);
+    expect(
+      (await call('DELETE', `/api/admin/players/${t.id}/pokemon/${pikas[0].id}`, admin)).statusCode,
+    ).toBe(200);
+    expect(
+      (await db.select().from(pokemonInstances).where(eq(pokemonInstances.userId, t.id))).filter(
+        (m) => m.speciesId === 25,
+      ),
+    ).toHaveLength(1);
+    expect(
+      (await call('POST', `/api/admin/players/${t.id}/pokemon`, admin, { speciesId: 99999 })).statusCode,
+    ).toBeGreaterThanOrEqual(400);
+    const log = (await db.select().from(adminLog).where(eq(adminLog.targetUserId, t.id))).map(
+      (l) => l.action,
+    );
+    expect(log).toEqual(expect.arrayContaining(['grant', 'give_pokemon', 'remove_pokemon']));
+  });
+
+  it('a suspended player is signed out and cannot come back until reinstated', async () => {
+    const t = await newPlayer();
+    expect(
+      (await call('POST', `/api/admin/players/${t.id}/ban`, admin, { banned: true, note: 'triche' }))
+        .statusCode,
+    ).toBe(200);
+    expect(await meOf(t.cookie)).toBeNull();
+    const again = await app.inject({
+      method: 'POST',
+      url: '/api/auth/dev-login',
+      payload: { name: t.pseudo },
+      remoteAddress: ip(),
+    });
+    expect(again.statusCode).toBe(403);
+    expect((await call('POST', `/api/admin/players/${t.id}/ban`, admin, { banned: false })).statusCode).toBe(
+      200,
+    );
+    expect((await login(t.pseudo)).res.statusCode).toBe(200);
+  });
+
+  it('deletes a player for good, but never an admin or oneself', async () => {
+    const t = await newPlayer();
+    const me = (await meOf(admin)).id as string;
+    expect((await call('DELETE', `/api/admin/players/${me}`, admin)).statusCode).toBe(400);
+    expect((await call('DELETE', `/api/admin/players/${t.id}`, admin, { note: 'spam' })).statusCode).toBe(
+      200,
+    );
+    expect(await db.select().from(users).where(eq(users.id, t.id))).toHaveLength(0);
+    expect((await call('GET', `/api/admin/players/${t.id}`, admin)).statusCode).toBe(404);
+    const trail = (await db.select().from(adminLog).where(eq(adminLog.targetUserId, t.id))).find(
+      (l) => l.action === 'delete_player',
+    );
+    expect(trail?.targetPseudo).toBe(t.pseudo); // the log outlives the player
+    const log = (await call('GET', '/api/admin/log', admin)).json().log;
+    expect(log.length).toBeGreaterThan(0);
+  });
+});

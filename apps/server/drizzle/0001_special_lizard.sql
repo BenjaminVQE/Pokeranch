@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "showcase" uuid[] DEFAULT '{}' NOT NULL;

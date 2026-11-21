@@ -1,0 +1,39 @@
+{
+  "name": "@pokeranch/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file=../../.env src/index.ts",
+    "start": "tsx src/index.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "db:generate": "drizzle-kit generate",
+    "seed:world": "tsx --env-file=../../.env scripts/seed-world-test.ts",
+    "db:migrate": "tsx --env-file=../../.env src/db/migrate.ts",
+    "load:db": "tsx scripts/load/db.ts",
+    "load:server": "bash scripts/load/server.sh",
+    "load:run": "tsx scripts/load/run.ts"
+  },
+  "dependencies": {
+    "@fastify/cookie": "^11.0.1",
+    "@fastify/rate-limit": "^10.2.1",
+    "@pokeranch/shared": "workspace:*",
+    "bullmq": "^5.34.0",
+    "drizzle-orm": "^0.38.3",
+    "fastify": "^5.2.0",
+    "ioredis": "^5.4.2",
+    "nodemailer": "^10.6.0",
+    "postgres": "^3.4.5",
+    "socket.io": "^4.8.1",
+    "tsx": "^4.19.2",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@types/nodemailer": "^8.0.2",
+    "drizzle-kit": "^0.30.1",
+    "socket.io-client": "4.8.1",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}

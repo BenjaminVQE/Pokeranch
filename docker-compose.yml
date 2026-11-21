@@ -1,0 +1,23 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: pokeranch
+      POSTGRES_PASSWORD: pokeranch
+      POSTGRES_DB: pokeranch
+    ports: ['127.0.0.1:5433:5432']
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U pokeranch']
+      interval: 5s
+  redis:
+    image: redis:7-alpine
+    ports: ['127.0.0.1:6380:6379']
+    volumes: [redisdata:/data]
+  # Catches every e-mail the game sends in development (password recovery): http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:latest
+    ports: ['127.0.0.1:8025:8025', '127.0.0.1:1025:1025']
+volumes:
+  pgdata:
+  redisdata:

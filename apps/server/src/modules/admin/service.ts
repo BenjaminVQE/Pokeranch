@@ -1,0 +1,288 @@
+import { and, asc, count, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
+import { BALL_TYPES, GYMS, REALMS, getSpecies, type BallType } from '@pokeranch/shared';
+import { db } from '../../db/client';
+import {
+  adminLog,
+  authCredentials,
+  ballsInventory,
+  bossEvents,
+  guildMembers,
+  pokemonInstances,
+  pveProgress,
+  users,
+  wallets,
+} from '../../db/schema';
+import { addBaies, addBalls, addPokedollars, lockWallet } from '../../lib/economy';
+import { GameError } from '../../lib/errors';
+import { gameEvents } from '../../lib/events';
+import { destroyUserSessions } from '../../lib/session';
+import { deleteAccount } from '../account/service';
+import { activeBoss, nextBossAt, spawnBoss, tickBossEvents } from '../world/bossEvents';
+import { registerCaught } from '../pokedex/service';
+import { isAdmin, logAdmin } from './access';
+
+const loginKind = (id: string) =>
+  id.startsWith('dev:')
+    ? 'dev'
+    : id.startsWith('google:')
+      ? 'Google'
+      : id.startsWith('local:')
+        ? 'E-mail'
+        : 'Discord';
+
+async function target(id: string) {
+  const [u] = await db.select({ id: users.id, pseudo: users.pseudo }).from(users).where(eq(users.id, id));
+  if (!u) throw new GameError(404, 'Joueur introuvable.');
+  return u;
+}
+
+/** Search by pseudo or id; without a search, the newest players */
+export async function listPlayers(q: string) {
+  const term = q.trim();
+  const rows = await db
+    .select({
+      id: users.id,
+      pseudo: users.pseudo,
+      login: users.discordId,
+      bannedAt: users.bannedAt,
+      createdAt: users.createdAt,
+      pokedollars: wallets.pokedollars,
+      baies: wallets.baies,
+      pokemon: sql<number>`(select count(*)::int from pokemon_instances p where p.user_id = ${users.id})`,
+    })
+    .from(users)
+    .leftJoin(wallets, eq(wallets.userId, users.id))
+    .where(
+      term
+        ? or(
+            ilike(users.pseudo, `%${term.replace(/[%_\\]/g, '\\$&')}%`),
+            /^[0-9a-f-]{8,36}$/i.test(term)
+              ? sql`${users.id}::text like ${term.toLowerCase() + '%'}`
+              : undefined,
+          )
+        : undefined,
+    )
+    .orderBy(desc(users.createdAt))
+    .limit(60);
+  const [{ total }] = (await db.select({ total: count() }).from(users)) as [{ total: number }];
+  return {
+    total,
+    players: rows.map((r) => ({ ...r, kind: loginKind(r.login), login: undefined, banned: !!r.bannedAt })),
+  };
+}
+
+export async function playerDetail(id: string) {
+  const [u] = await db.select().from(users).where(eq(users.id, id));
+  if (!u) throw new GameError(404, 'Joueur introuvable.');
+  const [w] = await db.select().from(wallets).where(eq(wallets.userId, id));
+  const balls = await db.select().from(ballsInventory).where(eq(ballsInventory.userId, id));
+  const mons = await db
+    .select({
+      id: pokemonInstances.id,
+      speciesId: pokemonInstances.speciesId,
+      level: pokemonInstances.level,
+      stars: pokemonInstances.stars,
+      shiny: pokemonInstances.isShiny,
+      locked: pokemonInstances.locked,
+    })
+    .from(pokemonInstances)
+    .where(eq(pokemonInstances.userId, id))
+    .orderBy(desc(pokemonInstances.obtainedAt))
+    .limit(400);
+  const [m] = await db.select().from(guildMembers).where(eq(guildMembers.userId, id));
+  const [pg] = await db
+    .select({ gymBadges: pveProgress.gymBadges })
+    .from(pveProgress)
+    .where(eq(pveProgress.userId, id));
+  const [c] = await db
+    .select({ email: authCredentials.email })
+    .from(authCredentials)
+    .where(eq(authCredentials.userId, id));
+  return {
+    id: u.id,
+    pseudo: u.pseudo,
+    kind: loginKind(u.discordId),
+    email: c?.email ?? null,
+    createdAt: u.createdAt,
+    banned: !!u.bannedAt,
+    isAdmin: await isAdmin(id),
+    pokedollars: w?.pokedollars ?? 0,
+    baies: w?.baies ?? 0,
+    balls: Object.fromEntries(BALL_TYPES.map((b) => [b, balls.find((x) => x.ballType === b)?.quantity ?? 0])),
+    guildRole: m?.role ?? null,
+    gymBadges: pg?.gymBadges ?? 0,
+    maxBadges: GYMS.length,
+    pokemon: mons,
+  };
+}
+
+/** Gives money / Berries / Balls (negative amounts take them back, never below zero) */
+export async function grant(
+  adminId: string,
+  id: string,
+  g: { pokedollars: number; baies: number; balls: Record<string, number>; note: string },
+) {
+  const t = await target(id);
+  await db.transaction(async (tx) => {
+    await lockWallet(tx, id);
+    if (g.pokedollars) await addPokedollars(tx, id, g.pokedollars);
+    if (g.baies) await addBaies(tx, id, g.baies);
+    for (const b of BALL_TYPES) if (g.balls[b]) await addBalls(tx, id, b as BallType, g.balls[b]!);
+  });
+  await logAdmin(adminId, 'grant', t, g);
+}
+
+/** Gives Pokémon straight into the collection (and the Pokédex) */
+export async function givePokemon(
+  adminId: string,
+  id: string,
+  p: { speciesId: number; level: number; stars: number; shiny: boolean; count: number; note: string },
+) {
+  const t = await target(id);
+  let name: string;
+  try {
+    name = getSpecies(p.speciesId).name;
+  } catch {
+    throw new GameError(400, 'Pokémon inconnu.');
+  }
+  await db.transaction(async (tx) => {
+    await tx
+      .insert(pokemonInstances)
+      .values(
+        Array.from({ length: p.count }, () => ({
+          userId: id,
+          speciesId: p.speciesId,
+          level: p.level,
+          stars: p.stars,
+          isShiny: p.shiny,
+          xp: 0,
+        })),
+      );
+    await registerCaught(tx, id, p.speciesId, p.shiny);
+  });
+  gameEvents.emit('progress', { userId: id, weeklyPoints: 0, newSpecies: [p.speciesId] });
+  await logAdmin(adminId, 'give_pokemon', t, { ...p, name });
+}
+
+export async function removePokemon(adminId: string, id: string, instanceId: string, note: string) {
+  const t = await target(id);
+  const [row] = await db
+    .delete(pokemonInstances)
+    .where(and(eq(pokemonInstances.id, instanceId), eq(pokemonInstances.userId, id)))
+    .returning({
+      speciesId: pokemonInstances.speciesId,
+      level: pokemonInstances.level,
+      stars: pokemonInstances.stars,
+    });
+  if (!row) throw new GameError(404, 'Pokémon introuvable.');
+  await logAdmin(adminId, 'remove_pokemon', t, { ...row, note });
+}
+
+/** Takes several Pokémon away from a player at once (one log line) */
+export async function removePokemonMany(adminId: string, id: string, instanceIds: string[], note: string) {
+  const t = await target(id);
+  const rows = await db
+    .delete(pokemonInstances)
+    .where(and(inArray(pokemonInstances.id, instanceIds), eq(pokemonInstances.userId, id)))
+    .returning({ speciesId: pokemonInstances.speciesId });
+  if (!rows.length) throw new GameError(404, 'Pokémon introuvable.');
+  await logAdmin(adminId, 'remove_pokemon', t, { count: rows.length, note });
+  return { removed: rows.length };
+}
+
+/** Suspends / reinstates a player: a suspended player is signed out everywhere and cannot sign back in */
+export async function setBanned(adminId: string, id: string, banned: boolean, note: string) {
+  if (id === adminId) throw new GameError(400, 'Tu ne peux pas te suspendre toi-même.');
+  if (banned && (await isAdmin(id))) throw new GameError(400, 'On ne suspend pas un autre admin.');
+  const t = await target(id);
+  await db
+    .update(users)
+    .set({ bannedAt: banned ? new Date() : null })
+    .where(eq(users.id, id));
+  if (banned) await destroyUserSessions(id);
+  await logAdmin(adminId, banned ? 'ban' : 'unban', t, { note });
+}
+
+/** Deletes the player for good. A guild leader with members hands the guild to its longest-standing member first. */
+export async function removePlayer(adminId: string, id: string, note: string) {
+  if (id === adminId) throw new GameError(400, 'Tu ne peux pas supprimer ton propre compte ici.');
+  if (await isAdmin(id)) throw new GameError(400, 'On ne supprime pas un autre admin.');
+  const t = await target(id);
+  const [m] = await db.select().from(guildMembers).where(eq(guildMembers.userId, id));
+  if (m?.role === 'leader') {
+    const [heir] = await db
+      .select({ userId: guildMembers.userId })
+      .from(guildMembers)
+      .where(and(eq(guildMembers.guildId, m.guildId), sql`${guildMembers.userId} <> ${id}`))
+      .orderBy(asc(guildMembers.joinedAt))
+      .limit(1);
+    if (heir)
+      await db.update(guildMembers).set({ role: 'leader' }).where(eq(guildMembers.userId, heir.userId));
+  }
+  await destroyUserSessions(id);
+  await deleteAccount(id);
+  await logAdmin(adminId, 'delete_player', t, { note });
+}
+
+export async function recentLog() {
+  return db
+    .select({
+      id: adminLog.id,
+      action: adminLog.action,
+      targetPseudo: adminLog.targetPseudo,
+      details: adminLog.details,
+      createdAt: adminLog.createdAt,
+      admin: users.pseudo,
+    })
+    .from(adminLog)
+    .leftJoin(users, eq(users.id, adminLog.adminId))
+    .orderBy(desc(adminLog.id))
+    .limit(60);
+}
+
+/** Sets the number of gyms beaten (the World mode opens with all of them) */
+export async function setBadges(adminId: string, id: string, badges: number, note: string) {
+  const t = await target(id);
+  const n = Math.max(0, Math.min(GYMS.length, Math.floor(badges)));
+  await db
+    .insert(pveProgress)
+    .values({ userId: id, gymBadges: n })
+    .onConflictDoUpdate({ target: pveProgress.userId, set: { gymBadges: n } });
+  gameEvents.emit('progress', { userId: id, weeklyPoints: 0, newSpecies: [] });
+  await logAdmin(adminId, 'set_badges', t, { badges: n, note });
+}
+
+/** The boss of every kingdom, and when the next one is due */
+export async function adminBosses() {
+  const out = [];
+  for (const r of REALMS) {
+    const b = await activeBoss(new Date(), r.id);
+    out.push({
+      realm: r.id,
+      name: r.name,
+      boss: b ? { x: b.x, y: b.y, hp: b.hp, maxHp: b.maxHp, endsAt: b.endsAt.toISOString() } : null,
+      nextAt: b ? null : ((await nextBossAt(new Date(), r.id))?.toISOString() ?? null),
+    });
+  }
+  return out;
+}
+
+/** Makes a World boss appear right now in a kingdom (only one at a time per kingdom) */
+export async function adminSpawnBoss(adminId: string, realm: number) {
+  if (!REALMS.some((r) => r.id === realm)) throw new GameError(400, 'Royaume inconnu.');
+  if (await activeBoss(new Date(), realm))
+    throw new GameError(409, 'Un boss est déjà sur la carte de ce royaume.');
+  const b = await spawnBoss(new Date(), Math.random, realm);
+  if (!b) throw new GameError(500, 'Aucune place libre sur la carte pour le boss.');
+  await logAdmin(adminId, 'spawn_boss', null, { realm, x: b.x, y: b.y, maxHp: b.maxHp });
+  return { id: b.id, x: b.x, y: b.y };
+}
+
+/** Sends a kingdom's boss away now: those who hit it get the consolation reward */
+export async function adminEndBoss(adminId: string, realm: number) {
+  const b = await activeBoss(new Date(), realm);
+  if (!b) throw new GameError(404, 'Aucun boss sur la carte de ce royaume.');
+  await db.update(bossEvents).set({ endsAt: new Date() }).where(eq(bossEvents.id, b.id));
+  await tickBossEvents(new Date(), true);
+  await logAdmin(adminId, 'end_boss', null, { realm, id: b.id });
+}

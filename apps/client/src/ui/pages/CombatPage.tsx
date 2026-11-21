@@ -1,0 +1,478 @@
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  BALLS,
+  BATTLE,
+  PVE_REWARDS,
+  REGION_NAMES,
+  TOWER_BG,
+  RARITY_COLOR,
+  TYPE_BY_SLUG,
+  computePower,
+  getSpecies,
+  type BallType,
+} from '@pokeranch/shared';
+import { useState, type CSSProperties } from 'react';
+import { api, ApiError, newIdempotencyKey } from '../../api/client';
+import { useCollection, usePatchPlayer, usePve } from '../../api/hooks';
+import type { BattleResponse, PveState } from '../../api/types';
+import { sfx } from '../../audio/sfx';
+import { artworkUrl, backgroundUrl, badgeUrl, spriteUrl, typeIconUrl } from '../../lib/assets';
+import { useUi } from '../../stores/ui';
+import { ItemIcon, Modal, PokeSprite, Stars, TypeBadge } from '../components/common';
+import { GrassMap } from '../components/GrassMap';
+import { usePokemonFilters } from '../components/PokemonPicker';
+import { PowerTag } from '../components/PowerTag';
+
+type Sub = 'grass' | 'gyms' | 'tower';
+
+export function CombatPage({ sub }: { sub: Sub }) {
+  const { data: pve } = usePve();
+  const [picking, setPicking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const { setBattle, toast } = useUi();
+  const patch = usePatchPlayer();
+  if (!pve) return <div className="loading">Chargement…</div>;
+
+  const start = async (path: string, body: object, intro: string, enemyName: string) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const data = await api.post<BattleResponse>(path, { ...body, idempotencyKey: newIdempotencyKey() });
+      patch({ pokedollars: data.pokedollars, balls: data.balls });
+      // Warm the HTTP cache so the scene's own loader finds the sprites already downloaded
+      for (const m of [...data.player, ...data.enemy]) new Image().src = spriteUrl(m.speciesId, !!m.shiny);
+      setBattle({ data, intro, enemyName });
+    } catch (e) {
+      sfx.error();
+      toast(e instanceof ApiError ? e.message : 'Erreur réseau', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="page combat-page">
+      <section className="combat-head">
+        <TeamView pve={pve} onEdit={() => setPicking(true)} />
+        <PartnerBonus pve={pve} />
+      </section>
+
+      {sub === 'grass' && (
+        <GrassMap
+          zones={pve.zones}
+          badges={pve.badges}
+          busy={busy}
+          onExplore={(z) => start('/api/pve/grass', { zoneId: z.id }, `Tu t’aventures dans : ${z.name}…`, '')}
+        />
+      )}
+
+      {sub === 'gyms' && (
+        <GymsView
+          pve={pve}
+          busy={busy}
+          onFight={(g) =>
+            start('/api/pve/gym', { gymIndex: g.index }, `${g.title} ${g.leader} veut se battre !`, g.leader)
+          }
+        />
+      )}
+      {sub === 'tower' && (
+        <TowerView
+          pve={pve}
+          busy={busy}
+          onFight={() =>
+            start(
+              '/api/pve/tower',
+              {},
+              `Étage ${pve.nextFloor.floor} : un dresseur de la Tour de Combat veut se battre !`,
+              'Le dresseur',
+            )
+          }
+        />
+      )}
+
+      {picking && <TeamPicker current={pve.team} onClose={() => setPicking(false)} />}
+    </div>
+  );
+}
+
+/** The partner's talent boosts the whole team, even if it does not fight. */
+function PartnerBonus({ pve }: { pve: PveState }) {
+  const setTab = useUi((s) => s.setTab);
+  const p = pve.partner;
+  return (
+    <div className={`partner-bonus ${p ? '' : 'none'}`}>
+      <span className="panel-label">Partenaire</span>
+      {p ? (
+        <div className="partner-bonus-body">
+          <PokeSprite id={p.speciesId} shiny={p.shiny} size={56} />
+          <div>
+            <b>
+              {getSpecies(p.speciesId).name} · <span className="talent-name">{p.talent.name}</span>
+            </b>
+            <p>{p.talent.description}</p>
+            {p.talent.scale > 1 && (
+              <small className="talent-scale">
+                Puissance ×{p.talent.scale.toFixed(1).replace('.', ',')} ({p.stars}★)
+              </small>
+            )}
+          </div>
+        </div>
+      ) : (
+        <p>Choisis un partenaire sur ton profil : son talent donne un bonus à toute ton équipe !</p>
+      )}
+      <button className="btn btn-blue small" onClick={() => setTab('profile')}>
+        {p ? 'Changer' : 'Choisir'}
+      </button>
+    </div>
+  );
+}
+
+type GymView = PveState['gyms'][number];
+
+/** Gyms and Leagues of every region, the current region selected by default */
+function GymsView({ pve, busy, onFight }: { pve: PveState; busy: boolean; onFight: (g: GymView) => void }) {
+  const current = pve.gyms[Math.min(pve.badges, pve.gyms.length - 1)]!.regionIndex;
+  const [region, setRegion] = useState(current);
+  const regions = REGION_NAMES.map((name, r) => {
+    const gyms = pve.gyms.filter((g) => g.regionIndex === r);
+    return {
+      name,
+      r,
+      gyms,
+      done: gyms.every((g) => g.beaten),
+      unlocked: gyms[0]!.unlocked || gyms[0]!.beaten,
+    };
+  });
+  const sel = regions[region]!;
+  return (
+    <>
+      <div className="gen-tabs region-tabs">
+        {regions.map((x) => (
+          <button
+            key={x.name}
+            className={`${region === x.r ? 'active' : ''} ${x.unlocked ? '' : 'locked-tab'}`}
+            onClick={() => setRegion(x.r)}
+          >
+            {x.unlocked ? '' : '🔒 '}
+            {x.name}
+            <small>
+              {x.done ? '✔ Terminée' : `${x.gyms.filter((g) => g.beaten).length}/${x.gyms.length}`}
+            </small>
+          </button>
+        ))}
+      </div>
+      {!sel.unlocked && (
+        <p className="hint">
+          Termine la Ligue de {regions[region - 1]?.name} pour débloquer {sel.name}.
+        </p>
+      )}
+      <div className="badge-case">
+        {sel.gyms
+          .filter((g) => !g.isLeague)
+          .map((g) =>
+            g.badgeSprite ? (
+              <img
+                key={g.index}
+                src={badgeUrl(g.badgeSprite)}
+                className={g.beaten ? 'won' : ''}
+                title={`${g.badge} — ${g.leader}`}
+                alt=""
+              />
+            ) : (
+              <img
+                key={g.index}
+                src={typeIconUrl(g.type)}
+                className={`round ${g.beaten ? 'won' : ''}`}
+                title={g.badge}
+                alt=""
+              />
+            ),
+          )}
+      </div>
+      <div className="gym-list">
+        {sel.gyms.map((g) => {
+          const color = TYPE_BY_SLUG[g.type].color;
+          const ace = g.team[g.team.length - 1]!;
+          return (
+            <article
+              key={g.index}
+              className={`gym-card ${g.beaten ? 'beaten' : ''} ${g.unlocked ? '' : 'locked'} ${g.isChampion ? 'champion' : ''}`}
+              style={{ '--tc': color, '--bg': `url(${backgroundUrl(g.bg)})` } as CSSProperties}
+            >
+              <img className="gym-ace" src={artworkUrl(ace.speciesId)} alt="" />
+              <div className="gym-info">
+                <small>
+                  {g.title} · {g.city}
+                </small>
+                <h3>{g.leader}</h3>
+                <TypeBadge type={g.type} small />
+                {g.style !== 'trio' && (
+                  <small className="gym-style">
+                    {g.style === 'ace' ? '★ As en dernier' : '⚔ Duo redoutable'}
+                  </small>
+                )}
+                <div className="gym-team">
+                  {g.team.map((m, i) => (
+                    <span key={i} title={getSpecies(m.speciesId).name}>
+                      <PokeSprite id={m.speciesId} size={44} silhouette={!g.unlocked && !g.beaten} />
+                      <small>
+                        Niv. {m.level}
+                        {m.stars > 1 && <Stars n={m.stars} />}
+                      </small>
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <div className="gym-action">
+                {g.badgeSprite && (
+                  <img
+                    className={`gym-badge ${g.beaten ? 'won' : ''}`}
+                    src={badgeUrl(g.badgeSprite)}
+                    alt=""
+                  />
+                )}
+                {g.beaten && <span className="badge-ok">✔ {g.badge}</span>}
+                {g.unlocked ? (
+                  <button
+                    className={`btn ${g.beaten ? 'btn-ghost' : 'btn-gold'}`}
+                    disabled={busy}
+                    onClick={() => onFight(g)}
+                  >
+                    {g.beaten ? 'Revanche' : 'Défier'}
+                  </button>
+                ) : (
+                  <span className="lock">🔒</span>
+                )}
+                {!g.beaten && g.unlocked && (
+                  <small className="gym-reward">
+                    {g.reward.pokedollars.toLocaleString('fr-FR')} ₽
+                    {Object.entries(g.reward.balls).map(([b, q]) => (
+                      <span key={b}>
+                        {' '}
+                        +{q}
+                        <ItemIcon slug={BALLS[b as BallType].itemSlug} size={18} />
+                      </span>
+                    ))}
+                  </small>
+                )}
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+function TeamView({ pve, onEdit }: { pve: PveState; onEdit: () => void }) {
+  const { data: list } = useCollection();
+  const team = pve.team.map((id) => list?.find((m) => m.id === id)).filter((m) => !!m);
+  return (
+    <div className="team-view">
+      <span className="panel-label">Équipe</span>
+      <div className="team-slots">
+        {Array.from({ length: BATTLE.teamSize }, (_, i) => {
+          const m = team[i];
+          return (
+            <div key={i} className="team-slot">
+              {m ? (
+                <>
+                  <PokeSprite id={m.speciesId} shiny={m.isShiny} size={56} />
+                  <small>Niv. {m.level}</small>
+                  <Stars n={m.stars} />
+                </>
+              ) : (
+                <span className="empty-slot">—</span>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <button className="btn btn-blue small" onClick={onEdit}>
+        Modifier
+      </button>
+    </div>
+  );
+}
+
+function TeamPicker({ current, onClose }: { current: string[]; onClose: () => void }) {
+  const { data: list } = useCollection();
+  const qc = useQueryClient();
+  const { toast } = useUi();
+  const [sel, setSel] = useState<string[]>(current);
+  const { sorted, bar } = usePokemonFilters(list);
+  const toggle = (id: string) => {
+    sfx.click();
+    setSel((s) =>
+      s.includes(id) ? s.filter((x) => x !== id) : s.length >= BATTLE.teamSize ? s : [...s, id],
+    );
+  };
+  // Order of the team: arrows on each place, or drag a place onto another
+  const [drag, setDrag] = useState<number | null>(null);
+  const move = (from: number, to: number) => {
+    if (to < 0 || to >= sel.length || from === to) return;
+    sfx.click();
+    setSel((s) => {
+      const next = [...s];
+      const [m] = next.splice(from, 1);
+      next.splice(to, 0, m!);
+      return next;
+    });
+  };
+  const save = async () => {
+    try {
+      await api.post('/api/pve/team', { instanceIds: sel });
+      await qc.invalidateQueries({ queryKey: ['pve'] });
+      toast('Équipe enregistrée !', 'success');
+      onClose();
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : 'Erreur', 'error');
+    }
+  };
+  return (
+    <Modal onClose={onClose} className="team-picker">
+      <h2>
+        Ton équipe ({sel.length}/{BATTLE.teamSize})
+      </h2>
+      <p className="hint dark">
+        Choisis jusqu’à {BATTLE.teamSize} Pokémon. Le premier entre en combat en premier.
+      </p>
+      {/* The chosen team: each Pokémon can be taken off here, no need to look for it in the list */}
+      <div className="team-slots">
+        {Array.from({ length: BATTLE.teamSize }, (_, i) => {
+          const m = list?.find((x) => x.id === sel[i]);
+          return m ? (
+            <div
+              key={m.id}
+              className={`team-slot filled ${drag === i ? 'dragging' : ''}`}
+              draggable
+              onDragStart={() => setDrag(i)}
+              onDragEnd={() => setDrag(null)}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={() => {
+                if (drag !== null) move(drag, i);
+                setDrag(null);
+              }}
+            >
+              <span className="pick-order">{i + 1}</span>
+              <PokeSprite id={m.speciesId} shiny={m.isShiny} size={44} />
+              <span className="slot-name">
+                <b>{getSpecies(m.speciesId).name}</b>
+                <small>Niv. {m.level}</small>
+              </span>
+              <button
+                type="button"
+                className="slot-remove"
+                aria-label={`Retirer ${getSpecies(m.speciesId).name}`}
+                title="Retirer de l’équipe"
+                onClick={() => toggle(m.id)}
+              >
+                ✕
+              </button>
+              {sel.length > 1 && (
+                <span className="slot-move">
+                  <button
+                    type="button"
+                    disabled={i === 0}
+                    aria-label="Passer avant"
+                    title="Passer avant"
+                    onClick={() => move(i, i - 1)}
+                  >
+                    ◀
+                  </button>
+                  <button
+                    type="button"
+                    disabled={i === sel.length - 1}
+                    aria-label="Passer après"
+                    title="Passer après"
+                    onClick={() => move(i, i + 1)}
+                  >
+                    ▶
+                  </button>
+                </span>
+              )}
+            </div>
+          ) : (
+            <div key={`empty-${i}`} className="team-slot empty">
+              <span className="pick-order">{i + 1}</span>
+              <small>Place libre</small>
+            </div>
+          );
+        })}
+      </div>
+      {bar}
+      <div className="picker-grid">
+        {sorted.map((m) => {
+          const s = getSpecies(m.speciesId);
+          const idx = sel.indexOf(m.id);
+          return (
+            <button
+              key={m.id}
+              className={`picker-item ${idx >= 0 ? 'selected' : ''}`}
+              style={{ '--rc': RARITY_COLOR[s.rarity] } as CSSProperties}
+              onClick={() => toggle(m.id)}
+            >
+              {idx >= 0 && <span className="pick-order">{idx + 1}</span>}
+              <PokeSprite id={m.speciesId} shiny={m.isShiny} size={56} />
+              <b>{s.name}</b>
+              <span className="pick-stats">
+                <small className="pick-level">Niv. {m.level}</small>
+                <small className="pick-power" title="Puissance">
+                  <PowerTag value={computePower(m.speciesId, m.stars, m.level)} />
+                </small>
+              </span>
+              <Stars n={m.stars} />
+            </button>
+          );
+        })}
+      </div>
+      <button className="btn btn-red big" disabled={!sel.length} onClick={save}>
+        Valider l’équipe
+      </button>
+    </Modal>
+  );
+}
+
+function TowerView({ pve, busy, onFight }: { pve: PveState; busy: boolean; onFight: () => void }) {
+  const f = pve.nextFloor;
+  const balls = Object.entries(PVE_REWARDS.towerBalls(f.floor)) as [BallType, number][];
+  return (
+    <section
+      className={`tower ${f.boss ? 'boss' : ''}`}
+      style={{ '--bg': `url(${backgroundUrl(TOWER_BG)})` } as CSSProperties}
+    >
+      <div className="tower-floor">
+        <small>Étage</small>
+        <span>{f.floor}</span>
+        {f.boss && <b className="boss-tag">BOSS</b>}
+      </div>
+      <div className="tower-team">
+        {f.team.map((m, i) => (
+          <div key={i} className="tower-mon">
+            <PokeSprite id={m.speciesId} size={96} />
+            <b>{getSpecies(m.speciesId).name}</b>
+            <small>Niv. {m.level}</small>
+            <Stars n={m.stars} />
+          </div>
+        ))}
+      </div>
+      <div className="tower-reward">
+        Récompense :{' '}
+        <span className="pokedollars">{PVE_REWARDS.towerPokedollars(f.floor).toLocaleString('fr-FR')} ₽</span>
+        {balls.map(([b, q]) => (
+          <span key={b}>
+            {' '}
+            +{q} <ItemIcon slug={BALLS[b].itemSlug} size={22} />
+          </span>
+        ))}
+      </div>
+      <button className="btn btn-gold big" disabled={busy} onClick={onFight}>
+        Combattre l’étage {f.floor}
+      </button>
+      <p className="hint">
+        Chaque étage ne se gagne qu’une fois. Un boss tous les 10 étages, des légendaires à partir de l’étage
+        30 !
+      </p>
+    </section>
+  );
+}

@@ -1,0 +1,899 @@
+/*
+ * Title plaques, five levels of style (the harder the achievement, the more elaborate):
+ *   lv-1 Bronze: plain text · lv-2 Silver: simple plaque + small symbol · lv-3 Gold: medallion, wings, glow
+ *   lv-4 Legendary: ornate frame, rotating rays, double wings · lv-5 the hardest five: crown, spinning halo, rainbow frame
+ * Colours come from --c1 / --c2 (set per ornament). Sizes use em: the font-size classes at the bottom scale everything.
+ * Levels 3+ reserve the room their effects need and clip them, so nothing overlaps the neighbours.
+ */
+.title-banner {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  isolation: isolate;
+  vertical-align: middle;
+}
+.tb-stage {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+/* Levels 1-2 have no reserved padding: give their frame (and its outer line) some air around it */
+.title-banner.lv-1,
+.title-banner.lv-2 {
+  margin: 0.45em 0.3em 0.55em;
+}
+.title-banner.lv-3 {
+  padding: 3.6em 3.6em 1.4em;
+  overflow: hidden;
+  border-radius: 0.8em;
+}
+.title-banner.lv-4 {
+  padding: 5.4em 5.2em 1.7em;
+  overflow: hidden;
+  border-radius: 0.8em;
+}
+.title-banner.lv-5 {
+  padding: 5.8em 5.8em 1.9em;
+  overflow: hidden;
+  border-radius: 0.8em;
+}
+.title-banner .tb-text {
+  font-family: var(--pixel);
+  font-size: 0.78em;
+  letter-spacing: 0.04em;
+  color: #fff;
+  white-space: nowrap;
+}
+.title-banner .tb-plate {
+  position: relative;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+}
+
+/* ---- Level 1 · Bronze: basic text in a thin square frame ---- */
+.title-banner.lv-1 .tb-plate {
+  padding: 0.25em 0.8em;
+  border: 0.1em solid var(--c1);
+  border-radius: 0.3em;
+  background: rgba(0, 0, 0, 0.28);
+}
+.title-banner.lv-1 .tb-text {
+  color: var(--c1);
+  text-shadow: 1px 1px 0 #000;
+}
+
+/* ---- Level 2 · Silver: a filled plaque with a double frame and its symbol inside ---- */
+.title-banner.lv-2 .tb-plate {
+  padding: 0.3em 1em 0.3em 0.7em;
+  border-radius: 0.5em;
+  border: 0.1em solid var(--c1);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--c2) 55%, #0b0820),
+    color-mix(in srgb, var(--c2) 28%, #05030f)
+  );
+  overflow: hidden;
+  box-shadow:
+    0 0 0 0.12em #0b0820,
+    0 0 0 0.2em var(--c1);
+}
+.title-banner.lv-2 .tb-plate::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 -60%;
+  width: 40%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+  animation: tb-sheen 4.5s ease-in-out infinite;
+}
+@keyframes tb-sheen {
+  0%,
+  60% {
+    left: -60%;
+  }
+  100% {
+    left: 130%;
+  }
+}
+.tb-glyph {
+  color: var(--c1);
+  font-size: 0.85em;
+  line-height: 1;
+  text-shadow: 0 0 0.4em var(--c1);
+  display: inline-grid;
+  place-items: center;
+}
+
+/* ---- Level 3+ : full plaque ---- */
+.title-banner.lv-3 .tb-plate,
+.title-banner.lv-4 .tb-plate,
+.title-banner.lv-5 .tb-plate {
+  padding: 0.35em 1.3em;
+  border-radius: 99px;
+  border: 0.12em solid var(--c1);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--c2) 65%, #0b0820),
+    color-mix(in srgb, var(--c2) 35%, #05030f)
+  );
+  box-shadow:
+    0 0 0.9em color-mix(in srgb, var(--c1) 55%, transparent),
+    inset 0 0 0.6em color-mix(in srgb, var(--c1) 30%, transparent);
+}
+.title-banner.lv-3 .tb-text,
+.title-banner.lv-4 .tb-text,
+.title-banner.lv-5 .tb-text {
+  text-shadow:
+    0 0 0.5em var(--c1),
+    1px 1px 0 #000;
+}
+.title-banner.lv-3 .tb-text,
+.title-banner.lv-4 .tb-text,
+.title-banner.lv-5 .tb-text {
+  background: linear-gradient(110deg, #fff 0%, var(--c1) 40%, #fff 55%, var(--c1) 100%);
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+  animation: tb-shimmer 3s linear infinite;
+}
+@keyframes tb-shimmer {
+  from {
+    background-position: 0% 0;
+  }
+  to {
+    background-position: -250% 0;
+  }
+}
+
+.tb-aura {
+  position: absolute;
+  z-index: 0;
+  inset: -0.9em -2.4em;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(ellipse, color-mix(in srgb, var(--c1) 55%, transparent), transparent 68%);
+  animation: tb-glow 2.6s ease-in-out infinite;
+}
+@keyframes tb-glow {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+.tb-medal {
+  position: absolute;
+  z-index: 4;
+  top: -2.65em;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 2.8em;
+  height: 2.8em;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  text-shadow: 0 0 0.4em var(--c1);
+  line-height: 1;
+  background: radial-gradient(
+    circle at 35% 30%,
+    color-mix(in srgb, var(--c1) 60%, #1b1240),
+    color-mix(in srgb, var(--c2) 70%, #05030f)
+  );
+  border: 0.14em solid var(--c1);
+  box-shadow:
+    0 0 0.9em var(--c1),
+    inset 0 0 0.5em rgba(255, 255, 255, 0.25);
+  animation: tb-bob 2.6s ease-in-out infinite;
+}
+@keyframes tb-bob {
+  0%,
+  100% {
+    transform: translate(-50%, 0);
+  }
+  50% {
+    transform: translate(-50%, -0.2em);
+  }
+}
+
+@keyframes tb-twinkle {
+  0%,
+  100% {
+    transform: scale(0.5) rotate(0);
+    opacity: 0.4;
+  }
+  50% {
+    transform: scale(1.15) rotate(45deg);
+    opacity: 1;
+  }
+}
+
+/* ---- Level 4+ : ornate frame, rotating rays, double wings ---- */
+.tb-rays {
+  position: absolute;
+  z-index: 0;
+  inset: -1.6em -3.6em;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0.55;
+  background: repeating-conic-gradient(
+    from 0deg,
+    color-mix(in srgb, var(--c1) 55%, transparent) 0 5deg,
+    transparent 5deg 22deg
+  );
+  -webkit-mask: radial-gradient(ellipse, transparent 18%, #000 40%, transparent 72%);
+  mask: radial-gradient(ellipse, transparent 18%, #000 40%, transparent 72%);
+  animation: tb-rays 18s linear infinite;
+}
+@keyframes tb-rays {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.tb-frame {
+  position: absolute;
+  z-index: 2;
+  inset: -0.3em -1.1em;
+  pointer-events: none;
+  background: linear-gradient(90deg, var(--c2), var(--c1) 30%, #fff 50%, var(--c1) 70%, var(--c2));
+  clip-path: polygon(0.9em 0, calc(100% - 0.9em) 0, 100% 50%, calc(100% - 0.9em) 100%, 0.9em 100%, 0 50%);
+  filter: drop-shadow(0 0 0.4em var(--c1));
+}
+.title-banner.lv-4 .tb-plate,
+.title-banner.lv-5 .tb-plate {
+  margin: 0 0.9em;
+  padding: 0.4em 1.5em;
+  box-shadow: none;
+  border-width: 0;
+}
+.title-banner.lv-4 .tb-plate::before,
+.title-banner.lv-5 .tb-plate::before {
+  content: '';
+  position: absolute;
+  inset: -0.08em -0.8em;
+  z-index: -1;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c2) 80%, #000), #05030f);
+  clip-path: polygon(0.8em 0, calc(100% - 0.8em) 0, 100% 50%, calc(100% - 0.8em) 100%, 0.8em 100%, 0 50%);
+}
+.title-banner.lv-4 .tb-medal,
+.title-banner.lv-5 .tb-medal {
+  top: -3.37em;
+  width: 3.5em;
+  height: 3.5em;
+  font-size: 1.15em;
+}
+.title-banner.lv-4 .tb-medal::after,
+.title-banner.lv-5 .tb-medal::after {
+  content: '';
+  position: absolute;
+  inset: -0.5em;
+  border-radius: 50%;
+  border: 0.1em dashed var(--c1);
+  animation: tb-orbit 9s linear infinite;
+}
+
+/* ---- Level 5 : the hardest five ---- */
+.tb-crest {
+  position: absolute;
+  z-index: 5;
+  top: -4.9em;
+  left: 50%;
+  width: 2.2em;
+  height: 1.2em;
+  background: linear-gradient(#fff7ae, var(--c1) 55%, var(--c2));
+  clip-path: polygon(0 100%, 0 20%, 25% 60%, 50% 0, 75% 60%, 100% 20%, 100% 100%);
+  transform: translateX(-50%);
+  filter: drop-shadow(0 0 0.35em var(--c1));
+  animation: tb-bob 2.2s ease-in-out infinite;
+}
+.tb-halo {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: -4.97em;
+  width: 6.2em;
+  height: 6.2em;
+  margin-left: -3.1em;
+  border-radius: 50%;
+  pointer-events: none;
+  background: conic-gradient(
+    from 0deg,
+    transparent,
+    var(--c1),
+    transparent 28%,
+    #fff,
+    transparent 55%,
+    var(--c1),
+    transparent
+  );
+  -webkit-mask: radial-gradient(circle, transparent 55%, #000 58% 66%, transparent 70%);
+  mask: radial-gradient(circle, transparent 55%, #000 58% 66%, transparent 70%);
+  animation: tb-orbit 3.5s linear infinite;
+}
+.title-banner.lv-5 .tb-frame {
+  background: conic-gradient(
+    from 0deg at 50% 50%,
+    #f43f5e,
+    #f59e0b,
+    #facc15,
+    #22c55e,
+    #3b82f6,
+    #a855f7,
+    #f43f5e
+  );
+  animation: tb-hue 6s linear infinite;
+}
+@keyframes tb-hue {
+  to {
+    filter: hue-rotate(360deg) drop-shadow(0 0 0.4em var(--c1));
+  }
+}
+.title-banner.lv-5 .tb-aura {
+  inset: -1.6em -4em;
+}
+
+/* ---- Particles (6 per banner), shaped by the ornament family ---- */
+.tb-fx {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.tb-fx i {
+  position: absolute;
+  display: block;
+  width: 0.5em;
+  height: 0.5em;
+  left: calc(8% + var(--n, 0) * 16%);
+  bottom: 50%;
+  background: var(--c1);
+  border-radius: 50%;
+  box-shadow: 0 0 0.5em var(--c1);
+  animation: tb-rise 2.4s ease-out infinite;
+  opacity: 0;
+}
+.tb-fx i:nth-child(1) {
+  --n: 0;
+  animation-delay: 0s;
+}
+.tb-fx i:nth-child(2) {
+  --n: 1;
+  animation-delay: -0.4s;
+}
+.tb-fx i:nth-child(3) {
+  --n: 2;
+  animation-delay: -0.8s;
+}
+.tb-fx i:nth-child(4) {
+  --n: 3;
+  animation-delay: -1.2s;
+}
+.tb-fx i:nth-child(5) {
+  --n: 4;
+  animation-delay: -1.6s;
+}
+.tb-fx i:nth-child(6) {
+  --n: 5;
+  animation-delay: -2s;
+}
+@keyframes tb-rise {
+  0% {
+    transform: translateY(0.4em) scale(0.5);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-2.6em) scale(1);
+    opacity: 0;
+  }
+}
+@keyframes tb-fall {
+  0% {
+    transform: translateY(-1.8em) rotate(0);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(1.6em) rotate(220deg);
+    opacity: 0;
+  }
+}
+@keyframes tb-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes tb-wave {
+  0%,
+  100% {
+    transform: translateY(0) scaleX(1);
+    opacity: 0.4;
+  }
+  50% {
+    transform: translateY(-0.5em) scaleX(1.3);
+    opacity: 1;
+  }
+}
+@keyframes tb-bolt {
+  0%,
+  78%,
+  100% {
+    opacity: 0;
+  }
+  80%,
+  90% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 0.2;
+  }
+}
+@keyframes tb-flame {
+  0%,
+  100% {
+    transform: scaleY(1) translateY(0);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scaleY(1.5) translateY(-0.3em);
+    opacity: 1;
+  }
+}
+@keyframes tb-wind {
+  0% {
+    transform: translateX(-1.5em);
+    opacity: 0;
+  }
+  40%,
+  60% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(1.5em);
+    opacity: 0;
+  }
+}
+
+.fx-sparkle .tb-fx i,
+.fx-star .tb-fx i {
+  width: 0.8em;
+  height: 0.8em;
+  border-radius: 0;
+  background: #fff;
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+  animation-name: tb-twinkle;
+  bottom: auto;
+  top: calc(var(--n) * -0.1em - 0.4em);
+  filter: drop-shadow(0 0 0.3em var(--c1));
+}
+.fx-star .tb-fx i {
+  background: var(--c1);
+}
+.fx-flame .tb-fx i,
+.fx-ember .tb-fx i {
+  width: 0.5em;
+  height: 1.1em;
+  border-radius: 50% 50% 40% 40%;
+  background: linear-gradient(#fff7ae, var(--c1) 40%, var(--c2));
+  transform-origin: bottom;
+  animation-name: tb-flame;
+  opacity: 1;
+  bottom: 78%;
+}
+.fx-ember .tb-fx i {
+  width: 0.3em;
+  height: 0.3em;
+  border-radius: 50%;
+  background: var(--c1);
+  animation-name: tb-rise;
+  opacity: 0;
+  bottom: 60%;
+}
+.fx-bubble .tb-fx i {
+  background: transparent;
+  border: 0.12em solid var(--c1);
+  box-shadow: none;
+}
+.fx-rain .tb-fx i,
+.fx-petal .tb-fx i,
+.fx-leaf .tb-fx i {
+  animation-name: tb-fall;
+  bottom: auto;
+  top: -0.6em;
+}
+.fx-petal .tb-fx i {
+  border-radius: 100% 0 100% 0;
+  width: 0.7em;
+  height: 0.5em;
+  background: var(--c1);
+}
+.fx-leaf .tb-fx i {
+  border-radius: 0 100% 0 100%;
+  width: 0.7em;
+  height: 0.45em;
+  background: var(--c1);
+}
+.fx-heart .tb-fx i,
+.fx-note .tb-fx i,
+.fx-rune .tb-fx i {
+  width: auto;
+  height: auto;
+  background: none;
+  box-shadow: none;
+  font-style: normal;
+  font-weight: 900;
+  font-size: 1em;
+  color: var(--c1);
+  text-shadow: 0 0 0.4em var(--c2);
+}
+.fx-heart .tb-fx i::before {
+  content: '♥';
+}
+.fx-note .tb-fx i:nth-child(odd)::before {
+  content: '♪';
+}
+.fx-note .tb-fx i:nth-child(even)::before {
+  content: '♫';
+}
+.fx-rune .tb-fx i:nth-child(1)::before {
+  content: 'ᚠ';
+}
+.fx-rune .tb-fx i:nth-child(2)::before {
+  content: 'ᚱ';
+}
+.fx-rune .tb-fx i:nth-child(3)::before {
+  content: 'ᛟ';
+}
+.fx-rune .tb-fx i:nth-child(4)::before {
+  content: 'ᚦ';
+}
+.fx-rune .tb-fx i:nth-child(5)::before {
+  content: 'ᛉ';
+}
+.fx-rune .tb-fx i:nth-child(6)::before {
+  content: 'ᛞ';
+}
+.fx-wave .tb-fx i {
+  width: 1.2em;
+  height: 0.18em;
+  border-radius: 1em;
+  animation-name: tb-wave;
+  bottom: 15%;
+  opacity: 1;
+}
+.fx-wave .tb-fx i:nth-child(even) {
+  bottom: 35%;
+}
+.fx-bolt .tb-fx i {
+  width: 0.5em;
+  height: 1.6em;
+  border-radius: 0;
+  background: var(--c1);
+  clip-path: polygon(55% 0, 20% 52%, 48% 52%, 30% 100%, 85% 40%, 55% 40%, 75% 0);
+  animation-name: tb-bolt;
+  bottom: 70%;
+  opacity: 0;
+  filter: drop-shadow(0 0 0.3em var(--c2));
+}
+.fx-orbit .tb-fx {
+  animation: tb-orbit 4s linear infinite;
+  inset: -0.4em -1.2em;
+}
+.fx-orbit .tb-fx i {
+  animation: none;
+  opacity: 1;
+  bottom: auto;
+  top: 50%;
+  left: auto;
+  width: 0.45em;
+  height: 0.45em;
+}
+.fx-orbit .tb-fx i:nth-child(1) {
+  left: 0;
+}
+.fx-orbit .tb-fx i:nth-child(2) {
+  right: 0;
+}
+.fx-orbit .tb-fx i:nth-child(n + 3) {
+  display: none;
+}
+.fx-cloud .tb-fx i,
+.fx-wind .tb-fx i {
+  width: 1.8em;
+  height: 0.18em;
+  border-radius: 1em;
+  background: linear-gradient(90deg, transparent, var(--c1), transparent);
+  box-shadow: none;
+  animation-name: tb-wind;
+  bottom: auto;
+  top: calc(10% + var(--n) * 15%);
+  opacity: 0;
+}
+.fx-cloud .tb-fx i {
+  height: 0.7em;
+  border-radius: 1em;
+  background: var(--c1);
+  opacity: 0.5;
+}
+
+/* ---- Sizes: the same plaque everywhere, only scaled (everything is in em) ---- */
+/* The pixel font is only crisp when its text is ~8px / 12px / 16px / 24px: sizes are chosen for that */
+.title-banner.sz-sm {
+  font-size: 10.5px;
+}
+.title-banner.sz-md {
+  font-size: 12px;
+}
+.title-banner.sz-lg {
+  font-size: 20px;
+}
+.title-banner.sz-xl {
+  font-size: 30px;
+}
+
+/* ---- Symbols in the medallion / small plaque ---- */
+.tb-medal {
+  overflow: visible;
+}
+.tb-medal .tb-sym {
+  font-size: 1.55em;
+  line-height: 1;
+  font-weight: 700;
+}
+.tb-glyph .tb-sym {
+  font-size: 1em;
+  line-height: 1;
+}
+.tb-art {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+}
+.tb-art img {
+  width: 82%;
+  height: 82%;
+  object-fit: contain;
+  filter: drop-shadow(0 0.08em 0.1em rgba(0, 0, 0, 0.6));
+}
+.tb-glyph .tb-art {
+  width: 1.6em;
+  height: 1.6em;
+  margin: -0.3em 0;
+}
+.review-art {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 8px;
+}
+
+/* Sparkles on the left and right edges of the plaque (no lines) */
+.tb-wing {
+  position: absolute;
+  z-index: 4;
+  top: 50%;
+  width: 1em;
+  height: 1em;
+  margin-top: -0.5em;
+  pointer-events: none;
+}
+.tb-wing.left {
+  right: calc(100% + 0.3em);
+}
+.tb-wing.right {
+  left: calc(100% + 0.3em);
+}
+.tb-wing::after {
+  content: '✦';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: 1em;
+  text-shadow:
+    0 0 0.5em var(--c1),
+    0 0 0.2em #fff;
+  animation: tb-twinkle 1.8s ease-in-out infinite;
+}
+.tb-wing.right::after {
+  animation-delay: 0.9s;
+}
+/* Level 4+: a second, smaller sparkle above the first one */
+.tb-wing.b {
+  top: calc(50% - 1em);
+  width: 0.6em;
+  height: 0.6em;
+  margin-top: -0.3em;
+}
+.tb-wing.b::after {
+  animation-delay: 0.45s;
+}
+.tb-wing.b.right::after {
+  animation-delay: 1.35s;
+}
+.title-banner.lv-4 .tb-wing.left,
+.title-banner.lv-5 .tb-wing.left {
+  right: calc(100% + 0.7em);
+}
+.title-banner.lv-4 .tb-wing.right,
+.title-banner.lv-5 .tb-wing.right {
+  left: calc(100% + 0.7em);
+}
+
+/* ======================================================================
+ * Polish (inspired by the reference video): clean lettering, a jewelled plaque with a dashed inner line,
+ * a ring + diamond under it, and big glowing side flourishes drawn in SVG (see TitleFlourish.tsx)
+ * ====================================================================== */
+.title-banner.lv-3 .tb-text,
+.title-banner.lv-4 .tb-text,
+.title-banner.lv-5 .tb-text {
+  font-family: 'Nunito', system-ui, sans-serif;
+  font-weight: 900;
+  font-size: 1.02em;
+  letter-spacing: 0.02em;
+}
+.title-banner.lv-3 .tb-plate,
+.title-banner.lv-4 .tb-plate,
+.title-banner.lv-5 .tb-plate {
+  border-radius: 0.5em;
+  padding: 0.3em 1.2em;
+}
+.title-banner.lv-3 .tb-plate::after,
+.title-banner.lv-4 .tb-plate::after,
+.title-banner.lv-5 .tb-plate::after {
+  content: '';
+  position: absolute;
+  inset: 0.16em;
+  border-radius: 0.36em;
+  border: 1px dashed color-mix(in srgb, var(--c1) 55%, #fff);
+  opacity: 0.55;
+  pointer-events: none;
+}
+/* the ring and the diamond under the plaque */
+.title-banner.lv-3 .tb-stage::before,
+.title-banner.lv-4 .tb-stage::before,
+.title-banner.lv-5 .tb-stage::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: 50%;
+  width: calc(100% + 2.6em);
+  height: 2.6em;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--c1) 55%, transparent);
+  box-shadow: 0 0 0.6em color-mix(in srgb, var(--c1) 35%, transparent);
+  pointer-events: none;
+}
+.title-banner.lv-3 .tb-stage::after,
+.title-banner.lv-4 .tb-stage::after,
+.title-banner.lv-5 .tb-stage::after {
+  content: '';
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  bottom: -0.55em;
+  width: 0.7em;
+  height: 0.7em;
+  transform: translateX(-50%) rotate(45deg);
+  background: linear-gradient(135deg, #fff, var(--c1) 55%, var(--c2));
+  border: 1px solid color-mix(in srgb, var(--c1) 60%, #000);
+  box-shadow: 0 0 0.5em var(--c1);
+  pointer-events: none;
+}
+/* a bigger, cleaner medallion */
+.tb-medal {
+  width: 3em;
+  height: 3em;
+  top: -2.9em;
+  border-width: 0.16em;
+  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--c2) 55%, #0b0820), #05030f 85%);
+  box-shadow:
+    0 0 0 0.12em color-mix(in srgb, var(--c1) 40%, #000),
+    0 0 1em var(--c1),
+    inset 0 0 0.6em color-mix(in srgb, var(--c1) 45%, transparent);
+}
+.tb-medal .tb-sym {
+  color: #fff;
+  text-shadow: 0 0 0.5em var(--c1);
+}
+
+/* Side flourishes */
+.tb-flour {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  width: 4.1em;
+  height: 2.46em;
+  margin-top: -1.28em;
+  overflow: visible;
+  pointer-events: none;
+  filter: drop-shadow(0 0 0.35em var(--c1));
+}
+.tb-flour.left {
+  right: calc(100% - 0.7em);
+  transform-origin: 50% 50%;
+  animation: tb-flap-l 3.4s ease-in-out infinite;
+}
+.tb-flour.right {
+  left: calc(100% - 0.7em);
+  transform: scaleX(-1);
+  transform-origin: 50% 50%;
+  animation: tb-flap-r 3.4s ease-in-out infinite;
+}
+.title-banner.lv-4 .tb-flour,
+.title-banner.lv-5 .tb-flour {
+  width: 5.2em;
+  height: 3.12em;
+  margin-top: -1.6em;
+}
+@keyframes tb-flap-l {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.04, 1.08);
+  }
+}
+@keyframes tb-flap-r {
+  0%,
+  100% {
+    transform: scaleX(-1) scale(1);
+  }
+  50% {
+    transform: scaleX(-1) scale(1.04, 1.08);
+  }
+}
+.tb-flour .e-a {
+  fill: var(--c1);
+}
+.tb-flour .e-b {
+  fill: var(--c2);
+}
+.tb-flour .e-w {
+  fill: #fff;
+}
+.tb-flour .e-k {
+  fill: #0b0820;
+}
+.tb-flour .e-sa,
+.tb-flour .e-sb,
+.tb-flour .e-sw,
+.tb-flour .e-sk {
+  fill: none;
+}
+.tb-flour .e-sa {
+  stroke: var(--c1);
+}
+.tb-flour .e-sb {
+  stroke: var(--c2);
+}
+.tb-flour .e-sw {
+  stroke: #fff;
+}
+.tb-flour .e-sk {
+  stroke: #0b0820;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tb-flour.left,
+  .tb-flour.right {
+    animation: none;
+  }
+}

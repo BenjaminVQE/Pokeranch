@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "starter_species_id" smallint;

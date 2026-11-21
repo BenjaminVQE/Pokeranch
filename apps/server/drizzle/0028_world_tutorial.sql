@@ -1,0 +1,1 @@
+ALTER TABLE "cities" ADD COLUMN "tutorial_done" boolean DEFAULT true NOT NULL;

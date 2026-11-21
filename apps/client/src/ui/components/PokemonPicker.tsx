@@ -1,0 +1,168 @@
+import {
+  RARITIES,
+  RARITY_COLOR,
+  RARITY_LABEL,
+  computePower,
+  worldPower,
+  getSpecies,
+  TYPES,
+  type Rarity,
+  type TypeSlug,
+} from '@pokeranch/shared';
+import { useMemo, useState, type CSSProperties } from 'react';
+import { useCollection } from '../../api/hooks';
+import type { Instance } from '../../api/types';
+import { Modal, PokeSprite, Stars } from './common';
+import { PowerTag } from './PowerTag';
+
+type Sort = 'power' | 'level' | 'stars' | 'dex' | 'rarity';
+const LEVEL_STEPS = [1, 10, 20, 30, 50, 70, 100];
+
+/** Search + sort + level / rarity / type / shiny filters, shared by every Pokémon picker */
+export function usePokemonFilters(list: Instance[] | undefined, exclude: string[] = [], world = false) {
+  const [q, setQ] = useState('');
+  const [rarity, setRarity] = useState<Rarity | ''>('');
+  const [type, setType] = useState<TypeSlug | ''>('');
+  const [minLevel, setMinLevel] = useState(1);
+  const [sort, setSort] = useState<Sort>('power');
+  const [shinyOnly, setShinyOnly] = useState(false);
+
+  const sorted = useMemo(() => {
+    const power = (m: Instance) => (world ? worldPower : computePower)(m.speciesId, m.stars, m.level);
+    const rank = (m: Instance) => RARITIES.indexOf(getSpecies(m.speciesId).rarity);
+    const cmp: Record<Sort, (a: Instance, b: Instance) => number> = {
+      power: (a, b) => power(b) - power(a),
+      level: (a, b) => b.level - a.level || power(b) - power(a),
+      stars: (a, b) => b.stars - a.stars || b.level - a.level,
+      dex: (a, b) => a.speciesId - b.speciesId || b.stars - a.stars,
+      rarity: (a, b) => rank(b) - rank(a) || power(b) - power(a),
+    };
+    return [...(list ?? [])]
+      .filter((m) => !exclude.includes(m.id))
+      .filter((m) => !q || getSpecies(m.speciesId).name.toLowerCase().includes(q.toLowerCase()))
+      .filter((m) => !rarity || getSpecies(m.speciesId).rarity === rarity)
+      .filter((m) => !type || getSpecies(m.speciesId).types.includes(type))
+      .filter((m) => m.level >= minLevel)
+      .filter((m) => !shinyOnly || m.isShiny)
+      .sort(cmp[sort]);
+  }, [list, q, exclude.join(','), rarity, type, minLevel, sort, shinyOnly, world]);
+
+  const bar = (
+    <>
+      <div className="picker-filters">
+        <input
+          placeholder="Rechercher…"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          className="light-input"
+        />
+        <select value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
+          <option value="power">Tri : puissance</option>
+          <option value="level">Tri : niveau</option>
+          <option value="stars">Tri : étoiles</option>
+          <option value="rarity">Tri : rareté</option>
+          <option value="dex">Tri : n° Pokédex</option>
+        </select>
+        <select value={type} onChange={(e) => setType(e.target.value as TypeSlug | '')}>
+          <option value="">Tous types</option>
+          {TYPES.map((t) => (
+            <option key={t.slug} value={t.slug}>
+              {t.name}
+            </option>
+          ))}
+        </select>
+        <select value={minLevel} onChange={(e) => setMinLevel(Number(e.target.value))}>
+          {LEVEL_STEPS.map((l) => (
+            <option key={l} value={l}>
+              {l === 1 ? 'Tous niveaux' : `Niveau ${l}+`}
+            </option>
+          ))}
+        </select>
+        <label className="check">
+          <input type="checkbox" checked={shinyOnly} onChange={(e) => setShinyOnly(e.target.checked)} /> ✦
+          Chromatiques
+        </label>
+      </div>
+      <div className="rarity-chips">
+        <button className={`chip ${rarity === '' ? 'active' : ''}`} onClick={() => setRarity('')}>
+          Toutes
+        </button>
+        {[...RARITIES].reverse().map((r) => (
+          <button
+            key={r}
+            className={`chip rarity-chip ${rarity === r ? 'active' : ''}`}
+            style={{ '--rc': RARITY_COLOR[r] } as CSSProperties}
+            onClick={() => setRarity(rarity === r ? '' : r)}
+          >
+            {RARITY_LABEL[r]}
+          </button>
+        ))}
+      </div>
+      <p className="hint dark">{sorted.length} Pokémon</p>
+    </>
+  );
+  return { sorted, bar };
+}
+
+/** Pick one Pokémon from your collection, with rarity / level filters. */
+export function PokemonPicker({
+  title,
+  exclude = [],
+  unique = true,
+  world = false,
+  onPick,
+  onClose,
+}: {
+  title: string;
+  exclude?: string[];
+  /** One entry per species / star level / shiny (the default); false lists every copy */
+  unique?: boolean;
+  /** World mode: the power shown (and the default sort) is the World power, where level counts for much less */
+  world?: boolean;
+  onPick: (m: Instance) => void;
+  onClose: () => void;
+}) {
+  const { data: list } = useCollection();
+  // One entry per species / star level / shiny: the best copy (highest level), duplicates are hidden
+  const entries = useMemo(() => {
+    const best = new Map<string, Instance>();
+    for (const m of list ?? []) {
+      if (exclude.includes(m.id)) continue;
+      const k = unique ? `${m.speciesId}-${m.stars}-${m.isShiny}` : m.id;
+      const cur = best.get(k);
+      if (!cur || m.level > cur.level) best.set(k, m);
+    }
+    return [...best.values()];
+  }, [list, exclude.join(','), unique]);
+  const { sorted, bar } = usePokemonFilters(entries, [], world);
+
+  return (
+    <Modal onClose={onClose} className="team-picker">
+      <h2>{title}</h2>
+      {bar}
+      <div className="picker-grid">
+        {sorted.map((m) => {
+          const s = getSpecies(m.speciesId);
+          return (
+            <button
+              key={m.id}
+              className="picker-item"
+              style={{ '--rc': RARITY_COLOR[s.rarity] } as CSSProperties}
+              onClick={() => onPick(m)}
+            >
+              {m.isShiny && <span className="shiny-mark corner">✦</span>}
+              <PokeSprite id={m.speciesId} shiny={m.isShiny} size={56} />
+              <b>{s.name}</b>
+              <small>
+                Niv. {m.level} · {RARITY_LABEL[s.rarity]}
+              </small>
+              {world && <PowerTag value={worldPower(m.speciesId, m.stars, m.level)} />}
+              <Stars n={m.stars} />
+            </button>
+          );
+        })}
+        {sorted.length === 0 && <p className="hint dark">Aucun Pokémon ne correspond aux filtres.</p>}
+      </div>
+    </Modal>
+  );
+}

@@ -1,0 +1,554 @@
+import type { BallType, Rarity } from '@pokeranch/shared';
+
+export interface Me {
+  id: string;
+  pseudo: string;
+  avatar: string | null;
+  starterSpeciesId: number | null;
+  /** E-mail accounts only (Google / Discord players have no password) */
+  hasPassword?: boolean;
+  /** Listed in ADMIN_IDS on the server */
+  isAdmin?: boolean;
+}
+export interface PlayerState {
+  pokedollars: number;
+  baies: number;
+  balls: Record<BallType, number>;
+  pity: { counter: number; threshold: number };
+  totalOpened: number;
+  nextDailyAt: string | null;
+  shinyCharm: boolean;
+  shinyOdds: number;
+}
+export interface Pull {
+  instanceId: string;
+  speciesId: number;
+  rarity: Rarity;
+  shiny: boolean;
+  pity: boolean;
+  isNewSpecies: boolean;
+  isNewShiny: boolean;
+}
+export interface OpenResult {
+  pulls: Pull[];
+  pityCounter: number;
+  balls: Record<BallType, number>;
+}
+export interface Instance {
+  id: string;
+  speciesId: number;
+  stars: number;
+  isShiny: boolean;
+  level: number;
+  locked: boolean;
+  isNew: boolean;
+  obtainedAt: string;
+}
+export interface FuseResult {
+  instance: Instance;
+  fromSpeciesId: number;
+  consumedIds: string[];
+  isNewSpecies: boolean;
+  isNewShiny: boolean;
+}
+/** A Pokémon made to take one of its evolutions */
+export interface EvolveResult {
+  instance: Instance;
+  fromSpeciesId: number;
+  toSpeciesId: number;
+  isNewSpecies: boolean;
+  isNewShiny: boolean;
+}
+export interface PokedexEntry {
+  speciesId: number;
+  seen: boolean;
+  caught: boolean;
+  caughtShiny: boolean;
+  isNew: boolean;
+}
+export interface Pokedex {
+  entries: PokedexEntry[];
+  caughtCount: number;
+  shinyCount: number;
+  shinyCharm: boolean;
+  total: number;
+  milestones: {
+    pct: number;
+    pokedollars: number;
+    balls: Partial<Record<BallType, number>>;
+    required: number;
+    claimed: boolean;
+  }[];
+}
+
+export interface LeaderboardResult {
+  board: string;
+  meta: { label: string; icon: string; unit: string };
+  week?: string;
+  entries: {
+    rank: number;
+    score: number;
+    user: {
+      id: string;
+      pseudo: string;
+      avatar: string | null;
+      title: {
+        text: string;
+        tier: string;
+        ornament: string | null;
+        elite?: boolean;
+        ball?: string | null;
+      } | null;
+      ornament: string | null;
+    };
+  }[];
+  me: { rank: number; score: number } | null;
+}
+
+export interface ProfileMon {
+  id: string;
+  speciesId: number;
+  stars: number;
+  isShiny: boolean;
+  level: number;
+  power: number;
+}
+export interface Profile {
+  user: {
+    id: string;
+    pseudo: string;
+    avatar: string | null;
+    createdAt: string;
+    starterSpeciesId: number | null;
+    partner: ProfileMon | null;
+    title: {
+      text: string;
+      tier: string;
+      ornament: string | null;
+      elite?: boolean;
+      ball?: string | null;
+    } | null;
+  };
+  achievements: { unlocked: string[]; total: number };
+  showcase: ProfileMon[];
+  showcaseAuto: boolean;
+  stats: {
+    pokemon: number;
+    shinies: number;
+    legendaries: number;
+    pokedex: number;
+    pokedexTotal: number;
+    shinyDex: number;
+    totalOpened: number;
+    power: number;
+    maxStars: number;
+    maxLevel: number;
+    strongest: ProfileMon | null;
+    shinyCharm: boolean;
+  };
+  dexByRegion: { region: string; caught: number; total: number }[];
+  rarities: Record<import('@pokeranch/shared').Rarity, { caught: number; total: number }>;
+  pve: {
+    badges: number;
+    gyms: {
+      index: number;
+      region: string;
+      leader: string;
+      badge: string;
+      badgeSprite: number | null;
+      isLeague: boolean;
+      type: import('@pokeranch/shared').TypeSlug;
+      beaten: boolean;
+    }[];
+    towerMaxFloor: number;
+    wildWins: number;
+    battlesWon: number;
+    battlesLost: number;
+  };
+  ranks: Record<string, { rank: number; score: number } | null>;
+}
+
+export interface BattleMonView {
+  speciesId: number;
+  level: number;
+  stars: number;
+  shiny?: boolean;
+  boost?: number;
+  instanceId?: string;
+}
+export interface XpGain {
+  instanceId: string;
+  speciesId: number;
+  gained: number;
+  levelBefore: number;
+  levelAfter: number;
+  xp: number;
+  /** The species it evolved into at this level (evolution by level) */
+  evolvedTo?: number;
+}
+export interface BattleResponse {
+  battleId: number;
+  mode: 'grass' | 'gym' | 'tower';
+  ref: string;
+  player: BattleMonView[];
+  enemy: BattleMonView[];
+  result: import('@pokeranch/shared').BattleResult;
+  rewards: {
+    won: boolean;
+    xp: XpGain[];
+    pokedollars?: number;
+    balls?: Partial<Record<BallType, number>>;
+    badge?: string;
+    badgeSprite?: number | null;
+    firstClear?: boolean;
+    floor?: number;
+    foundBall?: boolean;
+  };
+  pokedollars: number;
+  balls: Record<BallType, number>;
+  partner: {
+    instanceId: string;
+    speciesId: number;
+    shiny: boolean;
+    stars: number;
+    talent: { slug: string; name: string; description: string; scale: number };
+  } | null;
+}
+export interface PveState {
+  badges: number;
+  towerMaxFloor: number;
+  wildWins: number;
+  team: string[];
+  zones: (import('@pokeranch/shared').Zone & { unlocked: boolean })[];
+  gyms: (import('@pokeranch/shared').Gym & { beaten: boolean; unlocked: boolean })[];
+  nextFloor: import('@pokeranch/shared').TowerFloor;
+  partner: {
+    instanceId: string;
+    speciesId: number;
+    shiny: boolean;
+    stars: number;
+    talent: { slug: string; name: string; description: string; scale: number };
+  } | null;
+}
+
+export interface AchievementsResponse {
+  achievements: (import('@pokeranch/shared').Achievement & {
+    current: number;
+    unlockedAt: string | null;
+    reward: import('@pokeranch/shared').AchievementReward;
+  })[];
+  equipped: { title: string | null };
+  titles: {
+    id: string;
+    title: string;
+    tier: string;
+    ornament: string | null;
+    elite: boolean;
+    ball: string | null;
+  }[];
+}
+
+export type WorldNodeType = import('@pokeranch/shared').WorldNodeType;
+export type ArmyStatus =
+  'home' | 'marching' | 'gathering' | 'returning' | 'garrison' | 'standing' | 'rallying';
+export type TargetKind = 'node' | 'camp' | 'city' | 'ally' | 'point' | 'army' | 'rally';
+export interface WorldPoint {
+  x: number;
+  y: number;
+}
+export interface WorldArmy {
+  id: string;
+  slot: number;
+  status: ArmyStatus;
+  from: WorldPoint;
+  to: WorldPoint;
+  /** The bends of a detour around water / mountains: [from, …, to], null for a straight road */
+  route: WorldPoint[] | null;
+  at: WorldPoint;
+  departAt: string | null;
+  arriveAt: string | null;
+  targetKind: TargetKind | null;
+  targetId: string | null;
+  nextEvent: string | null;
+  nextEventAt: string | null;
+  carried: { type: WorldNodeType; amount: number } | null;
+  gatherStartedAt: string | null;
+  gatherEndsAt: string | null;
+  load: number;
+  pokemon: { instanceId: string; speciesId: number; level: number; stars: number; shiny: boolean }[];
+}
+export type CityBuildingType = import('@pokeranch/shared').CityBuildingType;
+export interface CityBuildingView {
+  id: string;
+  type: CityBuildingType;
+  label: string;
+  level: number;
+  /** Top-left cell inside the city grid, and the size in cells */
+  cx: number;
+  cy: number;
+  size: number;
+  maxLevel: number;
+  upgrade: { target: number; endsAt: string; secondsLeft: number; totalSeconds: number } | null;
+  next: { level: number; cost: { pokedollars: number; baies: number }; seconds: number } | null;
+  /** Output waiting at the time of the request, its capacity and the rate per hour (for the live counter) */
+  pending: number;
+  capacity: number;
+  perHour: number;
+  slots: number;
+  pokemon: { instanceId: string; speciesId: number; level: number; stars: number; shiny: boolean }[];
+}
+export interface WorldState {
+  serverNow: string;
+  size: number;
+  armyCapacity: number;
+  /** The city is cityTiles × cityTiles tiles, cut into cityCells × cityCells cells; the hall covers hall.from..to */
+  cityTiles: number;
+  cityCells: number;
+  hall: { from: number; to: number };
+  city: {
+    x: number;
+    y: number;
+    /** The kingdom the city stands in */
+    realm: number;
+    /** The player is still being guided through their first steps */
+    tutorial: boolean;
+    level: number;
+    maxLevel: number;
+    armySlots: number;
+    shieldUntil: string | null;
+    trophies: number;
+    upgrade: { target: number; endsAt: string; secondsLeft: number; totalSeconds: number } | null;
+    next: { level: number; pokedollars: number; baies: number; seconds: number } | null;
+  };
+  guildBonus: number;
+  protected: { pokedollars: number; baies: number };
+  workers: { busy: number; total: number };
+  limits: {
+    type: CityBuildingType;
+    label: string;
+    size: number;
+    count: number;
+    max: number;
+    cost: { pokedollars: number; baies: number };
+    seconds: number;
+  }[];
+  buildings: CityBuildingView[];
+  armies: WorldArmy[];
+  /** Levels of the Tour de guet and the Remparts (0 = none) */
+  watchtower: number;
+  rampart: number;
+  /** Attacks on their way, as far as the Tour de guet shows them */
+  incoming: {
+    id: string;
+    arriveAt: string | null;
+    departAt: string | null;
+    from: string | null;
+    team: { speciesId: number; level: number; stars: number }[] | null;
+  }[];
+  unreadReports: number;
+}
+export interface BuildingsCollect {
+  collected: {
+    pokedollars: number;
+    baies: number;
+    balls: Record<BallType, number>;
+    xp: { instanceId: string; speciesId: number; gained: number; levelBefore: number; levelAfter: number }[];
+  };
+  world: WorldState;
+}
+export interface WorldArea {
+  serverNow: string;
+  cities: {
+    userId: string;
+    pseudo: string;
+    level: number;
+    x: number;
+    y: number;
+    tag: string | null;
+    trophies: number;
+    mine: boolean;
+    ally: boolean;
+    shielded: boolean;
+  }[];
+  nodes: {
+    id: string;
+    type: WorldNodeType;
+    level: number;
+    x: number;
+    y: number;
+    amount: number;
+    busy: boolean;
+  }[];
+  camps: {
+    id: string;
+    level: number;
+    x: number;
+    y: number;
+    slot: number;
+    respawns: number;
+    boss: boolean;
+    endsAt: string | null;
+    hp?: number;
+    maxHp?: number;
+  }[];
+  armies: {
+    id: string;
+    owner: { userId: string; pseudo: string; mine: boolean; ally: boolean; shielded: boolean };
+    status: ArmyStatus;
+    from: WorldPoint;
+    to: WorldPoint;
+    route: WorldPoint[] | null;
+    departAt: string | null;
+    arriveAt: string | null;
+    targetKind: TargetKind | null;
+    /** Species of the Pokémon of the army (up to 3) */
+    team: number[];
+  }[];
+}
+export interface WorldReport {
+  id: number;
+  kind:
+    | 'camp'
+    | 'gather'
+    | 'attack'
+    | 'defense'
+    | 'reinforce'
+    | 'field'
+    | 'scout'
+    | 'scoutAlert'
+    | 'rally'
+    | 'boss'
+    | 'milestone';
+  battleId: number | null;
+  data: Record<string, unknown>;
+  unread: boolean;
+  createdAt: string;
+}
+
+export type GuildRole = 'leader' | 'officer' | 'member';
+export interface GuildState {
+  invites: { guildId: string; name: string; tag: string }[];
+  requested: { guildId: string; name: string; tag: string }[];
+  createCost: number;
+  guild: null | {
+    id: string;
+    name: string;
+    tag: string;
+    description: string;
+    role: GuildRole;
+    hall: {
+      level: number;
+      maxLevel: number;
+      members: number;
+      maxMembers: number;
+      bonus: number;
+      maxHelps: number;
+      next: null | {
+        pokedollars: { have: number; need: number };
+        baies: { have: number; need: number };
+        nextBonus: number;
+        nextMembers: number;
+      };
+    };
+    members: {
+      userId: string;
+      pseudo: string;
+      avatar: string | null;
+      role: GuildRole;
+      joinedAt: string;
+      donatedPokedollars: number;
+      donatedBaies: number;
+    }[];
+    requests: {
+      userId: string;
+      pseudo: string;
+      avatar: string | null;
+      kind: 'request' | 'invite';
+      createdAt: string;
+    }[];
+    constructions: {
+      workId: string;
+      kind: 'city' | 'building';
+      label: string;
+      ownerId: string;
+      ownerPseudo: string;
+      target: number;
+      endsAt: string;
+      secondsLeft: number;
+      helps: number;
+      maxHelps: number;
+      helpedByMe: boolean;
+      mine: boolean;
+    }[];
+    gifts: { sent: { pokedollars: number; baies: number }; limit: { pokedollars: number; baies: number } };
+  };
+}
+export interface GuildSearchRow {
+  id: string;
+  name: string;
+  tag: string;
+  description: string;
+  hallLevel: number;
+  members: number;
+  maxMembers: number;
+}
+
+export interface ScoutReport {
+  targetId: string;
+  pseudo: string;
+  cityLevel: number;
+  shielded: boolean;
+  militia: boolean;
+  rampart: number;
+  watchtower: number;
+  power: number;
+  defenders: { speciesId: number; level: number; stars: number; boost: number }[];
+  loot: {
+    pokedollars: number;
+    baies: number;
+    balls?: { poke: number; great: number };
+    stored?: { pokedollars: number; baies: number };
+  };
+}
+
+export interface Rally {
+  id: string;
+  host: string;
+  mine: boolean;
+  target: string;
+  status: 'gathering' | 'marching';
+  startAt: string;
+  arriveAt: string | null;
+  members: string[];
+  joined: boolean;
+  full: boolean;
+}
+
+export interface BossRewardPool {
+  pokedollars: number;
+  baies: number;
+  balls: Partial<Record<'poke' | 'great' | 'ultra' | 'master', number>>;
+}
+/** The World boss event as one player sees it */
+export interface BossView {
+  id: string;
+  x: number;
+  y: number;
+  startsAt: string;
+  endsAt: string;
+  hp: number;
+  maxHp: number;
+  top: { pseudo: string; damage: number; mine: boolean }[];
+  mine: { damage: number; attacks: number; cap: number };
+  rewards: { participation: BossRewardPool; kill: BossRewardPool; consolation: number };
+}
+
+export interface RealmsOverview {
+  current: number;
+  cost: { pokedollars: number; baies: number };
+  /** The first move after the city's creation is free */
+  free: boolean;
+  freeUntil: string | null;
+  cooldownUntil: string | null;
+  realms: { id: number; name: string; tagline: string; traits: string[]; color: string; players: number }[];
+}

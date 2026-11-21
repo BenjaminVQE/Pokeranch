@@ -1,0 +1,898 @@
+[
+ {
+  "slug": "overgrow",
+  "name": "Engrais"
+ },
+ {
+  "slug": "blaze",
+  "name": "Brasier"
+ },
+ {
+  "slug": "torrent",
+  "name": "Torrent"
+ },
+ {
+  "slug": "shield-dust",
+  "name": "Écran Poudre"
+ },
+ {
+  "slug": "shed-skin",
+  "name": "Mue"
+ },
+ {
+  "slug": "compound-eyes",
+  "name": "Œil Composé"
+ },
+ {
+  "slug": "swarm",
+  "name": "Essaim"
+ },
+ {
+  "slug": "keen-eye",
+  "name": "Regard Vif"
+ },
+ {
+  "slug": "run-away",
+  "name": "Fuite"
+ },
+ {
+  "slug": "intimidate",
+  "name": "Intimidation"
+ },
+ {
+  "slug": "static",
+  "name": "Statik"
+ },
+ {
+  "slug": "sand-veil",
+  "name": "Voile Sable"
+ },
+ {
+  "slug": "poison-point",
+  "name": "Point Poison"
+ },
+ {
+  "slug": "cute-charm",
+  "name": "Joli Sourire"
+ },
+ {
+  "slug": "flash-fire",
+  "name": "Torche"
+ },
+ {
+  "slug": "inner-focus",
+  "name": "Attention"
+ },
+ {
+  "slug": "chlorophyll",
+  "name": "Chlorophylle"
+ },
+ {
+  "slug": "effect-spore",
+  "name": "Pose Spore"
+ },
+ {
+  "slug": "pickup",
+  "name": "Ramassage"
+ },
+ {
+  "slug": "limber",
+  "name": "Échauffement"
+ },
+ {
+  "slug": "damp",
+  "name": "Moiteur"
+ },
+ {
+  "slug": "vital-spirit",
+  "name": "Esprit Vital"
+ },
+ {
+  "slug": "water-absorb",
+  "name": "Absorbe-Eau"
+ },
+ {
+  "slug": "synchronize",
+  "name": "Synchro"
+ },
+ {
+  "slug": "guts",
+  "name": "Cran"
+ },
+ {
+  "slug": "clear-body",
+  "name": "Corps Sain"
+ },
+ {
+  "slug": "rock-head",
+  "name": "Tête de Roc"
+ },
+ {
+  "slug": "oblivious",
+  "name": "Benêt"
+ },
+ {
+  "slug": "magnet-pull",
+  "name": "Magnépiège"
+ },
+ {
+  "slug": "thick-fat",
+  "name": "Isograisse"
+ },
+ {
+  "slug": "stench",
+  "name": "Puanteur"
+ },
+ {
+  "slug": "shell-armor",
+  "name": "Coque Armure"
+ },
+ {
+  "slug": "levitate",
+  "name": "Lévitation"
+ },
+ {
+  "slug": "cursed-body",
+  "name": "Corps Maudit"
+ },
+ {
+  "slug": "insomnia",
+  "name": "Insomnia"
+ },
+ {
+  "slug": "hyper-cutter",
+  "name": "Hyper Cutter"
+ },
+ {
+  "slug": "soundproof",
+  "name": "Anti-Bruit"
+ },
+ {
+  "slug": "own-tempo",
+  "name": "Tempo Perso"
+ },
+ {
+  "slug": "lightning-rod",
+  "name": "Paratonnerre"
+ },
+ {
+  "slug": "natural-cure",
+  "name": "Médic Nature"
+ },
+ {
+  "slug": "early-bird",
+  "name": "Matinal"
+ },
+ {
+  "slug": "swift-swim",
+  "name": "Glissade"
+ },
+ {
+  "slug": "illuminate",
+  "name": "Lumiattirance"
+ },
+ {
+  "slug": "flame-body",
+  "name": "Corps Ardent"
+ },
+ {
+  "slug": "volt-absorb",
+  "name": "Absorbe-Volt"
+ },
+ {
+  "slug": "trace",
+  "name": "Calque"
+ },
+ {
+  "slug": "immunity",
+  "name": "Vaccin"
+ },
+ {
+  "slug": "pressure",
+  "name": "Pression"
+ },
+ {
+  "slug": "hustle",
+  "name": "Agitation"
+ },
+ {
+  "slug": "sturdy",
+  "name": "Fermeté"
+ },
+ {
+  "slug": "speed-boost",
+  "name": "Turbo"
+ },
+ {
+  "slug": "shadow-tag",
+  "name": "Marque Ombre"
+ },
+ {
+  "slug": "serene-grace",
+  "name": "Sérénité"
+ },
+ {
+  "slug": "magma-armor",
+  "name": "Armumagma"
+ },
+ {
+  "slug": "suction-cups",
+  "name": "Ventouse"
+ },
+ {
+  "slug": "sand-stream",
+  "name": "Sable Volant"
+ },
+ {
+  "slug": "truant",
+  "name": "Absentéisme"
+ },
+ {
+  "slug": "wonder-guard",
+  "name": "Garde Mystik"
+ },
+ {
+  "slug": "pure-power",
+  "name": "Force Pure"
+ },
+ {
+  "slug": "plus",
+  "name": "Plus"
+ },
+ {
+  "slug": "minus",
+  "name": "Moins"
+ },
+ {
+  "slug": "liquid-ooze",
+  "name": "Suintement"
+ },
+ {
+  "slug": "rough-skin",
+  "name": "Peau Dure"
+ },
+ {
+  "slug": "water-veil",
+  "name": "Ignifu-Voile"
+ },
+ {
+  "slug": "white-smoke",
+  "name": "Écran Fumée"
+ },
+ {
+  "slug": "battle-armor",
+  "name": "Armurbaston"
+ },
+ {
+  "slug": "marvel-scale",
+  "name": "Écaille Spéciale"
+ },
+ {
+  "slug": "forecast",
+  "name": "Météo"
+ },
+ {
+  "slug": "color-change",
+  "name": "Homochromie"
+ },
+ {
+  "slug": "drizzle",
+  "name": "Crachin"
+ },
+ {
+  "slug": "drought",
+  "name": "Sécheresse"
+ },
+ {
+  "slug": "air-lock",
+  "name": "Air Lock"
+ },
+ {
+  "slug": "simple",
+  "name": "Simple"
+ },
+ {
+  "slug": "rivalry",
+  "name": "Rivalité"
+ },
+ {
+  "slug": "mold-breaker",
+  "name": "Brise Moule"
+ },
+ {
+  "slug": "anticipation",
+  "name": "Anticipation"
+ },
+ {
+  "slug": "honey-gather",
+  "name": "Cherche Miel"
+ },
+ {
+  "slug": "flower-gift",
+  "name": "Don Floral"
+ },
+ {
+  "slug": "sticky-hold",
+  "name": "Glu"
+ },
+ {
+  "slug": "technician",
+  "name": "Technicien"
+ },
+ {
+  "slug": "aftermath",
+  "name": "Boom Final"
+ },
+ {
+  "slug": "steadfast",
+  "name": "Impassible"
+ },
+ {
+  "slug": "snow-warning",
+  "name": "Alerte Neige"
+ },
+ {
+  "slug": "motor-drive",
+  "name": "Motorisé"
+ },
+ {
+  "slug": "leaf-guard",
+  "name": "Feuille Garde"
+ },
+ {
+  "slug": "snow-cloak",
+  "name": "Rideau Neige"
+ },
+ {
+  "slug": "adaptability",
+  "name": "Adaptabilité"
+ },
+ {
+  "slug": "slow-start",
+  "name": "Début Calme"
+ },
+ {
+  "slug": "hydration",
+  "name": "Hydratation"
+ },
+ {
+  "slug": "bad-dreams",
+  "name": "Mauvais Rêve"
+ },
+ {
+  "slug": "multitype",
+  "name": "Multi-Type"
+ },
+ {
+  "slug": "victory-star",
+  "name": "Victorieux"
+ },
+ {
+  "slug": "gluttony",
+  "name": "Gloutonnerie"
+ },
+ {
+  "slug": "forewarn",
+  "name": "Prédiction"
+ },
+ {
+  "slug": "big-pecks",
+  "name": "Cœur de Coq"
+ },
+ {
+  "slug": "unaware",
+  "name": "Inconscient"
+ },
+ {
+  "slug": "sand-rush",
+  "name": "Baigne Sable"
+ },
+ {
+  "slug": "healer",
+  "name": "Cœur Soin"
+ },
+ {
+  "slug": "prankster",
+  "name": "Farceur"
+ },
+ {
+  "slug": "reckless",
+  "name": "Téméraire"
+ },
+ {
+  "slug": "sheer-force",
+  "name": "Sans Limite"
+ },
+ {
+  "slug": "wonder-skin",
+  "name": "Peau Miracle"
+ },
+ {
+  "slug": "mummy",
+  "name": "Momie"
+ },
+ {
+  "slug": "solid-rock",
+  "name": "Solide Roc"
+ },
+ {
+  "slug": "defeatist",
+  "name": "Défaitiste"
+ },
+ {
+  "slug": "illusion",
+  "name": "Illusion"
+ },
+ {
+  "slug": "frisk",
+  "name": "Fouille"
+ },
+ {
+  "slug": "overcoat",
+  "name": "Envelocape"
+ },
+ {
+  "slug": "ice-body",
+  "name": "Corps Gel"
+ },
+ {
+  "slug": "iron-barbs",
+  "name": "Épine de Fer"
+ },
+ {
+  "slug": "telepathy",
+  "name": "Télépathe"
+ },
+ {
+  "slug": "iron-fist",
+  "name": "Poing de Fer"
+ },
+ {
+  "slug": "defiant",
+  "name": "Acharné"
+ },
+ {
+  "slug": "justified",
+  "name": "Cœur Noble"
+ },
+ {
+  "slug": "turboblaze",
+  "name": "Turbo Brasier"
+ },
+ {
+  "slug": "teravolt",
+  "name": "Téra-Voltage"
+ },
+ {
+  "slug": "sand-force",
+  "name": "Force Sable"
+ },
+ {
+  "slug": "download",
+  "name": "Télécharge"
+ },
+ {
+  "slug": "flower-veil",
+  "name": "Flora-Voile"
+ },
+ {
+  "slug": "sap-sipper",
+  "name": "Herbivore"
+ },
+ {
+  "slug": "fur-coat",
+  "name": "Toison Épaisse"
+ },
+ {
+  "slug": "no-guard",
+  "name": "Annule Garde"
+ },
+ {
+  "slug": "stance-change",
+  "name": "Déclic Tactique"
+ },
+ {
+  "slug": "sweet-veil",
+  "name": "Gluco-Voile"
+ },
+ {
+  "slug": "contrary",
+  "name": "Contestation"
+ },
+ {
+  "slug": "tough-claws",
+  "name": "Griffe Dure"
+ },
+ {
+  "slug": "mega-launcher",
+  "name": "Méga Blaster"
+ },
+ {
+  "slug": "dry-skin",
+  "name": "Peau Sèche"
+ },
+ {
+  "slug": "strong-jaw",
+  "name": "Prognathe"
+ },
+ {
+  "slug": "refrigerate",
+  "name": "Peau Gelée"
+ },
+ {
+  "slug": "cheek-pouch",
+  "name": "Bajoues"
+ },
+ {
+  "slug": "fairy-aura",
+  "name": "Aura Féérique"
+ },
+ {
+  "slug": "dark-aura",
+  "name": "Aura Ténébreuse"
+ },
+ {
+  "slug": "aura-break",
+  "name": "Aura Inversée"
+ },
+ {
+  "slug": "magician",
+  "name": "Magicien"
+ },
+ {
+  "slug": "stakeout",
+  "name": "Filature"
+ },
+ {
+  "slug": "battery",
+  "name": "Batterie"
+ },
+ {
+  "slug": "dancer",
+  "name": "Danseuse"
+ },
+ {
+  "slug": "schooling",
+  "name": "Banc"
+ },
+ {
+  "slug": "merciless",
+  "name": "Cruauté"
+ },
+ {
+  "slug": "water-bubble",
+  "name": "Aquabulle"
+ },
+ {
+  "slug": "corrosion",
+  "name": "Corrosion"
+ },
+ {
+  "slug": "fluffy",
+  "name": "Boule de Poils"
+ },
+ {
+  "slug": "receiver",
+  "name": "Receveur"
+ },
+ {
+  "slug": "wimp-out",
+  "name": "Escampette"
+ },
+ {
+  "slug": "emergency-exit",
+  "name": "Repli Tactique"
+ },
+ {
+  "slug": "water-compaction",
+  "name": "Sable Humide"
+ },
+ {
+  "slug": "innards-out",
+  "name": "Expuls’Organes"
+ },
+ {
+  "slug": "rks-system",
+  "name": "Système Alpha"
+ },
+ {
+  "slug": "shields-down",
+  "name": "Bouclier-Carcan"
+ },
+ {
+  "slug": "comatose",
+  "name": "Hypersommeil"
+ },
+ {
+  "slug": "disguise",
+  "name": "Fantômasque"
+ },
+ {
+  "slug": "dazzling",
+  "name": "Corps Coloré"
+ },
+ {
+  "slug": "berserk",
+  "name": "Folle Furie"
+ },
+ {
+  "slug": "steelworker",
+  "name": "Expert Acier"
+ },
+ {
+  "slug": "bulletproof",
+  "name": "Pare-Balles"
+ },
+ {
+  "slug": "electric-surge",
+  "name": "Créa-Élec"
+ },
+ {
+  "slug": "psychic-surge",
+  "name": "Créa-Psy"
+ },
+ {
+  "slug": "grassy-surge",
+  "name": "Créa-Herbe"
+ },
+ {
+  "slug": "misty-surge",
+  "name": "Créa-Brume"
+ },
+ {
+  "slug": "full-metal-body",
+  "name": "Métallo-Garde"
+ },
+ {
+  "slug": "shadow-shield",
+  "name": "Spectro-Bouclier"
+ },
+ {
+  "slug": "beast-boost",
+  "name": "Boost Chimère"
+ },
+ {
+  "slug": "prism-armor",
+  "name": "Prisme-Armure"
+ },
+ {
+  "slug": "soul-heart",
+  "name": "Animacœur"
+ },
+ {
+  "slug": "cotton-down",
+  "name": "Effilochage"
+ },
+ {
+  "slug": "ball-fetch",
+  "name": "Ramasse Ball"
+ },
+ {
+  "slug": "steam-engine",
+  "name": "Turbine"
+ },
+ {
+  "slug": "ripen",
+  "name": "Mûrissement"
+ },
+ {
+  "slug": "sand-spit",
+  "name": "Expul’Sable"
+ },
+ {
+  "slug": "gulp-missile",
+  "name": "Dégobage"
+ },
+ {
+  "slug": "rattled",
+  "name": "Phobique"
+ },
+ {
+  "slug": "punk-rock",
+  "name": "Punk Rock"
+ },
+ {
+  "slug": "weak-armor",
+  "name": "Armurouillée"
+ },
+ {
+  "slug": "tangled-feet",
+  "name": "Pieds Confus"
+ },
+ {
+  "slug": "wandering-spirit",
+  "name": "Âme Vagabonde"
+ },
+ {
+  "slug": "power-spot",
+  "name": "Cercle d’Énergie"
+ },
+ {
+  "slug": "ice-face",
+  "name": "Tête de Gel"
+ },
+ {
+  "slug": "hunger-switch",
+  "name": "Déclic Fringale"
+ },
+ {
+  "slug": "light-metal",
+  "name": "Light Metal"
+ },
+ {
+  "slug": "intrepid-sword",
+  "name": "Lame Indomptable"
+ },
+ {
+  "slug": "dauntless-shield",
+  "name": "Égide Inflexible"
+ },
+ {
+  "slug": "unseen-fist",
+  "name": "Poing Invisible"
+ },
+ {
+  "slug": "transistor",
+  "name": "Transistor"
+ },
+ {
+  "slug": "dragons-maw",
+  "name": "Dent de Dragon"
+ },
+ {
+  "slug": "chilling-neigh",
+  "name": "Blanche Ruade"
+ },
+ {
+  "slug": "grim-neigh",
+  "name": "Sombre Ruade"
+ },
+ {
+  "slug": "unnerve",
+  "name": "Tension"
+ },
+ {
+  "slug": "aroma-veil",
+  "name": "Aroma-Voile"
+ },
+ {
+  "slug": "lingering-aroma",
+  "name": "Odeur Tenace"
+ },
+ {
+  "slug": "friend-guard",
+  "name": "Garde-Ami"
+ },
+ {
+  "slug": "well-baked-body",
+  "name": "Bien Cuit"
+ },
+ {
+  "slug": "seed-sower",
+  "name": "Semencier"
+ },
+ {
+  "slug": "purifying-salt",
+  "name": "Sel Purificateur"
+ },
+ {
+  "slug": "electromorphosis",
+  "name": "Grecharge"
+ },
+ {
+  "slug": "wind-power",
+  "name": "Turbine Éolienne"
+ },
+ {
+  "slug": "unburden",
+  "name": "Délestage"
+ },
+ {
+  "slug": "wind-rider",
+  "name": "Aéroporté"
+ },
+ {
+  "slug": "mycelium-might",
+  "name": "Force Fongique"
+ },
+ {
+  "slug": "anger-shell",
+  "name": "Courroupace"
+ },
+ {
+  "slug": "opportunist",
+  "name": "Opportuniste"
+ },
+ {
+  "slug": "gooey",
+  "name": "Poisseux"
+ },
+ {
+  "slug": "zero-to-hero",
+  "name": "Supermutation"
+ },
+ {
+  "slug": "earth-eater",
+  "name": "Absorbe-Terre"
+ },
+ {
+  "slug": "toxic-debris",
+  "name": "Dépôt Toxique"
+ },
+ {
+  "slug": "scrappy",
+  "name": "Querelleur"
+ },
+ {
+  "slug": "commander",
+  "name": "Commandant"
+ },
+ {
+  "slug": "cud-chew",
+  "name": "Ruminant"
+ },
+ {
+  "slug": "protosynthesis",
+  "name": "Paléosynthèse"
+ },
+ {
+  "slug": "quark-drive",
+  "name": "Charge Quantique"
+ },
+ {
+  "slug": "thermal-exchange",
+  "name": "Thermodynamique"
+ },
+ {
+  "slug": "good-as-gold",
+  "name": "Corps en Or"
+ },
+ {
+  "slug": "tablets-of-ruin",
+  "name": "Bois du Fléau"
+ },
+ {
+  "slug": "sword-of-ruin",
+  "name": "Épée du Fléau"
+ },
+ {
+  "slug": "vessel-of-ruin",
+  "name": "Urne du Fléau"
+ },
+ {
+  "slug": "beads-of-ruin",
+  "name": "Perles du Fléau"
+ },
+ {
+  "slug": "orichalcum-pulse",
+  "name": "Pouls Orichalque"
+ },
+ {
+  "slug": "hadron-engine",
+  "name": "Moteur à Hadrons"
+ },
+ {
+  "slug": "supersweet-syrup",
+  "name": "Nectar Mielleux"
+ },
+ {
+  "slug": "hospitality",
+  "name": "Aux Petits Soins"
+ },
+ {
+  "slug": "toxic-chain",
+  "name": "Chaîne Toxique"
+ },
+ {
+  "slug": "stamina",
+  "name": "Endurance"
+ },
+ {
+  "slug": "tera-shift",
+  "name": "Téramorphose"
+ },
+ {
+  "slug": "poison-puppeteer",
+  "name": "Emprise Toxique"
+ }
+]

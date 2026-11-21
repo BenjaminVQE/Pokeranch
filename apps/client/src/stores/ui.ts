@@ -1,0 +1,89 @@
+import { create } from 'zustand';
+import type { BallType } from '@pokeranch/shared';
+import type { BattleResponse, Pull } from '../api/types';
+
+export type Tab =
+  | 'balls'
+  | 'collection'
+  | 'grass'
+  | 'gyms'
+  | 'tower'
+  | 'world'
+  | 'guild'
+  | 'settings'
+  | 'pokedex'
+  | 'mine'
+  | 'ranking'
+  | 'profile'
+  | 'test'
+  | 'ornaments'
+  | 'titres'
+  | 'admin';
+
+export interface Toast {
+  id: number;
+  text: string;
+  kind: 'info' | 'error' | 'success';
+}
+
+interface UiState {
+  tab: Tab;
+  setTab: (t: Tab) => void;
+  opening: { ball: BallType; pulls: Pull[] } | null;
+  setOpening: (o: UiState['opening']) => void;
+  evolution: { from: number; to: number; shiny: boolean; stars: number } | null;
+  setEvolution: (e: UiState['evolution']) => void;
+  battle: { data: BattleResponse; intro: string; enemyName: string } | null;
+  setBattle: (b: UiState['battle']) => void;
+  profile: string | null;
+  setProfile: (id: string | null) => void;
+  achievementQueue: import('@pokeranch/shared').Achievement[];
+  pushAchievement: (a: import('@pokeranch/shared').Achievement) => void;
+  shiftAchievement: () => void;
+  /** Bumped when the server says something happened on the world map (an army arrived, a city was attacked…) */
+  worldTick: number;
+  /** A World boss just appeared (socket) */
+  bossAlert: { id: string; x: number; y: number; endsAt: string; realm?: number } | null;
+  setBossAlert: (b: UiState['bossAlert']) => void;
+  /** Ask the World page to bring a place into view (and select the camp with this id) */
+  focusWorld: { x: number; y: number; id?: string } | null;
+  setFocusWorld: (f: UiState['focusWorld']) => void;
+  bumpWorld: () => void;
+  toasts: Toast[];
+  toast: (text: string, kind?: Toast['kind']) => void;
+}
+
+let toastId = 0;
+export const useUi = create<UiState>((set) => ({
+  // The old « Combat » page became three entries of the menu
+  tab:
+    ((location.hash.replace('#/', '') === 'combat' ? 'grass' : location.hash.replace('#/', '')) as Tab) ||
+    'balls',
+  setTab: (tab) => {
+    location.hash = `/${tab}`;
+    set({ tab });
+  },
+  opening: null,
+  setOpening: (opening) => set({ opening }),
+  evolution: null,
+  setEvolution: (evolution) => set({ evolution }),
+  battle: null,
+  setBattle: (battle) => set({ battle }),
+  profile: null,
+  setProfile: (profile) => set({ profile }),
+  achievementQueue: [],
+  pushAchievement: (a) => set((s) => ({ achievementQueue: [...s.achievementQueue, a] })),
+  shiftAchievement: () => set((s) => ({ achievementQueue: s.achievementQueue.slice(1) })),
+  worldTick: 0,
+  bossAlert: null,
+  setBossAlert: (bossAlert) => set({ bossAlert }),
+  focusWorld: null,
+  setFocusWorld: (focusWorld) => set({ focusWorld }),
+  bumpWorld: () => set((s) => ({ worldTick: s.worldTick + 1 })),
+  toasts: [],
+  toast: (text, kind = 'info') => {
+    const id = ++toastId;
+    set((s) => ({ toasts: [...s.toasts, { id, text, kind }] }));
+    setTimeout(() => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })), 3500);
+  },
+}));

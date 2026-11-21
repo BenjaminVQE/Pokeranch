@@ -1,0 +1,57 @@
+import { Queue, Worker } from 'bullmq';
+import { BALL_TYPES, WEEKLY, type BallType } from '@pokeranch/shared';
+import { db } from '../db/client';
+import { claimedRewards } from '../db/schema';
+import { env } from '../env';
+import { addBalls } from '../lib/economy';
+import { gameEvents } from '../lib/events';
+import { redis } from '../lib/redis';
+import { weekKey, weeklyKey } from '../modules/leaderboard/service';
+
+const connection = { url: env.REDIS_URL };
+
+/** Pays the weekly leaderboard of `week`. Idempotent per user thanks to claimed_rewards. */
+export async function payWeekly(week: string) {
+  const raw = await redis.zrevrange(weeklyKey(week), 0, -1, 'WITHSCORES');
+  let paid = 0;
+  for (let i = 0; i < raw.length; i += 2) {
+    const userId = raw[i]!;
+    const rank = i / 2;
+    const reward: Partial<Record<BallType, number>> = {
+      ...(WEEKLY.rewards[rank] ?? WEEKLY.participationReward),
+    };
+    const ok = await db.transaction(async (tx) => {
+      const ins = await tx
+        .insert(claimedRewards)
+        .values({ userId, rewardKey: `weekly:${week}` })
+        .onConflictDoNothing()
+        .returning();
+      if (!ins.length) return false;
+      for (const b of BALL_TYPES) if (reward[b]) await addBalls(tx, userId, b, reward[b]!);
+      return true;
+    });
+    if (ok) {
+      paid++;
+      if (rank === 0) gameEvents.emit('announce', { kind: 'weekly', userId, rank: rank + 1 });
+    }
+  }
+  return paid;
+}
+
+export async function startWeeklyJob() {
+  const queue = new Queue('weekly', { connection });
+  await queue.upsertJobScheduler(
+    'weekly-reset',
+    { pattern: '0 0 * * 1', tz: 'Europe/Paris' },
+    { name: 'reset' },
+  );
+  return new Worker(
+    'weekly',
+    async () => {
+      // Runs Monday 00:00: pay the week that just ended
+      const lastWeek = weekKey(new Date(Date.now() - 12 * 3600_000));
+      await payWeekly(lastWeek);
+    },
+    { connection },
+  );
+}

@@ -1,0 +1,220 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState, type FormEvent } from 'react';
+import { api, ApiError } from '../../api/client';
+import { useGuild, useMe } from '../../api/hooks';
+import type { AchievementsResponse, Profile } from '../../api/types';
+import { sfx } from '../../audio/sfx';
+import { useUi } from '../../stores/ui';
+import { RewardLine } from '../components/Cosmetics';
+import { ChangePassword } from '../components/EmailAuth';
+import { RedeemCode } from '../components/RedeemCode';
+import { SoundSettings } from '../components/SoundControl';
+import { TitleBanner } from '../components/TitleBanner';
+
+const DELETE_WORD = 'SUPPRIMER';
+
+export function SettingsPage() {
+  const { data: me } = useMe();
+  const { data: guild } = useGuild();
+  const { data: profile } = useQuery({
+    queryKey: ['profile', 'me'],
+    queryFn: () => api.get<Profile>('/api/profile/me'),
+  });
+  const user = me?.user;
+  const since = profile?.user.createdAt ? new Date(profile.user.createdAt).toLocaleDateString('fr-FR') : null;
+
+  return (
+    <div className="page settings-page">
+      <header className="settings-head">
+        <div>
+          <small>Mon compte</small>
+          <h2>Paramètres</h2>
+          <p>Ton compte, le son et la suppression de tes données.</p>
+        </div>
+      </header>
+
+      <h3 className="settings-section">Compte</h3>
+      <section className="settings-card">
+        <h4>Compte Discord</h4>
+        <div className="settings-account">
+          {user?.avatar ? (
+            <img className="avatar big" src={user.avatar} alt="" />
+          ) : (
+            <span className="avatar-initial show">{user?.pseudo?.[0]?.toUpperCase()}</span>
+          )}
+          <div>
+            <b>{user?.pseudo}</b>
+            <small>
+              {since ? `Dresseur depuis le ${since}` : 'Dresseur'}
+              {guild?.guild ? ` · guilde ${guild.guild.name} [${guild.guild.tag}]` : ''}
+            </small>
+          </div>
+        </div>
+        <DiscordReward />
+      </section>
+
+      {me?.user?.hasPassword && (
+        <>
+          <h3 className="settings-section">Sécurité</h3>
+          <ChangePassword />
+        </>
+      )}
+
+      <h3 className="settings-section">Code</h3>
+      <RedeemCode />
+
+      <h3 className="settings-section">Son</h3>
+      <section className="settings-card">
+        <h4>Volume</h4>
+        <div className="settings-sound">
+          <SoundSettings />
+        </div>
+      </section>
+
+      <h3 className="settings-section">Zone dangereuse</h3>
+      <DeleteAccount
+        hasGuild={!!guild?.guild}
+        leaderWithMembers={guild?.guild?.role === 'leader' && guild.guild.members.length > 1}
+      />
+    </div>
+  );
+}
+
+function DeleteAccount({ hasGuild, leaderWithMembers }: { hasGuild: boolean; leaderWithMembers: boolean }) {
+  const qc = useQueryClient();
+  const { toast } = useUi();
+  const [word, setWord] = useState('');
+  const [ok, setOk] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const ready = word === DELETE_WORD && ok && !leaderWithMembers;
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!ready || busy) return;
+    setBusy(true);
+    try {
+      await api.post('/api/account/delete', { confirm: word });
+      sfx.click();
+      qc.clear();
+      location.hash = '';
+      location.reload();
+    } catch (err) {
+      sfx.error();
+      toast(err instanceof ApiError ? err.message : 'Erreur réseau', 'error');
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="settings-card danger">
+      <h4>Supprimer mon compte</h4>
+      <p>
+        <b>Cette action est définitive et ne peut pas être annulée.</b> Sont supprimés pour toujours :
+      </p>
+      <ul>
+        <li>ton compte et tous tes Pokémon, avec ta collection et ton Pokédex ;</li>
+        <li>tes Balls, tes Pokédollars, tes Baies, ta progression (arènes, tour) et tes succès ;</li>
+        <li>ta ville sur la carte du monde et tes armées ;</li>
+        <li>
+          ta place dans les classements
+          {hasGuild
+            ? ' et dans ta guilde (si tu en es le seul membre et le chef, la guilde disparaît avec toi)'
+            : ''}{' '}
+          ;
+        </li>
+        <li>les messages que tu as envoyés dans le chat.</li>
+      </ul>
+      {leaderWithMembers && (
+        <p className="settings-warn">
+          Tu diriges une guilde qui a d’autres membres : passe d’abord la main à un officier (onglet Guilde).
+          La suppression est refusée tant que la guilde dépend de toi.
+        </p>
+      )}
+      <form onSubmit={submit}>
+        <label>
+          Pour confirmer, recopie le mot <code>{DELETE_WORD}</code>
+          <input
+            value={word}
+            onChange={(e) => setWord(e.target.value)}
+            autoComplete="off"
+            spellCheck={false}
+          />
+        </label>
+        <label className="settings-check">
+          <input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} />
+          Je comprends que mon compte sera supprimé définitivement.
+        </label>
+        <button className="btn-danger" disabled={!ready || busy}>
+          {busy ? 'Suppression…' : 'Supprimer définitivement mon compte'}
+        </button>
+      </form>
+    </section>
+  );
+}
+
+/** The reward for playing with a Discord account: a title, Pokédollars and Balls */
+function DiscordReward() {
+  const qc = useQueryClient();
+  const { toast } = useUi();
+  const { data } = useQuery({
+    queryKey: ['achievements'],
+    queryFn: () => api.get<AchievementsResponse>('/api/achievements'),
+    staleTime: 0,
+    refetchOnMount: 'always',
+  });
+  const [busy, setBusy] = useState(false);
+  const a = data?.achievements.find((x) => x.id === 'discord');
+  if (!a) return null;
+  const done = !!a.unlockedAt;
+  const equipped = data?.equipped.title === a.id;
+  const equip = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await api.post('/api/achievements/equip', { title: equipped ? null : a.id });
+      sfx.click();
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['achievements'] }),
+        qc.invalidateQueries({ queryKey: ['profile'] }),
+      ]);
+    } catch (e) {
+      sfx.error();
+      toast(e instanceof ApiError ? e.message : 'Erreur', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className={`discord-reward ${done ? 'done' : ''}`}>
+      <div className="dr-head">
+        <b>{a.name}</b>
+        <span className={`dr-state ${done ? 'ok' : ''}`}>{done ? 'Obtenu' : 'À obtenir'}</span>
+      </div>
+      <p>
+        {done
+          ? 'Merci d’être sur le serveur ! Voici ta récompense :'
+          : 'Connecte-toi avec ton compte Discord pour obtenir :'}
+      </p>
+      <div className="dr-body">
+        {a.title && (
+          <TitleBanner
+            title={{
+              text: a.title,
+              tier: a.tier,
+              ornament: a.ornament,
+              elite: a.elite,
+              ball: a.ball ?? null,
+            }}
+            size="sm"
+          />
+        )}
+        <RewardLine reward={a.reward} />
+      </div>
+      {done && a.title && (
+        <button className="btn btn-blue small" disabled={busy} onClick={equip}>
+          {equipped ? 'Retirer le titre' : 'Équiper le titre'}
+        </button>
+      )}
+    </div>
+  );
+}

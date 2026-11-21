@@ -1,0 +1,1 @@
+ALTER TABLE "wallets" ALTER COLUMN "energy" SET DEFAULT 60;

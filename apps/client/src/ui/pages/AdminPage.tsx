@@ -1,0 +1,800 @@
+import { confirmDialog } from '../../stores/confirm';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { BALL_TYPES, BALLS, GYMS, SPECIES, TYPE_BY_SLUG, getSpecies, type BallType } from '@pokeranch/shared';
+import { useState, type CSSProperties, type FormEvent } from 'react';
+import { api, ApiError } from '../../api/client';
+import { useUi } from '../../stores/ui';
+import { badgeUrl, typeIconUrl } from '../../lib/assets';
+import { ItemIcon, PokeSprite } from '../components/common';
+
+type View = 'codes' | 'players' | 'world' | 'log';
+const nf = (n: number) => n.toLocaleString('fr-FR');
+const when = (iso: string | null) =>
+  iso ? new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '—';
+/**
+ * Every gym of the game by region, to tell which badge is which: the ones up to the chosen count are lit, a click picks
+ * "everything up to this one". The name of the badge, its gym and its leader show when hovering (and below).
+ */
+function BadgePicker({ count, onPick }: { count: number; onPick: (n: number) => void }) {
+  const [hover, setHover] = useState<number | null>(null);
+  const regions = [...new Set(GYMS.map((g) => g.region))];
+  const shown = hover !== null ? GYMS[hover] : count > 0 ? GYMS[count - 1] : null;
+  return (
+    <div className="admin-badges">
+      {regions.map((r) => (
+        <div key={r} className="admin-badge-region">
+          <span className="region-name">{r}</span>
+          <div className="badge-row">
+            {GYMS.filter((g) => g.region === r).map((g) => (
+              <button
+                key={g.index}
+                type="button"
+                className={`admin-badge ${g.index < count ? 'on' : ''} ${g.isLeague ? 'league' : ''}`}
+                title={`#${g.index + 1} · ${g.badge} — ${g.leader} (${g.city})`}
+                onMouseEnter={() => setHover(g.index)}
+                onMouseLeave={() => setHover(null)}
+                onClick={() => onPick(g.index + 1 === count ? g.index : g.index + 1)}
+              >
+                <img
+                  className={`badge-img ${g.index < count ? 'won' : ''} ${g.badgeSprite ? '' : 'round'}`}
+                  src={g.badgeSprite ? badgeUrl(g.badgeSprite) : typeIconUrl(g.type)}
+                  style={{ '--tc': TYPE_BY_SLUG[g.type].color } as CSSProperties}
+                  alt=""
+                />
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+      <p className="admin-badge-info">
+        {shown ? (
+          <>
+            <b>#{shown.index + 1}</b> {shown.badge} — {shown.leader} · {shown.city} ({shown.region})
+            {hover === null && <small> (dernier badge obtenu)</small>}
+          </>
+        ) : (
+          'Aucun badge.'
+        )}
+      </p>
+    </div>
+  );
+}
+
+const err = (e: unknown) => (e instanceof ApiError ? e.message : 'Erreur');
+
+/** Moderation tools, only reachable (and only answered by the server) for the accounts listed in ADMIN_IDS */
+export function AdminPage() {
+  const [view, setView] = useState<View>('codes');
+  return (
+    <div className="admin-page">
+      <header className="admin-head">
+        <h2>Administration</h2>
+        <nav className="email-tabs">
+          {(
+            [
+              ['codes', 'Codes cadeaux'],
+              ['players', 'Joueurs'],
+              ['world', 'Monde'],
+              ['log', 'Journal'],
+            ] as [View, string][]
+          ).map(([v, label]) => (
+            <button key={v} className={view === v ? 'on' : ''} onClick={() => setView(v)}>
+              {label}
+            </button>
+          ))}
+        </nav>
+      </header>
+      {view === 'codes' && <Codes />}
+      {view === 'players' && <Players />}
+      {view === 'world' && <WorldAdmin />}
+      {view === 'log' && <Log />}
+    </div>
+  );
+}
+
+// ---- Gift codes ---------------------------------------------------------------------------------------------------
+interface CodeRow {
+  id: string;
+  code: string;
+  label: string;
+  rewards: { pokedollars: number; baies: number; balls: Record<string, number> };
+  expiresAt: string | null;
+  active: boolean;
+  createdAt: string;
+  uses: number;
+}
+
+const DURATIONS: [string, number | null][] = [
+  ['1 heure', 1],
+  ['6 heures', 6],
+  ['24 heures', 24],
+  ['3 jours', 72],
+  ['7 jours', 168],
+  ['30 jours', 720],
+  ['Sans expiration', null],
+];
+
+function rewardText(r: CodeRow['rewards']) {
+  const parts: string[] = [];
+  if (r.pokedollars) parts.push(`${nf(r.pokedollars)} ₽`);
+  if (r.baies) parts.push(`${nf(r.baies)} Baies`);
+  for (const b of BALL_TYPES) if (r.balls[b]) parts.push(`${r.balls[b]} ${BALLS[b].label}`);
+  return parts.join(' · ');
+}
+
+function Codes() {
+  const qc = useQueryClient();
+  const { toast } = useUi();
+  const { data } = useQuery({
+    queryKey: ['admin-codes'],
+    queryFn: () => api.get<{ codes: CodeRow[] }>('/api/admin/codes'),
+  });
+  const [code, setCode] = useState('');
+  const [label, setLabel] = useState('');
+  const [pokedollars, setPokedollars] = useState(0);
+  const [baies, setBaies] = useState(0);
+  const [balls, setBalls] = useState<Record<BallType, number>>({ poke: 0, great: 0, ultra: 0, master: 0 });
+  const [dur, setDur] = useState<string>('24');
+  const [custom, setCustom] = useState(1);
+  const [unit, setUnit] = useState<'h' | 'j'>('j');
+  const [busy, setBusy] = useState(false);
+  const [users, setUsers] = useState<{ id: string; list: { pseudo: string; redeemedAt: string }[] } | null>(
+    null,
+  );
+
+  const refresh = () => qc.invalidateQueries({ queryKey: ['admin-codes'] });
+  const create = async (e: FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    try {
+      const expiresInHours =
+        dur === 'custom' ? custom * (unit === 'j' ? 24 : 1) : dur === 'never' ? null : Number(dur);
+      const r = await api.post<{ code: CodeRow }>('/api/admin/codes', {
+        ...(code.trim() ? { code: code.trim() } : {}),
+        label,
+        rewards: { pokedollars, baies, balls },
+        expiresInHours,
+      });
+      toast(`Code créé : ${r.code.code}`, 'success');
+      setCode('');
+      setLabel('');
+      await refresh();
+    } catch (x) {
+      toast(err(x), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const act = async (fn: () => Promise<unknown>) => {
+    try {
+      await fn();
+      await refresh();
+    } catch (x) {
+      toast(err(x), 'error');
+    }
+  };
+  const status = (c: CodeRow) =>
+    !c.active ? 'Désactivé' : c.expiresAt && new Date(c.expiresAt) <= new Date() ? 'Expiré' : 'Actif';
+
+  return (
+    <div className="admin-grid">
+      <form className="settings-card admin-form" onSubmit={(e) => void create(e)}>
+        <h4>Nouveau code</h4>
+        <input
+          placeholder="Code (vide = généré, ex. PKR-AB12-CD34)"
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+          maxLength={32}
+        />
+        <input
+          placeholder="Note interne (facultatif)"
+          value={label}
+          onChange={(e) => setLabel(e.target.value)}
+          maxLength={80}
+        />
+        <div className="admin-row">
+          <label>
+            Pokédollars
+            <input
+              type="number"
+              min={0}
+              value={pokedollars}
+              onChange={(e) => setPokedollars(Number(e.target.value))}
+            />
+          </label>
+          <label>
+            Baies
+            <input type="number" min={0} value={baies} onChange={(e) => setBaies(Number(e.target.value))} />
+          </label>
+        </div>
+        <div className="admin-row">
+          {BALL_TYPES.map((b) => (
+            <label key={b}>
+              <ItemIcon slug={BALLS[b].itemSlug} size={20} /> {BALLS[b].label}
+              <input
+                type="number"
+                min={0}
+                value={balls[b]}
+                onChange={(e) => setBalls({ ...balls, [b]: Number(e.target.value) })}
+              />
+            </label>
+          ))}
+        </div>
+        <label>
+          Valable
+          <select value={dur} onChange={(e) => setDur(e.target.value)}>
+            {DURATIONS.map(([l, h]) => (
+              <option key={l} value={h === null ? 'never' : String(h)}>
+                {l}
+              </option>
+            ))}
+            <option value="custom">Durée personnalisée…</option>
+          </select>
+        </label>
+        {dur === 'custom' && (
+          <div className="admin-row">
+            <input type="number" min={1} value={custom} onChange={(e) => setCustom(Number(e.target.value))} />
+            <select value={unit} onChange={(e) => setUnit(e.target.value as 'h' | 'j')}>
+              <option value="h">heures</option>
+              <option value="j">jours</option>
+            </select>
+          </div>
+        )}
+        <button className="btn btn-red" disabled={busy}>
+          Créer le code
+        </button>
+      </form>
+
+      <div className="settings-card admin-list">
+        <h4>Codes ({data?.codes.length ?? 0})</h4>
+        {data?.codes.map((c) => (
+          <div key={c.id} className={`admin-code ${status(c) !== 'Actif' ? 'off' : ''}`}>
+            <div>
+              <b className="code-text">{c.code}</b>
+              <button
+                className="link-btn"
+                onClick={() =>
+                  void navigator.clipboard?.writeText(c.code).then(() => toast('Code copié', 'success'))
+                }
+              >
+                copier
+              </button>
+              <span className={`badge st-${status(c)}`}>{status(c)}</span>
+            </div>
+            <small>
+              {rewardText(c.rewards)} {c.label && `· ${c.label}`}
+            </small>
+            <small>
+              Expire : {c.expiresAt ? when(c.expiresAt) : 'jamais'} ·{' '}
+              <button
+                className="link-btn"
+                onClick={() =>
+                  void act(async () =>
+                    setUsers({
+                      id: c.id,
+                      list: (
+                        await api.get<{ users: { pseudo: string; redeemedAt: string }[] }>(
+                          `/api/admin/codes/${c.id}/users`,
+                        )
+                      ).users,
+                    }),
+                  )
+                }
+              >
+                {c.uses} utilisation{c.uses > 1 ? 's' : ''}
+              </button>
+            </small>
+            {users?.id === c.id && (
+              <small className="admin-users">
+                {users.list.length
+                  ? users.list.map((u) => `${u.pseudo} (${when(u.redeemedAt)})`).join(', ')
+                  : 'Personne pour l’instant'}
+              </small>
+            )}
+            <div className="admin-actions">
+              <button
+                className="btn btn-ghost small"
+                onClick={() =>
+                  void act(() => api.post(`/api/admin/codes/${c.id}/active`, { active: !c.active }))
+                }
+              >
+                {c.active ? 'Désactiver' : 'Réactiver'}
+              </button>
+              <button
+                className="btn btn-ghost small"
+                onClick={async () => {
+                  if (
+                    await confirmDialog(`Supprimer le code ${c.code} ?`, {
+                      confirmLabel: 'Supprimer',
+                      danger: true,
+                    })
+                  )
+                    void act(() => api.delete(`/api/admin/codes/${c.id}`));
+                }}
+              >
+                Supprimer
+              </button>
+            </div>
+          </div>
+        ))}
+        {data && !data.codes.length && <small>Aucun code pour l’instant.</small>}
+      </div>
+    </div>
+  );
+}
+
+// ---- Players ------------------------------------------------------------------------------------------------------
+interface PlayerRow {
+  id: string;
+  pseudo: string;
+  kind: string;
+  banned: boolean;
+  createdAt: string;
+  pokedollars: number | null;
+  baies: number | null;
+  pokemon: number;
+}
+interface PlayerDetail {
+  id: string;
+  pseudo: string;
+  kind: string;
+  email: string | null;
+  createdAt: string;
+  banned: boolean;
+  isAdmin: boolean;
+  pokedollars: number;
+  baies: number;
+  balls: Record<BallType, number>;
+  guildRole: string | null;
+  gymBadges: number;
+  maxBadges: number;
+  pokemon: { id: string; speciesId: number; level: number; stars: number; shiny: boolean; locked: boolean }[];
+}
+
+function Players() {
+  const [q, setQ] = useState('');
+  const [term, setTerm] = useState('');
+  const [open, setOpen] = useState<string | null>(null);
+  const { data } = useQuery({
+    queryKey: ['admin-players', term],
+    queryFn: () =>
+      api.get<{ total: number; players: PlayerRow[] }>(`/api/admin/players?q=${encodeURIComponent(term)}`),
+  });
+  return (
+    <div className="admin-grid">
+      <div className="settings-card admin-list">
+        <form
+          className="admin-row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setTerm(q);
+          }}
+        >
+          <input placeholder="Pseudo ou identifiant" value={q} onChange={(e) => setQ(e.target.value)} />
+          <button className="btn btn-red">Chercher</button>
+        </form>
+        <small>
+          {data ? `${nf(data.total)} joueurs au total · ${term ? 'résultats' : 'les plus récents'}` : '…'}
+        </small>
+        {data?.players.map((p) => (
+          <button
+            key={p.id}
+            className={`admin-player ${open === p.id ? 'on' : ''}`}
+            onClick={() => setOpen(p.id)}
+          >
+            <b>{p.pseudo}</b>
+            <small>
+              {p.kind} · {p.pokemon} Pokémon · {nf(p.pokedollars ?? 0)} ₽{p.banned && ' · SUSPENDU'}
+            </small>
+          </button>
+        ))}
+      </div>
+      {open ? (
+        <PlayerPanel key={open} id={open} onGone={() => setOpen(null)} />
+      ) : (
+        <div className="settings-card">
+          <small>Choisis un joueur dans la liste.</small>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
+  const qc = useQueryClient();
+  const { toast } = useUi();
+  const { data: p } = useQuery({
+    queryKey: ['admin-player', id],
+    queryFn: () => api.get<PlayerDetail>(`/api/admin/players/${id}`),
+  });
+  const [badges, setBadges] = useState<number | null>(null);
+  const [money, setMoney] = useState({ pokedollars: 0, baies: 0, poke: 0, great: 0, ultra: 0, master: 0 });
+  const [search, setSearch] = useState('');
+  const [pick, setPick] = useState<number | null>(null);
+  const [mon, setMon] = useState({ level: 5, stars: 1, shiny: false, count: 1 });
+  const [confirmName, setConfirmName] = useState('');
+  const [sel, setSel] = useState<Set<string>>(new Set());
+
+  const refresh = async () => {
+    await qc.invalidateQueries({ queryKey: ['admin-player', id] });
+    await qc.invalidateQueries({ queryKey: ['admin-players'] });
+    // when the admin edits their own account, the rest of the game must follow too (top bar, collection…)
+    for (const k of ['player', 'collection', 'pokedex', 'pve']) void qc.invalidateQueries({ queryKey: [k] });
+  };
+  const act = async (fn: () => Promise<unknown>, ok: string) => {
+    try {
+      await fn();
+      toast(ok, 'success');
+      await refresh();
+    } catch (x) {
+      toast(err(x), 'error');
+    }
+  };
+  if (!p) return <div className="settings-card">Chargement…</div>;
+
+  const matches =
+    search.trim().length >= 2
+      ? SPECIES.filter(
+          (s) => s.name.toLowerCase().includes(search.trim().toLowerCase()) || String(s.id) === search.trim(),
+        ).slice(0, 8)
+      : [];
+
+  return (
+    <div className="settings-card admin-panel">
+      <h4>
+        {p.pseudo} {p.isAdmin && <span className="badge">admin</span>}{' '}
+        {p.banned && <span className="badge st-Désactivé">suspendu</span>}
+      </h4>
+      <small>
+        {p.kind}
+        {p.email && ` · ${p.email}`} · inscrit le {when(p.createdAt)}
+        {p.guildRole && ` · guilde (${p.guildRole})`}
+      </small>
+      <small>
+        {nf(p.pokedollars)} ₽ · {nf(p.baies)} Baies ·{' '}
+        {BALL_TYPES.map((b) => `${p.balls[b]} ${BALLS[b].label}`).join(' · ')}
+      </small>
+
+      <h5>Donner / reprendre (négatif = reprendre)</h5>
+      <div className="admin-row">
+        {(['pokedollars', 'baies', ...BALL_TYPES] as const).map((k) => (
+          <label key={k}>
+            {k === 'pokedollars' ? 'Pokédollars' : k === 'baies' ? 'Baies' : BALLS[k].label}
+            <input
+              type="number"
+              value={money[k]}
+              onChange={(e) => setMoney({ ...money, [k]: Number(e.target.value) })}
+            />
+          </label>
+        ))}
+      </div>
+      <button
+        className="btn btn-red small"
+        onClick={() =>
+          void act(async () => {
+            await api.post(`/api/admin/players/${id}/grant`, {
+              pokedollars: money.pokedollars,
+              baies: money.baies,
+              balls: { poke: money.poke, great: money.great, ultra: money.ultra, master: money.master },
+            });
+            setMoney({ pokedollars: 0, baies: 0, poke: 0, great: 0, ultra: 0, master: 0 });
+          }, 'Fait')
+        }
+      >
+        Appliquer
+      </button>
+
+      <h5>
+        Badges d'arène ({p.gymBadges} / {p.maxBadges})
+      </h5>
+      <div className="admin-row">
+        <label>
+          Nombre de badges
+          <input
+            type="number"
+            min={0}
+            max={p.maxBadges}
+            value={badges ?? p.gymBadges}
+            onChange={(e) => setBadges(Number(e.target.value))}
+          />
+        </label>
+        <button
+          className="btn btn-red small"
+          onClick={() =>
+            void act(async () => {
+              await api.post(`/api/admin/players/${id}/badges`, { badges: badges ?? p.gymBadges });
+              setBadges(null);
+            }, 'Fait')
+          }
+        >
+          Appliquer
+        </button>
+        <button className="btn small" onClick={() => setBadges(p.maxBadges)}>
+          Tous
+        </button>
+        <button className="btn small" onClick={() => setBadges(0)}>
+          Aucun
+        </button>
+      </div>
+      <BadgePicker count={Math.min(p.maxBadges, badges ?? p.gymBadges)} onPick={setBadges} />
+
+      <h5>Donner des Pokémon</h5>
+      <input
+        placeholder="Nom ou numéro du Pokémon"
+        value={search}
+        onChange={(e) => {
+          setSearch(e.target.value);
+          setPick(null);
+        }}
+      />
+      <div className="admin-matches">
+        {matches.map((s) => (
+          <button
+            key={s.id}
+            className={pick === s.id ? 'on' : ''}
+            onClick={() => setPick(s.id)}
+            type="button"
+          >
+            <PokeSprite id={s.id} size={40} /> {s.name}
+          </button>
+        ))}
+      </div>
+      <div className="admin-row">
+        <label>
+          Niveau
+          <input
+            type="number"
+            min={1}
+            max={100}
+            value={mon.level}
+            onChange={(e) => setMon({ ...mon, level: Number(e.target.value) })}
+          />
+        </label>
+        <label>
+          Étoiles
+          <input
+            type="number"
+            min={1}
+            max={6}
+            value={mon.stars}
+            onChange={(e) => setMon({ ...mon, stars: Number(e.target.value) })}
+          />
+        </label>
+        <label>
+          Quantité
+          <input
+            type="number"
+            min={1}
+            max={50}
+            value={mon.count}
+            onChange={(e) => setMon({ ...mon, count: Number(e.target.value) })}
+          />
+        </label>
+        <label className="admin-check">
+          <input
+            type="checkbox"
+            checked={mon.shiny}
+            onChange={(e) => setMon({ ...mon, shiny: e.target.checked })}
+          />{' '}
+          Chromatique
+        </label>
+      </div>
+      <button
+        className="btn btn-red small"
+        disabled={pick === null}
+        onClick={() =>
+          void act(
+            () => api.post(`/api/admin/players/${id}/pokemon`, { speciesId: pick, ...mon }),
+            pick ? `${getSpecies(pick).name} donné` : '',
+          )
+        }
+      >
+        Donner
+      </button>
+
+      <h5>
+        Pokémon du joueur ({p.pokemon.length}
+        {p.pokemon.length >= 400 ? '+' : ''})
+      </h5>
+      <div className="admin-actions">
+        <button className="btn btn-ghost small" onClick={() => setSel(new Set(p.pokemon.map((m) => m.id)))}>
+          Tout sélectionner
+        </button>
+        <button className="btn btn-ghost small" disabled={!sel.size} onClick={() => setSel(new Set())}>
+          Désélectionner
+        </button>
+        <button
+          className="btn btn-red small"
+          disabled={!sel.size}
+          onClick={async () => {
+            const ids = [...sel].slice(0, 500);
+            if (
+              await confirmDialog(`Retirer ${ids.length} Pokémon de ${p.pseudo} ? C’est définitif.`, {
+                confirmLabel: `Retirer ${ids.length}`,
+                danger: true,
+              })
+            )
+              void act(async () => {
+                await api.post(`/api/admin/players/${id}/pokemon/remove`, { instanceIds: ids });
+                setSel(new Set());
+              }, `${ids.length} Pokémon retirés`);
+          }}
+        >
+          Retirer la sélection ({sel.size})
+        </button>
+      </div>
+      <div className="admin-mons">
+        {p.pokemon.map((m) => (
+          <div
+            key={m.id}
+            className={`${sel.has(m.id) ? 'sel' : ''} ${m.shiny ? 'shiny' : ''}`}
+            title={`${getSpecies(m.speciesId).name}${m.shiny ? ' ✦ chromatique' : ''} niv. ${m.level} · ${m.stars}★`}
+            onClick={() =>
+              setSel((cur) => {
+                const next = new Set(cur);
+                if (!next.delete(m.id)) next.add(m.id);
+                return next;
+              })
+            }
+          >
+            <PokeSprite id={m.speciesId} shiny={m.shiny} size={44} />
+            <small>
+              {m.shiny ? '✦ ' : ''}N{m.level} {m.stars}★
+            </small>
+            <button
+              className="link-btn"
+              onClick={async (e) => {
+                e.stopPropagation();
+                if (
+                  await confirmDialog(`Retirer ${getSpecies(m.speciesId).name} de ${p.pseudo} ?`, {
+                    confirmLabel: 'Retirer',
+                    danger: true,
+                  })
+                )
+                  void act(() => api.delete(`/api/admin/players/${id}/pokemon/${m.id}`), 'Pokémon retiré');
+              }}
+            >
+              retirer
+            </button>
+          </div>
+        ))}
+      </div>
+
+      {!p.isAdmin && (
+        <>
+          <h5>Modération</h5>
+          <div className="admin-actions">
+            <button
+              className="btn btn-ghost small"
+              onClick={() =>
+                void act(
+                  () => api.post(`/api/admin/players/${id}/ban`, { banned: !p.banned }),
+                  p.banned ? 'Réintégré' : 'Suspendu et déconnecté',
+                )
+              }
+            >
+              {p.banned ? 'Réintégrer' : 'Suspendre (déconnecte et bloque)'}
+            </button>
+          </div>
+          <label>
+            Supprimer ce joueur pour de bon : recopie son pseudo ({p.pseudo})
+            <input value={confirmName} onChange={(e) => setConfirmName(e.target.value)} />
+          </label>
+          <button
+            className="btn btn-red small"
+            disabled={confirmName !== p.pseudo}
+            onClick={() =>
+              void act(async () => {
+                await api.delete(`/api/admin/players/${id}`);
+                onGone();
+              }, 'Joueur supprimé')
+            }
+          >
+            Supprimer définitivement
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
+// ---- World ----------------------------------------------------------------------------------------------------------
+interface RealmBoss {
+  realm: number;
+  name: string;
+  boss: { x: number; y: number; hp: number; maxHp: number; endsAt: string } | null;
+  nextAt: string | null;
+}
+function WorldAdmin() {
+  const qc = useQueryClient();
+  const { toast } = useUi();
+  const { data } = useQuery({
+    queryKey: ['admin-boss'],
+    queryFn: () => api.get<{ realms: RealmBoss[] }>('/api/admin/world/bosses'),
+    refetchInterval: 10_000,
+  });
+  const act = async (path: string, realm: number, ok: string) => {
+    try {
+      await api.post(path, { realm });
+      toast(ok, 'success');
+      await qc.invalidateQueries({ queryKey: ['admin-boss'] });
+    } catch (x) {
+      toast(err(x), 'error');
+    }
+  };
+  return (
+    <>
+      {data?.realms.map((r) => (
+        <div key={r.realm} className="settings-card admin-panel">
+          <h4>Boss : {r.name}</h4>
+          <small>
+            {r.boss
+              ? `Un boss est sur la carte en (${r.boss.x}, ${r.boss.y}) : ${nf(r.boss.hp)} / ${nf(r.boss.maxHp)} PV, repart ${when(r.boss.endsAt)}.`
+              : `Aucun boss sur la carte. Prochain prévu : ${when(r.nextAt)} (seulement si des joueurs y vivent).`}
+          </small>
+          <div className="admin-row">
+            <button
+              className="btn btn-red small"
+              disabled={!!r.boss}
+              onClick={() => void act('/api/admin/world/boss/spawn', r.realm, 'Boss envoyé')}
+            >
+              Faire apparaître un boss
+            </button>
+            <button
+              className="btn small"
+              disabled={!r.boss}
+              onClick={() => void act('/api/admin/world/boss/end', r.realm, 'Boss retiré')}
+            >
+              Retirer le boss
+            </button>
+          </div>
+        </div>
+      ))}
+    </>
+  );
+}
+
+// ---- Log ----------------------------------------------------------------------------------------------------------
+const ACTIONS: Record<string, string> = {
+  grant: 'a donné / repris des ressources à',
+  give_pokemon: 'a donné des Pokémon à',
+  remove_pokemon: 'a retiré un Pokémon à',
+  ban: 'a suspendu',
+  unban: 'a réintégré',
+  delete_player: 'a supprimé',
+  set_badges: 'a réglé les badges de',
+  spawn_boss: 'a fait apparaître un boss',
+  end_boss: 'a retiré le boss',
+};
+function Log() {
+  const { data } = useQuery({
+    queryKey: ['admin-log'],
+    queryFn: () =>
+      api.get<{
+        log: {
+          id: number;
+          action: string;
+          targetPseudo: string | null;
+          details: Record<string, unknown>;
+          createdAt: string;
+          admin: string | null;
+        }[];
+      }>('/api/admin/log'),
+  });
+  return (
+    <div className="settings-card admin-list">
+      <h4>Journal de modération</h4>
+      {data?.log.map((l) => (
+        <div key={l.id} className="admin-code">
+          <b>
+            {l.admin ?? '?'} {ACTIONS[l.action] ?? l.action} {l.targetPseudo ?? ''}
+          </b>
+          <small>
+            {when(l.createdAt)} {Object.keys(l.details).length ? `· ${JSON.stringify(l.details)}` : ''}
+          </small>
+        </div>
+      ))}
+    </div>
+  );
+}

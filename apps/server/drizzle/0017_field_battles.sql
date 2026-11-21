@@ -1,0 +1,1 @@
+ALTER TABLE "armies" ADD COLUMN "chase_legs" smallint DEFAULT 0 NOT NULL;

@@ -1,0 +1,3 @@
+packages/shared/src/data/*.json
+apps/client/public/assets
+pnpm-lock.yaml

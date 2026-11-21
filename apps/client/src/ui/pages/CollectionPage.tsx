@@ -1,0 +1,537 @@
+import { confirmDialog } from '../../stores/confirm';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  FUSION,
+  SOCIAL,
+  RARITIES,
+  RARITY_COLOR,
+  RARITY_LABEL,
+  RARITY_ORDER,
+  TYPE_SLUGS,
+  TYPE_BY_SLUG,
+  checkFusion,
+  computePower,
+  computeStats,
+  getSpecies,
+  evolutionChoices,
+  type Rarity,
+  type StatKey,
+  type TypeSlug,
+} from '@pokeranch/shared';
+import { useMemo, useState, type CSSProperties } from 'react';
+import { api, ApiError, newIdempotencyKey } from '../../api/client';
+import { useCollection, usePatchPlayer } from '../../api/hooks';
+import type { EvolveResult, FuseResult, Instance } from '../../api/types';
+import { sfx } from '../../audio/sfx';
+import { useUi } from '../../stores/ui';
+import { useMarkSeenOnLeave } from '../../lib/useMarkSeenOnLeave';
+import { Modal, PokeSprite, Stars, TypeDots } from '../components/common';
+import { SpeciesDetail } from '../components/SpeciesDetail';
+
+interface Group {
+  key: string;
+  speciesId: number;
+  stars: number;
+  items: Instance[];
+  unlocked: Instance[];
+  shinyCount: number;
+  isNew: boolean;
+  canFuse: boolean;
+  power: number;
+  /** Highest level in the group (the card shows the best copy) */
+  maxLevel: number;
+  /** Stats of the best copy */
+  stats: Record<StatKey, number>;
+}
+
+type Sort = 'recent' | 'dex' | 'rarity' | 'stars' | 'power' | StatKey | 'level';
+/** What can be filtered by a minimum / maximum, and sorted on */
+type Metric = 'power' | 'level' | StatKey;
+const METRICS: { key: Metric; label: string }[] = [
+  { key: 'power', label: 'Puissance' },
+  { key: 'level', label: 'Niveau' },
+  { key: 'hp', label: 'PV' },
+  { key: 'atk', label: 'Attaque' },
+  { key: 'def', label: 'Défense' },
+  { key: 'spa', label: 'Atq. Spé.' },
+  { key: 'spd', label: 'Déf. Spé.' },
+  { key: 'spe', label: 'Vitesse' },
+];
+const valueOf = (g: Group, m: Metric) => (m === 'power' ? g.power : m === 'level' ? g.maxLevel : g.stats[m]);
+
+function buildGroups(list: Instance[]): Group[] {
+  const map = new Map<string, Instance[]>();
+  for (const i of list) {
+    const k = `${i.speciesId}-${i.stars}`;
+    map.set(k, [...(map.get(k) ?? []), i]);
+  }
+  return [...map.entries()].map(([key, items]) => {
+    const unlocked = items.filter((i) => !i.locked);
+    const first = items[0]!;
+    return {
+      key,
+      items,
+      unlocked,
+      speciesId: first.speciesId,
+      stars: first.stars,
+      shinyCount: items.filter((i) => i.isShiny).length,
+      isNew: items.some((i) => i.isNew),
+      canFuse: unlocked.length >= FUSION.copiesRequired && first.stars < FUSION.maxStars,
+      power: computePower(first.speciesId, first.stars, first.level),
+      maxLevel: Math.max(...items.map((i) => i.level)),
+      stats: computeStats(first.speciesId, first.stars, Math.max(...items.map((i) => i.level))),
+    };
+  });
+}
+
+/** Choose 3 to fuse: non-shiny first so shinies are never wasted. */
+function pickForFusion(g: Group): Instance[] {
+  return [...g.unlocked]
+    .sort((a, b) => Number(a.isShiny) - Number(b.isShiny))
+    .slice(0, FUSION.copiesRequired);
+}
+
+export function CollectionPage() {
+  const { data: list } = useCollection();
+  const qc = useQueryClient();
+  const [search, setSearch] = useState('');
+  const [rarity, setRarity] = useState<Rarity | ''>('');
+  const [type, setType] = useState<TypeSlug | ''>('');
+  const [sort, setSort] = useState<Sort>('recent');
+  const [onlyFusable, setOnlyFusable] = useState(false);
+  // Filter on a stat: at least / at most this value
+  const [metric, setMetric] = useState<Metric>('power');
+  const [min, setMin] = useState('');
+  const [max, setMax] = useState('');
+  const [selected, setSelected] = useState<string | null>(null);
+  const [autoBusy, setAutoBusy] = useState(false);
+  const { toast, setEvolution } = useUi();
+
+  useMarkSeenOnLeave('/api/collection/seen', 'collection');
+
+  const groups = useMemo(() => buildGroups(list ?? []), [list]);
+  const shown = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const out = groups.filter((g) => {
+      const s = getSpecies(g.speciesId);
+      return (
+        (!q || s.name.toLowerCase().includes(q) || String(s.id) === q) &&
+        (!rarity || s.rarity === rarity) &&
+        (!type || s.types.includes(type)) &&
+        (!onlyFusable || g.canFuse) &&
+        (min === '' || valueOf(g, metric) >= Number(min)) &&
+        (max === '' || valueOf(g, metric) <= Number(max))
+      );
+    });
+    const r = (g: Group) => RARITY_ORDER.indexOf(getSpecies(g.speciesId).rarity);
+    const recent = (g: Group) => Math.max(...g.items.map((i) => new Date(i.obtainedAt).getTime()));
+    const cmp: Record<Sort, (a: Group, b: Group) => number> = {
+      recent: (a, b) => recent(b) - recent(a),
+      dex: (a, b) => a.speciesId - b.speciesId || b.stars - a.stars,
+      rarity: (a, b) => r(b) - r(a) || b.stars - a.stars,
+      stars: (a, b) => b.stars - a.stars || r(b) - r(a),
+      power: (a, b) => b.power - a.power,
+      level: (a, b) => b.maxLevel - a.maxLevel || b.power - a.power,
+      hp: (a, b) => b.stats.hp - a.stats.hp,
+      atk: (a, b) => b.stats.atk - a.stats.atk,
+      def: (a, b) => b.stats.def - a.stats.def,
+      spa: (a, b) => b.stats.spa - a.stats.spa,
+      spd: (a, b) => b.stats.spd - a.stats.spd,
+      spe: (a, b) => b.stats.spe - a.stats.spe,
+    };
+    return out.sort(cmp[sort]);
+  }, [groups, search, rarity, type, sort, onlyFusable, metric, min, max]);
+
+  const fusable = groups.filter((g) => g.canFuse);
+  const current = groups.find((g) => g.key === selected) ?? null;
+
+  /** Fuse every group that does not need a player choice (no shiny consumed, no branching evolution). */
+  const autoFuse = async () => {
+    setAutoBusy(true);
+    let fusions = 0;
+    try {
+      for (let pass = 0; pass < 6; pass++) {
+        const fresh = buildGroups(qc.getQueryData<Instance[]>(['collection']) ?? []);
+        const todo = fresh.filter((g) => {
+          if (!g.canFuse) return false;
+          const pick = pickForFusion(g);
+          if (pick.some((i) => i.isShiny)) return false;
+          return checkFusion(pick).ok;
+        });
+        if (!todo.length) break;
+        for (const g of todo) {
+          const pick = pickForFusion(g);
+          const r = await api.post<FuseResult>('/api/collection/fuse', {
+            instanceIds: pick.map((i) => i.id),
+            idempotencyKey: newIdempotencyKey(),
+          });
+          sfx.coin(Math.min(fusions, 24));
+          fusions++;
+          void r;
+        }
+        await qc.invalidateQueries({ queryKey: ['collection'] });
+        await qc.refetchQueries({ queryKey: ['collection'] });
+      }
+      toast(
+        fusions ? `${fusions} fusion${fusions > 1 ? 's' : ''} !` : 'Aucune fusion automatique possible.',
+        fusions ? 'success' : 'info',
+      );
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : 'Erreur', 'error');
+    } finally {
+      setAutoBusy(false);
+      void qc.invalidateQueries({ queryKey: ['pokedex'] });
+    }
+  };
+
+  if (!list) return <div className="loading">Chargement…</div>;
+
+  return (
+    <div className="page collection-page">
+      <div className="toolbar">
+        <input placeholder="Rechercher…" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <select value={rarity} onChange={(e) => setRarity(e.target.value as Rarity | '')}>
+          <option value="">Toutes raretés</option>
+          {RARITIES.map((r) => (
+            <option key={r} value={r}>
+              {RARITY_LABEL[r]}
+            </option>
+          ))}
+        </select>
+        <select value={type} onChange={(e) => setType(e.target.value as TypeSlug | '')}>
+          <option value="">Tous types</option>
+          {TYPE_SLUGS.map((t) => (
+            <option key={t} value={t}>
+              {TYPE_BY_SLUG[t].name}
+            </option>
+          ))}
+        </select>
+        <select value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
+          <option value="recent">Récents</option>
+          <option value="dex">N° Pokédex</option>
+          <option value="rarity">Rareté</option>
+          <option value="stars">Étoiles</option>
+          <option value="power">Puissance</option>
+          <option value="level">Niveau</option>
+          <option value="hp">PV</option>
+          <option value="atk">Attaque</option>
+          <option value="def">Défense</option>
+          <option value="spa">Atq. Spé.</option>
+          <option value="spd">Déf. Spé.</option>
+          <option value="spe">Vitesse</option>
+        </select>
+        <label className="check">
+          <input type="checkbox" checked={onlyFusable} onChange={(e) => setOnlyFusable(e.target.checked)} />{' '}
+          Fusions possibles
+        </label>
+        <button className="btn btn-gold" disabled={autoBusy || fusable.length === 0} onClick={autoFuse}>
+          ⚡ Fusion auto ({fusable.length})
+        </button>
+      </div>
+      <div className="toolbar stat-filter">
+        <span className="stat-filter-label">Stats</span>
+        <select
+          value={metric}
+          onChange={(e) => setMetric(e.target.value as Metric)}
+          aria-label="Statistique filtrée"
+        >
+          {METRICS.map((m) => (
+            <option key={m.key} value={m.key}>
+              {m.label}
+            </option>
+          ))}
+        </select>
+        <input
+          type="number"
+          inputMode="numeric"
+          min={0}
+          placeholder="Min"
+          value={min}
+          onChange={(e) => setMin(e.target.value)}
+          aria-label="Valeur minimale"
+        />
+        <span className="stat-filter-sep">à</span>
+        <input
+          type="number"
+          inputMode="numeric"
+          min={0}
+          placeholder="Max"
+          value={max}
+          onChange={(e) => setMax(e.target.value)}
+          aria-label="Valeur maximale"
+        />
+        {(min !== '' || max !== '') && (
+          <button
+            className="btn btn-ghost small"
+            onClick={() => {
+              setMin('');
+              setMax('');
+            }}
+          >
+            Effacer
+          </button>
+        )}
+      </div>
+      <p className="count">
+        {shown.length === groups.length
+          ? `${list.length} Pokémon · ${groups.length} groupes`
+          : `${shown.length} groupes affichés sur ${groups.length} · ${list.length} Pokémon`}
+      </p>
+
+      {list.length === 0 ? (
+        <div className="empty">Ta collection est vide. Va ouvrir des Balls !</div>
+      ) : (
+        <div className="poke-grid">
+          {shown.map((g) => {
+            const s = getSpecies(g.speciesId);
+            return (
+              <button
+                key={g.key}
+                className={`poke-card rarity-${s.rarity} ${g.canFuse ? 'fusable' : ''} ${g.shinyCount ? 'has-shiny' : ''}`}
+                style={{ '--rc': RARITY_COLOR[s.rarity] } as CSSProperties}
+                onClick={() => {
+                  sfx.click();
+                  setSelected(g.key);
+                }}
+              >
+                {g.isNew && <span className="new-badge">NEW</span>}
+                {g.canFuse && <span className="fuse-badge">FUSION</span>}
+                <PokeSprite id={g.speciesId} shiny={g.shinyCount > 0} size={84} />
+                <span className="name">{s.name}</span>
+                <TypeDots types={s.types} />
+                <Stars n={g.stars} />
+                <span className="qty-level" title="Niveau de la meilleure copie">
+                  Niv.{g.maxLevel}
+                </span>
+                <span className="qty">
+                  ×{g.items.length}
+                  {g.shinyCount > 0 && <span className="shiny-mark"> ✦{g.shinyCount}</span>}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {current && <GroupDetail group={current} onClose={() => setSelected(null)} onEvolve={setEvolution} />}
+    </div>
+  );
+}
+
+function GroupDetail({
+  group,
+  onClose,
+  onEvolve,
+}: {
+  group: Group;
+  onClose: () => void;
+  onEvolve: ReturnType<typeof useUi.getState>['setEvolution'];
+}) {
+  const s = getSpecies(group.speciesId);
+  const qc = useQueryClient();
+  const patch = usePatchPlayer();
+  const { toast } = useUi();
+  const [busy, setBusy] = useState(false);
+  /** The Pokémon being evolved and the evolutions it can take */
+  const [evolving, setEvolving] = useState<{ id: string; options: number[] } | null>(null);
+  const shiny = group.shinyCount > 0;
+
+  const act = async (fn: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await fn();
+    } catch (e) {
+      sfx.error();
+      toast(e instanceof ApiError ? e.message : 'Erreur', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const fuse = () =>
+    act(async () => {
+      const pick = pickForFusion(group);
+      if (pick.some((i) => i.isShiny) && pick.some((i) => !i.isShiny)) {
+        if (
+          !(await confirmDialog(
+            'Fusionner un Chromatique avec des Pokémon normaux ? Le résultat restera Chromatique.',
+            {
+              title: 'Fusion avec un Chromatique',
+              confirmLabel: 'Fusionner',
+            },
+          ))
+        )
+          return;
+      } else if (pick.filter((i) => i.isShiny).length > 1) {
+        if (
+          !(await confirmDialog('Cette fusion va consommer plusieurs Chromatiques. Continuer ?', {
+            title: 'Plusieurs Chromatiques',
+            confirmLabel: 'Fusionner',
+            danger: true,
+          }))
+        )
+          return;
+      }
+      const r = await api.post<FuseResult>('/api/collection/fuse', {
+        instanceIds: pick.map((i) => i.id),
+        idempotencyKey: newIdempotencyKey(),
+      });
+      await qc.invalidateQueries({ queryKey: ['collection'] });
+      void qc.invalidateQueries({ queryKey: ['pokedex'] });
+      sfx.shiny();
+      toast(`${s.name} passe à ${'★'.repeat(r.instance.stars)} !`, 'success');
+      onClose();
+    });
+
+  /** The player picks which evolution a Pokémon with several takes */
+  const evolveTo = (inst: Instance, to: number) =>
+    act(async () => {
+      const r = await api.post<EvolveResult>('/api/collection/evolve', {
+        instanceId: inst.id,
+        to,
+        idempotencyKey: newIdempotencyKey(),
+      });
+      setEvolving(null);
+      await qc.invalidateQueries({ queryKey: ['collection'] });
+      void qc.invalidateQueries({ queryKey: ['pokedex'] });
+      onClose();
+      onEvolve({
+        from: r.fromSpeciesId,
+        to: r.toSpeciesId,
+        shiny: r.instance.isShiny,
+        stars: r.instance.stars,
+      });
+    });
+
+  const release = (inst: Instance) =>
+    act(async () => {
+      if (
+        inst.isShiny &&
+        !(await confirmDialog('Relâcher ce Pokémon Chromatique ?', {
+          title: 'Relâcher',
+          confirmLabel: 'Relâcher',
+          danger: true,
+        }))
+      )
+        return;
+      const r = await api.post<{ gain: number; pokedollars: number }>('/api/collection/release', {
+        instanceIds: [inst.id],
+        idempotencyKey: newIdempotencyKey(),
+      });
+      patch({ pokedollars: r.pokedollars });
+      sfx.coin(3);
+      toast(`${s.name} a été confié au Professeur. +${r.gain} ₽`, 'success');
+      await qc.invalidateQueries({ queryKey: ['collection'] });
+      if (group.items.length <= 1) onClose();
+    });
+
+  const showcase = (inst: Instance) =>
+    act(async () => {
+      const me = await api.get<{ showcase: { id: string }[] }>('/api/profile/me');
+      const ids = me.showcase.map((m) => m.id).filter((id) => id !== inst.id);
+      await api.post('/api/profile/showcase', {
+        instanceIds: [inst.id, ...ids].slice(0, SOCIAL.showcaseSize),
+      });
+      sfx.coin(5);
+      toast(`${s.name} est dans ta vitrine !`, 'success');
+      void qc.invalidateQueries({ queryKey: ['profile'] });
+    });
+
+  const lock = (inst: Instance) =>
+    act(async () => {
+      await api.post('/api/collection/lock', { instanceId: inst.id, locked: !inst.locked });
+      await qc.invalidateQueries({ queryKey: ['collection'] });
+    });
+
+  return (
+    <Modal onClose={onClose} className="detail-modal">
+      <SpeciesDetail speciesId={s.id} shiny={shiny} stars={group.stars} power={group.power} />
+
+      <div className="fusion-box">
+        <h4>Fusion</h4>
+        <p>
+          {group.stars >= FUSION.maxStars
+            ? 'Étoiles maximum atteintes !'
+            : `${FUSION.copiesRequired} × ${s.name} ${'★'.repeat(group.stars)} → ${'★'.repeat(group.stars + 1)} (plus de stats : l’évolution se fait par niveau)`}
+        </p>
+        <div className="fusion-progress">
+          {Array.from({ length: FUSION.copiesRequired }, (_, i) => (
+            <span key={i} className={i < group.unlocked.length ? 'filled' : ''}>
+              <PokeSprite id={s.id} size={40} silhouette={i >= group.unlocked.length} />
+            </span>
+          ))}
+        </div>
+        <button className="btn btn-gold big" disabled={!group.canFuse || busy} onClick={() => fuse()}>
+          ✦ Fusionner ✦
+        </button>
+      </div>
+
+      {evolving && (
+        <div className="fusion-box">
+          <h4>Évolution</h4>
+          <div className="evo-choices">
+            <p>Choisis l’évolution :</p>
+            {evolving.options.map((id) => (
+              <button
+                key={id}
+                className="evo-choice"
+                disabled={busy}
+                onClick={() => {
+                  const inst = group.items.find((x) => x.id === evolving.id);
+                  if (inst) void evolveTo(inst, id);
+                }}
+              >
+                <PokeSprite id={id} size={64} shiny={shiny} />
+                {getSpecies(id).name}
+              </button>
+            ))}
+            <button className="btn btn-ghost small" onClick={() => setEvolving(null)}>
+              Annuler
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className="instances">
+        <h4>Exemplaires ({group.items.length})</h4>
+        {group.items.map((i) => (
+          <div key={i.id} className="instance-row">
+            <PokeSprite id={i.speciesId} shiny={i.isShiny} size={40} />
+            <span>
+              {i.isShiny ? '✦ Chromatique' : 'Normal'} · Niv. {i.level}
+            </span>
+            <span className="date">{new Date(i.obtainedAt).toLocaleDateString('fr-FR')}</span>
+            {evolutionChoices(i.speciesId, i.level).length > 0 && (
+              <button
+                className="btn btn-gold small"
+                disabled={busy}
+                onClick={() => setEvolving({ id: i.id, options: evolutionChoices(i.speciesId, i.level) })}
+              >
+                Évoluer
+              </button>
+            )}
+            <button
+              className="icon-btn"
+              title="Mettre en vitrine"
+              disabled={busy}
+              onClick={() => showcase(i)}
+            >
+              🏅
+            </button>
+            <button
+              className="icon-btn"
+              title={i.locked ? 'Déverrouiller' : 'Verrouiller'}
+              disabled={busy}
+              onClick={() => lock(i)}
+            >
+              {i.locked ? '🔒' : '🔓'}
+            </button>
+            <button className="btn btn-ghost small" disabled={busy || i.locked} onClick={() => release(i)}>
+              Relâcher
+            </button>
+          </div>
+        ))}
+      </div>
+    </Modal>
+  );
+}

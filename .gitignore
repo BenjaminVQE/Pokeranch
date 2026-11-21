@@ -1,0 +1,13 @@
+node_modules
+dist
+.turbo
+.env
+*.log
+apps/client/public/assets/
+.cache/
+coverage
+.cache-*.log
+test-results
+playwright-report
+backups/
+*.mp4
