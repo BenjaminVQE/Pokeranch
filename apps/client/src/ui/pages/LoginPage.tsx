@@ -6,7 +6,6 @@ import { ItemIcon } from '../components/common';
 import { EmailAuth } from '../components/EmailAuth';
 
 const ERRORS: Record<string, string> = {
-  not_in_guild: 'Ce jeu est réservé aux membres de notre serveur Discord.',
   oauth_state: 'La connexion a expiré, réessaie.',
   oauth_token: 'Le service de connexion a refusé la demande, réessaie.',
   oauth_denied: 'Connexion annulée.',

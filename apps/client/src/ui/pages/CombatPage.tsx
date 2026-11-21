@@ -18,7 +18,7 @@ import type { BattleResponse, PveState } from '../../api/types';
 import { sfx } from '../../audio/sfx';
 import { artworkUrl, backgroundUrl, badgeUrl, spriteUrl, typeIconUrl } from '../../lib/assets';
 import { useUi } from '../../stores/ui';
-import { ItemIcon, Modal, PokeSprite, Stars, TypeBadge } from '../components/common';
+import { ItemIcon, Modal, PokeSprite, Stars, TypeBadge, TypeDots } from '../components/common';
 import { GrassMap } from '../components/GrassMap';
 import { usePokemonFilters } from '../components/PokemonPicker';
 import { PowerTag } from '../components/PowerTag';
@@ -415,6 +415,7 @@ function TeamPicker({ current, onClose }: { current: string[]; onClose: () => vo
               {idx >= 0 && <span className="pick-order">{idx + 1}</span>}
               <PokeSprite id={m.speciesId} shiny={m.isShiny} size={56} />
               <b>{s.name}</b>
+              <TypeDots types={s.types} />
               <span className="pick-stats">
                 <small className="pick-level">Niv. {m.level}</small>
                 <small className="pick-power" title="Puissance">

@@ -6,6 +6,7 @@ import {
   forgotPasswordSchema,
   loginSchema,
   RATE_LIMITS,
+  pseudoSchema,
   registerSchema,
   resetPasswordSchema,
 } from '@pokeranch/shared';
@@ -16,7 +17,7 @@ import { users } from '../../db/schema';
 import { createSession, currentSessionToken, destroySession, getSessionUserId } from '../../lib/session';
 import { GameError } from '../../lib/errors';
 import { notifyAchievements } from '../achievements/notify';
-import { upsertUser } from './service';
+import { provisionalPseudo, setPseudo, upsertUser } from './service';
 import { isAdmin } from '../admin/access';
 import {
   changePassword,
@@ -54,7 +55,7 @@ export async function authRoutes(app: FastifyInstance) {
       client_id: env.DISCORD_CLIENT_ID,
       redirect_uri: redirectUri(),
       response_type: 'code',
-      scope: 'identify guilds',
+      scope: 'identify',
       state,
       prompt: 'none',
     });
@@ -83,19 +84,10 @@ export async function authRoutes(app: FastifyInstance) {
     const { access_token } = (await tokenRes.json()) as { access_token: string };
     const auth = { headers: { Authorization: `Bearer ${access_token}` } };
 
-    const guilds = (await (await fetch(`${DISCORD}/users/@me/guilds`, auth)).json()) as { id: string }[];
-    if (!Array.isArray(guilds) || !guilds.some((g) => g.id === env.DISCORD_GUILD_ID))
-      return reply.redirect('/?error=not_in_guild');
-
-    const me = (await (await fetch(`${DISCORD}/users/@me`, auth)).json()) as {
-      id: string;
-      username: string;
-      global_name?: string;
-      avatar?: string;
-    };
-    const avatar = me.avatar ? `https://cdn.discordapp.com/avatars/${me.id}/${me.avatar}.png?size=128` : null;
-    const user = await upsertUser(me.id, me.global_name ?? me.username, avatar);
-    // The « Sur le serveur » achievement (title + gift) is granted right at the first Discord login
+    const me = (await (await fetch(`${DISCORD}/users/@me`, auth)).json()) as { id: string };
+    // Neither the Discord name nor the picture is used: the player picks a pseudo of their own
+    const user = await upsertUser(me.id, provisionalPseudo());
+    // The « La discord ! » achievement (title + gift) is granted right at the first Discord login
     await notifyAchievements(user.id);
     try {
       await createSession(reply, user.id);
@@ -155,11 +147,10 @@ export async function authRoutes(app: FastifyInstance) {
       headers: { Authorization: `Bearer ${access_token}` },
     });
     if (!meRes.ok) return reply.redirect('/?error=oauth_token');
-    const me = (await meRes.json()) as { sub?: string; given_name?: string; name?: string; picture?: string };
+    const me = (await meRes.json()) as { sub?: string };
     if (!me.sub) return reply.redirect('/?error=oauth_token');
-    // The first name only: a nickname rather than a full real name
-    const pseudo = (me.given_name || me.name || 'Dresseur').slice(0, 24);
-    const user = await upsertUser(`google:${me.sub}`, pseudo, me.picture ?? null);
+    // Neither the Google name nor the picture is kept: the player picks a pseudo of their own
+    const user = await upsertUser(`google:${me.sub}`, provisionalPseudo());
     await notifyAchievements(user.id);
     try {
       await createSession(reply, user.id);
@@ -207,6 +198,12 @@ export async function authRoutes(app: FastifyInstance) {
     const b = changePasswordSchema.parse(req.body);
     await changePassword(userId, b.current, b.password, currentSessionToken(req));
     return { ok: true };
+  });
+
+  app.post('/api/auth/pseudo', authRateLimit, async (req) => {
+    const userId = await getSessionUserId(req);
+    if (!userId) throw new GameError(401, 'Connecte-toi d’abord.');
+    return setPseudo(userId, pseudoSchema.parse(req.body).pseudo);
   });
 
   /** Local development only: log in without Discord */

@@ -36,11 +36,7 @@ export function WorldProfileBody({ p }: { p: WorldProfileData }) {
   return (
     <div className="wprofile">
       <div className="wprofile-head">
-        {p.avatar ? (
-          <img className="avatar" src={p.avatar} alt="" />
-        ) : (
-          <span className="avatar-initial show">{p.pseudo[0]?.toUpperCase()}</span>
-        )}
+        <span className="avatar-initial show">{p.pseudo[0]?.toUpperCase()}</span>
         <div>
           <b>
             {p.pseudo}

@@ -86,8 +86,8 @@ function Privacy() {
       <h3>2. Les données que nous traitons</h3>
       <ul>
         <li>
-          <b>Ton compte.</b> Selon la connexion choisie : avec Discord, ton identifiant Discord, ton pseudo et
-          ton avatar ; avec Google, ton identifiant Google et ton nom (jamais ton adresse e-mail) ; avec un
+          <b>Ton compte.</b> Selon la connexion choisie : avec Discord ou Google, uniquement ton identifiant
+          de compte (jamais ton nom, ton adresse e-mail ni ta photo) et le pseudo que tu choisis ; avec un
           e-mail, ton adresse e-mail, ton pseudo et ton mot de passe (conservé uniquement sous forme chiffrée,
           jamais en clair).
         </li>
@@ -98,7 +98,7 @@ function Privacy() {
         </li>
         <li>
           <b>Tes messages</b> dans le chat, visibles par tous les joueurs connectés, et ton profil (pseudo,
-          avatar, titre, statistiques), visible par les autres joueurs.
+          titre, statistiques), visible par les autres joueurs.
         </li>
         <li>
           <b>Données techniques.</b> Ton adresse IP, utilisée pour faire fonctionner le site, limiter les abus
@@ -106,8 +106,8 @@ function Privacy() {
         </li>
       </ul>
       <p>
-        Avec Discord, nous lisons la liste de tes serveurs uniquement pour vérifier que tu es membre du
-        serveur du jeu : cette liste n’est ni conservée ni utilisée autrement. Nous n’utilisons ni publicité,
+        Avec Google ou Discord, nous ne retenons qu’un identifiant de compte : ni ton nom, ni ton adresse
+        e-mail, ni ta photo ne sont conservés, tu choisis ton pseudo toi-même. Nous n’utilisons ni publicité,
         ni outil de mesure d’audience, ni traceur, et nous ne vendons aucune donnée.
       </p>
       <h3>3. Pourquoi, et sur quelle base légale ?</h3>

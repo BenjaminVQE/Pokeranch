@@ -55,7 +55,6 @@ export function AccountMenu() {
         aria-haspopup="menu"
         onClick={() => setOpen((v) => !v)}
       >
-        {user?.avatar && <img className="avatar" src={user.avatar} alt="" />}
         <span className="account-text">
           <span className="account-name">
             {user?.pseudo}

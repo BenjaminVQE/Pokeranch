@@ -99,6 +99,12 @@ export const worldRealmSchema = z.object({
   realm: z.number().int().min(0).max(20),
   idempotencyKey: idempotencyKeySchema,
 });
+export const worldFoundSchema = z.object({
+  realm: z.number().int().min(0).max(20),
+  x: z.number().int().min(0).max(1000),
+  y: z.number().int().min(0).max(1000),
+  idempotencyKey: idempotencyKeySchema,
+});
 export const worldUpgradeSchema = z.object({ idempotencyKey: idempotencyKeySchema });
 const cell = z.number().int().min(0).max(63);
 export const worldBuildSchema = z.object({
@@ -168,6 +174,13 @@ const newPasswordSchema = z
   .string()
   .min(8, 'Le mot de passe doit faire au moins 8 caractères.')
   .max(128, 'Le mot de passe est trop long.');
+const pseudoField = z
+  .string()
+  .trim()
+  .min(2, 'Le pseudo doit faire au moins 2 caractères.')
+  .max(20, 'Le pseudo fait 20 caractères au maximum.')
+  .refine((p) => !/^Dresseur\d{4}$/i.test(p), 'Choisis un pseudo à toi.');
+export const pseudoSchema = z.object({ pseudo: pseudoField });
 export const registerSchema = z.object({
   email: emailSchema,
   password: newPasswordSchema,

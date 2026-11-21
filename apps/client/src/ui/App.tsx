@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { TypeChart } from './components/TypeChart';
+import { PseudoPage, isProvisionalPseudo } from './components/PseudoForm';
 import { useMe } from '../api/hooks';
 import { useUi, type Tab } from '../stores/ui';
 import { EvolutionOverlay } from './components/EvolutionOverlay';
@@ -135,6 +137,14 @@ export function App() {
       </>
     );
 
+  if (isProvisionalPseudo(data.user.pseudo))
+    return (
+      <>
+        <PseudoPage current={data.user.pseudo} />
+        <Footer />
+      </>
+    );
+
   if (data.user.starterSpeciesId === null)
     return (
       <>
@@ -162,6 +172,7 @@ export function App() {
       </main>
       <Footer />
       <Chat />
+      <TypeChart />
       <ProfileModal />
       <OpeningOverlay />
       <EvolutionOverlay />

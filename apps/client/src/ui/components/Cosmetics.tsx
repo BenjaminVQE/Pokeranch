@@ -1,13 +1,9 @@
 import { BALLS, BALL_TYPES, type AchievementReward } from '@pokeranch/shared';
 import { ItemIcon } from './common';
 
-/** Round trainer avatar (Discord avatar or Poké Ball) */
-export function TrainerAvatar({ avatar, size = 32 }: { avatar: string | null; size?: number }) {
-  return avatar ? (
-    <img className="trainer-avatar" src={avatar} width={size} height={size} alt="" />
-  ) : (
-    <ItemIcon slug="poke-ball" size={Math.round(size * 0.8)} />
-  );
+/** Trainer icon in the rankings: a Poké Ball (profile pictures are not used) */
+export function TrainerAvatar({ size = 32 }: { avatar?: string | null; size?: number }) {
+  return <ItemIcon slug="poke-ball" size={Math.round(size * 0.8)} />;
 }
 
 /** "+3 000 ₽ · +2 Hyper Balls" style reward line (only what the achievement pays; nothing if it pays nothing) */

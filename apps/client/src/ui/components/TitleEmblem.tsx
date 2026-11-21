@@ -8,6 +8,20 @@ import type { ReactNode } from 'react';
  *   e-sa / e-sb / e-sw = same colours as strokes
  */
 const EMBLEM: Record<EmblemId, ReactNode> = {
+  // Wumpus, the Discord mascot: a round blue body, two small ears, big eyes and a wide smile
+  wumpus: (
+    <>
+      <path d="M14 20c-4-8-2-14 6-14 5 0 8 4 9 9zM50 20c4-8 2-14-6-14-5 0-8 4-9 9z" className="e-k" />
+      <path d="M8 38C8 22 18 14 32 14s24 8 24 24c0 12-10 20-24 20S8 50 8 38z" className="e-k" />
+      <path d="M11 38c0-14 8-21 21-21s21 7 21 21c0 10-9 17-21 17S11 48 11 38z" className="e-a" />
+      <path d="M17 24c4-4 9-5 14-5" className="e-sw" strokeWidth="3" strokeLinecap="round" opacity=".7" />
+      <ellipse cx="23" cy="33" rx="6" ry="8" className="e-w" />
+      <ellipse cx="41" cy="33" rx="6" ry="8" className="e-w" />
+      <circle cx="24.5" cy="35" r="3.4" className="e-k" />
+      <circle cx="39.5" cy="35" r="3.4" className="e-k" />
+      <path d="M22 46c6 6 14 6 20 0" className="e-sk" strokeWidth="3.2" strokeLinecap="round" fill="none" />
+    </>
+  ),
   pokeball: (
     <>
       <circle cx="32" cy="32" r="27" className="e-k" />

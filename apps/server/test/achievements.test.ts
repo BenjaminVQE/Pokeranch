@@ -34,7 +34,7 @@ describe('Discord achievement', () => {
     expect((await syncAchievements(dev)).unlocked).not.toContain('discord');
     // The title can be equipped
     const list = await getAchievements(discord);
-    expect(list.achievements.find((a) => a.id === 'discord')!.title).toBe('Membre du Discord');
+    expect(list.achievements.find((a) => a.id === 'discord')!.title).toBe('Wumpus');
   });
 });
 

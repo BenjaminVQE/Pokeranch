@@ -45,7 +45,9 @@ import {
   buildBuilding,
   collectBuildings,
   getArea,
+  foundCity,
   getReports,
+  placementOptions,
   getWorldState,
   march,
   moveBuilding,
@@ -1688,5 +1690,29 @@ describe('World: guild rallies and boss camps', () => {
       expect((await db.select().from(bossEvents).where(eq(bossEvents.id, boss.id)))[0]!.status).toBe(
         'defeated',
       );
+  });
+});
+
+describe('World: placing the city', () => {
+  it('lists free plots, refuses a spot too close to a city, and founds the city where it was picked', async () => {
+    const first = await newUser();
+    const state = await getWorldState(first);
+    const second = await newUser();
+    const opts = await placementOptions(second, 0);
+    if (opts.hasCity) throw new Error('the second player should have no city yet');
+    expect(opts.plots.length).toBeGreaterThan(0);
+    // Every plot offered respects the spacing from the existing cities
+    for (const p of opts.plots) expect(dist(p, state.city)).toBeGreaterThanOrEqual(WORLD.spacing);
+    // A plot right next to the first player's city is refused
+    const [near] = (await db.select().from(cities).where(eq(cities.userId, first)))!;
+    await expect(
+      foundCity(second, { realm: near!.realm, x: near!.x + 1, y: near!.y }, key()),
+    ).rejects.toThrow();
+    const pick = opts.plots[0]!;
+    await foundCity(second, { realm: 0, ...pick }, key());
+    const [mine] = await db.select().from(cities).where(eq(cities.userId, second));
+    expect({ x: mine!.x, y: mine!.y }).toEqual(pick);
+    expect((await placementOptions(second, 0)).hasCity).toBe(true);
+    await expect(foundCity(second, { realm: 0, ...pick }, key())).rejects.toThrow();
   });
 });

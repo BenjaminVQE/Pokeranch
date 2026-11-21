@@ -1,12 +1,30 @@
-import { and, desc, eq, gt, lte, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, gte, inArray, lte, sql } from 'drizzle-orm';
 import { REALMS, WORLD, bossMaxHp, terrainAt, type BallType } from '@pokeranch/shared';
 import { db, type Tx } from '../../db/client';
-import { bossDamage, bossEvents, cities, guildMembers, users, worldReports } from '../../db/schema';
+import {
+  bossDamage,
+  bossEvents,
+  cities,
+  guildMembers,
+  pveProgress,
+  users,
+  worldReports,
+} from '../../db/schema';
 import { addBalls, addBaies, addPokedollars } from '../../lib/economy';
 import { getIo } from '../chat/service';
 
 const MIN = 60_000;
 const HOUR = 3_600_000;
+
+/** Among these players, those who unlocked the World mode (a city alone is not enough: nothing is sent to the others) */
+async function withWorldAccess(userIds: string[]) {
+  if (!userIds.length) return [];
+  const rows = await db
+    .select({ id: pveProgress.userId })
+    .from(pveProgress)
+    .where(and(inArray(pveProgress.userId, userIds), gte(pveProgress.gymBadges, WORLD.unlock.badges)));
+  return rows.map((r) => r.id);
+}
 
 /** The boss that is on a kingdom's map now, if any (each kingdom has its own) */
 export async function activeBoss(now = new Date(), realm = 0) {
@@ -61,7 +79,10 @@ export async function spawnBoss(now = new Date(), rng: () => number = Math.rando
   // Everybody who lives in that kingdom hears about it (the client shows the pop-up to those who have the World mode)
   const io = getIo();
   if (io) {
-    const dwellers = await db.select({ userId: cities.userId }).from(cities).where(eq(cities.realm, realm));
+    const dwellers = (
+      await db.select({ userId: cities.userId }).from(cities).where(eq(cities.realm, realm))
+    ).map((d) => d.userId);
+    const allowed = await withWorldAccess(dwellers);
     const payload = {
       realm,
       id: b!.id,
@@ -71,7 +92,7 @@ export async function spawnBoss(now = new Date(), rng: () => number = Math.rando
       hp: b!.hp,
       maxHp: b!.maxHp,
     };
-    for (const d of dwellers) io.to(`user:${d.userId}`).emit('world:boss', payload);
+    for (const id of allowed) io.to(`user:${id}`).emit('world:boss', payload);
   }
   return b!;
 }
@@ -193,20 +214,18 @@ export async function applyBossDamage(tx: Tx, eventId: string, perUser: Map<stri
   for (const c of list) {
     const g = gains.get(c.userId)!;
     await pay(tx, c.userId, g);
-    await tx
-      .insert(worldReports)
-      .values({
-        userId: c.userId,
-        kind: 'boss',
-        data: {
-          defeated: true,
-          damage: c.damage,
-          share: Math.round((c.damage / sum) * 100),
-          rank: list.indexOf(c) + 1,
-          of: list.length,
-          ...g,
-        },
-      });
+    await tx.insert(worldReports).values({
+      userId: c.userId,
+      kind: 'boss',
+      data: {
+        defeated: true,
+        damage: c.damage,
+        share: Math.round((c.damage / sum) * 100),
+        rank: list.indexOf(c) + 1,
+        of: list.length,
+        ...g,
+      },
+    });
   }
   return { ok: true as const, defeated: true, hp: 0, maxHp: boss.maxHp, notify: list.map((c) => c.userId) };
 }
@@ -310,8 +329,9 @@ export async function callGuildForBoss(userId: string) {
     .where(and(eq(guildMembers.guildId, me.guildId), eq(cities.realm, b.realm)));
   const io = getIo();
   let sent = 0;
+  const allowed = new Set(await withWorldAccess(mates.map((m) => m.userId)));
   for (const m of mates) {
-    if (m.userId === userId) continue;
+    if (m.userId === userId || !allowed.has(m.userId)) continue;
     io?.to(`user:${m.userId}`).emit('world:boss-call', {
       from: me.pseudo,
       id: b.id,

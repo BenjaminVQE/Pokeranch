@@ -443,7 +443,7 @@ Chaque phase doit aboutir à quelque chose de **jouable et déployé**.
 
 ```bash
 pnpm install
-cp .env.example .env            # renseigner DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, DISCORD_GUILD_ID, DISCORD_WEBHOOK_URL, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET (URI de redirection Google : `${PUBLIC_URL}/api/auth/google/callback`)…
+cp .env.example .env            # renseigner DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, DISCORD_WEBHOOK_URL, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET (URI de redirection Google : `${PUBLIC_URL}/api/auth/google/callback`)…
 docker compose up -d            # Postgres + Redis
 pnpm data:fetch                 # données PokéAPI → packages/shared/src/data
 pnpm assets:fetch               # sprites, artworks, Balls, types, cris → apps/client/public/assets

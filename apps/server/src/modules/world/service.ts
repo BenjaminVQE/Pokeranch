@@ -348,6 +348,7 @@ export async function ensureCity(
   userId: string,
   now: Date,
   guided = env.WORLD_GUIDED_START,
+  chosen?: { realm: number; x: number; y: number },
 ): Promise<CityRow> {
   const [c] = await tx.select().from(cities).where(eq(cities.userId, userId));
   if (c) return c;
@@ -356,14 +357,18 @@ export async function ensureCity(
   if (again) return again;
   // The first kingdom that still has a free plot (the first one while it has room)
   let realm = 0;
-  let spot: CityPlot | null = null;
-  for (const r of REALMS) {
-    spot = await freePlot(tx, r.id);
-    if (spot) {
-      realm = r.id;
-      break;
+  let spot: { x: number; y: number } | null = chosen ? { x: chosen.x, y: chosen.y } : null;
+  if (chosen) realm = chosen.realm;
+  // Guided start: the player places their city themselves (see `foundCity`), it is never put anywhere for them
+  else if (env.WORLD_GUIDED_START) throw new GameError(409, 'Place d’abord ta ville sur la carte.');
+  else
+    for (const r of REALMS) {
+      spot = await freePlot(tx, r.id);
+      if (spot) {
+        realm = r.id;
+        break;
+      }
     }
-  }
   if (!spot) throw new GameError(503, 'Tous les royaumes sont pleins pour le moment.');
   const [row] = await tx
     .insert(cities)
@@ -388,6 +393,16 @@ export async function ensureCity(
 
 /** A plot of the kingdom where a city can stand now: far from every city and not on a stored site or camp. `null` = full. */
 async function freePlot(tx: Tx, realm: number): Promise<CityPlot | null> {
+  const { usable, others } = await usablePlots(tx, realm);
+  try {
+    return pickCityPlot(usable, others, mulberry32(randomInt(1, 2 ** 31 - 1)));
+  } catch {
+    return null;
+  }
+}
+
+/** Every plot of the kingdom where a city can stand now, and the cities already there (admins' cities take no room) */
+async function usablePlots(tx: Tx, realm: number) {
   await ensureWorld(tx, realm);
   const rows = await tx
     .select({ id: cities.userId, x: cities.x, y: cities.y })
@@ -414,11 +429,59 @@ async function freePlot(tx: Tx, realm: number): Promise<CityPlot | null> {
       !hiddenTiles.has(`${p.x},${p.y}`) &&
       blockers.every((b) => Math.hypot(b.x - p.x, b.y - p.y) >= WORLD.cityClearance),
   );
-  try {
-    return pickCityPlot(usable, others, mulberry32(randomInt(1, 2 ** 31 - 1)));
-  } catch {
-    return null;
-  }
+  return { usable, others };
+}
+
+/** What the player needs to place their city: the kingdoms, and for one of them the free plots and the cities around */
+export async function placementOptions(userId: string, realm: number) {
+  return db.transaction(async (tx) => {
+    const [mine] = await tx.select({ id: cities.userId }).from(cities).where(eq(cities.userId, userId));
+    if (mine) return { hasCity: true as const };
+    const r = REALMS.some((x) => x.id === realm) ? realm : 0;
+    const { usable, others } = await usablePlots(tx, r);
+    const free = usable.filter((p) => others.every((c) => Math.hypot(c.x - p.x, c.y - p.y) >= WORLD.spacing));
+    const dwellers = await tx.select({ realm: cities.realm, id: cities.userId }).from(cities);
+    const pops = new Map<number, number>();
+    for (const d of dwellers)
+      if (!(await isAdminCached(d.id))) pops.set(d.realm, (pops.get(d.realm) ?? 0) + 1);
+    return {
+      hasCity: false as const,
+      realm: r,
+      size: WORLD.size,
+      spacing: WORLD.spacing,
+      plots: free.map((p) => ({ x: p.x, y: p.y })),
+      cities: others,
+      realms: REALMS.map((x) => ({
+        id: x.id,
+        name: x.name,
+        tagline: x.tagline,
+        color: x.color,
+        players: pops.get(x.id) ?? 0,
+      })),
+    };
+  });
+}
+
+/** Founds the player's city on the plot they picked (it has to be one that is free: far enough from every city) */
+export async function foundCity(userId: string, at: { realm: number; x: number; y: number }, key: string) {
+  return withIdempotency(userId, key, async (tx) => {
+    const now = new Date();
+    await tx.execute(sql`select pg_advisory_xact_lock(${ADVISORY_CITY})`);
+    const [mine] = await tx.select({ id: cities.userId }).from(cities).where(eq(cities.userId, userId));
+    if (mine) throw new GameError(400, 'Tu as déjà une ville.');
+    if (!REALMS.some((r) => r.id === at.realm)) throw new GameError(400, 'Royaume inconnu.');
+    const { usable, others } = await usablePlots(tx, at.realm);
+    const ok = usable.some(
+      (p) =>
+        p.x === at.x &&
+        p.y === at.y &&
+        others.every((c) => Math.hypot(c.x - p.x, c.y - p.y) >= WORLD.spacing),
+    );
+    if (!ok)
+      throw new GameError(400, 'Cet emplacement n’est pas libre : trop près d’une autre ville ou d’un site.');
+    await ensureCity(tx, userId, now, env.WORLD_GUIDED_START, at);
+    return worldStateIn(tx, userId, now);
+  });
 }
 
 /** Applies a finished city upgrade */
@@ -2139,10 +2202,35 @@ export async function changeRealm(userId: string, realm: number, key: string) {
   });
 }
 
-/** The player finished (or skipped) the first-steps tutorial of the World */
+/**
+ * The player finished (or skipped) the first-steps tutorial of the World. Someone who skips it still gets the buildings
+ * the tutorial would have had them build (the first Mine, Berry field and Barracks): they are put in the city, ready.
+ */
 export async function finishTutorial(userId: string) {
   await db.transaction(async (tx) => {
-    await prepare(tx, userId, new Date());
+    const now = new Date();
+    const city = await prepare(tx, userId, now);
+    if (!city.tutorialDone) {
+      const placed: { id: string; type: CityBuildingType; cx: number; cy: number }[] = (
+        await tx.select().from(buildings).where(eq(buildings.userId, userId))
+      ).map((x) => ({ id: x.id, type: x.type as CityBuildingType, cx: x.cx, cy: x.cy }));
+      for (const b of CITY.start) {
+        if (placed.some((x) => x.type === b.type)) continue;
+        let at: { cx: number; cy: number } | null = canPlace(placed, b.type, b.cx, b.cy, WORLD.cityCells)
+          ? { cx: b.cx, cy: b.cy }
+          : null;
+        // The usual spot is taken: the first free one
+        for (let cy = 0; !at && cy < WORLD.cityCells; cy++)
+          for (let cx = 0; !at && cx < WORLD.cityCells; cx++)
+            if (canPlace(placed, b.type, cx, cy, WORLD.cityCells)) at = { cx, cy };
+        if (!at) continue;
+        const [row] = await tx
+          .insert(buildings)
+          .values({ userId, type: b.type, level: b.level, cx: at.cx, cy: at.cy, accruedAt: now })
+          .returning();
+        placed.push({ id: row!.id, type: b.type, cx: at.cx, cy: at.cy });
+      }
+    }
     await tx.update(cities).set({ tutorialDone: true }).where(eq(cities.userId, userId));
   });
   return { ok: true };

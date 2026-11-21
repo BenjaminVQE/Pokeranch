@@ -18,6 +18,7 @@ export const TIER_LABEL: Record<AchievementTier, string> = {
 export const ORNAMENTS = {
   // Bronze
   pokeball: 'Poké Ball en orbite',
+  wumpus: 'Wumpus, la mascotte de Discord',
   // Silver
   stardust: 'Poussière d’étoile',
   bubbles: 'Bulles',
@@ -122,6 +123,7 @@ export const EMBLEMS = [
   'compass',
   'wingcrown',
   'towerbolt',
+  'wumpus',
 ] as const;
 export type EmblemId = (typeof EMBLEMS)[number];
 
@@ -152,6 +154,7 @@ export interface OrnamentStyle {
 }
 /** Look of each title: its own emblem + palette + particle family */
 export const ORNAMENT_STYLE: Record<OrnamentId, OrnamentStyle> = {
+  wumpus: { glyph: '☻', emblem: 'wumpus', flourish: null, c1: '#a5b4fc', c2: '#5865f2', fx: 'bubble' },
   pokeball: {
     glyph: 'item:poke-ball',
     emblem: 'pokeball',
@@ -1001,11 +1004,12 @@ export const ACHIEVEMENTS: Achievement[] = [
   // Social
   a({
     id: 'discord',
-    name: 'Sur le serveur',
+    name: 'La discord !',
     description: 'Se connecter avec son compte Discord',
     category: 'Social',
-    tier: 'bronze',
-    title: 'Membre du Discord',
+    tier: 'silver',
+    ornament: 'wumpus',
+    title: 'Wumpus',
     stat: 'discordLinked',
     target: 1,
   }),

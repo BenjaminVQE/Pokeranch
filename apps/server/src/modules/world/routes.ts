@@ -14,6 +14,7 @@ import {
   worldRallyJoinSchema,
   worldRallySchema,
   worldScoutSchema,
+  worldFoundSchema,
   worldUpgradeSchema,
 } from '@pokeranch/shared';
 import { GameError } from '../../lib/errors';
@@ -25,6 +26,8 @@ import {
   buildBuilding,
   changeRealm,
   finishTutorial,
+  foundCity,
+  placementOptions,
   realmsOverview,
   collectBuildings,
   getArea,
@@ -56,6 +59,13 @@ export async function worldRoutes(app: FastifyInstance) {
     const a = await worldAccess(req.userId);
     if (!a.unlocked)
       throw new GameError(403, `Le Monde s’ouvre après ${a.required} badges (toutes les arènes).`);
+  });
+  app.get('/api/world/placement', async (req) =>
+    placementOptions(req.userId, Number((req.query as { realm?: string }).realm ?? 0) || 0),
+  );
+  app.post('/api/world/city', async (req) => {
+    const b = worldFoundSchema.parse(req.body);
+    return foundCity(req.userId, b, b.idempotencyKey);
   });
   app.get('/api/world', async (req) => getWorldState(req.userId));
   app.get('/api/world/area', async (req) => getArea(req.userId, worldAreaSchema.parse(req.query)));

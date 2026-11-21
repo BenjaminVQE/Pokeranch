@@ -35,13 +35,9 @@ export function SettingsPage() {
 
       <h3 className="settings-section">Compte</h3>
       <section className="settings-card">
-        <h4>Compte Discord</h4>
+        <h4>Compte</h4>
         <div className="settings-account">
-          {user?.avatar ? (
-            <img className="avatar big" src={user.avatar} alt="" />
-          ) : (
-            <span className="avatar-initial show">{user?.pseudo?.[0]?.toUpperCase()}</span>
-          )}
+          <span className="avatar-initial show">{user?.pseudo?.[0]?.toUpperCase()}</span>
           <div>
             <b>{user?.pseudo}</b>
             <small>
@@ -192,7 +188,7 @@ function DiscordReward() {
       </div>
       <p>
         {done
-          ? 'Merci d’être sur le serveur ! Voici ta récompense :'
+          ? 'Bienvenue dans la discord ! Voici ta récompense :'
           : 'Connecte-toi avec ton compte Discord pour obtenir :'}
       </p>
       <div className="dr-body">

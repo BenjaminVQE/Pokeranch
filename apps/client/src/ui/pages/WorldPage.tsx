@@ -37,6 +37,7 @@ import { Modal, PokeSprite, TypeBadge } from '../components/common';
 import { MapMenu, type MenuItem } from '../components/MapMenu';
 import { BossHealth, BossRewards, BossSchedule, BossTop, useBoss } from '../components/BossInfo';
 import { RealmButton } from '../components/RealmPanel';
+import { CityPlacement } from '../components/CityPlacement';
 import { WorldTutorial, currentTutorialStep } from '../components/WorldTutorial';
 import { PowerTag } from '../components/PowerTag';
 import { PokemonPicker } from '../components/PokemonPicker';
@@ -76,6 +77,17 @@ const STATUS_LABEL: Record<string, string> = {
 const post = <T,>(path: string, body: object) =>
   api.post<T>(path, { ...body, idempotencyKey: newIdempotencyKey() });
 
+/** A player with no city yet places it on the map first (the plots left depend on the cities already there) */
+function WorldGate() {
+  const { data } = useQuery({
+    queryKey: ['world-placement', 0],
+    queryFn: () => api.get<{ hasCity: boolean }>('/api/world/placement?realm=0'),
+    refetchOnMount: 'always',
+  });
+  if (!data) return <p className="wp-note">Chargement…</p>;
+  return data.hasCity ? <WorldView /> : <CityPlacement />;
+}
+
 /** The world opens after the first region's gyms: until then, show how far along the player is */
 export function WorldPage() {
   const { setTab } = useUi();
@@ -85,7 +97,7 @@ export function WorldPage() {
     refetchOnMount: 'always',
   });
   if (!data) return <p className="wp-note">Chargement…</p>;
-  if (data.unlocked) return <WorldView />;
+  if (data.unlocked) return <WorldGate />;
   const badges = data.badges;
   return (
     <section className="wp-locked">

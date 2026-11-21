@@ -218,7 +218,22 @@ describe('Kingdoms', () => {
     // A second mine is paid for like any other (and this player, with nothing, cannot afford it)
     await expect(buildBuilding(u, 'mine', 8, 2, key())).rejects.toThrow();
     await finishTutorial(u);
-    expect((await getWorldState(u)).city.tutorial).toBe(false);
+    const done = await getWorldState(u);
+    expect(done.city.tutorial).toBe(false);
+    // Skipping the rest of the tutorial puts the buildings it would have had built (the Mine is not doubled)
+    expect(done.buildings.map((b) => b.type).sort()).toEqual(['barracks', 'berry', 'mine']);
+  });
+
+  it('a player who skips the tutorial at once gets the first buildings in the city, ready', async () => {
+    const u = await newUser(0, 0);
+    await db.transaction((tx) => ensureCity(tx, u, new Date(), true));
+    await finishTutorial(u);
+    const s = await getWorldState(u);
+    expect(s.buildings.map((b) => b.type).sort()).toEqual(['barracks', 'berry', 'mine']);
+    expect(s.buildings.every((b) => b.level === 1 && !b.upgrade)).toBe(true);
+    // Finishing twice adds nothing
+    await finishTutorial(u);
+    expect((await getWorldState(u)).buildings).toHaveLength(3);
   });
 
   it('cities that exist already, and the usual start in the tests, are not in the tutorial', async () => {

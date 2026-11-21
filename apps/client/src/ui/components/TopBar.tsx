@@ -8,6 +8,7 @@ import { AccountMenu } from './AccountMenu';
 import { NotificationBell } from './NotificationBell';
 import { useUi, type Tab } from '../../stores/ui';
 import { ItemIcon, Pokedollars } from './common';
+import { useTypeChart } from '../../stores/typeChart';
 
 const TABS: { id: Tab; label: string; icon: string; img?: string }[] = [
   { id: 'balls', label: 'Balls', icon: 'poke-ball', img: 'balls.png' },
@@ -32,6 +33,37 @@ const GROUPS: { label: string; ids: Tab[] }[] = [
 /** Bottom bar on phones: the five main sections, the others sit behind « Plus » */
 const MAIN_MOBILE: Tab[] = ['balls', 'collection', 'grass', 'world', 'guild'];
 
+/** Icon of the type table: a small grid of super effective (green) and not very effective (red) cells */
+function ChartIcon() {
+  const cells = [
+    '#22c55e',
+    '#475569',
+    '#ef4444',
+    '#475569',
+    '#22c55e',
+    '#475569',
+    '#ef4444',
+    '#475569',
+    '#22c55e',
+  ];
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden>
+      <rect x="1" y="1" width="22" height="22" rx="4" fill="#0f172a" stroke="#94a3b8" strokeWidth="1.5" />
+      {cells.map((c, i) => (
+        <rect
+          key={i}
+          x={3.5 + (i % 3) * 6.5}
+          y={3.5 + Math.floor(i / 3) * 6.5}
+          width="5"
+          height="5"
+          rx="1"
+          fill={c}
+        />
+      ))}
+    </svg>
+  );
+}
+
 /** A menu icon: an item sprite, or one of the game's own pictures */
 function TabIcon({ t, size }: { t: (typeof TABS)[number]; size: number }) {
   return t.img ? (
@@ -54,6 +86,7 @@ export function TopBar() {
   const { data: collection } = useCollection();
   const { data: dex } = usePokedex();
   const { tab, setTab } = useUi();
+  const { open: chartOpen, setOpen: setChartOpen } = useTypeChart();
   const qc = useQueryClient();
   const newInCollection = collection?.filter((i) => i.isNew).length ?? 0;
   // Groups (same species and stars) with enough free copies to fuse: the main way to get stronger late on
@@ -121,6 +154,21 @@ export function TopBar() {
                   </button>
                 );
               })}
+              {g.label === 'Pokémon' && (
+                <button
+                  className={`sb-item ${chartOpen ? 'active' : ''}`}
+                  onClick={() => {
+                    sfx.click();
+                    setChartOpen(!chartOpen);
+                  }}
+                  title="Table des types"
+                >
+                  <span className="sb-ico">
+                    <ChartIcon />
+                  </span>
+                  <span className="sb-label">Table des types</span>
+                </button>
+              )}
             </div>
           ))}
         </nav>
@@ -152,11 +200,7 @@ export function TopBar() {
               onClick={() => go('profile')}
               title="Mon profil"
             >
-              {me?.user?.avatar ? (
-                <img className="avatar" src={me.user.avatar} alt="" />
-              ) : (
-                <span className="avatar-initial">{me?.user?.pseudo?.[0]?.toUpperCase()}</span>
-              )}
+              <span className="avatar-initial">{me?.user?.pseudo?.[0]?.toUpperCase()}</span>
             </button>
           </div>
         </div>
