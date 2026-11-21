@@ -18,3 +18,4 @@ test-results
 playwright-report
 backups/
 *.mp4
+.deployed-tag

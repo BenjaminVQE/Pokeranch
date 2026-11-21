@@ -26,16 +26,38 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
 
-  # Docker images build (what the VPS builds, checked here before it gets there)
+  # The Docker images: built here (checked on every pull request), pushed to the private registry on main, pulled by the VPS
   images:
     needs: check
     runs-on: ubuntu-latest
+    env:
+      REGISTRY: docker.benjamin-vaique.fr
+      PUSH: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' }}
+    strategy:
+      matrix:
+        image:
+          - { name: pokeranch-server, file: docker/server.Dockerfile }
+          - { name: pokeranch-web, file: docker/web.Dockerfile }
+          - { name: pokeranch-assets, file: docker/assets.Dockerfile }
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
-      - run: docker build -f docker/server.Dockerfile -t pokeranch-server .
-      - run: docker build -f docker/web.Dockerfile -t pokeranch-web .
-      - run: docker build -f docker/assets.Dockerfile -t pokeranch-assets .
+      - uses: docker/login-action@v3
+        if: env.PUSH == 'true'
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ secrets.REGISTRY_USER }}
+          password: ${{ secrets.REGISTRY_PASSWORD }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.image.file }}
+          push: ${{ env.PUSH == 'true' }}
+          tags: |
+            ${{ env.REGISTRY }}/${{ matrix.image.name }}:${{ github.sha }}
+            ${{ env.REGISTRY }}/${{ matrix.image.name }}:latest
+          cache-from: type=gha,scope=${{ matrix.image.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image.name }}
 
   deploy:
     needs: [check, images]
@@ -43,7 +65,7 @@ jobs:
     runs-on: ubuntu-latest
     concurrency: { group: deploy, cancel-in-progress: false }
     steps:
-      # scripts/deploy.sh: new code, assets, restart, health check, rollback if the new version does not answer
+      # scripts/deploy.sh: pulls the images of this commit, assets, restart, health check, rollback if the new version does not answer
       - uses: appleboy/ssh-action@v1.2.0
         with:
           host: ${{ secrets.VPS_HOST }}
@@ -52,4 +74,4 @@ jobs:
           command_timeout: 60m
           script: |
             cd ${{ secrets.VPS_APP_DIR }}
-            ./scripts/deploy.sh
+            ./scripts/deploy.sh ${{ github.sha }}

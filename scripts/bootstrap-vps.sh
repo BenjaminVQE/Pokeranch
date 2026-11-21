@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# First installation on a fresh Debian / Ubuntu VPS: Docker, the code, a .env with generated secrets, then the first deploy.
+# First installation on a fresh Debian / Ubuntu VPS: Docker, the code, a .env with generated secrets, the registry login, then the first deploy (the CI must have pushed the images of main).
 #   curl -fsSL https://raw.githubusercontent.com/BenjaminVQE/Pokeranch/main/scripts/bootstrap-vps.sh | bash   (public repo)
 # or, for a private repo, clone it first (deploy key or token) and run  ./scripts/bootstrap-vps.sh  from inside it.
 set -euo pipefail
@@ -22,6 +22,9 @@ if [ ! -f .env ]; then
   grep -q '^DOMAIN=' .env || echo "DOMAIN=$DOMAIN" >> .env
   echo ".env created. Fill in DISCORD_*, GOOGLE_*, SMTP_* and ADMIN_IDS in $APP_DIR/.env (PROXY_NETWORK: the Docker network of Nginx Proxy Manager)."
 fi
+# The images come from the private registry: log in once (the credentials stay in ~/.docker/config.json)
+REGISTRY=$(grep -E '^REGISTRY=' .env | cut -d= -f2 || true)
+docker login "${REGISTRY:-docker.benjamin-vaique.fr}"
 ./scripts/deploy.sh
 DOMAIN=$(grep -E '^DOMAIN=' .env | cut -d= -f2)
 NETWORK=$(grep -E '^PROXY_NETWORK=' .env | cut -d= -f2 || true)
