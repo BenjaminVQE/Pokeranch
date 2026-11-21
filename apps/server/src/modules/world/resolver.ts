@@ -45,6 +45,7 @@ import {
 } from '../../db/schema';
 import { evolveByLevel } from '../../lib/evolve';
 import { applyBossDamage, tickBossEvents } from './bossEvents';
+import { isAdminCached } from '../admin/access';
 import { redis } from '../../lib/redis';
 import { addBalls, addBaies, addPokedollars, lockWallet } from '../../lib/economy';
 import { gameEvents } from '../../lib/events';
@@ -113,7 +114,7 @@ async function awardKills(tx: Tx, userId: string, levels: number, kind: 'pvp' | 
     .where(eq(cities.userId, userId))
     .returning({ total: cities.killPoints });
   if (!row) return;
-  await redis.zadd('lb:kills', row.total, userId);
+  if (!(await isAdminCached(userId))) await redis.zadd('lb:kills', row.total, userId);
   for (const m of WORLD.kills.milestones) {
     if (row.total - pts >= m.at || row.total < m.at) continue;
     const ins = await tx

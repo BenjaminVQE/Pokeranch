@@ -23,6 +23,20 @@ export async function isAdmin(userId: string) {
   return Boolean(c && list.includes(c.email.toLowerCase()));
 }
 
+const adminMemo = new Map<string, { admin: boolean; at: number }>();
+/**
+ * `isAdmin` for hot paths (rankings are updated after every action): the answer is kept for a minute. A change of
+ * ADMIN_IDS needs a restart anyway.
+ */
+export async function isAdminCached(userId: string) {
+  const known = adminMemo.get(userId);
+  if (known && Date.now() - known.at < 60_000) return known.admin;
+  const admin = await isAdmin(userId);
+  adminMemo.set(userId, { admin, at: Date.now() });
+  if (adminMemo.size > 5000) adminMemo.clear();
+  return admin;
+}
+
 /** Anyone who is not an admin gets "not found", as if the admin routes did not exist */
 export async function requireAdmin(userId: string) {
   if (!(await isAdmin(userId))) throw new GameError(404, 'Not found');

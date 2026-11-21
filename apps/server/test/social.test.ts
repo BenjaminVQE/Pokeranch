@@ -2,12 +2,20 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
 import { GYMS, WEEKLY } from '@pokeranch/shared';
 import { sql } from '../src/db/client';
+import { env } from '../src/env';
 import { redis } from '../src/lib/redis';
 import { payWeekly } from '../src/jobs/weekly';
 import { upsertUser } from '../src/modules/auth/service';
 import { openBalls } from '../src/modules/gacha/service';
 import { getPlayerState } from '../src/modules/player/service';
-import { getLeaderboard, refreshUserScores, weekKey, weeklyKey } from '../src/modules/leaderboard/service';
+import {
+  addWeeklyPoints,
+  getLeaderboard,
+  getRanks,
+  refreshUserScores,
+  weekKey,
+  weeklyKey,
+} from '../src/modules/leaderboard/service';
 import { getProfile, setShowcase, updateProfile } from '../src/modules/profile/service';
 
 const newUser = async (name = 'Red') => (await upsertUser(`test:${randomUUID()}`, name, null)).id;
@@ -32,6 +40,45 @@ describe('leaderboards', () => {
     await refreshUserScores(u);
     const lb = await getLeaderboard('pokedex', u);
     expect(lb.me?.score).toBeGreaterThan(0);
+  });
+});
+
+describe('admins are not ranked', () => {
+  it('keeps admins out of every board, their ranks and the weekly rewards', async () => {
+    const admin = await newUser('Boss');
+    const player = await newUser('Joueur');
+    const before = env.ADMIN_IDS;
+    env.ADMIN_IDS = admin;
+    try {
+      for (const u of [admin, player]) await openBalls(u, 'poke', 10, randomUUID());
+      for (const u of [admin, player]) await refreshUserScores(u);
+      await addWeeklyPoints(admin, 90_000_000);
+      await addWeeklyPoints(player, 80_000_000 + Math.floor(Math.random() * 1_000_000));
+      const ids = async (board: 'pokedex' | 'weekly') =>
+        (await getLeaderboard(board, player)).entries.map((e) => e.user.id);
+      expect(await ids('pokedex')).not.toContain(admin);
+      expect((await getLeaderboard('pokedex', player)).me?.score).toBeGreaterThan(0);
+      expect(await ids('weekly')).not.toContain(admin);
+      expect(await ids('weekly')).toContain(player);
+      expect((await getLeaderboard('weekly', admin)).me).toBeNull();
+      expect((await getRanks(admin)).pokedex).toBeNull();
+      expect((await getRanks(player)).weekly?.rank).toBeGreaterThan(0);
+      // An admin who was ranked before being one (the board is stored) disappears from what is read, and from the rewards
+      env.ADMIN_IDS = '';
+      await redis.zadd(weeklyKey(), 99_999_999, admin);
+      env.ADMIN_IDS = admin;
+      expect(await ids('weekly')).not.toContain(admin);
+      const week = '1998-02-02';
+      await redis.del(weeklyKey(week));
+      await redis.zadd(weeklyKey(week), 900, admin);
+      await redis.zadd(weeklyKey(week), 100, player);
+      await payWeekly(week);
+      const got =
+        await sql`select count(*)::int as n from claimed_rewards where reward_key = ${`weekly:${week}`} and user_id = ${admin}`;
+      expect(got[0]!.n).toBe(0);
+    } finally {
+      env.ADMIN_IDS = before;
+    }
   });
 });
 

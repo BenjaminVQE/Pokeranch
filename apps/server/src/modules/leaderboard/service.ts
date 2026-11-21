@@ -1,4 +1,6 @@
+import { env } from '../../env';
 import { and, count, eq, inArray, sql } from 'drizzle-orm';
+import { isAdminCached } from '../admin/access';
 import {
   LEADERBOARDS,
   WEEKLY,
@@ -72,10 +74,17 @@ async function computeScores(userId: string) {
 }
 
 /** Recomputes a player's permanent scores and returns the boards where they just took the 1st place. */
+const BOARDS = ['pokedex', 'shiny', 'power', 'tower', 'worldPower', 'kills'] as const;
+
 export async function refreshUserScores(userId: string) {
-  const scores = await computeScores(userId);
   const improved: { board: LeaderboardId; rank: number }[] = [];
-  for (const board of ['pokedex', 'shiny', 'power', 'tower', 'worldPower', 'kills'] as const) {
+  // Admins play with cheats (gifts, badges): they are not in any ranking, it would skew it
+  if (await isAdminCached(userId)) {
+    for (const board of BOARDS) await redis.zrem(key(board), userId);
+    return improved;
+  }
+  const scores = await computeScores(userId);
+  for (const board of BOARDS) {
     const before = await redis.zrevrank(key(board), userId);
     await redis.zadd(key(board), scores[board], userId);
     const after = await redis.zrevrank(key(board), userId);
@@ -89,7 +98,7 @@ export async function refreshUserScores(userId: string) {
 }
 
 export async function addWeeklyPoints(userId: string, points: number) {
-  if (points <= 0) return;
+  if (points <= 0 || (await isAdminCached(userId))) return;
   const k = weeklyKey();
   await redis.zincrby(k, points, userId);
   await redis.expire(k, 60 * 60 * 24 * 21);
@@ -117,8 +126,7 @@ export async function grantWorldPoints(userId: string, amount: number, farm: boo
 /** Rebuilds every permanent leaderboard from PostgreSQL (source of truth). */
 export async function rebuildLeaderboards() {
   const all = await db.select({ id: users.id }).from(users);
-  for (const board of ['pokedex', 'shiny', 'power', 'tower', 'worldPower', 'kills'] as const)
-    await redis.del(key(board));
+  for (const board of BOARDS) await redis.del(key(board));
   for (const u of all) await refreshUserScores(u.id);
   return all.length;
 }
@@ -126,9 +134,14 @@ export async function rebuildLeaderboards() {
 export async function getLeaderboard(board: LeaderboardId, me: string, limit = 50) {
   const k = board === 'weekly' ? weeklyKey() : key(board);
   // Players with a score of 0 are not ranked
-  const raw = await redis.zrevrangebyscore(k, '+inf', '(0', 'WITHSCORES', 'LIMIT', 0, limit);
+  // (a few more are read: admins, kept out of the rankings, may still be in the stored board)
+  const raw = await redis.zrevrangebyscore(k, '+inf', '(0', 'WITHSCORES', 'LIMIT', 0, limit + 20);
   const entries: { userId: string; score: number }[] = [];
-  for (let i = 0; i < raw.length; i += 2) entries.push({ userId: raw[i]!, score: Number(raw[i + 1]) });
+  for (let i = 0; i < raw.length; i += 2) {
+    const userId = raw[i]!;
+    if (!(await isAdminCached(userId))) entries.push({ userId, score: Number(raw[i + 1]) });
+  }
+  entries.length = Math.min(entries.length, limit);
   const ids = entries.map((e) => e.userId);
   const profiles = ids.length
     ? await db
@@ -142,8 +155,9 @@ export async function getLeaderboard(board: LeaderboardId, me: string, limit = 5
         .where(inArray(users.id, ids))
     : [];
   const byId = new Map(profiles.map((p) => [p.id, p]));
-  const myScore = Number((await redis.zscore(k, me)) ?? 0);
-  const myRank = myScore > 0 ? await redis.zrevrank(k, me) : null;
+  const meIsAdmin = await isAdminCached(me);
+  const myScore = meIsAdmin ? 0 : Number((await redis.zscore(k, me)) ?? 0);
+  const myRank = myScore > 0 ? await rankAmongPlayers(k, me) : null;
   return {
     board,
     meta: LEADERBOARDS[board],
@@ -162,11 +176,26 @@ export async function getLeaderboard(board: LeaderboardId, me: string, limit = 5
   };
 }
 
+/** 0-based rank of a player on a board, not counting the admins that may still be stored in it */
+async function rankAmongPlayers(k: string, userId: string) {
+  const rank = await redis.zrevrank(k, userId);
+  if (rank === null) return null;
+  if (!env.ADMIN_IDS.trim()) return rank;
+  let ahead = 0;
+  for (const id of await redis.zrevrange(k, 0, rank - 1)) if (await isAdminCached(id)) ahead++;
+  return rank - ahead;
+}
+
 export async function getRanks(userId: string) {
   const out: Partial<Record<LeaderboardId, { rank: number; score: number } | null>> = {};
-  for (const board of ['pokedex', 'shiny', 'power', 'tower', 'worldPower', 'kills', 'weekly'] as const) {
+  const admin = await isAdminCached(userId);
+  for (const board of [...BOARDS, 'weekly'] as const) {
     const k = board === 'weekly' ? weeklyKey() : key(board);
-    const [r, s] = await Promise.all([redis.zrevrank(k, userId), redis.zscore(k, userId)]);
+    if (admin) {
+      out[board] = null;
+      continue;
+    }
+    const [r, s] = await Promise.all([rankAmongPlayers(k, userId), redis.zscore(k, userId)]);
     out[board] = r === null || !Number(s) ? null : { rank: r + 1, score: Number(s) };
   }
   return out;

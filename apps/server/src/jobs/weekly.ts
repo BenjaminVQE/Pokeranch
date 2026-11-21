@@ -6,6 +6,7 @@ import { env } from '../env';
 import { addBalls } from '../lib/economy';
 import { gameEvents } from '../lib/events';
 import { redis } from '../lib/redis';
+import { isAdminCached } from '../modules/admin/access';
 import { weekKey, weeklyKey } from '../modules/leaderboard/service';
 
 const connection = { url: env.REDIS_URL };
@@ -14,9 +15,12 @@ const connection = { url: env.REDIS_URL };
 export async function payWeekly(week: string) {
   const raw = await redis.zrevrange(weeklyKey(week), 0, -1, 'WITHSCORES');
   let paid = 0;
+  // Admins are not ranked: the places (and the rewards that go with them) count players only
+  let rank = -1;
   for (let i = 0; i < raw.length; i += 2) {
     const userId = raw[i]!;
-    const rank = i / 2;
+    if (await isAdminCached(userId)) continue;
+    rank++;
     const reward: Partial<Record<BallType, number>> = {
       ...(WEEKLY.rewards[rank] ?? WEEKLY.participationReward),
     };
