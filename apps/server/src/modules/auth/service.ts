@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
-import { BALL_TYPES, STARTING } from '@pokeranch/shared';
+import { BALL_TYPES, STARTING, isReservedPseudo } from '@pokeranch/shared';
 import { GameError } from '../../lib/errors';
+import { isAdmin } from '../admin/access';
 import { db } from '../../db/client';
 import { authLinks, ballsInventory, gachaPity, users, wallets } from '../../db/schema';
 
@@ -41,6 +42,8 @@ export const provisionalPseudo = () => `Dresseur${Math.floor(1000 + Math.random(
 
 /** The pseudo can only be chosen once, right after the first Google / Discord login: it is not changeable afterwards */
 export async function setPseudo(userId: string, pseudo: string) {
+  if (isReservedPseudo(pseudo) && !(await isAdmin(userId)))
+    throw new GameError(400, 'Ce pseudo est réservé : choisis-en un autre.');
   const [u] = await db.select({ pseudo: users.pseudo }).from(users).where(eq(users.id, userId));
   if (!u || !/^Dresseur\d{4}$/i.test(u.pseudo))
     throw new GameError(403, 'Le pseudo ne peut pas être modifié.');

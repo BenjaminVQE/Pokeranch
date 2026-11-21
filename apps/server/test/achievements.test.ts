@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
+import { isReservedPseudo } from '@pokeranch/shared';
 import { db, sql } from '../src/db/client';
 import { ballsInventory, pokedexEntries, pokemonInstances, pveProgress, wallets } from '../src/db/schema';
 import { redis } from '../src/lib/redis';
-import { discordLinked, linkDiscord, upsertUser } from '../src/modules/auth/service';
+import { discordLinked, linkDiscord, setPseudo, upsertUser } from '../src/modules/auth/service';
 import { openBalls } from '../src/modules/gacha/service';
 import { equip, getAchievements, syncAchievements } from '../src/modules/achievements/service';
 import { getProfile } from '../src/modules/profile/service';
@@ -218,5 +219,19 @@ describe('Ball titles', () => {
     expect((await syncAchievements(u)).unlocked).not.toContain('legend-eon');
     await db.insert(pokedexEntries).values({ userId: u, speciesId: g.species[1]!, seen: true, caught: true });
     expect((await syncAchievements(u)).unlocked).toContain('legend-eon');
+  });
+});
+
+describe('Reserved pseudos', () => {
+  it('names that look like staff are refused to players, with or without tricks', async () => {
+    for (const p of ['[ADMIN]', 'Admin', 'xX_4dm1n_Xx', 'Modo-Léa', 'PokéRanch', 'STAFF']) {
+      expect(isReservedPseudo(p), p).toBe(true);
+    }
+    for (const p of ['Sacha', 'Pikachu42', 'Madmax']) expect(isReservedPseudo(p), p).toBe(false);
+    const provisional = (
+      await upsertUser(`9${String(Math.floor(Math.random() * 1e17)).padStart(17, '0')}`, 'Dresseur1234')
+    ).id;
+    await expect(setPseudo(provisional, '[ADMIN]')).rejects.toThrow();
+    await expect(setPseudo(provisional, 'Sacha')).resolves.toEqual({ pseudo: 'Sacha' });
   });
 });

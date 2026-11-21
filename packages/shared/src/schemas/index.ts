@@ -174,6 +174,19 @@ const newPasswordSchema = z
   .string()
   .min(8, 'Le mot de passe doit faire au moins 8 caractères.')
   .max(128, 'Le mot de passe est trop long.');
+/** Names that look like staff: only the admins may use them (nobody else can pass for one) */
+export const isReservedPseudo = (pseudo: string) =>
+  /admin|modo|moderat|staff|pokeranch|\bgm\b/.test(
+    pseudo
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      // leet speak: 4dm1n, m0d0…
+      .replace(/0/g, 'o')
+      .replace(/[1!|]/g, 'i')
+      .replace(/4/g, 'a')
+      .replace(/[^a-z0-9]/g, (c) => (c === ' ' ? ' ' : '')),
+  );
 const pseudoField = z
   .string()
   .trim()

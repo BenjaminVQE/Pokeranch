@@ -1,5 +1,5 @@
 import { and, eq, gt, isNull } from 'drizzle-orm';
-import { PASSWORD_RESET, RATE_LIMITS } from '@pokeranch/shared';
+import { PASSWORD_RESET, RATE_LIMITS, isReservedPseudo } from '@pokeranch/shared';
 import { randomUUID } from 'node:crypto';
 import { env } from '../../env';
 import { db } from '../../db/client';
@@ -15,6 +15,7 @@ const BAD_LOGIN = 'E-mail ou mot de passe incorrect.';
 
 /** Creates a player with an e-mail and a password (the starter kit comes with the account like for any player) */
 export async function registerWithEmail(email: string, password: string, pseudo: string) {
+  if (isReservedPseudo(pseudo)) throw new GameError(400, 'Ce pseudo est réservé : choisis-en un autre.');
   const [taken] = await db
     .select({ id: authCredentials.userId })
     .from(authCredentials)
