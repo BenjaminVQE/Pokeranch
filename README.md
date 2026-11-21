@@ -220,7 +220,7 @@ Une seule carte de 160 × 160 cases pour tous les joueurs, vue en **3D isométri
 
 La production tourne derrière **Nginx Proxy Manager** (NPM), qui gère le nom de domaine et le HTTPS ; il n'y a plus de Traefik. La pile expose **une seule porte**, le conteneur `pokeranch-web` (port 80), qui sert le site et renvoie `/api` et `/socket.io` vers le serveur (`docker/nginx.conf`) : NPM n'a donc qu'un hôte à configurer, sans emplacements personnalisés.
 
-1. NPM et l'application partagent un réseau Docker (`PROXY_NETWORK` dans `.env`, `proxy` par défaut, créé par `scripts/deploy.sh` s'il n'existe pas). Si NPM est sur un autre réseau, mets son nom dans `PROXY_NETWORK`, ou connecte-le : `docker network connect proxy <conteneur NPM>`.
+1. NPM et l'application partagent un réseau Docker (`PROXY_NETWORK` dans `.env`, `nginx-proxy_default` par défaut : le réseau créé par le `docker-compose` de NPM ; `scripts/deploy.sh` le crée s'il n'existe pas). Pour vérifier que c'est le bon : `docker ps --filter network=nginx-proxy_default` doit lister le conteneur NPM. Sinon, mets le bon nom dans `PROXY_NETWORK`.
 2. Dans NPM, **Proxy Hosts > Add Proxy Host** : _Domain Names_ = ton domaine, _Scheme_ http, _Forward Hostname_ `pokeranch-web`, _Forward Port_ 80, **Websockets Support activé** (le chat et les notifications en dépendent), _Block Common Exploits_ activé.
 3. Onglet **SSL** : _Request a new SSL Certificate_ (Let's Encrypt), **Force SSL**, HTTP/2. Le serveur est en `NODE_ENV=production` : les cookies de session sont `secure`, le site ne marche donc qu'en HTTPS.
 4. Variante sans réseau partagé (NPM installé directement sur l'hôte) : transfère vers `127.0.0.1` port `WEB_PORT` (8081 par défaut).

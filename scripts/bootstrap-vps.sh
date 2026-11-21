@@ -30,5 +30,5 @@ cat <<MSG
 Next, in Nginx Proxy Manager:
   Proxy Hosts > Add Proxy Host: domain ${DOMAIN}, scheme http, Forward Hostname pokeranch-web, port 80,
   Websockets Support ON; SSL tab: Request a new Let's Encrypt certificate + Force SSL.
-  NPM must be on the Docker network "${NETWORK:-proxy}":  docker network connect ${NETWORK:-proxy} <npm container>
+  NPM must be on the Docker network "${NETWORK:-nginx-proxy_default}":  docker network connect ${NETWORK:-nginx-proxy_default} <npm container>
 MSG

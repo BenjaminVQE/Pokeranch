@@ -98,5 +98,5 @@ networks:
   # The network Nginx Proxy Manager is on (created by scripts/deploy.sh if it does not exist; set PROXY_NETWORK in .env if
   # NPM uses another one)
   proxy:
-    name: ${PROXY_NETWORK:-proxy}
+    name: ${PROXY_NETWORK:-nginx-proxy_default}
     external: true
