@@ -105,10 +105,14 @@ describe('weekly payout', () => {
     await redis.del(weeklyKey(week));
     await redis.zadd(weeklyKey(week), 100, a, 50, b);
     const before = (await getPlayerState(a)).balls;
+    const moneyBefore = (await getPlayerState(a)).pokedollars;
     expect(await payWeekly(week)).toBe(2);
     expect(await payWeekly(week)).toBe(0);
     const after = (await getPlayerState(a)).balls;
-    expect(after.master).toBe(before.master + (WEEKLY.rewards[0]!.master ?? 0));
+    expect(after.master).toBe(before.master + 5);
+    // The winner of the week: 5 Master Balls and 50 000 Pokédollars
+    expect(WEEKLY.rewards[0]).toEqual({ master: 5 });
+    expect((await getPlayerState(a)).pokedollars).toBe(moneyBefore + 50_000);
     await redis.del(weeklyKey(week));
   });
 });

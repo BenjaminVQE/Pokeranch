@@ -203,6 +203,10 @@ const isWildCandidate = (id: number) => {
   return !s.isLegendary && !s.isMythical;
 };
 
+/** Not a first stage that still evolves, and not a baby: what the Tower's opponents beyond the Summit are made of */
+const isEvolvedForm = (s: { stage: number; isBaby: boolean; evolvesTo: number[] }) =>
+  !s.isBaby && (s.stage >= 2 || s.evolvesTo.length === 0);
+
 export interface WildEncounter {
   speciesId: number;
   level: number;
@@ -242,6 +246,9 @@ export interface TowerFloor {
   team: BattleMon[];
 }
 
+/** The Tower goes on after its Summit (floor 100): from the next floor on, « beyond the Summit », it gets much harder */
+export const TOWER_SUMMIT = 100;
+
 /** Deterministic floor generator: everybody faces the same team on the same floor. */
 export function towerFloor(floor: number): TowerFloor {
   const rng = mulberry32(Math.imul(floor, 2654435761) ^ 0x5eed);
@@ -249,22 +256,30 @@ export function towerFloor(floor: number): TowerFloor {
   const count = floor < 5 ? 1 : floor < 15 ? 2 : 3;
   const level = Math.min(100, 4 + Math.floor(floor * 0.9));
   const stars = Math.min(6, 1 + Math.floor(floor / 30) + (boss && floor >= 20 ? 1 : 0));
-  const boost = 1 + Math.max(0, floor - 100) * 0.015;
+  const beyond = floor > TOWER_SUMMIT;
+  // Beyond the Summit the enemies' stats grow twice as fast with each floor
+  const boost = 1 + Math.max(0, floor - TOWER_SUMMIT) * (beyond ? 0.03 : 0.015);
   const weights: Record<Rarity, number> = {
     common: Math.max(0, 60 - floor),
     uncommon: Math.max(5, 40 - floor / 3),
     rare: 15 + floor / 2,
     epic: floor < 10 ? 0 : 2 + floor / 5,
-    mythical: 0,
-    legendary: 0,
+    // Beyond the Summit: Legendary and Fabuleux Pokémon also stand among the regular opponents, more and more of them
+    mythical: beyond ? (floor - TOWER_SUMMIT) * 0.4 : 0,
+    legendary: beyond ? (floor - TOWER_SUMMIT) * 0.6 : 0,
   };
   const stage = maxStageForLevel(level);
   const team: BattleMon[] = [];
   for (let i = 0; i < count; i++) {
-    const legendaryBoss = boss && floor >= 30 && i === count - 1;
+    // A boss ends with a Legendary or a Fabuleux; beyond the Summit, all three of its Pokémon are
+    const legendaryBoss = boss && floor >= 30 && (i === count - 1 || beyond);
     const r: Rarity = legendaryBoss ? (rng() < 0.7 ? 'legendary' : 'mythical') : weightedPick(weights, rng());
+    const rare = legendaryBoss || r === 'legendary' || r === 'mythical';
+    // Beyond the Summit, the regular opponents are at least evolved forms (or Pokémon that do not evolve): no more first stages
     const pool = SPECIES.filter(
-      (s) => s.rarity === r && (legendaryBoss || (isWildCandidate(s.id) && s.stage <= stage)),
+      (s) =>
+        s.rarity === r &&
+        (rare || (isWildCandidate(s.id) && s.stage <= stage && (!beyond || isEvolvedForm(s)))),
     );
     const sp = pool[Math.floor(rng() * pool.length)]!;
     team.push({ speciesId: sp.id, level, stars, boost });

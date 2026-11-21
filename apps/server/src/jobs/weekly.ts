@@ -3,7 +3,7 @@ import { BALL_TYPES, WEEKLY, type BallType } from '@pokeranch/shared';
 import { db } from '../db/client';
 import { claimedRewards } from '../db/schema';
 import { env } from '../env';
-import { addBalls } from '../lib/economy';
+import { addBalls, addPokedollars } from '../lib/economy';
 import { gameEvents } from '../lib/events';
 import { redis } from '../lib/redis';
 import { isAdminCached } from '../modules/admin/access';
@@ -32,6 +32,7 @@ export async function payWeekly(week: string) {
         .returning();
       if (!ins.length) return false;
       for (const b of BALL_TYPES) if (reward[b]) await addBalls(tx, userId, b, reward[b]!);
+      if (rank === 0) await addPokedollars(tx, userId, WEEKLY.firstPlacePokedollars);
       return true;
     });
     if (ok) {

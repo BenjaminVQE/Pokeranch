@@ -127,6 +127,36 @@ describe('PvE content', () => {
         if (z.types.length) expect(s.types.some((t) => z.types.includes(t))).toBe(true);
       }
   });
+  it('the Tower goes on beyond its Summit, much harder, with Legendary opponents, and never breaks', () => {
+    const isTop = (id: number) => getSpecies(id).isLegendary || getSpecies(id).isMythical;
+    expect(towerFloor(130)).toEqual(towerFloor(130));
+    expect(towerFloor(130).team[0]!.boost!).toBeGreaterThan(towerFloor(100).team[0]!.boost!);
+    // Below the Summit nothing changed
+    expect(towerFloor(100).team[0]!.boost).toBe(1);
+    // A boss beyond the Summit: its three Pokémon are all Legendary or Fabuleux
+    for (const f of [110, 150, 200, 300]) {
+      const t = towerFloor(f);
+      expect(t.boss).toBe(true);
+      expect(t.team).toHaveLength(3);
+      expect(t.team.every((m) => isTop(m.speciesId))).toBe(true);
+    }
+    // Every floor can be generated, and Legendaries show up among regular floors far enough
+    let tops = 0;
+    for (let f = 101; f <= 400; f++) {
+      const t = towerFloor(f);
+      expect(t.team.length).toBe(3);
+      if (!t.boss) tops += t.team.filter((m) => isTop(m.speciesId)).length;
+      // The others are evolved forms (or Pokémon that do not evolve), never a first stage that still evolves, never a baby
+      for (const m of t.team) {
+        const s = getSpecies(m.speciesId);
+        if (isTop(m.speciesId)) continue;
+        expect(s.isBaby, s.name).toBe(false);
+        expect(s.stage >= 2 || s.evolvesTo.length === 0, s.name).toBe(true);
+      }
+    }
+    expect(tops).toBeGreaterThan(40);
+  });
+
   it('tower floors are deterministic and get harder', () => {
     expect(towerFloor(42)).toEqual(towerFloor(42));
     expect(towerFloor(50).team[0]!.level).toBeGreaterThan(towerFloor(5).team[0]!.level);

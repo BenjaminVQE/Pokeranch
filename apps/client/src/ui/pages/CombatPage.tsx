@@ -5,6 +5,7 @@ import {
   PVE_REWARDS,
   REGION_NAMES,
   TOWER_BG,
+  TOWER_SUMMIT,
   RARITY_COLOR,
   TYPE_BY_SLUG,
   computePower,
@@ -451,6 +452,7 @@ function TowerView({ pve, busy, onFight }: { pve: PveState; busy: boolean; onFig
         <small>Étage</small>
         <span>{f.floor}</span>
         {f.boss && <b className="boss-tag">BOSS</b>}
+        {f.floor > TOWER_SUMMIT && <b className="beyond-tag">Au-delà du Sommet</b>}
       </div>
       <div className="tower-team">
         {f.team.map((m, i) => (

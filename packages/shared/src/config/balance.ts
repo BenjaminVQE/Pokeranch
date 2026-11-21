@@ -186,9 +186,11 @@ export const WEEKLY = {
     farmCap: 3000,
   },
   /** Rewards by final rank (index 0 = 1st) */
-  rewards: [{ master: 1, ultra: 3 }, { ultra: 4 }, { ultra: 3 }, { ultra: 2 }, { ultra: 1 }] as Partial<
+  rewards: [{ master: 5 }, { ultra: 4 }, { ultra: 3 }, { ultra: 2 }, { ultra: 1 }] as Partial<
     Record<BallType, number>
   >[],
+  /** Pokédollars on top of the Balls for the winner of the week */
+  firstPlacePokedollars: 50_000,
   /** Everyone with points gets this */
   participationReward: { great: 3 } as Partial<Record<BallType, number>>,
 };
@@ -234,7 +236,15 @@ export const PVE_REWARDS = {
   towerPokedollars: (floor: number) => 100 + floor * 25,
   /** Extra Balls on milestone floors */
   towerBalls: (floor: number): Partial<Record<BallType, number>> =>
-    floor % 50 === 0 ? { master: 1 } : floor % 10 === 0 ? { ultra: 1 } : floor % 5 === 0 ? { great: 2 } : {},
+    floor > 100 && floor % 10 === 0
+      ? { master: 1 }
+      : floor % 50 === 0
+        ? { master: 1 }
+        : floor % 10 === 0
+          ? { ultra: 1 }
+          : floor % 5 === 0
+            ? { great: 2 }
+            : {},
 };
 
 /** Pokédollars won for a wild fight against a Pokémon of this level */
@@ -333,6 +343,11 @@ export const ACHIEVEMENT_REWARDS: Record<
   'shiny-1': { pokedollars: 6000, balls: { great: 4 } }, // (9k)
   'shiny-10': { pokedollars: 20000, balls: { ultra: 2, great: 3 } }, // (32k)
   'shiny-50': { pokedollars: 40000, balls: { master: 1, ultra: 2 } }, // (80k)
+  'shiny-25': { pokedollars: 25000, balls: { ultra: 3 } },
+  'shiny-100': { pokedollars: 60000, balls: { master: 1, ultra: 3 } },
+  'shiny-250': { pokedollars: 100000, balls: { master: 2, ultra: 3 } },
+  'shiny-500': { pokedollars: 150000, balls: { master: 3, ultra: 4 } },
+  'shiny-all': { pokedollars: 300000, balls: { master: 5 } },
   // Balls opened (100 ₽ each)
   'open-50': {},
   'open-500': { pokedollars: 6000, balls: { great: 4 } }, // (9k)
@@ -379,6 +394,8 @@ export const ACHIEVEMENT_REWARDS: Record<
   'tower-25': { pokedollars: 5000, balls: { great: 4 } }, // (8k)
   'tower-50': { pokedollars: 20000, balls: { ultra: 3, great: 7 } }, // (40k)
   'tower-100': { pokedollars: 40000, balls: { master: 1, ultra: 6 } }, // (100k): needs an endgame team
+  'tower-150': { pokedollars: 60000, balls: { master: 1, ultra: 4 } },
+  'tower-200': { pokedollars: 120000, balls: { master: 2, ultra: 4 } },
   // Social
   discord: { pokedollars: 3000, balls: { poke: 10, great: 3 } },
   'chat-50': {},

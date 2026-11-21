@@ -181,7 +181,7 @@ describe('achievements', () => {
 });
 
 describe('title styles', () => {
-  it('exactly the 5 hardest achievements are elite, and all of them are legendary', async () => {
+  it('only the hardest achievements are elite (the 5 hardest, and « all shiny »), and all of them are legendary', async () => {
     const { ACHIEVEMENTS } = await import('@pokeranch/shared');
     const elite = ACHIEVEMENTS.filter((a) => a.elite);
     expect(elite.map((a) => a.id).sort()).toEqual([
@@ -189,6 +189,7 @@ describe('title styles', () => {
       'dex-all',
       'leagues-all',
       'open-5000',
+      'shiny-all',
       'tower-100',
     ]);
     expect(elite.every((a) => a.tier === 'legendary')).toBe(true);
