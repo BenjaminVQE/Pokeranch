@@ -298,6 +298,11 @@ export const TALENT_BONUS = {
   lastStand: 0.3,
   /** The talent grows with the partner's stars: strength × (1 + starScale × (stars − 1)) */
   starScale: 0.1,
+  /** The talent of a rare Pokémon is stronger than the same talent on a common one (Mew's Synchro vs Abra's) */
+  rarityScale: { common: 1, uncommon: 1, rare: 1, epic: 1, mythical: 1.5, legendary: 2 } as Record<
+    'common' | 'uncommon' | 'rare' | 'epic' | 'mythical' | 'legendary',
+    number
+  >,
 };
 
 /**

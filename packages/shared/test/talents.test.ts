@@ -225,3 +225,22 @@ describe('talent system', () => {
     expect(simulateBattle(a, b, 11, [m, emptyMods()])).toEqual(simulateBattle(a, b, 11, [m, emptyMods()]));
   });
 });
+
+describe('talent strength by rarity', () => {
+  const id = (name: string) => SPECIES.find((s) => s.name === name)!.id;
+
+  it('a Fabuleux or Légendaire partner has a stronger talent than a common Pokémon with the same one', () => {
+    const abra = talentOf(id('Abra'));
+    const mew = talentOf(id('Mew'));
+    expect(abra.slug).toBe(mew.slug); // same talent (Synchro)
+    expect(mew.rewards.xp).toBeCloseTo(abra.rewards.xp * TALENT_BONUS.rarityScale.mythical, 6);
+    expect(mew.scale).toBeCloseTo(TALENT_BONUS.rarityScale.mythical, 6);
+    const absol = talentBattle(id('Absol'));
+    const lugia = talentBattle(id('Lugia'));
+    // Pression: the enemy loses more accuracy against a Légendaire
+    expect(Math.abs(lugia.mods[1].accuracyBonus)).toBeGreaterThan(Math.abs(absol.mods[1].accuracyBonus));
+    expect(TALENT_BONUS.rarityScale.legendary).toBeGreaterThan(TALENT_BONUS.rarityScale.mythical);
+    // Stars still add on top
+    expect(talentOf(id('Mew'), 3).scale).toBeCloseTo(talentScale(3) * TALENT_BONUS.rarityScale.mythical, 6);
+  });
+});

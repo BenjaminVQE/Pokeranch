@@ -599,6 +599,10 @@ const NO_REWARDS: TalentRewards = { xp: 0, money: 0, ballChance: 0 };
 /** Talents grow with the partner's stars: ×(1 + starScale per extra star) */
 export const talentScale = (stars: number) => 1 + T.starScale * (Math.max(1, stars) - 1);
 
+/** Total strength of a partner's talent: its stars, and how rare the species is (Legendary ×2, Fabuleux ×1,5) */
+export const partnerScale = (speciesId: number, stars: number) =>
+  talentScale(stars) * (T.rarityScale[getSpecies(speciesId).rarity] ?? 1);
+
 function definition(speciesId: number): TalentDef {
   const sp = getSpecies(speciesId);
   const def = TALENTS[sp.ability];
@@ -636,7 +640,7 @@ function scaleMods(m: SideMods, k: number) {
 export function talentOf(speciesId: number, stars = 1): Talent {
   const sp = getSpecies(speciesId);
   const def = definition(speciesId);
-  const k = talentScale(stars);
+  const k = partnerScale(speciesId, stars);
   const rewards = { ...NO_REWARDS, ...def.rewards };
   for (const key of Object.keys(rewards) as (keyof TalentRewards)[]) rewards[key] *= k;
   return {
@@ -663,7 +667,7 @@ export function talentBattle(
   const def = definition(speciesId);
   def.mine?.(mine);
   def.theirs?.(theirs);
-  const k = talentScale(stars);
+  const k = partnerScale(speciesId, stars);
   scaleMods(mine, k);
   scaleMods(theirs, k);
   return { mods: [mine, theirs], weather: def.weather ?? null };
