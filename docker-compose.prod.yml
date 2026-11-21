@@ -3,6 +3,11 @@
 # source code, it only needs this file, its .env and scripts/deploy.sh (the CI copies them there).
 # First install and every deploy: ./scripts/deploy.sh (it also fills the `assets` volume, see the `assets` job below)
 # Requires in .env: DOMAIN, POSTGRES_PASSWORD, SESSION_SECRET, DISCORD_* (see .env.example)
+# Container logs (they hold the visitors' IP addresses) rotate on their own: at most 5 files of 10 MB, then the oldest goes
+x-logging: &logging
+  driver: json-file
+  options: { max-size: 10m, max-file: '5' }
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -24,6 +29,7 @@ services:
 
   server:
     image: ${REGISTRY:-docker.benjamin-vaique.fr}/pokeranch-server:${IMAGE_TAG:-latest}
+    logging: *logging
     environment:
       NODE_ENV: production
       PORT: 3100
@@ -55,6 +61,7 @@ services:
   # or through 127.0.0.1:${WEB_PORT} on the host.
   web:
     image: ${REGISTRY:-docker.benjamin-vaique.fr}/pokeranch-web:${IMAGE_TAG:-latest}
+    logging: *logging
     container_name: pokeranch-web
     depends_on: [server]
     ports: ['127.0.0.1:${WEB_PORT:-8081}:80']

@@ -30,10 +30,14 @@ import { StarterPage } from './pages/StarterPage';
 import { TestAssetsPage } from './pages/TestAssetsPage';
 import { OrnamentsPreview } from './pages/OrnamentsPreview';
 import { TitleReview } from './pages/TitleReview';
+import { LegalLinks, LegalPage } from './pages/LegalPage';
 
 function Footer() {
   return (
-    <footer className="footer">Fan game non officiel, non affilié à Nintendo / The Pokémon Company.</footer>
+    <footer className="footer">
+      <LegalLinks />
+      Fan game non officiel, non affilié à Nintendo / The Pokémon Company.
+    </footer>
   );
 }
 
@@ -90,6 +94,14 @@ export function App() {
     return () => window.removeEventListener('hashchange', onHash);
   }, [setTab]);
 
+  // The legal texts are public: read before signing in
+  if (tab === 'mentions' || tab === 'confidentialite' || tab === 'conditions')
+    return (
+      <>
+        <LegalPage kind={tab} />
+        <Footer />
+      </>
+    );
   if (tab === 'titres')
     return (
       <>

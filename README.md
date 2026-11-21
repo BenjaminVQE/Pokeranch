@@ -234,6 +234,10 @@ La production tourne derrière **Nginx Proxy Manager** (NPM), qui gère le nom d
 - **Version publiée** : `git tag v1.0.0 && git push --tags` crée une release GitHub avec les notes générées depuis les commits (`.github/workflows/release.yml`).
 - **Première installation du VPS** : crée le dossier (`mkdir -p /home/debian/pokeranch`), ajoute les 6 secrets GitHub (`VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY`, `VPS_APP_DIR`, `REGISTRY_USER`, `REGISTRY_PASSWORD`), pousse sur `main` : la CI envoie les images au registre et copie les fichiers dans le dossier (son dernier pas, le déploiement, échoue la toute première fois faute de `.env` : c'est normal). Puis, sur le VPS : `cd /home/debian/pokeranch && ./scripts/bootstrap-vps.sh` (crée le `.env` avec des secrets générés, connecte Docker au registre, premier déploiement). Les suivants sont automatiques.
 
+### Pages légales et RGPD
+
+Trois pages publiques, lisibles sans compte (liens en bas de chaque page, y compris celle de connexion) : **Mentions légales** (`#/mentions`), **Politique de confidentialité** (`#/confidentialite`, RGPD : données traitées, finalités et bases légales, durées, destinataires, cookies, droits, CNIL, mineurs) et **Conditions d'utilisation** (`#/conditions`) ; code dans `apps/client/src/ui/pages/LegalPage.tsx`. **À renseigner dans `packages/shared/src/config/legal.ts`** : l'adresse de contact et l'hébergeur (tant qu'ils sont vides, les pages affichent « [à renseigner] »). Le droit à l'effacement est le bouton « Supprimer définitivement mon compte » des Paramètres ; les journaux des conteneurs tournent tout seuls (5 × 10 Mo), les sauvegardes sont gardées 7 jours / 4 semaines / 6 mois.
+
 ### Tests de charge
 
 `apps/server/scripts/load/` : de faux joueurs (comptes de dev) jouent comme de vrais joueurs (tirages, combats, Tour, carte du Monde, armées, chat, classements) sur un serveur **à part** (port 3200, base `pokeranch_load`, Redis base 5), jamais sur le serveur de dev. Trois commandes, depuis `apps/server` :

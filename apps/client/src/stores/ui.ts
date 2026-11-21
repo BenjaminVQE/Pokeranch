@@ -18,6 +18,9 @@ export type Tab =
   | 'test'
   | 'ornaments'
   | 'titres'
+  | 'mentions'
+  | 'confidentialite'
+  | 'conditions'
   | 'admin';
 
 export interface Toast {
