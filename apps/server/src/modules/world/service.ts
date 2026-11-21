@@ -90,6 +90,7 @@ import { withIdempotency } from '../../lib/idempotency';
 import { evolveByLevel } from '../../lib/evolve';
 import { activeBoss, bossCap } from './bossEvents';
 import { redis } from '../../lib/redis';
+import { isAdminCached } from '../admin/access';
 import { guildBonus } from '../guild/bonus';
 import { cosmeticsOf } from '../achievements/service';
 
@@ -109,6 +110,12 @@ export interface ArmyMon {
 const ADVISORY_WORLD = 7_770_001;
 const ADVISORY_CITY = 7_770_002;
 const HOUR = 3_600_000;
+
+/**
+ * Admins play with a city that nobody else can see or reach: it would flood the map (and their gifts would skew
+ * everything), like they are not in the rankings. They still see and play their own.
+ */
+const hiddenFrom = async (viewer: string, owner: string) => owner !== viewer && (await isAdminCached(owner));
 
 // ---- World and city creation -------------------------------------------------------------------------------------
 
@@ -382,7 +389,17 @@ export async function ensureCity(
 /** A plot of the kingdom where a city can stand now: far from every city and not on a stored site or camp. `null` = full. */
 async function freePlot(tx: Tx, realm: number): Promise<CityPlot | null> {
   await ensureWorld(tx, realm);
-  const others = await tx.select({ x: cities.x, y: cities.y }).from(cities).where(eq(cities.realm, realm));
+  const rows = await tx
+    .select({ id: cities.userId, x: cities.x, y: cities.y })
+    .from(cities)
+    .where(eq(cities.realm, realm));
+  // An admin's city takes no room (it is invisible), but a new city can not stand on the very same tile
+  const others: { x: number; y: number }[] = [];
+  const hiddenTiles = new Set<string>();
+  for (const c of rows) {
+    if (await isAdminCached(c.id)) hiddenTiles.add(`${c.x},${c.y}`);
+    else others.push({ x: c.x, y: c.y });
+  }
   const nodes = await tx
     .select({ x: worldNodes.x, y: worldNodes.y })
     .from(worldNodes)
@@ -392,8 +409,10 @@ async function freePlot(tx: Tx, realm: number): Promise<CityPlot | null> {
     .from(worldCamps)
     .where(eq(worldCamps.realm, realm));
   const blockers = [...nodes, ...camps];
-  const usable = plots(realm).filter((p) =>
-    blockers.every((b) => Math.hypot(b.x - p.x, b.y - p.y) >= WORLD.cityClearance),
+  const usable = plots(realm).filter(
+    (p) =>
+      !hiddenTiles.has(`${p.x},${p.y}`) &&
+      blockers.every((b) => Math.hypot(b.x - p.x, b.y - p.y) >= WORLD.cityClearance),
   );
   try {
     return pickCityPlot(usable, others, mulberry32(randomInt(1, 2 ** 31 - 1)));
@@ -1143,7 +1162,7 @@ export async function attackableArmy(tx: Reader, attackerId: string, armyId: str
   if (await sameGuild(tx, attackerId, foe.userId))
     throw new GameError(400, 'Tu ne peux pas attaquer un membre de ta guilde.');
   const [city] = await tx.select().from(cities).where(eq(cities.userId, foe.userId));
-  if (!city) throw new GameError(404, 'Armée introuvable.');
+  if (!city || (await hiddenFrom(attackerId, foe.userId))) throw new GameError(404, 'Armée introuvable.');
   const [mine] = await tx.select({ realm: cities.realm }).from(cities).where(eq(cities.userId, attackerId));
   if (mine && mine.realm !== city.realm) throw new GameError(404, 'Armée introuvable.');
   if (city.shieldUntil && city.shieldUntil.getTime() > now.getTime())
@@ -1223,7 +1242,7 @@ export async function march(userId: string, armyId: string, target: MarchTarget,
     } else {
       if (target.id === userId) throw new GameError(400, 'C’est ta propre ville.');
       const [other] = await tx.select().from(cities).where(eq(cities.userId, target.id));
-      if (!other || other.realm !== city.realm)
+      if (!other || other.realm !== city.realm || (await hiddenFrom(userId, target.id)))
         throw new GameError(404, 'Ville introuvable : elle est peut-être dans un autre royaume.');
       const allies = await sameGuild(tx, userId, target.id);
       if (target.kind === 'city') {
@@ -1415,7 +1434,7 @@ export async function getArea(userId: string, box: Box) {
   const [myCity] = await db.select({ realm: cities.realm }).from(cities).where(eq(cities.userId, userId));
   const realm = myCity?.realm ?? 0;
   const boss = await activeBoss(now, realm);
-  const [cityRows, nodeRows, campRows, armyRows] = await Promise.all([
+  const [allCityRows, nodeRows, campRows, allArmyRows] = await Promise.all([
     db
       .select({
         userId: cities.userId,
@@ -1496,6 +1515,12 @@ export async function getArea(userId: string, box: Box) {
       )
       .limit(400),
   ]);
+  // Admins' cities and armies are not on the map for the others
+  const hidden = new Set<string>();
+  for (const id of new Set([...allCityRows.map((c) => c.userId), ...allArmyRows.map((a) => a.userId)]))
+    if (await hiddenFrom(userId, id)) hidden.add(id);
+  const cityRows = allCityRows.filter((c) => !hidden.has(c.userId));
+  const armyRows = allArmyRows.filter((a) => !hidden.has(a.userId));
   const [mine] = await db
     .select({ g: guildMembers.guildId })
     .from(guildMembers)
@@ -1666,7 +1691,7 @@ export async function worldProfile(viewerId: string, targetId: string) {
     .leftJoin(guildMembers, eq(guildMembers.userId, users.id))
     .leftJoin(guilds, eq(guilds.id, guildMembers.guildId))
     .where(eq(users.id, targetId));
-  if (!row) throw new GameError(404, 'Ce joueur n’a pas de ville.');
+  if (!row || (await hiddenFrom(viewerId, targetId))) throw new GameError(404, 'Ce joueur n’a pas de ville.');
   const now = new Date();
   const { state } = await loadBuildings(db, targetId, now, false);
   const slots = armySlots(barracksLevel(state));
@@ -1766,7 +1791,8 @@ export async function scoutCity(userId: string, targetId: string, key: string) {
     const myCity = await prepare(tx, userId, now);
     if (targetId === userId) throw new GameError(400, 'C’est ta propre ville.');
     const [other] = await tx.select().from(cities).where(eq(cities.userId, targetId));
-    if (!other || other.realm !== myCity.realm) throw new GameError(404, 'Ville introuvable.');
+    if (!other || other.realm !== myCity.realm || (await hiddenFrom(userId, targetId)))
+      throw new GameError(404, 'Ville introuvable.');
     if (await sameGuild(tx, userId, targetId))
       throw new GameError(400, 'Inutile d’éclairer un membre de ta guilde.');
     const cool = `scout:${userId}:${targetId}`;
@@ -1875,7 +1901,8 @@ export async function createRally(
     if (targetKind === 'city') {
       if (targetId === userId) throw new GameError(400, 'C’est ta propre ville.');
       const [other] = await tx.select().from(cities).where(eq(cities.userId, targetId));
-      if (!other || other.realm !== myCity.realm) throw new GameError(404, 'Ville introuvable.');
+      if (!other || other.realm !== myCity.realm || (await hiddenFrom(userId, targetId)))
+        throw new GameError(404, 'Ville introuvable.');
       if (await sameGuild(tx, userId, targetId))
         throw new GameError(400, 'Tu ne peux pas attaquer un membre de ta guilde.');
       if (other.shieldUntil && other.shieldUntil.getTime() > now.getTime())
@@ -2019,10 +2046,14 @@ export async function listRallies(userId: string) {
 export async function realmsOverview(userId: string) {
   const now = new Date();
   const city = await db.transaction((tx) => prepare(tx, userId, now));
-  const pops = await db
-    .select({ realm: cities.realm, n: sql<number>`count(*)::int` })
-    .from(cities)
-    .groupBy(cities.realm);
+  const dwellers = await db.select({ realm: cities.realm, id: cities.userId }).from(cities);
+  const pops: { realm: number; n: number }[] = [];
+  for (const d of dwellers) {
+    if (await isAdminCached(d.id)) continue;
+    const row = pops.find((p) => p.realm === d.realm);
+    if (row) row.n++;
+    else pops.push({ realm: d.realm, n: 1 });
+  }
   const cooldownEnds = city.movedAt
     ? new Date(city.movedAt.getTime() + WORLD.realms.cooldownHours * HOUR)
     : null;

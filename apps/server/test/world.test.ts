@@ -32,6 +32,7 @@ import {
   worldCamps,
   worldNodes,
 } from '../src/db/schema';
+import { env } from '../src/env';
 import { redis } from '../src/lib/redis';
 import { grantWorldPoints, weeklyKey } from '../src/modules/leaderboard/service';
 import { upsertUser } from '../src/modules/auth/service';
@@ -687,6 +688,33 @@ describe('World: portals have a price', () => {
     const w = await wallet(u);
     expect(w.pokedollars).toBe(100);
     expect(w.baies).toBe(0);
+  });
+});
+
+describe('World: admins are not on the map', () => {
+  it('hides an admin city from the others, who cannot target it, while the admin still sees their own', async () => {
+    const admin = await newUser();
+    const other = await newUser();
+    const before = env.ADMIN_IDS;
+    env.ADMIN_IDS = admin;
+    try {
+      await getWorldState(admin);
+      await getWorldState(other);
+      await db.update(cities).set({ shieldUntil: null }).where(eq(cities.userId, admin));
+      const whole = { x0: 0, y0: 0, x1: WORLD.size - 1, y1: WORLD.size - 1 };
+      const seen = await getArea(other, whole);
+      expect(seen.cities.some((c) => c.userId === admin)).toBe(false);
+      expect(seen.cities.some((c) => c.userId === other)).toBe(true);
+      expect((await getArea(admin, whole)).cities.some((c) => c.userId === admin)).toBe(true);
+      const army = await makeArmy(other, 1, await strong(other));
+      await expect(march(other, army.id, { kind: 'city', id: admin }, key())).rejects.toThrow(
+        /Ville introuvable/,
+      );
+    } finally {
+      env.ADMIN_IDS = before;
+      // (the suites share a kingdom that holds only so many cities: give these two places back)
+      await sql`delete from users where id in (${admin}, ${other})`;
+    }
   });
 });
 
