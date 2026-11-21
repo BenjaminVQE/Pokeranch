@@ -4035,6 +4035,9 @@ main:has(.world-page) {
   animation: ticker-run linear infinite;
   will-change: transform;
 }
+.ticker.still .ticker-track {
+  animation: none;
+}
 .ticker:hover .ticker-track {
   animation-play-state: paused;
 }

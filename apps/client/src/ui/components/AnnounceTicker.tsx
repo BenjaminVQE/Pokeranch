@@ -91,11 +91,20 @@ export function AnnounceTicker() {
   const [now, setNow] = useState(() => Date.now());
   const [reps, setReps] = useState(2);
   const [setWidth, setSetWidth] = useState(0);
+  // Few announcements that all fit in the band: they stay still, once (looping them would repeat the same ones side by side)
+  const [fits, setFits] = useState(false);
   const bandRef = useRef<HTMLDivElement>(null);
   const setRef = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<{ id: number; shiny: boolean } | null>(null);
   const onSpecies = (id: number, shiny: boolean) => setView({ id, shiny });
 
+  // The band is measured again when the window changes size
+  const [vw, setVw] = useState(() => window.innerWidth);
+  useEffect(() => {
+    const on = () => setVw(window.innerWidth);
+    window.addEventListener('resize', on);
+    return () => window.removeEventListener('resize', on);
+  }, []);
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 30000);
     return () => clearInterval(t);
@@ -118,12 +127,13 @@ export function AnnounceTicker() {
     const bw = bandRef.current?.clientWidth ?? 0;
     if (!w) return;
     setSetWidth(w);
+    setFits(bw > 0 && w <= bw);
     setReps(Math.max(2, Math.ceil(bw / w) + 1));
-  }, [key]);
+  }, [key, vw]);
 
   if (!items.length) return null;
   return (
-    <div className="ticker" ref={bandRef} role="status" aria-label="Annonces">
+    <div className={`ticker ${fits ? 'still' : ''}`} ref={bandRef} role="status" aria-label="Annonces">
       <div
         className="ticker-track"
         style={
@@ -133,7 +143,7 @@ export function AnnounceTicker() {
           } as React.CSSProperties
         }
       >
-        {Array.from({ length: reps }, (_, i) => (
+        {Array.from({ length: fits ? 1 : reps }, (_, i) => (
           <div key={i} className="ticker-set" ref={i === 0 ? setRef : undefined} aria-hidden={i > 0}>
             {items.map((m) => (
               <Item key={m.id} m={m} now={now} onSpecies={onSpecies} />
