@@ -1,5 +1,6 @@
 # Production stack, behind Nginx Proxy Manager (it does the HTTPS and the domain, see "Nginx Proxy Manager" in the README).
-# The images are built by the CI and kept in the private registry (REGISTRY, IMAGE_TAG = the commit deployed): the VPS only pulls.
+# The images are built by the CI and kept in the private registry (REGISTRY, IMAGE_TAG = the commit deployed): the VPS has no
+# source code, it only needs this file, its .env and scripts/deploy.sh (the CI copies them there).
 # First install and every deploy: ./scripts/deploy.sh (it also fills the `assets` volume, see the `assets` job below)
 # Requires in .env: DOMAIN, POSTGRES_PASSWORD, SESSION_SECRET, DISCORD_* (see .env.example)
 services:
@@ -23,7 +24,6 @@ services:
 
   server:
     image: ${REGISTRY:-docker.benjamin-vaique.fr}/pokeranch-server:${IMAGE_TAG:-latest}
-    build: { context: ., dockerfile: docker/server.Dockerfile }
     environment:
       NODE_ENV: production
       PORT: 3100
@@ -55,7 +55,6 @@ services:
   # or through 127.0.0.1:${WEB_PORT} on the host.
   web:
     image: ${REGISTRY:-docker.benjamin-vaique.fr}/pokeranch-web:${IMAGE_TAG:-latest}
-    build: { context: ., dockerfile: docker/web.Dockerfile }
     container_name: pokeranch-web
     depends_on: [server]
     ports: ['127.0.0.1:${WEB_PORT:-8081}:80']
@@ -69,7 +68,6 @@ services:
   # the first run is long (about 1 000 Pokémon). The pictures and the intro music made for the project come with the image.
   assets:
     image: ${REGISTRY:-docker.benjamin-vaique.fr}/pokeranch-assets:${IMAGE_TAG:-latest}
-    build: { context: ., dockerfile: docker/assets.Dockerfile }
     profiles: [tools]
     volumes:
       - assets:/app/apps/client/public/assets

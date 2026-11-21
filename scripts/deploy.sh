@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# Deploys the production stack on the VPS: the images built by the CI are pulled from the private registry, the assets are
-# completed, the stack restarts, a health check follows, and a rollback to the previous images if it does not come up.
-#   ./scripts/deploy.sh [commit]      (CI passes the commit it just built; without it, the latest commit of main)
-# Needs once: `docker login <REGISTRY>` as the user that deploys (the credentials are kept by Docker).
+# Deploys the production stack on the VPS. There is no source code here: the images built by the CI are pulled from the private
+# registry, the assets are completed, the stack restarts, a health check follows, and a rollback to the previous images if the
+# new ones do not come up.
+#   ./scripts/deploy.sh [tag]     (CI passes the commit it just built; `latest` by default)
+# Needs once: a .env (scripts/bootstrap-vps.sh makes it) and `docker login <REGISTRY>` as the user that deploys.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+[ -f .env ] || { echo "No .env here: run ./scripts/bootstrap-vps.sh first." >&2; exit 1; }
 DC=(docker compose -f docker-compose.prod.yml --env-file .env)
 
 # The Docker network shared with Nginx Proxy Manager (the web container joins it): created once if it does not exist
@@ -12,11 +14,8 @@ PROXY_NETWORK=$(grep -E '^PROXY_NETWORK=' .env 2>/dev/null | cut -d= -f2 || true
 PROXY_NETWORK=${PROXY_NETWORK:-nginx-proxy_default}
 docker network inspect "$PROXY_NETWORK" >/dev/null 2>&1 || docker network create "$PROXY_NETWORK" >/dev/null
 
-# The compose file and these scripts come from the commit that was built (the images are tagged with it)
-git fetch --quiet origin main
-TAG=${1:-$(git rev-parse origin/main)}
+TAG=${1:-latest}
 PREVIOUS=$(cat .deployed-tag 2>/dev/null || true)
-git reset --quiet --hard "$TAG"
 echo "Deploying ${PREVIOUS:0:7} → ${TAG:0:7}"
 
 up() {

@@ -65,6 +65,23 @@ jobs:
     runs-on: ubuntu-latest
     concurrency: { group: deploy, cancel-in-progress: false }
     steps:
+      - uses: actions/checkout@v4
+      # The VPS has no source code: it only gets the stack file and the deploy scripts (the images come from the registry)
+      - uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          source: docker-compose.prod.yml,.env.example
+          target: ${{ secrets.VPS_APP_DIR }}
+      - uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          source: scripts/deploy.sh,scripts/bootstrap-vps.sh
+          target: ${{ secrets.VPS_APP_DIR }}/scripts
+          strip_components: 1
       # scripts/deploy.sh: pulls the images of this commit, assets, restart, health check, rollback if the new version does not answer
       - uses: appleboy/ssh-action@v1.2.0
         with:
@@ -74,4 +91,5 @@ jobs:
           command_timeout: 60m
           script: |
             cd ${{ secrets.VPS_APP_DIR }}
+            chmod +x scripts/*.sh
             ./scripts/deploy.sh ${{ github.sha }}
