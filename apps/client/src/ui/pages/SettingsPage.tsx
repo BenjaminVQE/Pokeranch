@@ -7,6 +7,7 @@ import { sfx } from '../../audio/sfx';
 import { useUi } from '../../stores/ui';
 import { RewardLine } from '../components/Cosmetics';
 import { ChangePassword } from '../components/EmailAuth';
+import { OpeningSkipSelect } from '../components/OpeningSkipSelect';
 import { RedeemCode } from '../components/RedeemCode';
 import { SoundSettings } from '../components/SoundControl';
 import { TitleBanner } from '../components/TitleBanner';
@@ -59,6 +60,17 @@ export function SettingsPage() {
 
       <h3 className="settings-section">Code</h3>
       <RedeemCode />
+
+      <h3 className="settings-section">Ouverture des Balls</h3>
+      <section className="settings-card">
+        <h4>Animations</h4>
+        <p className="hint">
+          Choisis à partir de quelle rareté l’animation est jouée : en dessous, le résultat s’affiche
+          directement. Un Chromatique est toujours animé, et dans une ouverture en lot seuls les Pokémon qui
+          atteignent la rareté choisie sont animés (le résumé liste tout).
+        </p>
+        <OpeningSkipSelect />
+      </section>
 
       <h3 className="settings-section">Son</h3>
       <section className="settings-card">

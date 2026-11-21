@@ -8436,3 +8436,19 @@ main:has(.world-page) {
 .fav-btn.on {
   color: #facc15;
 }
+
+/* Choice of the Ball opening animations */
+.opening-skip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #cbd5e1;
+}
+.opening-skip select {
+  max-width: 260px;
+}
+.gacha-page > .opening-skip {
+  align-self: flex-end;
+  margin-bottom: 4px;
+}

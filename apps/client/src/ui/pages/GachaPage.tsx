@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { OpeningSkipSelect } from '../components/OpeningSkipSelect';
 import {
   BALL_TYPES,
   BALLS,
@@ -131,6 +132,7 @@ export function GachaPage() {
 
   return (
     <div className="page gacha-page">
+      <OpeningSkipSelect />
       <section className={`daily-card ${countdown ? '' : 'ready'}`}>
         <ItemIcon slug="amulet-coin" size={48} />
         <div>

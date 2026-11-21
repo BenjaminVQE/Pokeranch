@@ -5,27 +5,33 @@ import { playCry, sfx } from '../../audio/sfx';
 import { artworkUrl } from '../../lib/assets';
 import { BallOpeningScene } from '../../game/BallOpeningScene';
 import { PhaserOverlay } from '../../game/PhaserOverlay';
+import { useOpeningPrefs, pullsToAnimate } from '../../stores/openingPrefs';
 import { useUi } from '../../stores/ui';
 import { PokeSprite } from './common';
 
 export function OpeningOverlay() {
   const { opening, setOpening } = useUi();
+  const skipBelow = useOpeningPrefs((s) => s.skipBelow);
   const [phase, setPhase] = useState<'scene' | 'summary'>('scene');
 
   useEffect(() => setPhase('scene'), [opening]);
   if (!opening) return null;
+  // Only the pulls the player wants to watch are animated: below their threshold the result is shown straight away,
+  // and in a batch the animation is played for the ones that reach it (all of them are listed in the summary)
+  const animated = pullsToAnimate(opening.pulls, skipBelow);
   const multi = opening.pulls.length > 1;
   // Watched to the end: a single pull was already seen, so just close
   const finish = () => (multi ? setPhase('summary') : setOpening(null));
   // Skipped: always show what was obtained
   const skip = () => setPhase('summary');
 
-  if (phase === 'summary') return <Summary pulls={opening.pulls} onClose={() => setOpening(null)} />;
+  if (phase === 'summary' || animated.length === 0)
+    return <Summary pulls={opening.pulls} onClose={() => setOpening(null)} />;
   return (
     <div className="overlay">
       <PhaserOverlay
         scene={BallOpeningScene}
-        data={{ ball: opening.ball, pulls: opening.pulls, onDone: finish }}
+        data={{ ball: opening.ball, pulls: animated, onDone: finish }}
       />
       <button className="btn btn-ghost skip-btn" onClick={skip}>
         Passer ⏭
