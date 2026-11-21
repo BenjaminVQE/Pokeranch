@@ -37,7 +37,7 @@ import { grantWorldPoints, weeklyKey } from '../src/modules/leaderboard/service'
 import { upsertUser } from '../src/modules/auth/service';
 import { fuse, release } from '../src/modules/collection/service';
 import { createGuild, leave } from '../src/modules/guild/service';
-import { blockedOnRoad, findRoute, terrainAt } from '@pokeranch/shared';
+import { blockedOnRoad, findRoute, portalFee, portalsOf, terrainAt } from '@pokeranch/shared';
 import { resolveDue } from '../src/modules/world/resolver';
 import { getBattleForReplay } from '../src/modules/world/replay';
 import {
@@ -647,6 +647,49 @@ describe('World: wild camps', () => {
   });
 });
 
+describe('World: portals have a price', () => {
+  const fee = { pokedollars: 400, baies: 12 };
+  /** An army whose city stands next to one end of a portal, sent next to the other end */
+  let n = 0;
+  const setup = async (pokedollars: number, baies: number) => {
+    const u = await newUser(pokedollars, baies);
+    await getWorldState(u);
+    const pair = portalsOf(0)[0]!;
+    await db
+      .update(cities)
+      .set({ x: pair.a.x + 3 + 2 * n++, y: pair.a.y + 3 })
+      .where(eq(cities.userId, u));
+    const army = await makeArmy(u, 1, await strong(u));
+    return { u, army, to: { x: pair.b.x - 3, y: pair.b.y - 3 } };
+  };
+  const original = { ...WORLD.portal };
+  beforeAll(() => {
+    (WORLD as { portal: typeof fee }).portal = fee;
+  });
+  afterAll(() => {
+    (WORLD as { portal: typeof fee }).portal = original;
+  });
+
+  it('a march through a portal is paid when it sets out', async () => {
+    const { u, army, to } = await setup(100_000, 5000);
+    const before = await wallet(u);
+    const sent = await march(u, army.id, { kind: 'point', ...to }, key());
+    expect(portalFee(sent.armies[0]!.route).jumps).toBeGreaterThanOrEqual(1);
+    const after = await wallet(u);
+    expect(before.pokedollars - after.pokedollars).toBe(fee.pokedollars);
+    expect(before.baies - after.baies).toBe(fee.baies);
+  });
+
+  it('who cannot pay walks, and pays nothing', async () => {
+    const { u, army, to } = await setup(100, 0);
+    const sent = await march(u, army.id, { kind: 'point', ...to }, key());
+    expect(portalFee(sent.armies[0]!.route).jumps).toBe(0);
+    const w = await wallet(u);
+    expect(w.pokedollars).toBe(100);
+    expect(w.baies).toBe(0);
+  });
+});
+
 describe('World: attacks and reinforcements', () => {
   /** Two players, the defender without shield */
   const duel = async () => {
@@ -1002,7 +1045,7 @@ describe('World: free movement', () => {
     expect(sent.armies[0]!.route).toEqual(row.route);
     // It arrives, and recalling it from there comes back by a road as well
     await resolveDue(after(sent.armies[0]!.arriveAt, 1));
-    expect([(await rawArmy(army.id)).toX, (await rawArmy(army.id)).toY]).toEqual([goal!.x, goal!.y]);
+    expect([(await rawArmy(army.id)).toX, (await rawArmy(army.id)).toY]).toEqual([goal!.x + 0, goal!.y + 0]);
     const back = await recall(u, army.id, key());
     expect(back.armies[0]!.status).toBe('returning');
     await resolveDue(after(back.armies[0]!.arriveAt, 1));
@@ -1091,12 +1134,19 @@ describe('World: fighting armies in the field', () => {
   beforeAll(async () => {
     await sql`truncate users cascade`;
   });
+  /** The nearest land to (from + dx, from + dy), looking farther and farther around it (cities can stand by a lake or an edge) */
   const land = (from: { x: number; y: number }, dx: number, dy: number) => {
-    for (let k = 0; k < 40; k++) {
-      const x = Math.min(WORLD.size - 1, Math.max(0, Math.round(from.x + dx + k)));
-      const y = Math.min(WORLD.size - 1, Math.max(0, Math.round(from.y + dy)));
-      if (terrainAt(x, y) !== 'water' && terrainAt(x, y) !== 'rock') return { x, y };
-    }
+    const tx = Math.round(from.x + dx);
+    const ty = Math.round(from.y + dy);
+    for (let r = 0; r < 40; r++)
+      for (let ox = -r; ox <= r; ox++)
+        for (let oy = -r; oy <= r; oy++) {
+          if (Math.max(Math.abs(ox), Math.abs(oy)) !== r) continue;
+          const x = tx + ox;
+          const y = ty + oy;
+          if (x < 0 || y < 0 || x >= WORLD.size || y >= WORLD.size) continue;
+          if (terrainAt(x, y) !== 'water' && terrainAt(x, y) !== 'rock') return { x, y };
+        }
     throw new Error('no land');
   };
   /** A player whose army camps on the map, unshielded */

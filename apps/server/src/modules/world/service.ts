@@ -30,7 +30,6 @@ import {
   realmNodeCount,
   getSpecies,
   isProducer,
-  marchSeconds,
   maxBuildingLevel,
   mulberry32,
   outputPerHour,
@@ -134,19 +133,17 @@ export async function ensureWorld(tx: Tx, realm = 0) {
   await tx.execute(sql`select pg_advisory_xact_lock(${ADVISORY_WORLD + realm})`);
   if ((await count()) > 0) return;
   const w = generateWorld(realm);
-  await tx
-    .insert(worldNodes)
-    .values(
-      w.nodes.map((n) => ({
-        realm,
-        slot: n.slot,
-        type: n.type,
-        level: n.level,
-        x: n.x,
-        y: n.y,
-        amount: n.amount,
-      })),
-    );
+  await tx.insert(worldNodes).values(
+    w.nodes.map((n) => ({
+      realm,
+      slot: n.slot,
+      type: n.type,
+      level: n.level,
+      x: n.x,
+      y: n.y,
+      amount: n.amount,
+    })),
+  );
   await tx
     .insert(worldCamps)
     .values(w.camps.map((c) => ({ realm, slot: c.slot, level: c.level, x: c.x, y: c.y })));

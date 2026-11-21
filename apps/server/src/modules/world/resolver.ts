@@ -1,9 +1,8 @@
 import { randomInt } from 'node:crypto';
-import { and, eq, gt, inArray, lte, or, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, lte, sql } from 'drizzle-orm';
 import {
   BATTLE,
   WEEKLY,
-  BLOCK_MESSAGE,
   findRoute,
   portalJumps,
   reachOf,
@@ -19,11 +18,7 @@ import {
   haulOf,
   loadForAmount,
   lootFrom,
-  marchSeconds,
   bossTeam,
-  militia,
-  rampartBoost,
-  rampartLevel,
   simulateBattle,
   worldTeam,
   storageLevels,
@@ -36,7 +31,6 @@ import {
 import { db, type Tx } from '../../db/client';
 import {
   armies,
-  armyPokemon,
   battles,
   cities,
   pokemonInstances,
