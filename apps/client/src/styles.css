@@ -8418,3 +8418,21 @@ main:has(.world-page) {
   font-size: 12px;
   letter-spacing: 0.04em;
 }
+
+/* Favourites */
+.fav-badge {
+  position: absolute;
+  top: 4px;
+  left: 6px;
+  color: #facc15;
+  font-size: 18px;
+  line-height: 1;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+.picker-item,
+.poke-card {
+  position: relative;
+}
+.fav-btn.on {
+  color: #facc15;
+}

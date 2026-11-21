@@ -244,3 +244,13 @@ describe('talent strength by rarity', () => {
     expect(talentOf(id('Mew'), 3).scale).toBeCloseTo(talentScale(3) * TALENT_BONUS.rarityScale.mythical, 6);
   });
 });
+
+describe('talent description', () => {
+  it('shows the percentages the partner really gives (stars and rarity included)', () => {
+    const id = (name: string) => SPECIES.find((s) => s.name === name)!.id;
+    expect(talentOf(id('Abra')).description).toContain('+24 % d’XP');
+    expect(talentOf(id('Mew')).description).toContain('+36 % d’XP'); // Fabuleux ×1,5
+    expect(talentOf(id('Mew'), 3).description).toContain('+43,2 % d’XP'); // ×1,5 × 1,2
+    expect(talentOf(id('Lugia')).description).toContain('−10 %'); // Légendaire ×2 on Pression's −5 %
+  });
+});

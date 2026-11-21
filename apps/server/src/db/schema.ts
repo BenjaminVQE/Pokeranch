@@ -251,6 +251,8 @@ export const pokemonInstances = pgTable(
     xp: integer('xp').notNull().default(0),
     nickname: text('nickname'),
     locked: boolean('locked').notNull().default(false),
+    /** Starred by the player (shown first when choosing a partner) */
+    favorite: boolean('favorite').notNull().default(false),
     isNew: boolean('is_new').notNull().default(true),
     obtainedAt: timestamp('obtained_at', { withTimezone: true }).notNull().defaultNow(),
   },

@@ -211,6 +211,13 @@
       "when": 1795293170734,
       "tag": "0029_kind_corsair",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1795303351747,
+      "tag": "0030_freezing_scalphunter",
+      "breakpoints": true
     }
   ]
 }

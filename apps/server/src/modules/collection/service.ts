@@ -17,6 +17,7 @@ export async function getCollection(userId: string) {
       isShiny: pokemonInstances.isShiny,
       level: pokemonInstances.level,
       locked: pokemonInstances.locked,
+      favorite: pokemonInstances.favorite,
       isNew: pokemonInstances.isNew,
       obtainedAt: pokemonInstances.obtainedAt,
     })
@@ -33,6 +34,16 @@ export async function setLocked(userId: string, instanceId: string, locked: bool
   const rows = await db
     .update(pokemonInstances)
     .set({ locked })
+    .where(and(eq(pokemonInstances.id, instanceId), eq(pokemonInstances.userId, userId)))
+    .returning({ id: pokemonInstances.id });
+  if (!rows.length) throw new GameError(404, 'Pokémon introuvable.');
+  return { ok: true };
+}
+
+export async function setFavorite(userId: string, instanceId: string, favorite: boolean) {
+  const rows = await db
+    .update(pokemonInstances)
+    .set({ favorite })
     .where(and(eq(pokemonInstances.id, instanceId), eq(pokemonInstances.userId, userId)))
     .returning({ id: pokemonInstances.id });
   if (!rows.length) throw new GameError(404, 'Pokémon introuvable.');

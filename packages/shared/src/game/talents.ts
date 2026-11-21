@@ -636,6 +636,15 @@ function scaleMods(m: SideMods, k: number) {
     m.contactStatus = { ...m.contactStatus, chance: Math.min(0.6, m.contactStatus.chance * k) };
 }
 
+/** The percentages of a description multiplied by the talent's strength (stars, rarity): « +24 % d'XP » → « +36 % d'XP » */
+export function scaleDescription(text: string, k: number) {
+  if (k === 1) return text;
+  return text.replace(/(\d+(?:[.,]\d+)?)(?=[\s\u00a0\u202f]?%)/g, (n) => {
+    const v = Math.round(Number(n.replace(',', '.')) * k * 10) / 10;
+    return String(v).replace('.', ',');
+  });
+}
+
 /** Talent of a species, with its team effect description (`stars` = the partner's stars). */
 export function talentOf(speciesId: number, stars = 1): Talent {
   const sp = getSpecies(speciesId);
@@ -646,7 +655,7 @@ export function talentOf(speciesId: number, stars = 1): Talent {
   return {
     slug: sp.ability,
     name: abilityName.get(sp.ability) ?? sp.ability,
-    description: def.description,
+    description: scaleDescription(def.description, k),
     weather: def.weather ?? null,
     rewards,
     scale: k,

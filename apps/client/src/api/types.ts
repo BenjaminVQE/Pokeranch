@@ -41,6 +41,7 @@ export interface Instance {
   isShiny: boolean;
   level: number;
   locked: boolean;
+  favorite: boolean;
   isNew: boolean;
   obtainedAt: string;
 }

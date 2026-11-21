@@ -18,6 +18,7 @@ import {
 } from '../src/modules/leaderboard/service';
 import { getWorldState } from '../src/modules/world/service';
 import { getProfile, setShowcase, updateProfile } from '../src/modules/profile/service';
+import { getCollection, setFavorite } from '../src/modules/collection/service';
 
 const newUser = async (name = 'Red') => (await upsertUser(`test:${randomUUID()}`, name, null)).id;
 
@@ -184,5 +185,20 @@ describe('announcements', () => {
     expect(last.content).toContain('Mewtwo');
     expect(last.content).toContain('Blue');
     expect(last.payload?.speciesId).toBe(150);
+  });
+});
+
+describe('favourite Pokémon', () => {
+  it('can be starred and unstarred by their owner only, and show in the collection', async () => {
+    const a = await newUser();
+    const b = await newUser();
+    await openBalls(a, 'poke', 1, randomUUID());
+    const mine = (await getCollection(a))[0]!;
+    expect(mine.favorite).toBe(false);
+    await setFavorite(a, mine.id, true);
+    expect((await getCollection(a)).find((m) => m.id === mine.id)!.favorite).toBe(true);
+    await expect(setFavorite(b, mine.id, false)).rejects.toThrow();
+    await setFavorite(a, mine.id, false);
+    expect((await getCollection(a)).find((m) => m.id === mine.id)!.favorite).toBe(false);
   });
 });

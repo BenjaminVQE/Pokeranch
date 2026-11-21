@@ -36,6 +36,7 @@ interface Group {
   unlocked: Instance[];
   shinyCount: number;
   isNew: boolean;
+  hasFavorite: boolean;
   canFuse: boolean;
   power: number;
   /** Highest level in the group (the card shows the best copy) */
@@ -76,6 +77,7 @@ function buildGroups(list: Instance[]): Group[] {
       stars: first.stars,
       shinyCount: items.filter((i) => i.isShiny).length,
       isNew: items.some((i) => i.isNew),
+      hasFavorite: items.some((i) => i.favorite),
       canFuse: unlocked.length >= FUSION.copiesRequired && first.stars < FUSION.maxStars,
       power: computePower(first.speciesId, first.stars, first.level),
       maxLevel: Math.max(...items.map((i) => i.level)),
@@ -99,6 +101,7 @@ export function CollectionPage() {
   const [type, setType] = useState<TypeSlug | ''>('');
   const [sort, setSort] = useState<Sort>('recent');
   const [onlyFusable, setOnlyFusable] = useState(false);
+  const [onlyFavorites, setOnlyFavorites] = useState(false);
   // Filter on a stat: at least / at most this value
   const [metric, setMetric] = useState<Metric>('power');
   const [min, setMin] = useState('');
@@ -119,6 +122,7 @@ export function CollectionPage() {
         (!rarity || s.rarity === rarity) &&
         (!type || s.types.includes(type)) &&
         (!onlyFusable || g.canFuse) &&
+        (!onlyFavorites || g.hasFavorite) &&
         (min === '' || valueOf(g, metric) >= Number(min)) &&
         (max === '' || valueOf(g, metric) <= Number(max))
       );
@@ -140,7 +144,7 @@ export function CollectionPage() {
       spe: (a, b) => b.stats.spe - a.stats.spe,
     };
     return out.sort(cmp[sort]);
-  }, [groups, search, rarity, type, sort, onlyFusable, metric, min, max]);
+  }, [groups, search, rarity, type, sort, onlyFusable, onlyFavorites, metric, min, max]);
 
   const fusable = groups.filter((g) => g.canFuse);
   const current = groups.find((g) => g.key === selected) ?? null;
@@ -221,6 +225,14 @@ export function CollectionPage() {
           <option value="spe">Vitesse</option>
         </select>
         <label className="check">
+          <input
+            type="checkbox"
+            checked={onlyFavorites}
+            onChange={(e) => setOnlyFavorites(e.target.checked)}
+          />{' '}
+          ★ Favoris
+        </label>
+        <label className="check">
           <input type="checkbox" checked={onlyFusable} onChange={(e) => setOnlyFusable(e.target.checked)} />{' '}
           Fusions possibles
         </label>
@@ -294,6 +306,11 @@ export function CollectionPage() {
                   setSelected(g.key);
                 }}
               >
+                {g.hasFavorite && (
+                  <span className="fav-badge" title="Favori">
+                    ★
+                  </span>
+                )}
                 {g.isNew && <span className="new-badge">NEW</span>}
                 {g.canFuse && <span className="fuse-badge">FUSION</span>}
                 <PokeSprite id={g.speciesId} shiny={g.shinyCount > 0} size={84} />
@@ -437,6 +454,12 @@ function GroupDetail({
       void qc.invalidateQueries({ queryKey: ['profile'] });
     });
 
+  const favorite = (inst: Instance) =>
+    act(async () => {
+      await api.post('/api/collection/favorite', { instanceId: inst.id, favorite: !inst.favorite });
+      await qc.invalidateQueries({ queryKey: ['collection'] });
+    });
+
   const lock = (inst: Instance) =>
     act(async () => {
       await api.post('/api/collection/lock', { instanceId: inst.id, locked: !inst.locked });
@@ -517,6 +540,18 @@ function GroupDetail({
               onClick={() => showcase(i)}
             >
               🏅
+            </button>
+            <button
+              className={`icon-btn fav-btn ${i.favorite ? 'on' : ''}`}
+              title={
+                i.favorite
+                  ? 'Retirer des favoris'
+                  : 'Mettre en favori (affiché en premier pour choisir un partenaire)'
+              }
+              disabled={busy}
+              onClick={() => favorite(i)}
+            >
+              {i.favorite ? '★' : '☆'}
             </button>
             <button
               className="icon-btn"

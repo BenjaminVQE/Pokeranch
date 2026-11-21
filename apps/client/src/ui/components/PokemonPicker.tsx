@@ -26,6 +26,7 @@ export function usePokemonFilters(list: Instance[] | undefined, exclude: string[
   const [minLevel, setMinLevel] = useState(1);
   const [sort, setSort] = useState<Sort>('power');
   const [shinyOnly, setShinyOnly] = useState(false);
+  const [favOnly, setFavOnly] = useState(false);
 
   const sorted = useMemo(() => {
     const power = (m: Instance) => (world ? worldPower : computePower)(m.speciesId, m.stars, m.level);
@@ -37,15 +38,19 @@ export function usePokemonFilters(list: Instance[] | undefined, exclude: string[
       dex: (a, b) => a.speciesId - b.speciesId || b.stars - a.stars,
       rarity: (a, b) => rank(b) - rank(a) || power(b) - power(a),
     };
-    return [...(list ?? [])]
-      .filter((m) => !exclude.includes(m.id))
-      .filter((m) => !q || getSpecies(m.speciesId).name.toLowerCase().includes(q.toLowerCase()))
-      .filter((m) => !rarity || getSpecies(m.speciesId).rarity === rarity)
-      .filter((m) => !type || getSpecies(m.speciesId).types.includes(type))
-      .filter((m) => m.level >= minLevel)
-      .filter((m) => !shinyOnly || m.isShiny)
-      .sort(cmp[sort]);
-  }, [list, q, exclude.join(','), rarity, type, minLevel, sort, shinyOnly, world]);
+    return (
+      [...(list ?? [])]
+        .filter((m) => !exclude.includes(m.id))
+        .filter((m) => !q || getSpecies(m.speciesId).name.toLowerCase().includes(q.toLowerCase()))
+        .filter((m) => !rarity || getSpecies(m.speciesId).rarity === rarity)
+        .filter((m) => !type || getSpecies(m.speciesId).types.includes(type))
+        .filter((m) => m.level >= minLevel)
+        .filter((m) => !shinyOnly || m.isShiny)
+        .filter((m) => !favOnly || m.favorite)
+        // Favourites first, then the chosen order
+        .sort((a, b) => Number(b.favorite) - Number(a.favorite) || cmp[sort](a, b))
+    );
+  }, [list, q, exclude.join(','), rarity, type, minLevel, sort, shinyOnly, favOnly, world]);
 
   const bar = (
     <>
@@ -78,6 +83,9 @@ export function usePokemonFilters(list: Instance[] | undefined, exclude: string[
             </option>
           ))}
         </select>
+        <label className="check">
+          <input type="checkbox" checked={favOnly} onChange={(e) => setFavOnly(e.target.checked)} /> ★ Favoris
+        </label>
         <label className="check">
           <input type="checkbox" checked={shinyOnly} onChange={(e) => setShinyOnly(e.target.checked)} /> ✦
           Chromatiques
@@ -130,7 +138,8 @@ export function PokemonPicker({
       if (exclude.includes(m.id)) continue;
       const k = unique ? `${m.speciesId}-${m.stars}-${m.isShiny}` : m.id;
       const cur = best.get(k);
-      if (!cur || m.level > cur.level) best.set(k, m);
+      if (!cur || (m.favorite && !cur.favorite) || (m.favorite === cur.favorite && m.level > cur.level))
+        best.set(k, m);
     }
     return [...best.values()];
   }, [list, exclude.join(','), unique]);
@@ -151,6 +160,11 @@ export function PokemonPicker({
               onClick={() => onPick(m)}
             >
               {m.isShiny && <span className="shiny-mark corner">✦</span>}
+              {m.favorite && (
+                <span className="fav-badge" title="Favori">
+                  ★
+                </span>
+              )}
               <PokeSprite id={m.speciesId} shiny={m.isShiny} size={56} />
               <b>{s.name}</b>
               <small>
