@@ -39,6 +39,21 @@ export const users = pgTable(
   (t) => [uniqueIndex('users_discord_id_idx').on(t.discordId)],
 );
 
+/** Extra ways to sign in to an account: a Discord or Google identity linked to a player by that player (one identity, one account) */
+export const authLinks = pgTable(
+  'auth_links',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    provider: text('provider').notNull(),
+    /** Same format as `users.discord_id`: the Discord id, or `google:<sub>` */
+    identity: text('identity').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('auth_links_identity_idx').on(t.identity), index('auth_links_user_idx').on(t.userId)],
+);
+
 /** E-mail + password login (Google / Discord players have no row here and no e-mail on file) */
 export const authCredentials = pgTable('auth_credentials', {
   userId: uuid('user_id')

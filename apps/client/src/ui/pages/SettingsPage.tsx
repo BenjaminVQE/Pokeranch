@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { api, ApiError } from '../../api/client';
 import { useGuild, useMe } from '../../api/hooks';
 import type { AchievementsResponse, Profile } from '../../api/types';
@@ -46,6 +46,7 @@ export function SettingsPage() {
             </small>
           </div>
         </div>
+        <DiscordLink />
         <DiscordReward />
       </section>
 
@@ -148,6 +149,48 @@ function DeleteAccount({ hasGuild, leaderWithMembers }: { hasGuild: boolean; lea
   );
 }
 
+/** Link a Discord account to this one (so the player can also sign in with Discord and keeps the same progress) */
+function DiscordLink() {
+  const { toast } = useUi();
+  const { data: cfg } = useQuery({
+    queryKey: ['auth-config'],
+    queryFn: () => api.get<{ discord: boolean }>('/api/auth/config'),
+  });
+  const { data } = useQuery({
+    queryKey: ['auth-links'],
+    queryFn: () => api.get<{ discord: boolean }>('/api/auth/links'),
+    refetchOnMount: 'always',
+  });
+  // Coming back from Discord: say how it went, then clean the address
+  useEffect(() => {
+    const r = new URLSearchParams(location.search).get('link');
+    if (!r) return;
+    if (r === 'ok') toast('Compte Discord associé.', 'success');
+    else if (r === 'taken') toast('Ce compte Discord est déjà utilisé par un autre joueur.', 'error');
+    else toast('L’association a échoué, réessaie.', 'error');
+    history.replaceState(null, '', `${location.pathname}${location.hash}`);
+  }, [toast]);
+  if (!data || !cfg?.discord) return null;
+  return (
+    <div className="discord-link">
+      <h4>Discord</h4>
+      {data.discord ? (
+        <p>Ton compte Discord est associé : tu peux t’y connecter avec.</p>
+      ) : (
+        <>
+          <p>
+            Associe ton compte Discord pour pouvoir t’y connecter avec, sans perdre ta progression. Seul ton
+            identifiant Discord est retenu.
+          </p>
+          <button className="btn btn-blue" onClick={() => (location.href = '/api/auth/discord?link=1')}>
+            Associer mon compte Discord
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
 /** The reward for playing with a Discord account: a title, Pokédollars and Balls */
 function DiscordReward() {
   const qc = useQueryClient();
@@ -189,7 +232,7 @@ function DiscordReward() {
       <p>
         {done
           ? 'Bienvenue dans la discord ! Voici ta récompense :'
-          : 'Connecte-toi avec ton compte Discord pour obtenir :'}
+          : 'Associe ton compte Discord pour obtenir :'}
       </p>
       <div className="dr-body">
         {a.title && (

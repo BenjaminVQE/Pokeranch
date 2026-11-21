@@ -2,12 +2,17 @@ import { eq } from 'drizzle-orm';
 import { BALL_TYPES, STARTING } from '@pokeranch/shared';
 import { GameError } from '../../lib/errors';
 import { db } from '../../db/client';
-import { ballsInventory, gachaPity, users, wallets } from '../../db/schema';
+import { authLinks, ballsInventory, gachaPity, users, wallets } from '../../db/schema';
 
 /** Finds or creates a player. New players receive the starting kit in the same transaction. */
 export async function upsertUser(discordId: string, pseudo: string, _avatar: string | null = null) {
   return db.transaction(async (tx) => {
-    const [existing] = await tx.select().from(users).where(eq(users.discordId, discordId));
+    let [existing] = await tx.select().from(users).where(eq(users.discordId, discordId));
+    if (!existing) {
+      // An identity the player linked to an account they already had signs in to that account
+      const [link] = await tx.select().from(authLinks).where(eq(authLinks.identity, discordId));
+      if (link) [existing] = await tx.select().from(users).where(eq(users.id, link.userId));
+    }
     if (existing) {
       // The pseudo is the player's own choice: a login never overwrites it. Profile pictures are not used.
       if (existing.avatar) await tx.update(users).set({ avatar: null }).where(eq(users.id, existing.id));
@@ -41,4 +46,29 @@ export async function setPseudo(userId: string, pseudo: string) {
     throw new GameError(403, 'Le pseudo ne peut pas être modifié.');
   await db.update(users).set({ pseudo }).where(eq(users.id, userId));
   return { pseudo };
+}
+
+/** Whether the player can sign in with Discord: the account was created with it, or they linked it since */
+export async function discordLinked(userId: string) {
+  const [u] = await db.select({ login: users.discordId }).from(users).where(eq(users.id, userId));
+  if (/^\d{15,25}$/.test(u?.login ?? '')) return true;
+  const [link] = await db
+    .select({ id: authLinks.userId })
+    .from(authLinks)
+    .where(eq(authLinks.userId, userId));
+  return Boolean(link);
+}
+
+/** Links a Discord identity to the player's account. A Discord account that already is a player of its own is refused. */
+export async function linkDiscord(userId: string, identity: string) {
+  const [owner] = await db.select({ id: users.id }).from(users).where(eq(users.discordId, identity));
+  const [linked] = await db
+    .select({ id: authLinks.userId })
+    .from(authLinks)
+    .where(eq(authLinks.identity, identity));
+  if ((owner && owner.id !== userId) || (linked && linked.id !== userId))
+    throw new GameError(409, 'Ce compte est déjà utilisé par un autre joueur.');
+  if (owner || linked) return; // already this player's
+  if (await discordLinked(userId)) throw new GameError(409, 'Un compte Discord est déjà associé.');
+  await db.insert(authLinks).values({ userId, provider: 'discord', identity });
 }

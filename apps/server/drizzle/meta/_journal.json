@@ -204,6 +204,13 @@
       "when": 1795185589452,
       "tag": "0028_world_tutorial",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1795293170734,
+      "tag": "0029_kind_corsair",
+      "breakpoints": true
     }
   ]
 }

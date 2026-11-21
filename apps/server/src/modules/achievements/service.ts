@@ -14,6 +14,7 @@ import {
 } from '@pokeranch/shared';
 import { db } from '../../db/client';
 import {
+  authLinks,
   battles,
   chatMessages,
   gachaPity,
@@ -57,6 +58,10 @@ export async function computeAchievementStats(userId: string): Promise<Achieveme
     .from(chatMessages)
     .where(and(eq(chatMessages.userId, userId), eq(chatMessages.type, 'message')));
   const [account] = await db.select({ discordId: users.discordId }).from(users).where(eq(users.id, userId));
+  const [discordLink] = await db
+    .select({ id: authLinks.userId })
+    .from(authLinks)
+    .where(and(eq(authLinks.userId, userId), eq(authLinks.provider, 'discord')));
   return {
     pokedex: caught.size,
     regionsDone,
@@ -72,7 +77,7 @@ export async function computeAchievementStats(userId: string): Promise<Achieveme
     tower: pve?.towerMaxFloor ?? 0,
     chatMessages: chat?.n ?? 0,
     // Discord ids are long numbers; development logins are `dev:name` and tests `test:…`
-    discordLinked: /^\d{15,25}$/.test(account?.discordId ?? ''),
+    discordLinked: /^\d{15,25}$/.test(account?.discordId ?? '') || Boolean(discordLink),
     groups: Object.fromEntries(
       LEGEND_GROUPS.map((g) => [g.id, g.species.filter((id) => caught.has(id)).length]),
     ),

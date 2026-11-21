@@ -17,7 +17,7 @@ import { users } from '../../db/schema';
 import { createSession, currentSessionToken, destroySession, getSessionUserId } from '../../lib/session';
 import { GameError } from '../../lib/errors';
 import { notifyAchievements } from '../achievements/notify';
-import { provisionalPseudo, setPseudo, upsertUser } from './service';
+import { discordLinked, linkDiscord, provisionalPseudo, setPseudo, upsertUser } from './service';
 import { isAdmin } from '../admin/access';
 import {
   changePassword,
@@ -41,8 +41,20 @@ export async function authRoutes(app: FastifyInstance) {
     devLogin: env.DEV_LOGIN,
   }));
 
-  app.get('/api/auth/discord', authRateLimit, async (_req, reply) => {
+  app.get('/api/auth/discord', authRateLimit, async (req, reply) => {
     if (!env.DISCORD_CLIENT_ID) throw new GameError(503, 'Discord OAuth non configuré.');
+    // `?link=1`: a signed-in player links their Discord account to the account they already have
+    if ((req.query as { link?: string }).link) {
+      const userId = await getSessionUserId(req);
+      if (!userId) throw new GameError(401, 'Connecte-toi d’abord.');
+      reply.setCookie('oauth_link', userId, {
+        path: '/',
+        httpOnly: true,
+        sameSite: 'lax',
+        signed: true,
+        maxAge: 600,
+      });
+    } else reply.clearCookie('oauth_link', { path: '/' });
     const state = randomBytes(16).toString('base64url');
     reply.setCookie('oauth_state', state, {
       path: '/',
@@ -85,6 +97,21 @@ export async function authRoutes(app: FastifyInstance) {
     const auth = { headers: { Authorization: `Bearer ${access_token}` } };
 
     const me = (await (await fetch(`${DISCORD}/users/@me`, auth)).json()) as { id: string };
+    // Linking to the account the player is signed in to (the cookie was set when they pressed « Associer »)
+    const linkCookie = req.cookies.oauth_link ? req.unsignCookie(req.cookies.oauth_link) : null;
+    reply.clearCookie('oauth_link', { path: '/' });
+    if (linkCookie?.valid && linkCookie.value) {
+      const sessionUser = await getSessionUserId(req);
+      if (sessionUser !== linkCookie.value) return reply.redirect('/?link=error#/settings');
+      try {
+        await linkDiscord(sessionUser, me.id);
+      } catch (e) {
+        if (e instanceof GameError) return reply.redirect('/?link=taken#/settings');
+        throw e;
+      }
+      await notifyAchievements(sessionUser);
+      return reply.redirect('/?link=ok#/settings');
+    }
     // Neither the Discord name nor the picture is used: the player picks a pseudo of their own
     const user = await upsertUser(me.id, provisionalPseudo());
     // The « La discord ! » achievement (title + gift) is granted right at the first Discord login
@@ -198,6 +225,12 @@ export async function authRoutes(app: FastifyInstance) {
     const b = changePasswordSchema.parse(req.body);
     await changePassword(userId, b.current, b.password, currentSessionToken(req));
     return { ok: true };
+  });
+
+  app.get('/api/auth/links', async (req) => {
+    const userId = await getSessionUserId(req);
+    if (!userId) throw new GameError(401, 'Connecte-toi d’abord.');
+    return { discord: await discordLinked(userId) };
   });
 
   app.post('/api/auth/pseudo', authRateLimit, async (req) => {

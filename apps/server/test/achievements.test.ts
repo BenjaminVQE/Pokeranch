@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm';
 import { db, sql } from '../src/db/client';
 import { ballsInventory, pokedexEntries, pokemonInstances, pveProgress, wallets } from '../src/db/schema';
 import { redis } from '../src/lib/redis';
-import { upsertUser } from '../src/modules/auth/service';
+import { discordLinked, linkDiscord, upsertUser } from '../src/modules/auth/service';
 import { openBalls } from '../src/modules/gacha/service';
 import { equip, getAchievements, syncAchievements } from '../src/modules/achievements/service';
 import { getProfile } from '../src/modules/profile/service';
@@ -35,6 +35,33 @@ describe('Discord achievement', () => {
     // The title can be equipped
     const list = await getAchievements(discord);
     expect(list.achievements.find((a) => a.id === 'discord')!.title).toBe('Wumpus');
+  });
+});
+
+describe('Linking a Discord account', () => {
+  const flake = () => `9${String(Math.floor(Math.random() * 1e17)).padStart(17, '0')}`;
+
+  it('a linked Discord account signs in to the same player and earns the achievement', async () => {
+    const player = await newUser();
+    expect(await discordLinked(player)).toBe(false);
+    expect((await syncAchievements(player)).unlocked).not.toContain('discord');
+    const id = flake();
+    await linkDiscord(player, id);
+    expect(await discordLinked(player)).toBe(true);
+    // Signing in with that Discord account gives the player they linked it to, pseudo untouched
+    const again = await upsertUser(id, 'Autre nom', null);
+    expect(again.id).toBe(player);
+    expect(again.created).toBe(false);
+    expect((await syncAchievements(player)).unlocked).toContain('discord');
+    // Linking the same account again changes nothing; a second Discord account is refused
+    await linkDiscord(player, id);
+    await expect(linkDiscord(player, flake())).rejects.toThrow();
+  });
+
+  it('refuses a Discord account that already is a player of its own', async () => {
+    const id = flake();
+    await upsertUser(id, 'Existant', null);
+    await expect(linkDiscord(await newUser(), id)).rejects.toThrow();
   });
 });
 

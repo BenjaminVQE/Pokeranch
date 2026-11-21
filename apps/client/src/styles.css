@@ -8387,3 +8387,14 @@ main:has(.world-page) {
   width: 20px;
   height: 18px;
 }
+
+/* Quantity fields have their own + and − buttons: no native arrows */
+.qty input[type='number'] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+.qty input[type='number']::-webkit-inner-spin-button,
+.qty input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
