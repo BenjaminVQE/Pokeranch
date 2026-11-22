@@ -1842,13 +1842,15 @@ function reportText(r: WorldReport): { title: string; detail: string; tone: 'goo
     baies?: number;
     campLevel?: number;
     type?: WorldNodeType;
-    balls?: { poke?: number; great?: number };
+    balls?: { poke?: number; great?: number; ultra?: number; master?: number };
   };
   const gains = [
     d.pokedollars ? `${nf(d.pokedollars)} ₽` : '',
     d.baies ? `${nf(d.baies)} Baies` : '',
     d.balls?.poke ? `${d.balls.poke} Poké Ball` : '',
     d.balls?.great ? `${d.balls.great} Super Ball` : '',
+    d.balls?.ultra ? `${d.balls.ultra} Hyper Ball` : '',
+    d.balls?.master ? `${d.balls.master} Master Ball` : '',
   ]
     .filter(Boolean)
     .join(' · ');
