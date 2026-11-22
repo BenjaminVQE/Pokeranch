@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react';
+import { presenceLimits } from '../../lib/autoPresence';
 import { useUi } from '../../stores/ui';
 
 /**
@@ -6,7 +8,23 @@ import { useUi } from '../../stores/ui';
  * is over, its summary is shown once.
  */
 export function AutoFarmLock() {
-  const { autoFarm, stopAutoFarm, autoSummary, closeAutoSummary } = useUi();
+  const { autoFarm, stopAutoFarm, autoSummary, closeAutoSummary, autoPresenceOk } = useUi();
+  // « Still there? » (so that nobody leaves the auto mode running all night): the tab title changes to call the player back
+  const askedAt = autoFarm?.askedAt ?? null;
+  const [left, setLeft] = useState(0);
+  useEffect(() => {
+    if (askedAt === null) return;
+    const answerMs = presenceLimits().answerMs;
+    const tick = () => setLeft(Math.max(0, Math.ceil((askedAt + answerMs - Date.now()) / 1000)));
+    tick();
+    const id = setInterval(tick, 1000);
+    const title = document.title;
+    document.title = '⚠ Toujours là ? — PokéRanch';
+    return () => {
+      clearInterval(id);
+      document.title = title;
+    };
+  }, [askedAt]);
   return (
     <>
       {autoFarm && (
@@ -24,6 +42,29 @@ export function AutoFarmLock() {
             </button>
           </div>
         </>
+      )}
+      {autoFarm && askedAt !== null && (
+        <div className="auto-lock summary" role="alertdialog" aria-label="Contrôle de présence">
+          <div className="auto-lock-card">
+            <h3>Toujours là ?</h3>
+            <p>
+              L’auto est en pause. Confirme que tu es bien là pour continuer : sans réponse, il s’arrête dans{' '}
+              <b>
+                {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}
+              </b>
+              .
+            </p>
+            <button
+              className="btn btn-red big"
+              onClick={() => autoPresenceOk(Date.now() + presenceLimits().everyMs)}
+            >
+              ✔ Je suis là, continuer
+            </button>
+            <button className="btn btn-ghost small" onClick={() => stopAutoFarm('Tu as arrêté l’auto.')}>
+              Arrêter
+            </button>
+          </div>
+        </div>
       )}
       {autoSummary && (
         <div className="auto-lock summary" role="dialog" aria-label="Session auto terminée">

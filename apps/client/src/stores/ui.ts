@@ -40,8 +40,21 @@ interface UiState {
   battle: { data: BattleResponse; intro: string; enemyName: string } | null;
   setBattle: (b: UiState['battle']) => void;
   /** Auto mode of the tall grass: fights follow one another like by hand (you watch each one), only while the page is open and in front */
-  autoFarm: { zoneId: string; zoneName: string; fights: number; wins: number; pokedollars: number } | null;
+  autoFarm: {
+    zoneId: string;
+    zoneName: string;
+    fights: number;
+    wins: number;
+    pokedollars: number;
+    /** When the session started, and the presence check: when the next one is due and, once asked, since when it waits for an answer */
+    startedAt: number;
+    checkDueAt: number;
+    askedAt: number | null;
+  } | null;
   setAutoFarm: (a: UiState['autoFarm']) => void;
+  /** Presence check (so that nobody leaves the auto mode running all night): ask « still there? », and the answer */
+  autoPresenceAsk: () => void;
+  autoPresenceOk: (nextDueAt: number) => void;
   /** What the last auto session did, shown once it is over (until the player closes it) */
   autoSummary: { zoneName: string; fights: number; wins: number; pokedollars: number; reason: string } | null;
   closeAutoSummary: () => void;
@@ -85,6 +98,9 @@ export const useUi = create<UiState>((set) => ({
   setBattle: (battle) => set({ battle }),
   autoFarm: null,
   setAutoFarm: (autoFarm) => set({ autoFarm }),
+  autoPresenceAsk: () => set((s) => (s.autoFarm ? { autoFarm: { ...s.autoFarm, askedAt: Date.now() } } : s)),
+  autoPresenceOk: (nextDueAt) =>
+    set((s) => (s.autoFarm ? { autoFarm: { ...s.autoFarm, askedAt: null, checkDueAt: nextDueAt } } : s)),
   autoSummary: null,
   closeAutoSummary: () => set({ autoSummary: null }),
   stopAutoFarm: (reason) =>

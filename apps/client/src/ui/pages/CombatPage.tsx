@@ -13,6 +13,7 @@ import {
   type BallType,
 } from '@pokeranch/shared';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { presenceLimits } from '../../lib/autoPresence';
 import { setBgTimeout } from '../../lib/bgTimer';
 import { api, ApiError, newIdempotencyKey } from '../../api/client';
 import { useCollection, usePatchPlayer, usePve } from '../../api/hooks';
@@ -31,7 +32,17 @@ export function CombatPage({ sub }: { sub: Sub }) {
   const { data: pve } = usePve();
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
-  const { setBattle, toast, battle, evolution, autoFarm, setAutoFarm, stopAutoFarm, autoFarmAdd } = useUi();
+  const {
+    setBattle,
+    toast,
+    battle,
+    evolution,
+    autoFarm,
+    setAutoFarm,
+    stopAutoFarm,
+    autoFarmAdd,
+    autoPresenceAsk,
+  } = useUi();
   const patch = usePatchPlayer();
   const startRef = useRef<
     ((path: string, body: object, intro: string, enemy: string) => Promise<void>) | null
@@ -40,7 +51,8 @@ export function CombatPage({ sub }: { sub: Sub }) {
   // Auto mode of the tall grass: one fight after the other, like by hand. It runs while the player is on this page of the
   // game (leaving it stops it) and goes on when they are on another tab or window.
   useEffect(() => {
-    if (!autoFarm || sub !== 'grass' || battle || busy || evolution) return;
+    // (paused while a presence check waits for its answer)
+    if (!autoFarm || sub !== 'grass' || battle || busy || evolution || autoFarm.askedAt !== null) return;
     // (a worker timer: it keeps its pace when the player is on another tab)
     const cancel = setBgTimeout(() => {
       autoFarmAdd({ fights: 1 });
@@ -53,6 +65,33 @@ export function CombatPage({ sub }: { sub: Sub }) {
     }, 60);
     return cancel;
   }, [autoFarm, battle, busy, evolution, sub, autoFarmAdd]);
+  // Presence check and session limit: the auto mode asks « still there? » now and then, and never runs more than a couple of
+  // hours (timers of a worker: they keep their pace when the tab is hidden)
+  const running = autoFarm !== null;
+  const dueAt = autoFarm?.checkDueAt ?? 0;
+  const askedAt = autoFarm?.askedAt ?? null;
+  const startedAt = autoFarm?.startedAt ?? 0;
+  useEffect(() => {
+    if (!running) return;
+    const lim = presenceLimits();
+    return setBgTimeout(
+      () => stopAutoFarm('Durée maximale d’une session atteinte : relance-la quand tu veux.'),
+      Math.max(0, startedAt + lim.maxMs - Date.now()),
+    );
+  }, [running, startedAt, stopAutoFarm]);
+  useEffect(() => {
+    if (!running || askedAt !== null) return;
+    return setBgTimeout(() => autoPresenceAsk(), Math.max(0, dueAt - Date.now()));
+  }, [running, askedAt, dueAt, autoPresenceAsk]);
+  useEffect(() => {
+    if (!running || askedAt === null) return;
+    const lim = presenceLimits();
+    return setBgTimeout(
+      () => stopAutoFarm('Pas de réponse au contrôle de présence : l’auto s’est arrêté.'),
+      Math.max(0, askedAt + lim.answerMs - Date.now()),
+    );
+  }, [running, askedAt, stopAutoFarm]);
+
   // Leaving the tall grass (or the combat pages) stops it
   useEffect(() => {
     if (sub !== 'grass') stopAutoFarm('Tu as quitté les Hautes herbes.');
@@ -95,7 +134,19 @@ export function CombatPage({ sub }: { sub: Sub }) {
           onExplore={(z) => start('/api/pve/grass', { zoneId: z.id }, `Tu t’aventures dans : ${z.name}…`, '')}
           autoZoneId={autoFarm?.zoneId ?? null}
           autoFights={autoFarm?.fights ?? 0}
-          onAuto={(z) => setAutoFarm({ zoneId: z.id, zoneName: z.name, fights: 0, wins: 0, pokedollars: 0 })}
+          onAuto={(z) => {
+            const now = Date.now();
+            setAutoFarm({
+              zoneId: z.id,
+              zoneName: z.name,
+              fights: 0,
+              wins: 0,
+              pokedollars: 0,
+              startedAt: now,
+              checkDueAt: now + presenceLimits().everyMs,
+              askedAt: null,
+            });
+          }}
           onStopAuto={() => stopAutoFarm('Tu as arrêté l’auto.')}
         />
       )}
