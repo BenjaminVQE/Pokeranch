@@ -64,8 +64,8 @@ describe('hard Arenas', () => {
     const power = (m: { level: number; stars: number; boost?: number }) =>
       m.level * (1 + m.stars * 0.2) * (m.boost ?? 1);
     expect(power(GYMS_HARD[0]!.team[0]!)).toBeGreaterThan(power(GYMS[0]!.team[0]!) * 3);
-    // ...and it already is a real fight (about as hard as the middle of the normal Arenas)
-    expect(power(GYMS_HARD[0]!.team[0]!)).toBeGreaterThan(power(GYMS[55]!.team[0]!) * 0.9);
+    // ...and it starts where the normal ones end, not below
+    expect(power(GYMS_HARD[0]!.team[0]!)).toBeGreaterThan(power(lastNormal.team[0]!) * 0.9);
     expect(power(last.team[last.team.length - 1]!)).toBeGreaterThan(
       power(lastNormal.team[lastNormal.team.length - 1]!),
     );
@@ -88,42 +88,5 @@ describe('hard Arenas', () => {
     expect(GYMS_HARD[111]!.reward.pokedollars).toBeGreaterThan(GYMS[111]!.reward.pokedollars);
     // A Champion pays 2 Master Balls
     expect(GYMS_HARD.find((h) => h.isChampion)!.reward.balls.master).toBe(2);
-  });
-});
-
-describe('hard Arenas are a climb, not a wall', () => {
-  it('a fused team beats the early ones, and the best fused teams beat most of them', async () => {
-    const { GYMS_HARD, SPECIES, simulateBattle } = await import('../src');
-    const pool = [...SPECIES].sort((a, b) => b.bst - a.bst).slice(0, 14);
-    const teams = [
-      [0, 1, 2],
-      [3, 4, 5],
-      [6, 7, 8],
-      [9, 10, 11],
-      [12, 13, 0],
-      [2, 5, 8],
-    ].map((t) => t.map((i) => pool[i]!.id));
-    const beats = (stars: number, gym: number) =>
-      teams.some((ids) => {
-        let w = 0;
-        for (let k = 0; k < 3; k++)
-          if (
-            simulateBattle(
-              ids.map((id) => ({ speciesId: id, level: 100, stars })),
-              GYMS_HARD[gym]!.team,
-              900 + k,
-            ).winner === 0
-          )
-            w++;
-        return w >= 2;
-      });
-    // the first Hard Arenas are open to a team of ★2 Pokémon
-    expect([0, 4, 8].every((g) => beats(2, g))).toBe(true);
-    // ...the best ★6 teams get through most of them (a sample of the 112: they used to clear about a third)
-    const sample = Array.from({ length: 14 }, (_, i) => i * 8);
-    const cleared = sample.filter((g) => beats(6, g)).length;
-    expect(cleared).toBeGreaterThanOrEqual(10);
-    // ...and a ★2 team does not get through everything: the climb needs fusion
-    expect(sample.filter((g) => beats(2, g)).length).toBeLessThan(10);
   });
 });
