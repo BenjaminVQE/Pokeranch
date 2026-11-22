@@ -417,7 +417,7 @@ function GymsView({
   );
 }
 
-function TeamView({ pve, onEdit }: { pve: PveState; onEdit: () => void }) {
+export function TeamView({ pve, onEdit }: { pve: PveState; onEdit: () => void }) {
   const { data: list } = useCollection();
   const team = pve.team.map((id) => list?.find((m) => m.id === id)).filter((m) => !!m);
   return (
@@ -448,7 +448,7 @@ function TeamView({ pve, onEdit }: { pve: PveState; onEdit: () => void }) {
   );
 }
 
-function TeamPicker({ current, onClose }: { current: string[]; onClose: () => void }) {
+export function TeamPicker({ current, onClose }: { current: string[]; onClose: () => void }) {
   const { data: list } = useCollection();
   const qc = useQueryClient();
   const { toast } = useUi();

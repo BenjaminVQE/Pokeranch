@@ -2,21 +2,24 @@ import { useQuery } from '@tanstack/react-query';
 import { BALLS, getSpecies, type BallType } from '@pokeranch/shared';
 import { useState } from 'react';
 import { api, ApiError, newIdempotencyKey } from '../../api/client';
-import { usePatchPlayer } from '../../api/hooks';
+import { usePatchPlayer, usePve } from '../../api/hooks';
 import type { BattleResponse, RaidState } from '../../api/types';
 import { sfx } from '../../audio/sfx';
 import { artworkUrl, spriteUrl } from '../../lib/assets';
 import { useUi } from '../../stores/ui';
 import { ItemIcon } from '../components/common';
+import { TeamPicker, TeamView } from './CombatPage';
 
 /** How long the rift animation lasts before the fight (the fight request runs meanwhile) */
 const ENTRANCE_MS = 3200;
 
 export function RaidPage() {
   const { data } = useQuery({ queryKey: ['raid'], queryFn: () => api.get<RaidState>('/api/raid/state') });
-  const { setBattle, toast, setTab } = useUi();
+  const { setBattle, toast } = useUi();
   const patch = usePatchPlayer();
   const [entering, setEntering] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const { data: pve } = usePve();
   if (!data) return <p className="hint">Chargement…</p>;
   const boss = getSpecies(data.boss.speciesId);
 
@@ -70,12 +73,7 @@ export function RaidPage() {
           >
             {data.attemptsLeft ? 'Entrer dans la faille' : 'Faille refermée (reviens demain)'}
           </button>
-          <p className="hint">
-            Ton équipe de combat est utilisée.{' '}
-            <button className="link" onClick={() => setTab('grass')}>
-              La choisir
-            </button>
-          </p>
+          {pve && <TeamView pve={pve} onEdit={() => setPicking(true)} />}
         </div>
       </section>
 
@@ -116,6 +114,8 @@ export function RaidPage() {
           </div>
         ))}
       </section>
+
+      {picking && pve && <TeamPicker current={pve.team} onClose={() => setPicking(false)} />}
 
       {entering && (
         <div className="raid-entrance" role="status">
