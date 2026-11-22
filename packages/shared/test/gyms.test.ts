@@ -46,3 +46,37 @@ describe('gymSchema', () => {
     }
   });
 });
+
+describe('hard Arenas', () => {
+  it('are the same fights, in the same order, much harder, and pay more', async () => {
+    const { GYMS, GYMS_HARD } = await import('../src');
+    expect(GYMS_HARD).toHaveLength(GYMS.length);
+    GYMS_HARD.forEach((h, i) => {
+      const g = GYMS[i]!;
+      expect(h.index).toBe(g.index);
+      expect(h.leader).toBe(g.leader);
+      expect(h.team.map((m) => m.speciesId)).toEqual(g.team.map((m) => m.speciesId));
+      expect(h.reward.pokedollars).toBeGreaterThan(g.reward.pokedollars);
+    });
+    const last = GYMS_HARD[GYMS_HARD.length - 1]!;
+    const lastNormal = GYMS[GYMS.length - 1]!;
+    // The first hard fight is already tougher than the first normal ones, the last one tougher than the last normal one
+    const power = (m: { level: number; stars: number; boost?: number }) =>
+      m.level * (1 + m.stars * 0.2) * (m.boost ?? 1);
+    expect(power(GYMS_HARD[0]!.team[0]!)).toBeGreaterThan(power(GYMS[0]!.team[0]!) * 3);
+    // ...and it starts where the normal ones end, not below
+    expect(power(GYMS_HARD[0]!.team[0]!)).toBeGreaterThan(power(lastNormal.team[0]!) * 0.9);
+    expect(power(last.team[last.team.length - 1]!)).toBeGreaterThan(
+      power(lastNormal.team[lastNormal.team.length - 1]!),
+    );
+    // It keeps climbing, and never breaks the caps
+    const ace = (i: number) => power(GYMS_HARD[i]!.team[GYMS_HARD[i]!.team.length - 1]!);
+    expect(ace(100)).toBeGreaterThan(ace(10));
+    for (const m of GYMS_HARD.flatMap((h) => h.team)) {
+      expect(m.level).toBeLessThanOrEqual(100);
+      expect(m.stars).toBeLessThanOrEqual(6);
+    }
+    // A Champion pays 2 Master Balls
+    expect(GYMS_HARD.find((h) => h.isChampion)!.reward.balls.master).toBe(2);
+  });
+});

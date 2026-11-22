@@ -71,8 +71,13 @@ export function CombatPage({ sub }: { sub: Sub }) {
         <GymsView
           pve={pve}
           busy={busy}
-          onFight={(g) =>
-            start('/api/pve/gym', { gymIndex: g.index }, `${g.title} ${g.leader} veut se battre !`, g.leader)
+          onFight={(g, hard) =>
+            start(
+              '/api/pve/gym',
+              { gymIndex: g.index, hard },
+              `${hard ? '🔥 HARD · ' : ''}${g.title} ${g.leader} veut se battre !`,
+              g.leader,
+            )
           }
         />
       )}
@@ -131,22 +136,54 @@ function PartnerBonus({ pve }: { pve: PveState }) {
 type GymView = PveState['gyms'][number];
 
 /** Gyms and Leagues of every region, the current region selected by default */
-function GymsView({ pve, busy, onFight }: { pve: PveState; busy: boolean; onFight: (g: GymView) => void }) {
-  const current = pve.gyms[Math.min(pve.badges, pve.gyms.length - 1)]!.regionIndex;
-  const [region, setRegion] = useState(current);
+function GymsView({
+  pve,
+  busy,
+  onFight,
+}: {
+  pve: PveState;
+  busy: boolean;
+  onFight: (g: GymView, hard: boolean) => void;
+}) {
+  // Hard mode: the same Arenas, much harder, once all of them are cleared
+  const [hard, setHard] = useState(false);
+  const gyms = hard ? pve.hard.gyms : pve.gyms;
+  const startRegion = (list: GymView[], badges: number) =>
+    list[Math.min(badges, list.length - 1)]!.regionIndex;
+  const [region, setRegion] = useState(startRegion(pve.gyms, pve.badges));
+  const switchMode = (h: boolean) => {
+    setHard(h);
+    setRegion(startRegion(h ? pve.hard.gyms : pve.gyms, h ? pve.hard.badges : pve.badges));
+  };
   const regions = REGION_NAMES.map((name, r) => {
-    const gyms = pve.gyms.filter((g) => g.regionIndex === r);
+    const inRegion = gyms.filter((g) => g.regionIndex === r);
     return {
       name,
       r,
-      gyms,
-      done: gyms.every((g) => g.beaten),
-      unlocked: gyms[0]!.unlocked || gyms[0]!.beaten,
+      gyms: inRegion,
+      done: inRegion.every((g) => g.beaten),
+      unlocked: inRegion[0]!.unlocked || inRegion[0]!.beaten,
     };
   });
   const sel = regions[region]!;
   return (
     <>
+      <div className="difficulty-switch">
+        <button className={!hard ? 'active' : ''} onClick={() => switchMode(false)}>
+          Normal
+        </button>
+        <button
+          className={`hard ${hard ? 'active' : ''}`}
+          disabled={!pve.hard.unlocked}
+          title={pve.hard.unlocked ? undefined : 'Termine toutes les Arènes pour débloquer le mode Hard'}
+          onClick={() => switchMode(true)}
+        >
+          {pve.hard.unlocked ? '🔥' : '🔒'} Hard
+          <small>
+            {pve.hard.unlocked ? `${pve.hard.badges}/${pve.gyms.length}` : 'après toutes les Arènes'}
+          </small>
+        </button>
+      </div>
       <div className="gen-tabs region-tabs">
         {regions.map((x) => (
           <button
@@ -201,9 +238,10 @@ function GymsView({ pve, busy, onFight }: { pve: PveState; busy: boolean; onFigh
           return (
             <article
               key={g.index}
-              className={`gym-card ${g.beaten ? 'beaten' : ''} ${g.unlocked ? '' : 'locked'} ${g.isChampion ? 'champion' : ''}`}
+              className={`gym-card ${hard ? 'hard' : ''} ${g.beaten ? 'beaten' : ''} ${g.unlocked ? '' : 'locked'} ${g.isChampion ? 'champion' : ''}`}
               style={{ '--tc': color, '--bg': `url(${backgroundUrl(g.bg)})` } as CSSProperties}
             >
+              {hard && <span className="hard-tag">HARD</span>}
               <img className="gym-ace" src={artworkUrl(ace.speciesId)} alt="" />
               <div className="gym-info">
                 <small>
@@ -243,7 +281,7 @@ function GymsView({ pve, busy, onFight }: { pve: PveState; busy: boolean; onFigh
                     className={`btn ${g.beaten ? 'btn-ghost' : 'btn-gold'}`}
                     disabled={busy || (g.beaten && pve.rematch.left === 0)}
                     title={g.beaten && pve.rematch.left === 0 ? 'Plus de revanche aujourd’hui' : undefined}
-                    onClick={() => onFight(g)}
+                    onClick={() => onFight(g, hard)}
                   >
                     {g.beaten ? `Revanche (${pve.rematch.left})` : 'Défier'}
                   </button>

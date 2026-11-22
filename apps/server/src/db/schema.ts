@@ -345,6 +345,8 @@ export const pveProgress = pgTable('pve_progress', {
     .references(() => users.id, { onDelete: 'cascade' }),
   /** Number of gyms beaten in order (0..13, 8+ = Conseil 4 / Maître) */
   gymBadges: integer('gym_badges').notNull().default(0),
+  /** Hard mode (unlocked once every Arena is cleared): how many Hard Arenas are beaten, in order */
+  hardBadges: integer('hard_badges').notNull().default(0),
   towerMaxFloor: integer('tower_max_floor').notNull().default(0),
   wildWins: integer('wild_wins').notNull().default(0),
 });

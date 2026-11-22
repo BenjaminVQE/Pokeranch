@@ -56,6 +56,7 @@ export const pveTeamSchema = z.object({ instanceIds: z.array(z.string().uuid()).
 export const grassSchema = z.object({ zoneId: z.string().max(40), idempotencyKey: idempotencyKeySchema });
 export const gymSchema = z.object({
   gymIndex: z.number().int().min(0).max(199),
+  hard: z.boolean().optional(),
   idempotencyKey: idempotencyKeySchema,
 });
 export const towerSchema = z.object({ idempotencyKey: idempotencyKeySchema });

@@ -15,8 +15,8 @@ export async function pveRoutes(app: FastifyInstance) {
     return fightGrass(req.userId, zoneId, idempotencyKey);
   });
   app.post('/api/pve/gym', battleLimit, async (req) => {
-    const { gymIndex, idempotencyKey } = gymSchema.parse(req.body);
-    return fightGym(req.userId, gymIndex, idempotencyKey);
+    const { gymIndex, hard, idempotencyKey } = gymSchema.parse(req.body);
+    return fightGym(req.userId, gymIndex, idempotencyKey, hard);
   });
   app.post('/api/pve/tower', battleLimit, async (req) =>
     fightTower(req.userId, towerSchema.parse(req.body).idempotencyKey),

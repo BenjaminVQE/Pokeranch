@@ -40,7 +40,7 @@ export function WorldProfileBody({ p }: { p: WorldProfileData }) {
         <div>
           <b>
             {p.pseudo}
-            {p.guild && <em className="account-tag"> {p.guild.tag}</em>}
+            {p.guild && <em className="account-tag">{p.guild.tag}</em>}
           </b>
           {p.title && <small>{p.title.text}</small>}
         </div>

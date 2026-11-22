@@ -3,6 +3,8 @@ import {
   BALL_TYPES,
   BATTLE,
   GYMS,
+  GYMS_HARD,
+  HARD_GYM,
   PVE_REWARDS,
   grassPokedollars,
   WEEKLY,
@@ -121,6 +123,19 @@ export async function getPveState(userId: string) {
     team: team.map((m) => m.id),
     zones: ZONES.map((z) => ({ ...z, unlocked: p.gymBadges >= z.requiredBadges })),
     gyms: GYMS.map((g) => ({ ...g, beaten: p.gymBadges > g.index, unlocked: p.gymBadges >= g.index })),
+    // Hard mode: the same Arenas, much harder, once all of them are cleared
+    hard: {
+      unlocked: p.gymBadges >= GYMS.length,
+      badges: p.hardBadges,
+      gyms:
+        p.gymBadges >= GYMS.length
+          ? GYMS_HARD.map((g) => ({
+              ...g,
+              beaten: p.hardBadges > g.index,
+              unlocked: p.hardBadges >= g.index,
+            }))
+          : [],
+    },
     nextFloor: towerFloor(p.towerMaxFloor + 1),
     rematch: await rematchesLeft(userId),
     partner: await loadPartner(db, userId),
@@ -303,15 +318,19 @@ export async function fightGrass(userId: string, zoneId: string, key: string) {
   return r;
 }
 
-export async function fightGym(userId: string, gymIndex: number, key: string) {
-  const gym = GYMS[gymIndex];
+export async function fightGym(userId: string, gymIndex: number, key: string, hard = false) {
+  const gym = (hard ? GYMS_HARD : GYMS)[gymIndex];
   if (!gym) throw new GameError(400, 'Arène inconnue.');
   let firstClear = false;
   let counted = false;
   const r = await fight(userId, key, async (tx) => {
     const p = await getProgress(tx, userId, true);
+    // Hard mode opens once every Arena is cleared; it has its own progress
+    if (hard && p.gymBadges < GYMS.length)
+      throw new GameError(400, 'Le mode Hard s’ouvre quand toutes les Arènes sont terminées.');
+    const done = hard ? p.hardBadges : p.gymBadges;
     // An Arena already cleared is a rematch: limited per day (checked under the player's lock, so two clicks cannot slip by)
-    if (gymIndex < p.gymBadges) {
+    if (gymIndex < done) {
       const k = rematchKey(userId);
       if (Number((await redis.get(k)) ?? 0) >= PVE_REWARDS.gymRematchesPerDay)
         throw new GameError(
@@ -322,33 +341,40 @@ export async function fightGym(userId: string, gymIndex: number, key: string) {
       await redis.expire(k, 60 * 60 * 48);
       counted = true;
     }
-    if (gymIndex > p.gymBadges) {
-      const prev = GYMS[p.gymBadges];
+    if (gymIndex > done) {
+      const prev = GYMS[done];
       throw new GameError(
         400,
-        prev && prev.regionIndex < gym.regionIndex
-          ? `Termine d’abord la région ${prev.region} pour débloquer ${gym.region}.`
-          : gym.isLeague
-            ? 'Bats d’abord les membres précédents de la Ligue.'
-            : 'Bats d’abord les Champions précédents.',
+        hard
+          ? 'Bats d’abord les Arènes Hard précédentes.'
+          : prev && prev.regionIndex < gym.regionIndex
+            ? `Termine d’abord la région ${prev.region} pour débloquer ${gym.region}.`
+            : gym.isLeague
+              ? 'Bats d’abord les membres précédents de la Ligue.'
+              : 'Bats d’abord les Champions précédents.',
       );
     }
-    firstClear = gymIndex === p.gymBadges;
+    firstClear = gymIndex === done;
     return {
       mode: 'gym',
-      ref: String(gymIndex),
+      ref: hard ? `h${gymIndex}` : String(gymIndex),
       enemy: gym.team,
       trainer: true,
       onWin: async (t) => {
         if (firstClear) {
           await t
             .update(pveProgress)
-            .set({ gymBadges: gymIndex + 1 })
+            .set(hard ? { hardBadges: gymIndex + 1 } : { gymBadges: gymIndex + 1 })
             .where(eq(pveProgress.userId, userId));
-          return { ...gym.reward, badge: gym.badge, badgeSprite: gym.badgeSprite, firstClear: true };
+          return { ...gym.reward, badge: gym.badge, badgeSprite: gym.badgeSprite, firstClear: true, hard };
         }
         const lv = gym.team.reduce((s, m) => s + m.level, 0);
-        return { pokedollars: lv * PVE_REWARDS.gymRepeatPokedollarsPerLevel, firstClear: false };
+        const factor = hard ? HARD_GYM.repeatFactor : 1;
+        return {
+          pokedollars: lv * PVE_REWARDS.gymRepeatPokedollarsPerLevel * factor,
+          firstClear: false,
+          hard,
+        };
       },
     };
   }).catch(async (e) => {
@@ -358,7 +384,7 @@ export async function fightGym(userId: string, gymIndex: number, key: string) {
   });
   afterBattle(userId, r);
   // A region's Champion is beaten for the first time: announce it
-  if (!r.replayed && r.result.winner === 0 && firstClear && gym.isChampion)
+  if (!r.replayed && r.result.winner === 0 && firstClear && gym.isChampion && !hard)
     gameEvents.emit('announce', { kind: 'gym', userId, gymIndex });
   return r;
 }

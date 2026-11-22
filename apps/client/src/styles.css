@@ -5075,6 +5075,9 @@ main:has(.world-page) {
   line-height: 1.1;
 }
 .account-tag {
+  /* one piece: when the name is long it goes to the next line whole (an inline box split in two left a stray dark stub) */
+  display: inline-block;
+  white-space: nowrap;
   font-style: normal;
   font-size: 10px;
   font-weight: 900;
@@ -6738,6 +6741,13 @@ main:has(.world-page) {
   display: flex;
   flex-direction: column;
   flex: 1;
+  min-width: 0;
+}
+.wprofile-head .account-tag {
+  margin-left: 6px;
+}
+.wprofile-head b {
+  overflow-wrap: anywhere;
 }
 .wprofile-power {
   display: flex;
@@ -8606,4 +8616,66 @@ main:has(.world-page) {
   color: #64748b;
   font-weight: 800;
   border-style: dashed;
+}
+
+/* Normal / Hard switch of the Arenas */
+.difficulty-switch {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.difficulty-switch button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  border: 2px solid var(--navy-3);
+  background: var(--navy-2);
+  color: #cbd5e1;
+  font-weight: 800;
+}
+.difficulty-switch button small {
+  font-weight: 600;
+  color: #94a3b8;
+}
+.difficulty-switch button.active {
+  border-color: #60a5fa;
+  background: rgba(37, 99, 235, 0.3);
+  color: #fff;
+}
+.difficulty-switch button.hard.active {
+  border-color: #ef4444;
+  background: linear-gradient(90deg, rgba(127, 29, 29, 0.8), rgba(30, 10, 10, 0.9));
+  box-shadow: 0 0 14px rgba(239, 68, 68, 0.45);
+}
+.difficulty-switch button:disabled {
+  opacity: 0.55;
+}
+.gym-card.hard {
+  border-color: #b91c1c;
+  box-shadow:
+    0 0 0 1px #7f1d1d,
+    0 0 16px rgba(239, 68, 68, 0.25);
+}
+.gym-card .hard-tag {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  z-index: 3;
+  padding: 1px 8px;
+  border-radius: 6px;
+  background: #b91c1c;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+}
+.gym-card.hard .gym-badge {
+  filter: grayscale(0.2) sepia(1) saturate(4) hue-rotate(-30deg) drop-shadow(0 0 6px #ef4444);
+}
+.gym-card.hard .gym-badge:not(.won) {
+  filter: grayscale(1) brightness(0.6);
 }
