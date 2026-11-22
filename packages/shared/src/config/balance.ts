@@ -186,9 +186,13 @@ export const WEEKLY = {
     farmCap: 3000,
   },
   /** Rewards by final rank (index 0 = 1st) */
-  rewards: [{ master: 5 }, { ultra: 4 }, { ultra: 3 }, { ultra: 2 }, { ultra: 1 }] as Partial<
-    Record<BallType, number>
-  >[],
+  rewards: [
+    { master: 5 },
+    { master: 1, ultra: 2 },
+    { master: 1, ultra: 2 },
+    { ultra: 2 },
+    { ultra: 1 },
+  ] as Partial<Record<BallType, number>>[],
   /** Pokédollars on top of the Balls for the winner of the week */
   firstPlacePokedollars: 50_000,
   /** Everyone with points gets this */

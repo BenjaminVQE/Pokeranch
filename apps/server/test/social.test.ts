@@ -114,9 +114,31 @@ describe('weekly payout', () => {
     expect(await payWeekly(week)).toBe(0);
     const after = (await getPlayerState(a)).balls;
     expect(after.master).toBe(before.master + 5);
+    // Everybody with points also gets the participation reward, the top places included
+    expect(after.great).toBe(before.great + (WEEKLY.participationReward.great ?? 0));
+    expect((await getPlayerState(b)).balls.ultra).toBeGreaterThanOrEqual(WEEKLY.rewards[1]!.ultra!);
     // The winner of the week: 5 Master Balls and 50 000 Pokédollars
     expect(WEEKLY.rewards[0]).toEqual({ master: 5 });
     expect((await getPlayerState(a)).pokedollars).toBe(moneyBefore + 50_000);
+    await redis.del(weeklyKey(week));
+  });
+});
+
+describe('weekly payout: players beyond the top places', () => {
+  it('get the participation reward alone', async () => {
+    const week = '1999-02-01';
+    const users = await Promise.all(
+      Array.from({ length: WEEKLY.rewards.length + 1 }, (_, i) => newUser(`W${i}`)),
+    );
+    await redis.del(weeklyKey(week));
+    for (const [i, u] of users.entries()) await redis.zadd(weeklyKey(week), 1000 - i, u);
+    const last = users[users.length - 1]!;
+    const before = (await getPlayerState(last)).balls;
+    await payWeekly(week);
+    const after = (await getPlayerState(last)).balls;
+    expect(after.great).toBe(before.great + (WEEKLY.participationReward.great ?? 0));
+    expect(after.ultra).toBe(before.ultra);
+    expect(after.master).toBe(before.master);
     await redis.del(weeklyKey(week));
   });
 });

@@ -20,6 +20,10 @@ export const PATCH_NOTES: PatchNote[] = [
     title: 'Boss, guildes et mises à jour',
     items: [
       {
+        kind: 'balance',
+        text: 'Classement Hebdo : tous les joueurs classés reçoivent 3 Super Balls, et le top 5 gagne en plus (1er : 5 Master Balls et 50 000 ₽ ; 2e et 3e : 1 Master Ball et 2 Hyper Balls ; 4e : 2 Hyper Balls ; 5e : 1 Hyper Ball).',
+      },
+      {
         kind: 'improved',
         text: 'Profil : les titres (par rareté) et les succès (par catégorie) sont dans des menus accordéon, pour une page moins longue.',
       },

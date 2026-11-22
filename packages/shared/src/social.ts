@@ -3,14 +3,25 @@ import { WEEKLY } from './config/balance';
 const nf = (n: number) => n.toLocaleString('fr-FR');
 const balls = (n: number, name: string) => `${n} ${name}${n > 1 ? 's' : ''}`;
 /** What the weekly ranking pays, written from the real rewards (so the text cannot drift from them) */
+const lot = (r: { master?: number; ultra?: number }) =>
+  [r.master ? balls(r.master, 'Master Ball') : '', r.ultra ? balls(r.ultra, 'Hyper Ball') : '']
+    .filter(Boolean)
+    .join(' + ');
 const weeklyRewardText = () => {
-  const [first, ...rest] = WEEKLY.rewards;
-  const hyper = rest.map((r) => r.ultra ?? 0);
-  return (
-    `le 1er gagne ${balls(first?.master ?? 0, 'Master Ball')} et ${nf(WEEKLY.firstPlacePokedollars)} ₽ ; ` +
-    `du 2e au ${rest.length + 1}e : ${hyper.join(', ')} Hyper Ball${hyper.length > 1 ? 's' : ''} ; ` +
-    `tous les autres joueurs ayant des points reçoivent ${balls(WEEKLY.participationReward.great ?? 0, 'Super Ball')}.`
+  // Places with the same lot are written together (« 2e et 3e : … »)
+  const places: { from: number; to: number; text: string }[] = [];
+  WEEKLY.rewards.forEach((r, i) => {
+    const text = lot(r);
+    const last = places[places.length - 1];
+    if (last && last.text === text && last.to === i) last.to = i + 1;
+    else places.push({ from: i + 1, to: i + 1, text });
+  });
+  const range = (p: { from: number; to: number }) =>
+    p.from === p.to ? `${p.from}${p.from === 1 ? 'er' : 'e'}` : `${p.from}e-${p.to}e`;
+  const top = places.map(
+    (p) => `${range(p)} : ${p.text}${p.from === 1 ? ` + ${nf(WEEKLY.firstPlacePokedollars)} ₽` : ''}`,
   );
+  return `tous les joueurs ayant des points reçoivent ${balls(WEEKLY.participationReward.great ?? 0, 'Super Ball')}, et en plus ${top.join(' ; ')}.`;
 };
 
 export const LEADERBOARDS = {
