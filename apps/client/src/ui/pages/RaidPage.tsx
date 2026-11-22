@@ -1,6 +1,6 @@
 import { BALLS, getSpecies, type BallType } from '@pokeranch/shared';
 import { artworkUrl } from '../../lib/assets';
-import { ItemIcon } from '../components/common';
+import { ItemIcon, TypeBadge } from '../components/common';
 import { RaidDen } from '../components/RaidDen';
 import { RaidLobby, useRaidState } from '../components/RaidLobby';
 
@@ -18,6 +18,11 @@ export function RaidPage() {
           <h2>
             <RaidDen size={36} /> Raid Dynamax · {boss.name}
           </h2>
+          <div className="raid-types">
+            {boss.types.map((t) => (
+              <TypeBadge key={t} type={t} />
+            ))}
+          </div>
           <p>
             Un Pokémon Dynamax géant surgit d’une faille. Il a énormément de PV et frappe une fois par tour :
             à {data.partySize} dresseurs (un Pokémon chacun), infligez-lui un maximum de dégâts en{' '}

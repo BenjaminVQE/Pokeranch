@@ -9395,3 +9395,7 @@ body:has(.auto-lock) .toasts {
   max-height: 92vh;
   overflow-y: auto;
 }
+.raid-types {
+  display: flex;
+  gap: 0.4rem;
+}

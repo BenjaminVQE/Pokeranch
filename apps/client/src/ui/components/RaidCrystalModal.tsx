@@ -1,6 +1,6 @@
 import { getSpecies } from '@pokeranch/shared';
 import { artworkUrl } from '../../lib/assets';
-import { Modal } from './common';
+import { Modal, TypeBadge } from './common';
 import { RaidDen } from './RaidDen';
 import { RaidLobby, useRaidState } from './RaidLobby';
 
@@ -27,6 +27,11 @@ export function RaidCrystalModal({ crystalId, onClose }: { crystalId: string; on
               <h2>
                 <RaidDen size={36} /> Faille Dynamax · {getSpecies(crystal.speciesId).name}
               </h2>
+              <div className="raid-types">
+                {getSpecies(crystal.speciesId).types.map((t) => (
+                  <TypeBadge key={t} type={t} />
+                ))}
+              </div>
               <p>
                 Un Raid en plus : il n’utilise pas tes tentatives du jour, mais une seule fois par faille.
                 Elle se referme à{' '}
