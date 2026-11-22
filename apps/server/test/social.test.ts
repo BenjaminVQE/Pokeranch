@@ -118,7 +118,7 @@ describe('weekly payout', () => {
     expect(after.great).toBe(before.great + (WEEKLY.participationReward.great ?? 0));
     expect((await getPlayerState(b)).balls.ultra).toBeGreaterThanOrEqual(WEEKLY.rewards[1]!.ultra!);
     // The winner of the week: 5 Master Balls and 50 000 Pokédollars
-    expect(WEEKLY.rewards[0]).toEqual({ master: 5 });
+    expect(WEEKLY.rewards[0]).toEqual({ master: 5, ultra: 3 });
     expect((await getPlayerState(a)).pokedollars).toBe(moneyBefore + 50_000);
     await redis.del(weeklyKey(week));
   });

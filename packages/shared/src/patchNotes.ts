@@ -21,7 +21,7 @@ export const PATCH_NOTES: PatchNote[] = [
     items: [
       {
         kind: 'balance',
-        text: 'Classement Hebdo : tous les joueurs classés reçoivent 3 Super Balls, et le top 5 gagne en plus (1er : 5 Master Balls et 50 000 ₽ ; 2e et 3e : 1 Master Ball et 2 Hyper Balls ; 4e : 2 Hyper Balls ; 5e : 1 Hyper Ball).',
+        text: 'Classement Hebdo : tous les joueurs classés reçoivent 3 Super Balls, et le top 5 gagne en plus (1er : 5 Master Balls, 3 Hyper Balls et 50 000 ₽ ; 2e et 3e : 1 Master Ball et 2 Hyper Balls ; 4e : 2 Hyper Balls ; 5e : 1 Hyper Ball).',
       },
       {
         kind: 'improved',
