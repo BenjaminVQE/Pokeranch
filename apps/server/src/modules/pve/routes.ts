@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { grassSchema, gymSchema, pveTeamSchema, towerSchema } from '@pokeranch/shared';
 import { requireAuth } from '../../lib/session';
+import { assertModeOpen } from '../../lib/modes';
 import { fightGrass, fightGym, fightTower, getPveState, recentBattles, setTeam } from './service';
 
 const battleLimit = { config: { rateLimit: { max: 40, timeWindow: '1 minute' } } };
@@ -11,14 +12,17 @@ export async function pveRoutes(app: FastifyInstance) {
   app.get('/api/pve/battles', async (req) => recentBattles(req.userId));
   app.post('/api/pve/team', async (req) => setTeam(req.userId, pveTeamSchema.parse(req.body).instanceIds));
   app.post('/api/pve/grass', battleLimit, async (req) => {
+    await assertModeOpen(req.userId, 'grass');
     const { zoneId, idempotencyKey } = grassSchema.parse(req.body);
     return fightGrass(req.userId, zoneId, idempotencyKey);
   });
   app.post('/api/pve/gym', battleLimit, async (req) => {
+    await assertModeOpen(req.userId, 'gyms');
     const { gymIndex, hard, idempotencyKey } = gymSchema.parse(req.body);
     return fightGym(req.userId, gymIndex, idempotencyKey, hard);
   });
-  app.post('/api/pve/tower', battleLimit, async (req) =>
-    fightTower(req.userId, towerSchema.parse(req.body).idempotencyKey),
-  );
+  app.post('/api/pve/tower', battleLimit, async (req) => {
+    await assertModeOpen(req.userId, 'tower');
+    return fightTower(req.userId, towerSchema.parse(req.body).idempotencyKey);
+  });
 }

@@ -9678,3 +9678,61 @@ body:has(.auto-lock) .toasts {
   background: var(--tc);
   text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.4);
 }
+
+/* Modes switched off by an admin */
+.maint-page {
+  display: grid;
+  place-items: center;
+  min-height: 50vh;
+}
+.maint-card {
+  max-width: 460px;
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+  text-align: center;
+  padding: 28px 24px;
+  border-radius: 16px;
+  background: var(--navy-2);
+  border: 2px solid var(--navy-3);
+}
+.maint-ico {
+  font-size: 40px;
+}
+.maint-banner {
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #7c2d12;
+  color: #ffedd5;
+  font-weight: 700;
+}
+.maint-dot {
+  margin-left: auto;
+  font-size: 12px;
+}
+
+.admin-modes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 8px;
+}
+.admin-mode {
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 2px solid transparent;
+  background: rgba(255, 255, 255, 0.06);
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.admin-mode.on {
+  border-color: #22c55e55;
+}
+.admin-mode.off {
+  border-color: #ef4444;
+  background: rgba(239, 68, 68, 0.15);
+}

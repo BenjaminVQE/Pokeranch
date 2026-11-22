@@ -21,6 +21,10 @@ export const PATCH_NOTES: PatchNote[] = [
     items: [
       {
         kind: 'new',
+        text: 'Si un mode a un bug, il peut être fermé temporairement : il affiche « en maintenance » le temps de la correction, le reste du jeu continue.',
+      },
+      {
+        kind: 'new',
         text: 'Pokédex : une recherche par nom ou par numéro, et un filtre par type, dans toutes les régions à la fois.',
       },
       {

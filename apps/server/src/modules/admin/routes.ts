@@ -3,8 +3,14 @@ import { z } from 'zod';
 import { adminGivePokemonSchema, adminGrantSchema, adminNoteSchema } from '@pokeranch/shared';
 import { requireAuth } from '../../lib/session';
 import { requireAdmin, logAdmin } from './access';
-import { getTowerTuning, resetTowerTuning, setTowerTuning } from '../../lib/settings';
-import { TOWER_TUNING_DEFAULT } from '@pokeranch/shared';
+import {
+  getDisabledModes,
+  getTowerTuning,
+  resetTowerTuning,
+  setDisabledModes,
+  setTowerTuning,
+} from '../../lib/settings';
+import { GAME_MODES, TOWER_TUNING_DEFAULT } from '@pokeranch/shared';
 import {
   adminBosses,
   adminEndBoss,
@@ -29,6 +35,21 @@ export async function adminRoutes(app: FastifyInstance) {
   app.addHook('preHandler', requireAuth);
   app.addHook('preHandler', async (req) => requireAdmin(req.userId));
 
+  // Live settings: switching a mode off when it has a bug
+  app.get('/api/admin/settings/modes', async () => ({ disabled: await getDisabledModes() }));
+  app.post('/api/admin/settings/modes', async (req) => {
+    const ids = GAME_MODES.map((m) => m.id) as [string, ...string[]];
+    const b = z.object({ disabled: z.array(z.enum(ids)).max(ids.length) }).parse(req.body);
+    const disabled = [...new Set(b.disabled)] as Parameters<typeof setDisabledModes>[0];
+    const before = await getDisabledModes();
+    await setDisabledModes(disabled, req.userId);
+    await logAdmin(req.userId, 'mode_settings', null, {
+      disabled,
+      switchedOff: disabled.filter((m) => !before.includes(m)),
+      switchedOn: before.filter((m) => !disabled.includes(m)),
+    });
+    return { disabled };
+  });
   // Live settings: the Tower's money beyond the first floors
   app.get('/api/admin/settings/tower', async () => ({
     tuning: await getTowerTuning(),

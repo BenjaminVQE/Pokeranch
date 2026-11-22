@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { requireAuth } from '../../lib/session';
+import { modeGate } from '../../lib/modes';
 import {
   ackResult,
   createLobby,
@@ -18,6 +19,7 @@ const limit = { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } };
 
 export async function raidRoutes(app: FastifyInstance) {
   app.addHook('preHandler', requireAuth);
+  app.addHook('preHandler', modeGate('raid'));
   app.get('/api/raid/state', async (req) => getRaidState(req.userId));
   app.post('/api/raid/lobby/create', limit, async (req) => {
     const b = mon.parse(req.body);

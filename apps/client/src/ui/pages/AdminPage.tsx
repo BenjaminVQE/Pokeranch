@@ -4,6 +4,7 @@ import {
   BALL_TYPES,
   BALLS,
   FORMS,
+  GAME_MODES,
   GYMS,
   REGIONAL_FORMS,
   SPECIES,
@@ -914,6 +915,73 @@ function WorldAdmin() {
 const PREVIEW_FLOORS = [50, 100, 101, 110, 125, 150, 200, 300];
 
 function Settings() {
+  return (
+    <>
+      <ModesCard />
+      <TowerCard />
+    </>
+  );
+}
+
+/** Switching a mode off when it has a bug: players see « en maintenance », nothing in it can be played */
+function ModesCard() {
+  const qc = useQueryClient();
+  const toast = useUi((s) => s.toast);
+  const { data } = useQuery({
+    queryKey: ['admin-settings-modes'],
+    queryFn: () => api.get<{ disabled: string[] }>('/api/admin/settings/modes'),
+  });
+  if (!data) return <div className="settings-card">Chargement…</div>;
+  const toggle = async (id: string) => {
+    const off = data.disabled.includes(id);
+    const label = GAME_MODES.find((m) => m.id === id)?.label ?? id;
+    if (
+      !off &&
+      !(await confirmDialog(`Désactiver « ${label} » pour tous les joueurs ?`, {
+        confirmLabel: 'Désactiver',
+        danger: true,
+      }))
+    )
+      return;
+    const disabled = off ? data.disabled.filter((m) => m !== id) : [...data.disabled, id];
+    try {
+      await api.post('/api/admin/settings/modes', { disabled });
+      toast(off ? `${label} est de nouveau ouvert.` : `${label} est fermé aux joueurs.`, 'success');
+      await qc.invalidateQueries({ queryKey: ['admin-settings-modes'] });
+      await qc.invalidateQueries({ queryKey: ['modes'] });
+      await qc.invalidateQueries({ queryKey: ['admin-log'] });
+    } catch (e) {
+      toast(err(e), 'error');
+    }
+  };
+  return (
+    <div className="settings-card admin-panel">
+      <h4>🔧 Modes de jeu</h4>
+      <p className="hint">
+        Un mode désactivé affiche « en maintenance » aux joueurs et refuse ce qui change le jeu (combats,
+        ordres, achats…). Tu peux toujours l’utiliser, pour tester la correction. Les armées du Monde déjà en
+        route continuent leur chemin.
+      </p>
+      <div className="admin-modes">
+        {GAME_MODES.map((m) => {
+          const off = data.disabled.includes(m.id);
+          return (
+            <button
+              key={m.id}
+              className={`admin-mode ${off ? 'off' : 'on'}`}
+              onClick={() => void toggle(m.id)}
+            >
+              <b>{m.label}</b>
+              <span>{off ? '⛔ Désactivé' : '✅ Actif'}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function TowerCard() {
   const qc = useQueryClient();
   const toast = useUi((s) => s.toast);
   const { data } = useQuery({
@@ -1006,6 +1074,7 @@ const ACTIONS: Record<string, string> = {
   spawn_boss: 'a fait apparaître un boss',
   end_boss: 'a retiré le boss',
   tower_settings: 'a réglé les gains de la Tour',
+  mode_settings: 'a changé les modes de jeu',
 };
 function Log() {
   const { data } = useQuery({

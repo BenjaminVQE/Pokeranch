@@ -20,3 +20,4 @@ export * from './achievements';
 export * from './pve/gyms';
 export * from './battle/raid';
 export * from './patchNotes';
+export * from './config/modes';
