@@ -36,6 +36,11 @@ export const useChat = create<ChatState>((set, get) => ({
       // Announcements go to the ticker at the top of the page
       if (isAnnounce) sfx.reveal(2);
     });
+    // Signed in somewhere else: this window's session is over, back to the sign-in page (with the reason)
+    socket.on('session:replaced', () => {
+      useUi.getState().stopAutoFarm('Ton compte s’est connecté ailleurs.');
+      location.href = '/?error=kicked';
+    });
     socket.on('online', (n: number) => set({ online: n }));
     // Achievements unlocked by the server for this player
     socket.on('achievement', (a: Achievement) => useUi.getState().pushAchievement(a));

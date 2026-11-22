@@ -14,6 +14,14 @@ export async function createSession(reply: FastifyReply, userId: string) {
   const [u] = await db.select({ bannedAt: users.bannedAt }).from(users).where(eq(users.id, userId));
   if (u?.bannedAt) throw new GameError(403, 'Ce compte est suspendu.');
   const token = randomBytes(32).toString('base64url');
+  // One session per account: the places where the player was signed in are signed out (their window is told, and goes
+  // back to the sign-in page)
+  if (env.SINGLE_SESSION) {
+    const before = await redis.smembers(`usess:${userId}`);
+    const alive = (await Promise.all(before.map((t) => redis.exists(`sess:${t}`)))).some(Boolean);
+    await destroyUserSessions(userId);
+    if (alive) await kickWindows(userId);
+  }
   await redis.set(`sess:${token}`, userId, 'EX', TTL);
   // Index of a player's sessions, to be able to sign them all out (password change)
   await redis.sadd(`usess:${userId}`, token);
@@ -71,3 +79,11 @@ export async function destroyUserSessions(userId: string, keep?: string | null) 
 
 /** The token of the current request's session (to keep it when the other ones are revoked) */
 export const currentSessionToken = (req: FastifyRequest) => readToken(req);
+
+/** Tells the windows of a player that their session is over (a sign-in elsewhere took its place), and cuts their sockets */
+async function kickWindows(userId: string) {
+  const { getIo } = await import('../modules/chat/service');
+  const io = getIo();
+  io?.to(`user:${userId}`).emit('session:replaced');
+  io?.in(`user:${userId}`).disconnectSockets(true);
+}

@@ -7,6 +7,7 @@ import { EmailAuth } from '../components/EmailAuth';
 
 const ERRORS: Record<string, string> = {
   oauth_state: 'La connexion a expiré, réessaie.',
+  kicked: 'Tu as été déconnecté : ton compte vient de se connecter ailleurs.',
   oauth_token: 'Le service de connexion a refusé la demande, réessaie.',
   oauth_denied: 'Connexion annulée.',
   banned: 'Ce compte est suspendu.',
