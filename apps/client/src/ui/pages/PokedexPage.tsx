@@ -33,7 +33,9 @@ const REGION_LABEL: Record<FormRegion, string> = {
   hisui: 'Hisui',
   paldea: 'Paldea',
 };
-const REGION_CHIPS = Object.keys(REGION_LABEL) as FormRegion[];
+/** The Pokédex tab a regional form is listed in: its own region (Hisui, the old Sinnoh, goes with Sinnoh) */
+const FORM_TAB: Record<FormRegion, number> = { alola: 7, galar: 8, hisui: 4, paldea: 9 };
+const formsOfTab = (g: number) => REGIONAL_FORMS.filter((s) => FORM_TAB[s.region!] === g);
 
 /** Lower case without accents: « Pikachu », « pikachü » and « PIKACHU » are the same search */
 const plain = (t: string) =>
@@ -47,8 +49,7 @@ export function PokedexPage() {
   const { data: dex } = usePokedex();
   const qc = useQueryClient();
   const { toast } = useUi();
-  const [gen, setGen] = useState<number | 'regional'>(1);
-  const [rg, setRg] = useState<FormRegion | ''>('');
+  const [gen, setGen] = useState(1);
   const [filter, setFilter] = useState<Filter>('all');
   const [selected, setSelected] = useState<number | null>(null);
   const [q, setQ] = useState('');
@@ -64,9 +65,7 @@ export function PokedexPage() {
   const searching = needle !== '' || type !== '';
   const pool: SpeciesData[] = searching
     ? [...SPECIES, ...REGIONAL_FORMS]
-    : gen === 'regional'
-      ? REGIONAL_FORMS.filter((s) => !rg || s.region === rg)
-      : SPECIES.filter((s) => s.generation === gen);
+    : [...SPECIES.filter((s) => s.generation === gen), ...formsOfTab(gen)];
   const list = pool
     .filter((s) => {
       const e = byId.get(s.id);
@@ -100,8 +99,11 @@ export function PokedexPage() {
     }
   };
 
-  const genCaught = (g: number) => SPECIES.filter((s) => s.generation === g && byId.get(s.id)?.caught).length;
-  const genTotal = (g: number) => SPECIES.filter((s) => s.generation === g).length;
+  // (a region's tab also lists its regional forms: they count in the tab, not in the 1025)
+  const genCaught = (g: number) =>
+    [...SPECIES.filter((s) => s.generation === g), ...formsOfTab(g)].filter((s) => byId.get(s.id)?.caught)
+      .length;
+  const genTotal = (g: number) => SPECIES.filter((s) => s.generation === g).length + formsOfTab(g).length;
 
   return (
     <div className="page pokedex-page">
@@ -170,32 +172,7 @@ export function PokedexPage() {
             </small>
           </button>
         ))}
-        <button
-          className={gen === 'regional' && !searching ? 'active' : ''}
-          onClick={() => {
-            setQ('');
-            setType('');
-            setGen('regional');
-          }}
-        >
-          Formes régionales
-          <small>
-            {dex.regional?.caught ?? 0}/{REGIONAL_FORMS.length}
-          </small>
-        </button>
       </div>
-      {gen === 'regional' && !searching && (
-        <div className="toolbar">
-          <button className={`chip ${rg === '' ? 'active' : ''}`} onClick={() => setRg('')}>
-            Toutes
-          </button>
-          {REGION_CHIPS.map((r) => (
-            <button key={r} className={`chip ${rg === r ? 'active' : ''}`} onClick={() => setRg(r)}>
-              {REGION_LABEL[r]}
-            </button>
-          ))}
-        </div>
-      )}
       <div className="toolbar dex-search">
         <input
           type="search"
