@@ -1,3 +1,18 @@
+import { WEEKLY } from './config/balance';
+
+const nf = (n: number) => n.toLocaleString('fr-FR');
+const balls = (n: number, name: string) => `${n} ${name}${n > 1 ? 's' : ''}`;
+/** What the weekly ranking pays, written from the real rewards (so the text cannot drift from them) */
+const weeklyRewardText = () => {
+  const [first, ...rest] = WEEKLY.rewards;
+  const hyper = rest.map((r) => r.ultra ?? 0);
+  return (
+    `le 1er gagne ${balls(first?.master ?? 0, 'Master Ball')} et ${nf(WEEKLY.firstPlacePokedollars)} ₽ ; ` +
+    `du 2e au ${rest.length + 1}e : ${hyper.join(', ')} Hyper Ball${hyper.length > 1 ? 's' : ''} ; ` +
+    `tous les autres joueurs ayant des points reçoivent ${balls(WEEKLY.participationReward.great ?? 0, 'Super Ball')}.`
+  );
+};
+
 export const LEADERBOARDS = {
   pokedex: {
     label: 'Pokédex',
@@ -21,7 +36,7 @@ export const LEADERBOARDS = {
     label: 'Hebdo',
     icon: 'amulet-coin',
     unit: 'pts',
-    desc: 'Points gagnés cette semaine dans tous les modes (tirages, combats, Tour de Combat, Monde). Remise à zéro chaque lundi à minuit : le 1er gagne une Master Ball et le top 5 des Hyper Balls.',
+    desc: `Points gagnés cette semaine dans tous les modes (tirages, combats, Tour de Combat, Monde). Remise à zéro chaque lundi à minuit : ${weeklyRewardText()}`,
   },
   trophies: {
     label: 'Trophées',
