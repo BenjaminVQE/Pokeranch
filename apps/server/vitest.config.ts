@@ -13,6 +13,7 @@ export default defineConfig({
       DEV_LOGIN: 'true',
       WORLD_GUIDED_START: 'false',
       SINGLE_SESSION: 'false',
+      SINGLE_WINDOW: 'false',
       ADMIN_IDS: 'dev:admintest',
     },
     fileParallelism: false,

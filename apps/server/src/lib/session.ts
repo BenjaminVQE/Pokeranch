@@ -6,6 +6,7 @@ import { db } from '../db/client';
 import { users } from '../db/schema';
 import { redis } from './redis';
 import { GameError } from './errors';
+import { claimWindow } from './activeWindow';
 
 const TTL = 60 * 60 * 24 * 30;
 export const SESSION_COOKIE = 'sid';
@@ -65,6 +66,13 @@ export async function requireAuth(req: FastifyRequest) {
   const userId = await getSessionUserId(req);
   if (!userId) throw new GameError(401, 'Non connecté.');
   req.userId = userId;
+  // One window at a time: the id of the window that asks comes with the request (a request without one, such as a script
+  // or the tests, is not concerned)
+  const clientId = req.headers['x-client-id'];
+  if (env.SINGLE_WINDOW && typeof clientId === 'string' && clientId && clientId.length <= 64) {
+    if (!(await claimWindow(userId, clientId)))
+      throw new GameError(409, 'Le jeu est ouvert dans une autre fenêtre.', { code: 'other_window' });
+  }
 }
 
 /** Signs a player out everywhere, optionally keeping the session of the request that asks for it */

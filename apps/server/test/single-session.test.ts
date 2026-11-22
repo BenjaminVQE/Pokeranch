@@ -62,3 +62,42 @@ describe('one session per account', () => {
     expect(await me(b)).not.toBeNull();
   });
 });
+
+describe('one window at a time', () => {
+  it('a second window is refused until it takes over; a window that closes gives up its place', async () => {
+    env.SINGLE_WINDOW = true;
+    try {
+      const cookie = await login(`Fenetre${randomUUID().slice(0, 6)}`);
+      const call = (method: 'GET' | 'POST', url: string, win: string | null, payload?: object) =>
+        app.inject({
+          method,
+          url,
+          payload,
+          headers: { cookie, ...(win ? { 'x-client-id': win } : {}) },
+          remoteAddress: ip(),
+        });
+      // The first window gets the place
+      expect((await call('GET', '/api/player/state', 'A')).statusCode).toBe(200);
+      expect((await call('GET', '/api/player/state', 'A')).statusCode).toBe(200);
+      // A second one is refused, with a code the game understands
+      const refused = await call('GET', '/api/player/state', 'B');
+      expect(refused.statusCode).toBe(409);
+      expect(refused.json()).toMatchObject({ code: 'other_window' });
+      expect((await call('GET', '/api/session/ping', 'B')).statusCode).toBe(409);
+      // A request without a window id (a script, the tests) is not concerned
+      expect((await call('GET', '/api/player/state', null)).statusCode).toBe(200);
+      // B takes over: now it is A that is refused
+      expect((await call('POST', '/api/session/takeover', 'B')).statusCode).toBe(200);
+      expect((await call('GET', '/api/player/state', 'B')).statusCode).toBe(200);
+      expect((await call('GET', '/api/player/state', 'A')).statusCode).toBe(409);
+      // A window that is not the active one cannot release the place of the active one
+      await call('POST', '/api/session/release', 'A', { clientId: 'A' });
+      expect((await call('GET', '/api/player/state', 'A')).statusCode).toBe(409);
+      // The active one closes: the place is free
+      await call('POST', '/api/session/release', 'B', { clientId: 'B' });
+      expect((await call('GET', '/api/player/state', 'A')).statusCode).toBe(200);
+    } finally {
+      env.SINGLE_WINDOW = false;
+    }
+  });
+});

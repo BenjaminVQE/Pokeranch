@@ -14,7 +14,14 @@ import { eq } from 'drizzle-orm';
 import { env } from '../../env';
 import { db } from '../../db/client';
 import { users } from '../../db/schema';
-import { createSession, currentSessionToken, destroySession, getSessionUserId } from '../../lib/session';
+import { releaseWindow, takeOverWindow } from '../../lib/activeWindow';
+import {
+  createSession,
+  currentSessionToken,
+  destroySession,
+  getSessionUserId,
+  requireAuth,
+} from '../../lib/session';
 import { GameError } from '../../lib/errors';
 import { notifyAchievements } from '../achievements/notify';
 import { discordLinked, linkDiscord, provisionalPseudo, setPseudo, upsertUser } from './service';
@@ -245,6 +252,28 @@ export async function authRoutes(app: FastifyInstance) {
     const { name } = devLoginSchema.parse(req.body);
     const user = await upsertUser(`dev:${name.toLowerCase()}`, name, null);
     await createSession(reply, user.id);
+    return { ok: true };
+  });
+
+  // ---- One window at a time -----------------------------------------------------------------------------------
+  /** A window of the game says it is still there (and finds out whether it still is the active one: 409 if not) */
+  app.get('/api/session/ping', { preHandler: requireAuth }, async () => ({ ok: true }));
+  /** « Use this window »: it becomes the active one, the others are told */
+  app.post('/api/session/takeover', async (req) => {
+    const userId = await getSessionUserId(req);
+    const clientId = req.headers['x-client-id'];
+    if (!userId || typeof clientId !== 'string' || !clientId)
+      throw new GameError(401, 'Connecte-toi d’abord.');
+    await takeOverWindow(userId, clientId);
+    const { getIo } = await import('../chat/service');
+    getIo()?.to(`user:${userId}`).emit('session:taken', { by: clientId });
+    return { ok: true };
+  });
+  /** A window that closes (sent as a beacon) gives up its place */
+  app.post('/api/session/release', async (req) => {
+    const userId = await getSessionUserId(req);
+    const clientId = (req.body as { clientId?: string } | null)?.clientId;
+    if (userId && typeof clientId === 'string') await releaseWindow(userId, clientId);
     return { ok: true };
   });
 

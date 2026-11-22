@@ -52,6 +52,9 @@ interface UiState {
     askedAt: number | null;
   } | null;
   setAutoFarm: (a: UiState['autoFarm']) => void;
+  /** The game is open in another window (this one is locked until the player takes over) */
+  otherWindow: boolean;
+  setOtherWindow: (v: boolean) => void;
   /** The auto mode running in ANOTHER window of the game (this one is locked while it does) */
   remoteAuto: (import('../lib/autoChannel').RemoteAuto & { seenAt: number }) | null;
   setRemoteAuto: (a: UiState['remoteAuto']) => void;
@@ -101,6 +104,8 @@ export const useUi = create<UiState>((set) => ({
   setBattle: (battle) => set({ battle }),
   autoFarm: null,
   setAutoFarm: (autoFarm) => set({ autoFarm }),
+  otherWindow: false,
+  setOtherWindow: (otherWindow) => set({ otherWindow }),
   remoteAuto: null,
   setRemoteAuto: (remoteAuto) => set({ remoteAuto }),
   autoPresenceAsk: () => set((s) => (s.autoFarm ? { autoFarm: { ...s.autoFarm, askedAt: Date.now() } } : s)),
