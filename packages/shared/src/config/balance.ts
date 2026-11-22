@@ -613,8 +613,8 @@ export const WORLD = {
     shieldHoursNew: 12,
     shieldHoursAfterLoss: 8,
     /** Resources that can never be looted, per city level (the Storehouses add to it) */
-    protectedPokedollars: 3000,
-    protectedBaies: 150,
+    protectedPokedollars: 6000,
+    protectedBaies: 400,
   },
   /** Army carry capacity ("load"): each Pokémon carries base + perLevel × level, +10 % per extra star */
   load: { base: 40, perLevel: 2, starBonus: 0.1, barracksBonusPerLevel: 0.1 },
@@ -697,7 +697,7 @@ export const CITY = {
       countByTown: [2, 2, 3, 3, 4],
       cost: { pokedollars: 150, baies: 0, growth: 1.55 },
       seconds: { base: 30, growth: 1.7 },
-      output: { base: 90, growth: 1.25, capacityHours: 8 },
+      output: { base: 200, growth: 1.3, capacityHours: 8 },
     },
     berry: {
       label: 'Champ de Baies',
@@ -706,7 +706,7 @@ export const CITY = {
       countByTown: [2, 2, 3, 3, 4],
       cost: { pokedollars: 120, baies: 0, growth: 1.5 },
       seconds: { base: 30, growth: 1.7 },
-      output: { base: 45, growth: 1.25, capacityHours: 8 },
+      output: { base: 110, growth: 1.3, capacityHours: 8 },
     },
     lab: {
       label: 'Labo du Prof',
@@ -716,7 +716,7 @@ export const CITY = {
       cost: { pokedollars: 800, baies: 60, growth: 1.8 },
       seconds: { base: 600, growth: 2 },
       /** Poké Balls per hour; Super Balls from `greatFromLevel`, at `greatShare` of that rate */
-      output: { base: 0.5, growth: 1.25, capacityHours: 8 },
+      output: { base: 1, growth: 1.3, capacityHours: 8 },
     },
     pension: {
       label: 'Pension',
@@ -726,7 +726,7 @@ export const CITY = {
       cost: { pokedollars: 600, baies: 40, growth: 1.7 },
       seconds: { base: 300, growth: 1.9 },
       /** XP per hour and per Pokémon placed inside */
-      output: { base: 50, growth: 1.25, capacityHours: 12 },
+      output: { base: 120, growth: 1.3, capacityHours: 12 },
     },
     storage: {
       label: 'Entrepôt',
@@ -769,7 +769,7 @@ export const CITY = {
   pensionSlots: [1, 1, 2, 2, 3, 3],
   lab: { greatFromLevel: 3, greatShare: 0.2 },
   /** Each Entrepôt level protects this much more from looting */
-  storageProtects: { pokedollars: 4000, baies: 200 },
+  storageProtects: { pokedollars: 8000, baies: 550 },
   /** What a new city starts with (already built): type, level, top-left cell */
   start: [
     { type: 'mine', level: 1, cx: 1, cy: 2 },
