@@ -55,7 +55,8 @@ export function PatchNotesHost() {
             <ul>
               {n.items.map((it, i) => (
                 <li key={i}>
-                  <span className={`patch-tag ${KIND[it.kind].cls}`}>{KIND[it.kind].label}</span> {it.text}
+                  <span className={`patch-tag ${KIND[it.kind].cls}`}>{KIND[it.kind].label}</span>
+                  <span>{it.text}</span>
                 </li>
               ))}
             </ul>
