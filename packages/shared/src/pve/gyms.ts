@@ -479,8 +479,8 @@ export const HARD_GYM = {
   boostFrom: 1.15,
   boostTo: 1.7,
   /** First clear: money × this, Balls × this, rounded (so a Champion pays 2 Master Balls) */
-  moneyFactor: 3,
-  ballFactor: 1.5,
+  moneyFactor: 4,
+  ballFactor: 2,
   /** A won rematch pays the normal rematch money × this */
   repeatFactor: 2,
 };
