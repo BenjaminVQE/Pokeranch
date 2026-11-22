@@ -8967,7 +8967,7 @@ body:has(.auto-lock) .toasts {
   align-items: center;
   padding: 0.4rem 0.6rem;
   border-radius: 8px;
-  background: var(--panel, #1f2937);
+  background: var(--navy-2);
 }
 .raid-row {
   display: grid;
@@ -8975,7 +8975,7 @@ body:has(.auto-lock) .toasts {
   gap: 0.5rem;
   padding: 0.3rem 0.6rem;
   border-radius: 8px;
-  background: var(--panel, #1f2937);
+  background: var(--navy-2);
 }
 .raid-row.me {
   outline: 2px solid #a855f7;
@@ -9160,7 +9160,7 @@ body:has(.auto-lock) .toasts {
   gap: 0.2rem;
   padding: 0.7rem;
   border-radius: 12px;
-  background: var(--panel, #1f2937);
+  background: var(--navy-2);
   min-height: 150px;
   align-content: center;
 }
@@ -9181,7 +9181,7 @@ body:has(.auto-lock) .toasts {
   align-items: center;
   padding: 0.4rem 0.6rem;
   border-radius: 8px;
-  background: var(--panel, #1f2937);
+  background: var(--navy-2);
 }
 .raid-open-mons {
   display: flex;
