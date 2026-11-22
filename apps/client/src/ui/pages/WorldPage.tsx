@@ -1918,6 +1918,46 @@ function reportText(r: WorldReport): { title: string; detail: string; tone: 'goo
       tone: 'good',
     };
   }
+  if (r.kind === 'boss') {
+    const b = r.data as {
+      ok?: boolean;
+      why?: string;
+      hit?: boolean;
+      damage?: number;
+      hpLeft?: number;
+      maxHp?: number;
+      defeated?: boolean;
+      share?: number;
+      rank?: number;
+      of?: number;
+      xp?: number;
+    };
+    // The boss was gone when the army arrived
+    if (b.ok === false) return { title: 'Boss déjà parti', detail: b.why ?? '', tone: 'info' };
+    // One of your armies hit it
+    if (b.hit) {
+      const left = Math.round(((b.hpLeft ?? 0) / Math.max(1, b.maxHp ?? 1)) * 100);
+      return b.defeated
+        ? {
+            title: 'Tu as porté le coup final au boss !',
+            detail: `Dégâts : ${nf(b.damage ?? 0)}`,
+            tone: 'good',
+          }
+        : {
+            title: 'Ton armée a frappé le boss',
+            detail: `Dégâts : ${nf(b.damage ?? 0)} · il lui reste ${left} % de vie`,
+            tone: 'info',
+          };
+    }
+    // The boss fell (your share and your rewards), or left unbeaten (consolation)
+    return b.defeated
+      ? {
+          title: 'Boss du Monde vaincu !',
+          detail: `Ta part : ${b.share} % des dégâts (${b.rank}ᵉ sur ${b.of})${gains ? ` · ${gains}` : ''}`,
+          tone: 'good',
+        }
+      : { title: 'Le boss est reparti', detail: gains ? `Consolation : ${gains}` : '', tone: 'info' };
+  }
   if (r.kind === 'rally') {
     const d2 = r.data as {
       ok?: boolean;
