@@ -8452,3 +8452,23 @@ main:has(.world-page) {
   align-self: flex-end;
   margin-bottom: 4px;
 }
+
+/* Admin: search among a player's Pokémon */
+.admin-mon-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.admin-mon-search input {
+  flex: 1 1 220px;
+}
+.admin-mons > div {
+  min-width: 78px;
+}
+.admin-mons .admin-mon-name {
+  font-size: 11px;
+  max-width: 92px;
+  text-align: center;
+  line-height: 1.1;
+}

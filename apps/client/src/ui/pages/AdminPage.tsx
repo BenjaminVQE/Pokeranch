@@ -1,7 +1,7 @@
 import { confirmDialog } from '../../stores/confirm';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { BALL_TYPES, BALLS, GYMS, SPECIES, TYPE_BY_SLUG, getSpecies, type BallType } from '@pokeranch/shared';
-import { useState, type CSSProperties, type FormEvent } from 'react';
+import { useEffect, useState, type CSSProperties, type FormEvent } from 'react';
 import { api, ApiError } from '../../api/client';
 import { useUi } from '../../stores/ui';
 import { badgeUrl, typeIconUrl } from '../../lib/assets';
@@ -350,6 +350,9 @@ interface PlayerDetail {
   gymBadges: number;
   maxBadges: number;
   pokemon: { id: string; speciesId: number; level: number; stars: number; shiny: boolean; locked: boolean }[];
+  /** All the player's Pokémon / those matching the search (the list shows 400 at most) */
+  pokemonTotal: number;
+  pokemonMatching: number;
 }
 
 function Players() {
@@ -404,9 +407,23 @@ function Players() {
 function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
   const qc = useQueryClient();
   const { toast } = useUi();
+  // Search among the player's Pokémon: by name or number, a minimum level, shiny only, and the order
+  const [mq, setMq] = useState('');
+  const [mqTerm, setMqTerm] = useState('');
+  const [minLevel, setMinLevel] = useState(1);
+  const [onlyShiny, setOnlyShiny] = useState(false);
+  const [monSort, setMonSort] = useState<'recent' | 'level' | 'stars' | 'dex'>('recent');
+  useEffect(() => {
+    const t = setTimeout(() => setMqTerm(mq.trim()), 250);
+    return () => clearTimeout(t);
+  }, [mq]);
   const { data: p } = useQuery({
-    queryKey: ['admin-player', id],
-    queryFn: () => api.get<PlayerDetail>(`/api/admin/players/${id}`),
+    queryKey: ['admin-player', id, mqTerm, minLevel, onlyShiny, monSort],
+    queryFn: () =>
+      api.get<PlayerDetail>(
+        `/api/admin/players/${id}?q=${encodeURIComponent(mqTerm)}&minLevel=${minLevel}&shiny=${onlyShiny ? 1 : 0}&sort=${monSort}`,
+      ),
+    placeholderData: (prev) => prev,
   });
   const [badges, setBadges] = useState<number | null>(null);
   const [money, setMoney] = useState({ pokedollars: 0, baies: 0, poke: 0, great: 0, ultra: 0, master: 0 });
@@ -594,9 +611,39 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
       </button>
 
       <h5>
-        Pokémon du joueur ({p.pokemon.length}
-        {p.pokemon.length >= 400 ? '+' : ''})
+        Pokémon du joueur (
+        {p.pokemonMatching === p.pokemonTotal ? p.pokemonTotal : `${p.pokemonMatching} sur ${p.pokemonTotal}`}
+        )
       </h5>
+      <div className="admin-actions admin-mon-search">
+        <input
+          placeholder="Chercher un Pokémon du joueur (nom ou n°)"
+          value={mq}
+          onChange={(e) => setMq(e.target.value)}
+        />
+        <select value={minLevel} onChange={(e) => setMinLevel(Number(e.target.value))}>
+          {[1, 5, 10, 20, 30, 50, 70, 100].map((l) => (
+            <option key={l} value={l}>
+              {l === 1 ? 'Tous niveaux' : `Niveau ${l}+`}
+            </option>
+          ))}
+        </select>
+        <select value={monSort} onChange={(e) => setMonSort(e.target.value as typeof monSort)}>
+          <option value="recent">Tri : récents</option>
+          <option value="level">Tri : niveau</option>
+          <option value="stars">Tri : étoiles</option>
+          <option value="dex">Tri : n° Pokédex</option>
+        </select>
+        <label className="check">
+          <input type="checkbox" checked={onlyShiny} onChange={(e) => setOnlyShiny(e.target.checked)} /> ✦
+          Chromatiques
+        </label>
+      </div>
+      {p.pokemonMatching > p.pokemon.length && (
+        <p className="hint">
+          {p.pokemon.length} affichés sur {p.pokemonMatching} : précise ta recherche pour voir les autres.
+        </p>
+      )}
       <div className="admin-actions">
         <button className="btn btn-ghost small" onClick={() => setSel(new Set(p.pokemon.map((m) => m.id)))}>
           Tout sélectionner
@@ -639,8 +686,9 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
             }
           >
             <PokeSprite id={m.speciesId} shiny={m.shiny} size={44} />
+            <b className="admin-mon-name">{getSpecies(m.speciesId).name}</b>
             <small>
-              {m.shiny ? '✦ ' : ''}N{m.level} {m.stars}★
+              {m.shiny ? '✦ ' : ''}Niv. {m.level} · {m.stars}★
             </small>
             <button
               className="link-btn"

@@ -31,7 +31,17 @@ export async function adminRoutes(app: FastifyInstance) {
   app.get('/api/admin/players', async (req) =>
     listPlayers(z.object({ q: z.string().max(60).default('') }).parse(req.query).q),
   );
-  app.get('/api/admin/players/:id', async (req) => playerDetail(id.parse(req.params).id));
+  app.get('/api/admin/players/:id', async (req) => {
+    const f = z
+      .object({
+        q: z.string().max(40).default(''),
+        minLevel: z.coerce.number().int().min(1).max(100).default(1),
+        shiny: z.enum(['0', '1']).default('0'),
+        sort: z.enum(['recent', 'level', 'stars', 'dex']).default('recent'),
+      })
+      .parse(req.query);
+    return playerDetail(id.parse(req.params).id, { ...f, shiny: f.shiny === '1' });
+  });
   app.post('/api/admin/players/:id/grant', async (req) => {
     await grant(req.userId, id.parse(req.params).id, adminGrantSchema.parse(req.body));
     return { ok: true };

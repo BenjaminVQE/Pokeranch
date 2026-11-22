@@ -247,3 +247,35 @@ describe('player moderation', () => {
     expect(log.length).toBeGreaterThan(0);
   });
 });
+
+describe('admin: search among a player’s Pokémon', () => {
+  it('filters by name (accents ignored) or number, level and shiny, and sorts', async () => {
+    const { cookie } = await login(`Cible${randomUUID().slice(0, 5)}`);
+    const target = (await meOf(cookie)).id as string;
+    // Pikachu (25) lv 5, Pikachu shiny lv 40, Élektek (125) lv 70, Mew (151) lv 100
+    await db.insert(pokemonInstances).values([
+      { userId: target, speciesId: 25, level: 5 },
+      { userId: target, speciesId: 25, level: 40, isShiny: true },
+      { userId: target, speciesId: 125, level: 70 },
+      { userId: target, speciesId: 151, level: 100 },
+    ]);
+    const get = async (qs: string) =>
+      (await call('GET', `/api/admin/players/${target}${qs}`, admin)).json() as {
+        pokemon: { speciesId: number; level: number }[];
+        pokemonTotal: number;
+        pokemonMatching: number;
+      };
+    const all = await get('');
+    expect(all.pokemonTotal).toBeGreaterThanOrEqual(4);
+    expect((await get('?q=pikachu')).pokemon.map((m) => m.level).sort((a, b) => a - b)).toEqual([5, 40]);
+    expect((await get('?q=25')).pokemonMatching).toBe(2);
+    expect((await get('?q=elektek')).pokemon.map((m) => m.speciesId)).toEqual([125]); // « Élektek »
+    expect((await get('?q=zzzz')).pokemonMatching).toBe(0);
+    const high = await get('?q=pikachu&minLevel=30');
+    expect(high.pokemon.map((m) => m.level)).toEqual([40]);
+    expect(high.pokemonTotal).toBe(all.pokemonTotal); // the total does not depend on the search
+    expect((await get('?q=pikachu&shiny=1')).pokemon.map((m) => m.level)).toEqual([40]);
+    const byLevel = (await get('?sort=level')).pokemon.map((m) => m.level);
+    expect(byLevel).toEqual([...byLevel].sort((a, b) => b - a));
+  });
+});

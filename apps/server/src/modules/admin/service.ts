@@ -1,5 +1,5 @@
 import { and, asc, count, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
-import { BALL_TYPES, GYMS, REALMS, getSpecies, type BallType } from '@pokeranch/shared';
+import { BALL_TYPES, GYMS, REALMS, SPECIES, getSpecies, type BallType } from '@pokeranch/shared';
 import { db } from '../../db/client';
 import {
   adminLog,
@@ -71,11 +71,49 @@ export async function listPlayers(q: string) {
   };
 }
 
-export async function playerDetail(id: string) {
+const plain = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+
+export interface MonFilter {
+  /** Name (accents and case ignored) or Pokédex number */
+  q?: string;
+  minLevel?: number;
+  shiny?: boolean;
+  sort?: 'recent' | 'level' | 'stars' | 'dex';
+}
+
+export async function playerDetail(id: string, f: MonFilter = {}) {
   const [u] = await db.select().from(users).where(eq(users.id, id));
   if (!u) throw new GameError(404, 'Joueur introuvable.');
   const [w] = await db.select().from(wallets).where(eq(wallets.userId, id));
   const balls = await db.select().from(ballsInventory).where(eq(ballsInventory.userId, id));
+  const term = plain((f.q ?? '').trim());
+  const species = term
+    ? SPECIES.filter((s) => String(s.id) === term || plain(s.name).includes(term)).map((s) => s.id)
+    : null;
+  const [{ total: monsAll } = { total: 0 }] = await db
+    .select({ total: count() })
+    .from(pokemonInstances)
+    .where(eq(pokemonInstances.userId, id));
+  const monWhere = and(
+    eq(pokemonInstances.userId, id),
+    species ? inArray(pokemonInstances.speciesId, species.length ? species : [-1]) : undefined,
+    f.minLevel && f.minLevel > 1 ? sql`${pokemonInstances.level} >= ${f.minLevel}` : undefined,
+    f.shiny ? eq(pokemonInstances.isShiny, true) : undefined,
+  );
+  const [{ total: monsMatching } = { total: 0 }] = await db
+    .select({ total: count() })
+    .from(pokemonInstances)
+    .where(monWhere);
+  const order = {
+    recent: [desc(pokemonInstances.obtainedAt)],
+    level: [desc(pokemonInstances.level), desc(pokemonInstances.stars)],
+    stars: [desc(pokemonInstances.stars), desc(pokemonInstances.level)],
+    dex: [asc(pokemonInstances.speciesId), desc(pokemonInstances.stars)],
+  }[f.sort ?? 'recent'];
   const mons = await db
     .select({
       id: pokemonInstances.id,
@@ -86,8 +124,8 @@ export async function playerDetail(id: string) {
       locked: pokemonInstances.locked,
     })
     .from(pokemonInstances)
-    .where(eq(pokemonInstances.userId, id))
-    .orderBy(desc(pokemonInstances.obtainedAt))
+    .where(monWhere)
+    .orderBy(...order)
     .limit(400);
   const [m] = await db.select().from(guildMembers).where(eq(guildMembers.userId, id));
   const [pg] = await db
@@ -113,6 +151,8 @@ export async function playerDetail(id: string) {
     gymBadges: pg?.gymBadges ?? 0,
     maxBadges: GYMS.length,
     pokemon: mons,
+    pokemonTotal: monsAll,
+    pokemonMatching: monsMatching,
   };
 }
 
@@ -146,18 +186,16 @@ export async function givePokemon(
     throw new GameError(400, 'Pokémon inconnu.');
   }
   await db.transaction(async (tx) => {
-    await tx
-      .insert(pokemonInstances)
-      .values(
-        Array.from({ length: p.count }, () => ({
-          userId: id,
-          speciesId: p.speciesId,
-          level: p.level,
-          stars: p.stars,
-          isShiny: p.shiny,
-          xp: 0,
-        })),
-      );
+    await tx.insert(pokemonInstances).values(
+      Array.from({ length: p.count }, () => ({
+        userId: id,
+        speciesId: p.speciesId,
+        level: p.level,
+        stars: p.stars,
+        isShiny: p.shiny,
+        xp: 0,
+      })),
+    );
     await registerCaught(tx, id, p.speciesId, p.shiny);
   });
   gameEvents.emit('progress', { userId: id, weeklyPoints: 0, newSpecies: [p.speciesId] });
