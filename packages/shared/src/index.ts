@@ -18,3 +18,4 @@ export * from './game/talents';
 export * from './achievements';
 export * from './pve/gyms';
 export * from './patchNotes';
+export * from './config/modes';

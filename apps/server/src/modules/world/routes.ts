@@ -19,6 +19,7 @@ import {
 } from '@pokeranch/shared';
 import { GameError } from '../../lib/errors';
 import { requireAuth } from '../../lib/session';
+import { modeGate } from '../../lib/modes';
 import { callGuildForBoss, bossView } from './bossEvents';
 import { redis } from '../../lib/redis';
 import { getBattleForReplay } from './replay';
@@ -52,6 +53,7 @@ import {
 
 export async function worldRoutes(app: FastifyInstance) {
   app.addHook('preHandler', requireAuth);
+  app.addHook('preHandler', modeGate('world'));
   // The world opens after the first region's gyms; `access` tells the client how far along the player is
   app.get('/api/world/access', async (req) => worldAccess(req.userId));
   app.addHook('preHandler', async (req) => {

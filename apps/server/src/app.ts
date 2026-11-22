@@ -20,6 +20,7 @@ import { achievementRoutes } from './modules/achievements/routes';
 import { playerRoutes } from './modules/player/routes';
 import { pokedexRoutes } from './modules/pokedex/routes';
 import { miningRoutes } from './modules/mining/routes';
+import { getDisabledModes } from './lib/settings';
 
 export async function buildApp() {
   const app = Fastify({
@@ -28,6 +29,8 @@ export async function buildApp() {
   });
 
   await app.register(cookie, { secret: env.SESSION_SECRET });
+  // The modes switched off by an admin (the client shows « en maintenance » for them)
+  app.get('/api/modes', async () => ({ disabled: await getDisabledModes() }));
   await app.register(rateLimit, {
     global: true,
     max: 300,

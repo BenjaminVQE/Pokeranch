@@ -1,8 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { BALL_TYPES, BALLS, FUSION } from '@pokeranch/shared';
+import { BALL_TYPES, BALLS, FUSION, GAME_MODE_BY_TAB } from '@pokeranch/shared';
 import { api } from '../../api/client';
-import { usePlayer, useMe, useCollection, usePokedex } from '../../api/hooks';
+import { usePlayer, useMe, useCollection, useModes, usePokedex } from '../../api/hooks';
 import { sfx } from '../../audio/sfx';
 import { AccountMenu } from './AccountMenu';
 import { NotificationBell } from './NotificationBell';
@@ -86,6 +86,7 @@ export function TopBar() {
   const { data: player } = usePlayer();
   const { data: collection } = useCollection();
   const { data: dex } = usePokedex();
+  const { data: modes } = useModes();
   const { tab, setTab } = useUi();
   const { open: chartOpen, setOpen: setChartOpen } = useTypeChart();
   const qc = useQueryClient();
@@ -117,6 +118,11 @@ export function TopBar() {
         </span>
       )}
       {id === 'pokedex' && newInDex > 0 && <span className="new-dot">{newInDex}</span>}
+      {modes?.disabled.includes(GAME_MODE_BY_TAB[id] ?? '') && (
+        <span className="maint-dot" title="En maintenance">
+          🔧
+        </span>
+      )}
     </>
   );
   const logout = async () => {

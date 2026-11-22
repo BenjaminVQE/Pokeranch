@@ -330,3 +330,42 @@ describe('live settings: Tower money', () => {
     expect((await getTowerTuning()).multiplier).toBe(TOWER_TUNING_DEFAULT.multiplier);
   });
 });
+
+describe('switching a mode off', () => {
+  it('refuses what changes the game for players, keeps reading and the admins open, and comes back', async () => {
+    const player = (await login('ModePlayer')).cookie;
+    // a starter so that a fight is possible
+    await call('POST', '/api/player/starter', player, { speciesId: 4 });
+    const fight = () => call('POST', '/api/pve/tower', player, { idempotencyKey: randomUUID() });
+    expect(
+      (await call('POST', '/api/admin/settings/modes', player, { disabled: ['tower'] })).statusCode,
+    ).toBe(404);
+    const off = await call('POST', '/api/admin/settings/modes', admin, {
+      disabled: ['tower', 'world', 'mine', 'guild'],
+    });
+    expect(off.statusCode).toBe(200);
+    expect((await call('GET', '/api/modes', player)).json().disabled).toContain('tower');
+    // fights, orders, digging and guild actions are refused with a clear message…
+    const r = await fight();
+    expect(r.statusCode).toBe(503);
+    expect(r.json().error).toMatch(/maintenance/);
+    expect((await call('POST', '/api/world/march', player, {})).statusCode).toBe(503);
+    expect((await call('POST', '/api/mining/start', player, {})).statusCode).toBe(503);
+    expect((await call('POST', '/api/guild/leave', player, {})).statusCode).toBe(503);
+    // …the other modes are open, reading is allowed, and an admin can still play (to test the fix)
+    expect((await call('GET', '/api/pve/state', player)).statusCode).toBe(200);
+    expect(
+      (await call('POST', '/api/pve/grass', player, { zoneId: 'route-1', idempotencyKey: randomUUID() }))
+        .statusCode,
+    ).toBe(200);
+    expect(
+      (await call('POST', '/api/pve/tower', admin, { idempotencyKey: randomUUID() })).statusCode,
+    ).not.toBe(503);
+    // back on
+    await call('POST', '/api/admin/settings/modes', admin, { disabled: [] });
+    expect((await call('GET', '/api/modes', player)).json().disabled).toEqual([]);
+    expect((await fight()).statusCode).not.toBe(503);
+    const log = (await db.select().from(adminLog)).map((l) => l.action);
+    expect(log).toContain('mode_settings');
+  });
+});

@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { TOWER_TUNING_DEFAULT, type TowerTuning } from '@pokeranch/shared';
+import { GAME_MODES, TOWER_TUNING_DEFAULT, type GameModeId, type TowerTuning } from '@pokeranch/shared';
 import { db } from '../db/client';
 import { gameSettings } from '../db/schema';
 
@@ -31,3 +31,11 @@ export async function resetTowerTuning(by: string) {
   cache.delete('tower');
   void by;
 }
+
+/** The modes an admin switched off (see `GAME_MODES`) */
+export async function getDisabledModes(): Promise<GameModeId[]> {
+  const v = await read<{ disabled: string[] }>('modes', { disabled: [] });
+  const known = new Set<string>(GAME_MODES.map((m) => m.id));
+  return v.disabled.filter((m): m is GameModeId => known.has(m));
+}
+export const setDisabledModes = (disabled: GameModeId[], by: string) => write('modes', { disabled }, by);

@@ -12,6 +12,7 @@ import { AchievementPopup } from './components/AchievementPopup';
 import { BossEventPopup } from './components/BossEventPopup';
 import { Chat } from './components/Chat';
 import { OpeningOverlay } from './components/OpeningOverlay';
+import { ModeGate } from './components/ModeGate';
 import { PatchNotesHost, PatchNotesLink } from './components/PatchNotes';
 import { ProfileModal } from './components/ProfileModal';
 import { Toasts } from './components/Toasts';
@@ -166,14 +167,30 @@ export function App() {
       <main>
         {tab === 'balls' && <GachaPage />}
         {tab === 'collection' && <CollectionPage />}
-        {(tab === 'grass' || tab === 'gyms' || tab === 'tower') && <CombatPage sub={tab} />}
-        {tab === 'world' && <WorldPage />}
-        {tab === 'guild' && <GuildPage />}
+        {(tab === 'grass' || tab === 'gyms' || tab === 'tower') && (
+          <ModeGate tab={tab}>
+            <CombatPage sub={tab} />
+          </ModeGate>
+        )}
+        {tab === 'world' && (
+          <ModeGate tab="world">
+            <WorldPage />
+          </ModeGate>
+        )}
+        {tab === 'guild' && (
+          <ModeGate tab="guild">
+            <GuildPage />
+          </ModeGate>
+        )}
         {tab === 'settings' && <SettingsPage />}
         {tab === 'admin' && data.user.isAdmin && <AdminPage />}
         {tab === 'pokedex' && <PokedexPage />}
         {tab === 'talents' && <TalentsPage />}
-        {tab === 'mine' && <MiningPage />}
+        {tab === 'mine' && (
+          <ModeGate tab="mine">
+            <MiningPage />
+          </ModeGate>
+        )}
         {tab === 'ranking' && <RankingPage />}
         {tab === 'profile' && <ProfilePage />}
       </main>

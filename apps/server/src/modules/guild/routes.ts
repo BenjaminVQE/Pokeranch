@@ -12,6 +12,7 @@ import {
   guildUserSchema,
 } from '@pokeranch/shared';
 import { requireAuth } from '../../lib/session';
+import { modeGate } from '../../lib/modes';
 import {
   answerInvite,
   cancelRequest,
@@ -35,6 +36,7 @@ const q = z.object({ q: z.string().max(40).default('') });
 
 export async function guildRoutes(app: FastifyInstance) {
   app.addHook('preHandler', requireAuth);
+  app.addHook('preHandler', modeGate('guild'));
   app.get('/api/guild', async (req) => getGuildState(req.userId));
   app.get('/api/guild/search', async (req) => searchGuilds(q.parse(req.query).q));
   app.get('/api/guild/players', async (req) => searchPlayers(req.userId, q.parse(req.query).q));

@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { GAME_MODE_BY_TAB } from '@pokeranch/shared';
 import { api } from './client';
 import type { Instance, Me, PlayerState, Pokedex } from './types';
 
@@ -6,6 +7,21 @@ export const useMe = () =>
   useQuery({ queryKey: ['me'], queryFn: () => api.get<{ user: Me | null }>('/api/auth/me') });
 export const usePlayer = () =>
   useQuery({ queryKey: ['player'], queryFn: () => api.get<PlayerState>('/api/player/state') });
+/** The modes an admin switched off (refreshed now and then: a mode comes back without a reload) */
+export const useModes = () =>
+  useQuery({
+    queryKey: ['modes'],
+    queryFn: () => api.get<{ disabled: string[] }>('/api/modes'),
+    refetchInterval: 30_000,
+    staleTime: 15_000,
+  });
+/** Is the mode of this tab switched off? (admins can still use it) */
+export function useModeOff(tab: string): boolean {
+  const { data } = useModes();
+  const { data: me } = useMe();
+  const mode = GAME_MODE_BY_TAB[tab];
+  return !!mode && !!data?.disabled.includes(mode) && !me?.user?.isAdmin;
+}
 export const useCollection = () =>
   useQuery({ queryKey: ['collection'], queryFn: () => api.get<Instance[]>('/api/collection') });
 export const usePokedex = () =>
