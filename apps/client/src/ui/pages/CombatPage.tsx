@@ -16,13 +16,13 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { setBgTimeout } from '../../lib/bgTimer';
 import { api, ApiError, newIdempotencyKey } from '../../api/client';
 import { useCollection, usePatchPlayer, usePve } from '../../api/hooks';
-import type { BattleResponse, PveState } from '../../api/types';
+import type { BattleResponse, Instance, PveState } from '../../api/types';
 import { sfx } from '../../audio/sfx';
 import { artworkUrl, backgroundUrl, badgeUrl, spriteUrl, typeIconUrl } from '../../lib/assets';
 import { useUi } from '../../stores/ui';
 import { ItemIcon, Modal, PokeSprite, Stars, TypeBadge, TypeDots } from '../components/common';
 import { GrassMap } from '../components/GrassMap';
-import { usePokemonFilters } from '../components/PokemonPicker';
+import { PokemonPicker, usePokemonFilters } from '../components/PokemonPicker';
 import { PowerTag } from '../components/PowerTag';
 
 type Sub = 'grass' | 'gyms' | 'tower';
@@ -136,8 +136,22 @@ export function CombatPage({ sub }: { sub: Sub }) {
 
 /** The partner's talent boosts the whole team, even if it does not fight. */
 function PartnerBonus({ pve }: { pve: PveState }) {
-  const setTab = useUi((s) => s.setTab);
+  const qc = useQueryClient();
+  const toast = useUi((s) => s.toast);
+  const [picking, setPicking] = useState(false);
   const p = pve.partner;
+  // The partner is chosen right here, with the same window as on the profile (no trip to the profile page)
+  const choose = async (m: Instance) => {
+    try {
+      await api.post('/api/profile/me', { partnerInstanceId: m.id });
+      sfx.coin(4);
+      toast(`${getSpecies(m.speciesId).name} est ton partenaire !`, 'success');
+      await Promise.all(['pve', 'profile'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
+    } catch (e) {
+      sfx.error();
+      toast(e instanceof ApiError ? e.message : 'Erreur', 'error');
+    }
+  };
   return (
     <div className={`partner-bonus ${p ? '' : 'none'}`}>
       <span className="panel-label">Partenaire</span>
@@ -157,11 +171,21 @@ function PartnerBonus({ pve }: { pve: PveState }) {
           </div>
         </div>
       ) : (
-        <p>Choisis un partenaire sur ton profil : son talent donne un bonus à toute ton équipe !</p>
+        <p>Choisis un partenaire : son talent donne un bonus à toute ton équipe !</p>
       )}
-      <button className="btn btn-blue small" onClick={() => setTab('profile')}>
+      <button className="btn btn-blue small" onClick={() => setPicking(true)}>
         {p ? 'Changer' : 'Choisir'}
       </button>
+      {picking && (
+        <PokemonPicker
+          title="Choisis ton partenaire"
+          onClose={() => setPicking(false)}
+          onPick={(m) => {
+            setPicking(false);
+            void choose(m);
+          }}
+        />
+      )}
     </div>
   );
 }
