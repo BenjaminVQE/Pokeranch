@@ -7,6 +7,7 @@ import { sfx } from '../../audio/sfx';
 import { artworkUrl } from '../../lib/assets';
 import { useUi } from '../../stores/ui';
 import { ItemIcon, PokeSprite, Stars } from '../components/common';
+import { RaidDen } from '../components/RaidDen';
 import { PokemonPicker } from '../components/PokemonPicker';
 
 export function RaidPage() {
@@ -66,7 +67,9 @@ export function RaidPage() {
         <div className="raid-rift" aria-hidden />
         <img className="raid-boss" src={artworkUrl(boss.id)} alt={boss.name} />
         <div className="raid-info">
-          <h2>Faille Ultra · {boss.name}</h2>
+          <h2>
+            <RaidDen size={36} /> Faille Ultra · {boss.name}
+          </h2>
           <p>
             Une Ultra-Chimère déchire le ciel. Elle a énormément de PV et frappe une fois par tour : à{' '}
             {data.partySize} dresseurs (un Pokémon chacun), infligez-lui un maximum de dégâts en {data.turns}{' '}

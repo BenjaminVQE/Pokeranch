@@ -5,6 +5,7 @@ import { api } from '../../api/client';
 import { usePlayer, useMe, useCollection, usePokedex } from '../../api/hooks';
 import { sfx } from '../../audio/sfx';
 import { AccountMenu } from './AccountMenu';
+import { RaidDen } from './RaidDen';
 import { NotificationBell } from './NotificationBell';
 import { useUi, type Tab } from '../../stores/ui';
 import { ItemIcon, Pokedollars } from './common';
@@ -68,6 +69,7 @@ function ChartIcon() {
 
 /** A menu icon: an item sprite, or one of the game's own pictures */
 function TabIcon({ t, size }: { t: (typeof TABS)[number]; size: number }) {
+  if (t.id === 'raid') return <RaidDen size={size} />;
   return t.img ? (
     <img
       src={`/assets/ui/${t.img}?v=10`}
