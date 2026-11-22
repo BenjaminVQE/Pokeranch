@@ -21,9 +21,10 @@ export async function payWeekly(week: string) {
     const userId = raw[i]!;
     if (await isAdminCached(userId)) continue;
     rank++;
-    const reward: Partial<Record<BallType, number>> = {
-      ...(WEEKLY.rewards[rank] ?? WEEKLY.participationReward),
-    };
+    // Everybody with points gets the participation reward; the top places get their own lot on top of it
+    const reward: Partial<Record<BallType, number>> = { ...WEEKLY.participationReward };
+    for (const [b, n] of Object.entries(WEEKLY.rewards[rank] ?? {}))
+      reward[b as BallType] = (reward[b as BallType] ?? 0) + (n ?? 0);
     const ok = await db.transaction(async (tx) => {
       const ins = await tx
         .insert(claimedRewards)
