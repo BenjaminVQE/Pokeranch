@@ -1,5 +1,6 @@
 import { TIER_LABEL, type AchievementTier } from '@pokeranch/shared';
 import type { AchievementsResponse } from '../../api/types';
+import { Accordion } from './Accordion';
 import { TitleBanner } from './TitleBanner';
 
 const TIERS: AchievementTier[] = ['legendary', 'gold', 'silver', 'bronze'];
@@ -35,10 +36,14 @@ export function TitleList({
         const items = titled.filter((a) => a.tier === tier);
         if (!items.length) return null;
         return (
-          <section key={tier} className={`title-section tier-${tier}`}>
-            <h5>
-              {TIER_LABEL[tier]} <small>{items.length}</small>
-            </h5>
+          <Accordion
+            key={tier}
+            id={`titles.${tier}`}
+            className={`title-section tier-${tier}`}
+            title={TIER_LABEL[tier]}
+            count={items.length}
+            defaultOpen={tier === 'legendary' || items.some((a) => a.id === data.equipped.title)}
+          >
             <div className="title-grid">
               {items.map((a) => {
                 const equipped = data.equipped.title === a.id;
@@ -69,7 +74,7 @@ export function TitleList({
                 );
               })}
             </div>
-          </section>
+          </Accordion>
         );
       })}
     </div>

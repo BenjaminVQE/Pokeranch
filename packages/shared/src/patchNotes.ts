@@ -20,6 +20,10 @@ export const PATCH_NOTES: PatchNote[] = [
     title: 'Boss, guildes et mises à jour',
     items: [
       {
+        kind: 'improved',
+        text: 'Profil : les titres (par rareté) et les succès (par catégorie) sont dans des menus accordéon, pour une page moins longue.',
+      },
+      {
         kind: 'new',
         text: 'Si un mode a un bug, il peut être fermé temporairement : il affiche « en maintenance » le temps de la correction, le reste du jeu continue.',
       },

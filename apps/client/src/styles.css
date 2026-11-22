@@ -9134,3 +9134,47 @@ body:has(.auto-lock) .toasts {
   border-color: #ef4444;
   background: rgba(239, 68, 68, 0.15);
 }
+
+/* Accordion sections (titles by rarity, achievements by category) */
+.acc-stack {
+  display: grid;
+  gap: 8px;
+}
+.accordion {
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--navy-3);
+  overflow: hidden;
+}
+.acc-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  text-align: left;
+}
+.acc-head:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+.acc-title {
+  flex: 1;
+}
+.acc-count {
+  opacity: 0.7;
+}
+.acc-chevron {
+  transition: transform 0.2s;
+}
+.accordion.open > .acc-head .acc-chevron {
+  transform: rotate(180deg);
+}
+.acc-body {
+  padding: 4px 12px 14px;
+}
