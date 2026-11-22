@@ -726,7 +726,7 @@ export const CITY = {
       cost: { pokedollars: 600, baies: 40, growth: 1.7 },
       seconds: { base: 300, growth: 1.9 },
       /** XP per hour and per Pokémon placed inside */
-      output: { base: 120, growth: 1.3, capacityHours: 12 },
+      output: { base: 400, growth: 1.3, capacityHours: 12 },
     },
     storage: {
       label: 'Entrepôt',
