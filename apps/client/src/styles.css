@@ -9594,3 +9594,23 @@ body:has(.auto-lock) .toasts {
 .admin-preview b {
   color: var(--gold);
 }
+
+/* Globe-trotter only: a bigger title, centred in its achievement card */
+.ach-reward:has(.orn-globe) {
+  justify-content: center;
+}
+.ach-reward .title-banner.orn-globe {
+  font-size: 14px;
+}
+
+/* Pokédex search */
+.dex-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.dex-search input {
+  flex: 1 1 240px;
+  min-width: 0;
+}

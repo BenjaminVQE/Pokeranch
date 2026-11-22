@@ -1057,9 +1057,21 @@
 .orn-chroma-crown .tb-stage {
   animation: tb-hue 7s linear infinite;
 }
-.orn-chroma-crown .tb-medal .tb-emblem,
 .orn-chroma-crown .tb-sym {
   animation: tb-bob 2s ease-in-out infinite;
+}
+/* (the drawn crown is not shifted by half its width like the text symbol: it only goes up and down) */
+.orn-chroma-crown .tb-medal .tb-emblem {
+  animation: tb-bob-plain 2s ease-in-out infinite;
+}
+@keyframes tb-bob-plain {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-0.2em);
+  }
 }
 
 /* Beyond the Pillar: lightning flickers in the medallion */
@@ -1320,4 +1332,16 @@
   .tb-flames {
     animation: none;
   }
+}
+
+/* The crown of the shiny master fills its medallion (it was small and looked off-centre) */
+.orn-chroma-crown .tb-medal .tb-emblem {
+  width: 2.7em;
+  height: 2.7em;
+}
+
+/* Globe-trotter: the drawn globe fills its medallion */
+.orn-globe .tb-medal .tb-emblem {
+  width: 2.5em;
+  height: 2.5em;
 }

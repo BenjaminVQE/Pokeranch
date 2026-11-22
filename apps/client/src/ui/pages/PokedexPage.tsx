@@ -4,9 +4,12 @@ import {
   EVOLUTION_LEVELS,
   GACHA,
   SPECIES,
+  TYPE_BY_SLUG,
+  TYPE_SLUGS,
   getSpecies,
   type BallType,
   type SpeciesData,
+  type TypeSlug,
 } from '@pokeranch/shared';
 import { useEffect, useMemo, useState } from 'react';
 import { api, ApiError, newIdempotencyKey } from '../../api/client';
@@ -23,6 +26,14 @@ const GENS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 const GEN_REGION = ['', 'Kanto', 'Johto', 'Hoenn', 'Sinnoh', 'Unys', 'Kalos', 'Alola', 'Galar', 'Paldea'];
 type Filter = 'all' | 'caught' | 'missing' | 'shiny';
 
+/** Lower case without accents: « Pikachu », « pikachü » and « PIKACHU » are the same search */
+const plain = (t: string) =>
+  t
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+
 export function PokedexPage() {
   const { data: dex } = usePokedex();
   const qc = useQueryClient();
@@ -30,17 +41,33 @@ export function PokedexPage() {
   const [gen, setGen] = useState(1);
   const [filter, setFilter] = useState<Filter>('all');
   const [selected, setSelected] = useState<number | null>(null);
+  const [q, setQ] = useState('');
+  const [type, setType] = useState<TypeSlug | ''>('');
 
   useMarkSeenOnLeave('/api/pokedex/seen', 'pokedex');
 
   const byId = useMemo(() => new Map((dex?.entries ?? []).map((e) => [e.speciesId, e])), [dex]);
-  const list = SPECIES.filter((s) => s.generation === gen).filter((s) => {
-    const e = byId.get(s.id);
-    if (filter === 'caught') return e?.caught;
-    if (filter === 'missing') return !e?.caught;
-    if (filter === 'shiny') return e?.caughtShiny;
-    return true;
-  });
+  // A search looks in every region at once. Names and types only count for Pokémon the player has seen (the others
+  // stay « ??? »); a number always works.
+  const needle = plain(q);
+  const asNumber = /^(?:n\s*°?|#)?\s*0*(\d{1,4})$/.exec(needle)?.[1];
+  const searching = needle !== '' || type !== '';
+  const list = SPECIES.filter((s) => (searching ? true : s.generation === gen))
+    .filter((s) => {
+      const e = byId.get(s.id);
+      if (filter === 'caught') return e?.caught;
+      if (filter === 'missing') return !e?.caught;
+      if (filter === 'shiny') return e?.caughtShiny;
+      return true;
+    })
+    .filter((s) => {
+      if (!searching) return true;
+      const e = byId.get(s.id);
+      if (type && !(e?.seen && s.types.includes(type))) return false;
+      if (!needle) return true;
+      if (asNumber && s.id === Number(asNumber)) return true;
+      return !!e?.seen && plain(s.name).includes(needle);
+    });
 
   if (!dex) return <div className="loading">Chargement…</div>;
   const pct = (dex.caughtCount / dex.total) * 100;
@@ -113,7 +140,15 @@ export function PokedexPage() {
 
       <div className="gen-tabs">
         {GENS.map((g) => (
-          <button key={g} className={gen === g ? 'active' : ''} onClick={() => setGen(g)}>
+          <button
+            key={g}
+            className={gen === g && !searching ? 'active' : ''}
+            onClick={() => {
+              setQ('');
+              setType('');
+              setGen(g);
+            }}
+          >
             {GEN_REGION[g]}
             <small>
               {genCaught(g)}/{genTotal(g)}
@@ -121,6 +156,40 @@ export function PokedexPage() {
           </button>
         ))}
       </div>
+      <div className="toolbar dex-search">
+        <input
+          type="search"
+          placeholder="Chercher un Pokémon (nom ou n°)…"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          onKeyDown={(e) => e.key === 'Escape' && setQ('')}
+        />
+        <select value={type} onChange={(e) => setType(e.target.value as TypeSlug | '')}>
+          <option value="">Tous les types</option>
+          {TYPE_SLUGS.map((t) => (
+            <option key={t} value={t}>
+              {TYPE_BY_SLUG[t].name}
+            </option>
+          ))}
+        </select>
+        {searching && (
+          <button
+            className="chip"
+            onClick={() => {
+              setQ('');
+              setType('');
+            }}
+          >
+            ✕ Effacer
+          </button>
+        )}
+      </div>
+      {searching && (
+        <p className="hint">
+          {list.length} résultat{list.length > 1 ? 's' : ''} dans toutes les régions. Seuls les Pokémon déjà
+          vus sont trouvables par leur nom ou leur type (le n° marche toujours).
+        </p>
+      )}
       <div className="toolbar">
         {(['all', 'caught', 'missing', 'shiny'] as Filter[]).map((f) => (
           <button key={f} className={`chip ${filter === f ? 'active' : ''}`} onClick={() => setFilter(f)}>
