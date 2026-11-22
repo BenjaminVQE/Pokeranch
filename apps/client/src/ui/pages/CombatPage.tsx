@@ -30,8 +30,43 @@ export function CombatPage({ sub }: { sub: Sub }) {
   const { data: pve } = usePve();
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
-  const { setBattle, toast } = useUi();
+  const { setBattle, toast, battle, evolution, autoFarm, setAutoFarm, autoFarmAdd } = useUi();
   const patch = usePatchPlayer();
+  const startRef = useRef<
+    ((path: string, body: object, intro: string, enemy: string) => Promise<void>) | null
+  >(null);
+
+  // Auto mode of the tall grass: one fight after the other, like by hand. It only runs while this page is open and in
+  // front: leaving the page, switching tab or locking the screen stops it.
+  useEffect(() => {
+    if (!autoFarm || sub !== 'grass' || battle || busy || evolution || document.hidden) return;
+    const t = setTimeout(() => {
+      autoFarmAdd({ fights: 1 });
+      void startRef.current?.(
+        '/api/pve/grass',
+        { zoneId: autoFarm.zoneId },
+        `Tu t’aventures dans : ${autoFarm.zoneName}…`,
+        '',
+      );
+    }, 600);
+    return () => clearTimeout(t);
+  }, [autoFarm, battle, busy, evolution, sub, autoFarmAdd]);
+  useEffect(() => {
+    const stopIfHidden = () => {
+      if (document.hidden && useUi.getState().autoFarm) {
+        setAutoFarm(null);
+        toast('Auto arrêté : la page est passée en arrière-plan.', 'info');
+      }
+    };
+    document.addEventListener('visibilitychange', stopIfHidden);
+    return () => document.removeEventListener('visibilitychange', stopIfHidden);
+  }, [setAutoFarm, toast]);
+  // Leaving the tall grass (or the combat pages) stops it
+  useEffect(() => {
+    if (sub !== 'grass') setAutoFarm(null);
+  }, [sub, setAutoFarm]);
+  useEffect(() => () => setAutoFarm(null), [setAutoFarm]);
+
   if (!pve) return <div className="loading">Chargement…</div>;
 
   const start = async (path: string, body: object, intro: string, enemyName: string) => {
@@ -45,11 +80,13 @@ export function CombatPage({ sub }: { sub: Sub }) {
       setBattle({ data, intro, enemyName });
     } catch (e) {
       sfx.error();
+      setAutoFarm(null); // whatever went wrong, the auto mode stops
       toast(e instanceof ApiError ? e.message : 'Erreur réseau', 'error');
     } finally {
       setBusy(false);
     }
   };
+  startRef.current = start;
 
   return (
     <div className="page combat-page">
@@ -64,6 +101,10 @@ export function CombatPage({ sub }: { sub: Sub }) {
           badges={pve.badges}
           busy={busy}
           onExplore={(z) => start('/api/pve/grass', { zoneId: z.id }, `Tu t’aventures dans : ${z.name}…`, '')}
+          autoZoneId={autoFarm?.zoneId ?? null}
+          autoFights={autoFarm?.fights ?? 0}
+          onAuto={(z) => setAutoFarm({ zoneId: z.id, zoneName: z.name, fights: 0, wins: 0, pokedollars: 0 })}
+          onStopAuto={() => setAutoFarm(null)}
         />
       )}
 

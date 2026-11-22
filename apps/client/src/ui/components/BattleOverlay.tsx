@@ -9,12 +9,32 @@ import { useUi } from '../../stores/ui';
 import { badgeUrl } from '../../lib/assets';
 import { ItemIcon, PokeSprite } from './common';
 
+/** In auto mode the result stays on screen this long (so the loot can be read) before the next fight starts */
+const AUTO_RESULT_MS = 2400;
+
 export function BattleOverlay() {
-  const { battle, setBattle } = useUi();
+  const { battle, setBattle, autoFarm, setAutoFarm, autoFarmAdd } = useUi();
+  const counted = useRef<unknown>(null);
   const [phase, setPhase] = useState<'scene' | 'result'>('scene');
   const [speed, setSpeed] = useState(1);
   const speedRef = useRef({ value: 1 });
   useEffect(() => setPhase('scene'), [battle]);
+  // Auto mode: a won fight closes by itself after a moment (the next one follows); a defeat stops the auto mode
+  useEffect(() => {
+    if (!autoFarm || !battle || phase !== 'result') return;
+    // The gains of this fight go to the running total (once per fight)
+    if (counted.current !== battle) {
+      counted.current = battle;
+      if (battle.data.rewards.won)
+        autoFarmAdd({ wins: 1, pokedollars: battle.data.rewards.pokedollars ?? 0 });
+    }
+    if (!battle.data.rewards.won) {
+      setAutoFarm(null);
+      return;
+    }
+    const t = setTimeout(() => setBattle(null), AUTO_RESULT_MS);
+    return () => clearTimeout(t);
+  }, [autoFarm, battle, phase, setBattle, setAutoFarm, autoFarmAdd]);
   if (!battle) return null;
   const done = () => setPhase('result');
   const changeSpeed = (v: number) => {
@@ -49,7 +69,11 @@ export function BattleOverlay() {
             </div>
           </>
         ) : (
-          <BattleResult battle={battle.data} onClose={() => setBattle(null)} />
+          <BattleResult
+            battle={battle.data}
+            onClose={() => setBattle(null)}
+            auto={autoFarm ? { fights: autoFarm.fights, onStop: () => setAutoFarm(null) } : null}
+          />
         )}
       </div>
     </div>
@@ -79,7 +103,15 @@ function XpRow({ g }: { g: BattleResponse['rewards']['xp'][number] }) {
   );
 }
 
-function BattleResult({ battle, onClose }: { battle: BattleResponse; onClose: () => void }) {
+function BattleResult({
+  battle,
+  onClose,
+  auto,
+}: {
+  battle: BattleResponse;
+  onClose: () => void;
+  auto: { fights: number; onStop: () => void } | null;
+}) {
   const qc = useQueryClient();
   const won = battle.rewards.won;
   useEffect(() => {
@@ -145,6 +177,14 @@ function BattleResult({ battle, onClose }: { battle: BattleResponse; onClose: ()
         <p className="hint">
           Entraîne tes Pokémon dans les hautes herbes ou fusionne-les pour les rendre plus forts !
         </p>
+      )}
+      {auto && won && (
+        <div className="auto-strip">
+          <span>▶ Auto · combat {auto.fights} · le suivant démarre…</span>
+          <button className="btn btn-ghost small" onClick={auto.onStop}>
+            ⏹ Arrêter
+          </button>
+        </div>
       )}
       <button className="btn btn-red big" onClick={onClose}>
         Continuer

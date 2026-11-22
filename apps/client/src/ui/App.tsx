@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { AutoFarmLock } from './components/AutoFarmLock';
 import { TalentsPage } from './pages/TalentsPage';
 import { TypeChart } from './components/TypeChart';
 import { PseudoPage, isProvisionalPseudo } from './components/PseudoForm';
@@ -174,6 +175,7 @@ export function App() {
       </main>
       <Footer />
       <Chat />
+      <AutoFarmLock />
       <TypeChart />
       <ProfileModal />
       <OpeningOverlay />

@@ -39,6 +39,11 @@ interface UiState {
   setEvolution: (e: UiState['evolution']) => void;
   battle: { data: BattleResponse; intro: string; enemyName: string } | null;
   setBattle: (b: UiState['battle']) => void;
+  /** Auto mode of the tall grass: fights follow one another like by hand (you watch each one), only while the page is open and in front */
+  autoFarm: { zoneId: string; zoneName: string; fights: number; wins: number; pokedollars: number } | null;
+  setAutoFarm: (a: UiState['autoFarm']) => void;
+  /** Adds to the counters of the running auto mode */
+  autoFarmAdd: (d: { fights?: number; wins?: number; pokedollars?: number }) => void;
   profile: string | null;
   setProfile: (id: string | null) => void;
   achievementQueue: import('@pokeranch/shared').Achievement[];
@@ -73,6 +78,21 @@ export const useUi = create<UiState>((set) => ({
   setEvolution: (evolution) => set({ evolution }),
   battle: null,
   setBattle: (battle) => set({ battle }),
+  autoFarm: null,
+  setAutoFarm: (autoFarm) => set({ autoFarm }),
+  autoFarmAdd: (d) =>
+    set((s) =>
+      s.autoFarm
+        ? {
+            autoFarm: {
+              ...s.autoFarm,
+              fights: s.autoFarm.fights + (d.fights ?? 0),
+              wins: s.autoFarm.wins + (d.wins ?? 0),
+              pokedollars: s.autoFarm.pokedollars + (d.pokedollars ?? 0),
+            },
+          }
+        : s,
+    ),
   profile: null,
   setProfile: (profile) => set({ profile }),
   achievementQueue: [],
