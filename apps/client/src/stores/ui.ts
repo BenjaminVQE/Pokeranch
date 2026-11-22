@@ -32,6 +32,9 @@ export interface Toast {
 }
 
 interface UiState {
+  /** The patch notes window: opened by itself on a new release ('new'), or by the player ('all') */
+  patchNotes: 'new' | 'all' | null;
+  setPatchNotes: (m: UiState['patchNotes']) => void;
   tab: Tab;
   setTab: (t: Tab) => void;
   opening: { ball: BallType; pulls: Pull[] } | null;
@@ -108,6 +111,8 @@ export const useUi = create<UiState>((set) => ({
   setBattle: (battle) => set({ battle }),
   autoFarm: null,
   setAutoFarm: (autoFarm) => set({ autoFarm }),
+  patchNotes: null,
+  setPatchNotes: (patchNotes) => set({ patchNotes }),
   applyUpdate: null,
   setUpdate: (applyUpdate) => set({ applyUpdate }),
   otherWindow: false,

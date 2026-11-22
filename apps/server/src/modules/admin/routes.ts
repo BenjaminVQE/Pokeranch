@@ -2,7 +2,9 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { adminGivePokemonSchema, adminGrantSchema, adminNoteSchema } from '@pokeranch/shared';
 import { requireAuth } from '../../lib/session';
-import { requireAdmin } from './access';
+import { requireAdmin, logAdmin } from './access';
+import { getTowerTuning, resetTowerTuning, setTowerTuning } from '../../lib/settings';
+import { TOWER_TUNING_DEFAULT } from '@pokeranch/shared';
 import {
   adminBosses,
   adminEndBoss,
@@ -27,6 +29,28 @@ export async function adminRoutes(app: FastifyInstance) {
   app.addHook('preHandler', requireAuth);
   app.addHook('preHandler', async (req) => requireAdmin(req.userId));
 
+  // Live settings: the Tower's money beyond the first floors
+  app.get('/api/admin/settings/tower', async () => ({
+    tuning: await getTowerTuning(),
+    defaults: TOWER_TUNING_DEFAULT,
+  }));
+  app.post('/api/admin/settings/tower', async (req) => {
+    const b = z
+      .object({
+        from: z.number().int().min(1).max(1000),
+        multiplier: z.number().min(0).max(100),
+        growth: z.number().min(0).max(2),
+      })
+      .parse(req.body);
+    await setTowerTuning(b, req.userId);
+    await logAdmin(req.userId, 'tower_settings', null, b);
+    return { tuning: b, defaults: TOWER_TUNING_DEFAULT };
+  });
+  app.post('/api/admin/settings/tower/reset', async (req) => {
+    await resetTowerTuning(req.userId);
+    await logAdmin(req.userId, 'tower_settings', null, { reset: true });
+    return { tuning: TOWER_TUNING_DEFAULT, defaults: TOWER_TUNING_DEFAULT };
+  });
   app.get('/api/admin/me', async () => ({ ok: true }));
   app.get('/api/admin/players', async (req) =>
     listPlayers(z.object({ q: z.string().max(60).default('') }).parse(req.query).q),

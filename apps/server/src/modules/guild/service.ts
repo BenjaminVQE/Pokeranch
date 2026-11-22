@@ -46,7 +46,12 @@ const maxMembers = (hall: number) =>
   GUILD.maxMembersByHall[Math.min(hall, GUILD.maxMembersByHall.length) - 1]!;
 const hallCost = (hall: number) => GUILD.hallUpgradeCost[hall - 1] ?? null;
 const bonusOf = (hall: number) => GUILD.bonusByHall[Math.min(hall, GUILD.bonusByHall.length) - 1] ?? 0;
-const maxHelps = (hall: number) => GUILD.maxHelpsByHall[Math.min(hall, GUILD.maxHelpsByHall.length) - 1]!;
+/** Helps one construction can get: the hall's ceiling, and a share of the guild's other members */
+export const maxHelps = (hall: number, members: number) =>
+  Math.min(
+    GUILD.maxHelpsByHall[Math.min(hall, GUILD.maxHelpsByHall.length) - 1]!,
+    Math.max(1, Math.ceil(Math.max(0, members - 1) * GUILD.helpMemberShare)),
+  );
 
 async function membership(tx: Reader, userId: string) {
   const [row] = await tx
@@ -205,7 +210,7 @@ export async function getGuildState(userId: string) {
         members: members.length,
         maxMembers: maxMembers(g.hallLevel),
         bonus: bonusOf(g.hallLevel),
-        maxHelps: maxHelps(g.hallLevel),
+        maxHelps: maxHelps(g.hallLevel, members.length),
         next: cost
           ? {
               pokedollars: { have: g.hallPokedollars, need: cost.pokedollars },
@@ -229,7 +234,7 @@ export async function getGuildState(userId: string) {
           endsAt: w.endsAt!.toISOString(),
           secondsLeft: Math.max(0, Math.ceil((w.endsAt!.getTime() - now.getTime()) / 1000)),
           helps: mine.length,
-          maxHelps: maxHelps(g.hallLevel),
+          maxHelps: maxHelps(g.hallLevel, members.length),
           helpedByMe: mine.some((h) => h.helperId === userId),
           mine: w.ownerId === userId,
         };
@@ -631,7 +636,11 @@ export async function help(userId: string, workId: string, key: string) {
       .from(guildHelps)
       .where(and(eq(guildHelps.workId, workId), eq(guildHelps.target, target)));
     if (done.some((d) => d.h === userId)) throw new GameError(400, 'Tu as déjà aidé ce chantier.');
-    if (done.length >= maxHelps(m.guild.hallLevel))
+    const [{ n: memberCount } = { n: 0 }] = await tx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(guildMembers)
+      .where(eq(guildMembers.guildId, m.guildId));
+    if (done.length >= maxHelps(m.guild.hallLevel, memberCount))
       throw new GameError(400, 'Ce chantier a déjà reçu toute l’aide possible.');
     const total = b
       ? buildingSeconds(b.type as CityBuildingType, target, WORLD.timeSpeed)

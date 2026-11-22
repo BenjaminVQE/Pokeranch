@@ -229,29 +229,15 @@
     {
       "idx": 32,
       "version": "7",
-      "when": 1795365213196,
-      "tag": "0032_daily_sally_floyd",
+      "when": 1795377159120,
+      "tag": "0032_nasty_starbolt",
       "breakpoints": true
     },
     {
       "idx": 33,
       "version": "7",
-      "when": 1795366485941,
-      "tag": "0033_sour_mole_man",
-      "breakpoints": true
-    },
-    {
-      "idx": 34,
-      "version": "7",
-      "when": 1795372086688,
-      "tag": "0034_friendly_shotgun",
-      "breakpoints": true
-    },
-    {
-      "idx": 35,
-      "version": "7",
-      "when": 1795372716115,
-      "tag": "0035_overconfident_silhouette",
+      "when": 1795377779956,
+      "tag": "0033_complex_earthquake",
       "breakpoints": true
     }
   ]

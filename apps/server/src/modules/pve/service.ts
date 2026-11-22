@@ -28,6 +28,7 @@ import { evolveByLevel } from '../../lib/evolve';
 import { gameEvents } from '../../lib/events';
 import { withIdempotency } from '../../lib/idempotency';
 import { cryptoRandom } from '../../lib/rng';
+import { getTowerTuning } from '../../lib/settings';
 import { redis } from '../../lib/redis';
 import { getBalls } from '../player/service';
 import { nextDigReset, parisDay } from '../mining/service';
@@ -137,6 +138,7 @@ export async function getPveState(userId: string) {
           : [],
     },
     nextFloor: towerFloor(p.towerMaxFloor + 1),
+    towerTuning: await getTowerTuning(),
     rematch: await rematchesLeft(userId),
     partner: await loadPartner(db, userId),
   };
@@ -395,6 +397,7 @@ export async function fightGym(userId: string, gymIndex: number, key: string, ha
 
 export async function fightTower(userId: string, key: string) {
   let floor = 0;
+  const tuning = await getTowerTuning();
   const r = await fight(userId, key, async (tx) => {
     const p = await getProgress(tx, userId, true);
     floor = p.towerMaxFloor + 1;
@@ -406,7 +409,7 @@ export async function fightTower(userId: string, key: string) {
       onWin: async (t) => {
         await t.update(pveProgress).set({ towerMaxFloor: floor }).where(eq(pveProgress.userId, userId));
         return {
-          pokedollars: PVE_REWARDS.towerPokedollars(floor),
+          pokedollars: PVE_REWARDS.towerPokedollars(floor, tuning),
           balls: PVE_REWARDS.towerBalls(floor),
           floor,
         };

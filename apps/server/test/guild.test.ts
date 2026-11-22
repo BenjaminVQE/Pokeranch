@@ -264,6 +264,21 @@ describe('Guilds: hall, gifts, help, Ranch bonus', () => {
     expect(c.target).toBe(2);
   });
 
+  it('the help limit also follows the number of members: a small guild cannot rush every site', async () => {
+    const { maxHelps } = await import('../src/modules/guild/service');
+    expect(maxHelps(1, 2)).toBe(1);
+    expect(maxHelps(1, 3)).toBe(1);
+    expect(maxHelps(1, 5)).toBe(2);
+    expect(maxHelps(1, 20)).toBe(GUILD.maxHelpsByHall[0]); // the hall's ceiling
+    const owner = await newUser(1_000_000);
+    const g = await makeGuild(owner);
+    const mates = await Promise.all(Array.from({ length: 2 }, () => newUser()));
+    for (const m of mates) await addMember(g, m);
+    await upgradeCity(owner, key());
+    await help(mates[0]!, owner, key());
+    await expect(help(mates[1]!, owner, key())).rejects.toThrow(/toute l’aide/);
+  });
+
   it('guildmates can also help a building under construction', async () => {
     const owner = await newUser(100_000);
     const g = await makeGuild(owner);

@@ -225,6 +225,24 @@ export const BATTLE = {
 /** XP needed to go from `level` to `level + 1` */
 export const xpToNext = (level: number) => Math.round(10 * level ** 1.5);
 
+/**
+ * Tower money beyond the first hundred floors. Tunable live from the admin panel (the server keeps the current values;
+ * these are the defaults): from floor `from` on, the base reward is multiplied by `multiplier`, and by `growth` more for
+ * every floor above `from`.
+ */
+export interface TowerTuning {
+  from: number;
+  multiplier: number;
+  growth: number;
+}
+export const TOWER_TUNING_DEFAULT: TowerTuning = { from: 100, multiplier: 3, growth: 0.03 };
+
+export function towerPokedollarsOf(floor: number, t: TowerTuning = TOWER_TUNING_DEFAULT) {
+  const base = 100 + floor * 25;
+  if (floor <= t.from) return base;
+  return Math.round(base * t.multiplier * (1 + (floor - t.from) * t.growth));
+}
+
 export const PVE_REWARDS = {
   /** Money of a won wild fight: coefficient × level^power (wild Pokémon level). ~13 ₽ at level 5, ~50 at 30, ~85 at 60, ~105 at 80 */
   grassPokedollarsCoef: 4,
@@ -233,7 +251,7 @@ export const PVE_REWARDS = {
   gymRepeatPokedollarsPerLevel: 4,
   /** Rematches of an Arena already cleared, per trainer and per day (the rest of the money comes from the tall grass) */
   gymRematchesPerDay: 2,
-  towerPokedollars: (floor: number) => 100 + floor * 25,
+  towerPokedollars: (floor: number, t: TowerTuning = TOWER_TUNING_DEFAULT) => towerPokedollarsOf(floor, t),
   /** Extra Balls on milestone floors */
   towerBalls: (floor: number): Partial<Record<BallType, number>> =>
     floor > 100 && floor % 10 === 0
@@ -543,20 +561,20 @@ export const WORLD = {
     maxShare: 0.3,
     /** Everyone who hit it gets this when it falls */
     participation: {
-      pokedollars: 4000,
-      baies: 200,
-      balls: { great: 2, ultra: 1 } as Partial<Record<'poke' | 'great' | 'ultra' | 'master', number>>,
+      pokedollars: 15_000,
+      baies: 2000,
+      balls: { great: 4, ultra: 2 } as Partial<Record<'poke' | 'great' | 'ultra' | 'master', number>>,
     },
     /** The kill pool, shared by the share of the damage each player dealt (the rare Balls go to the best first) */
     kill: {
-      pokedollars: 40000,
-      baies: 2000,
-      balls: { great: 6, ultra: 4, master: 1 } as Partial<
+      pokedollars: 200_000,
+      baies: 20_000,
+      balls: { great: 12, ultra: 8, master: 2 } as Partial<
         Record<'poke' | 'great' | 'ultra' | 'master', number>
       >,
     },
     /** When it leaves unbeaten, those who hit it still get this share of the participation reward */
-    consolation: 0.4,
+    consolation: 0.5,
   },
   /**
    * Kill points: the levels of the enemy Pokémon put out of the fight, scaled by the kind of fight. They rank players
@@ -806,8 +824,10 @@ export const GUILD = {
   /** Construction help: each help removes this share of the total build time (at least `helpMinSeconds`) */
   helpShare: 0.1,
   helpMinSeconds: 10,
-  /** How many guildmates can help one construction, by hall level */
+  /** How many guildmates can help one construction, by hall level (a ceiling) */
   maxHelpsByHall: [3, 4, 5, 6, 7],
+  /** …and at most this share of the other members of the guild (at least 1): a small guild cannot rush every site */
+  helpMemberShare: 0.5,
   /** Gifts between guildmates: what one player may send in 24 hours */
   giftDailyLimit: { pokedollars: 2000, baies: 100 },
 };

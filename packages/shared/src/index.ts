@@ -19,3 +19,4 @@ export * from './game/talents';
 export * from './achievements';
 export * from './pve/gyms';
 export * from './battle/raid';
+export * from './patchNotes';

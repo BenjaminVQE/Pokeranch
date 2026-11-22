@@ -704,3 +704,10 @@ export const raidCrystals = pgTable(
   },
   (t) => [index('raid_crystals_realm_idx').on(t.realm, t.endsAt)],
 );
+/** Game settings the admins can change without a release (key → JSON value) */
+export const gameSettings = pgTable('game_settings', {
+  key: text('key').primaryKey(),
+  value: jsonb('value').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedBy: uuid('updated_by'),
+});

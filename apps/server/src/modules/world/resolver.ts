@@ -60,6 +60,7 @@ import {
   effectiveBuildings,
   takeStoredLoot,
   releaseRally,
+  FROM_POINT,
   loadArmies,
   sameGuild,
   sendHome,
@@ -965,29 +966,60 @@ async function launchRally(tx: Tx, id: string) {
     return;
   }
   const arriveAt = new Date(r.startAt.getTime() + routeSeconds(road) * 1000);
-  await tx
-    .update(armies)
-    .set({
-      status: 'marching',
-      fromX: from.x,
-      fromY: from.y,
-      toX: to.x,
-      toY: to.y,
-      departAt: r.startAt,
-      arriveAt,
-      route: road.length > 2 ? road : null,
-      targetKind: 'rally',
-      targetId: id,
-      chaseLegs: 0,
-      nextEvent: 'arrive',
-      nextEventAt: arriveAt,
-    })
+  const rows = await tx
+    .select()
+    .from(armies)
     .where(
       inArray(
         armies.id,
         members.map((m) => m.armyId),
       ),
     );
+  for (const a of rows) {
+    // An army that was camping on the map leaves from there (it did not have to come home first)
+    const own = a.nextEvent === FROM_POINT;
+    let start = from;
+    let way = road;
+    if (own) {
+      start = { x: a.fromX, y: a.fromY };
+      const mine = (await loadArmies(tx, a.userId)).find((x) => x.id === a.id);
+      const found = findRoute(start, to, {
+        ...reachOf(mine?.mons.map((x) => x.speciesId) ?? [], host?.realm ?? 0),
+        portals: false,
+      });
+      if (!found) {
+        await tx
+          .update(armies)
+          .set({ status: 'standing', targetKind: null, targetId: null, nextEvent: null, nextEventAt: null })
+          .where(eq(armies.id, a.id));
+        await report(tx, a.userId, 'rally', {
+          ok: false,
+          why: 'Ton armée ne peut pas rejoindre la cible depuis sa position.',
+        });
+        continue;
+      }
+      way = found;
+    }
+    const arrives = own ? new Date(r.startAt.getTime() + routeSeconds(way) * 1000) : arriveAt;
+    await tx
+      .update(armies)
+      .set({
+        status: 'marching',
+        fromX: start.x,
+        fromY: start.y,
+        toX: to.x,
+        toY: to.y,
+        departAt: r.startAt,
+        arriveAt: arrives,
+        route: way.length > 2 ? way : null,
+        targetKind: 'rally',
+        targetId: id,
+        chaseLegs: 0,
+        nextEvent: 'arrive',
+        nextEventAt: arrives,
+      })
+      .where(eq(armies.id, a.id));
+  }
   await tx.update(rallies).set({ status: 'marching', arriveAt }).where(eq(rallies.id, id));
 }
 

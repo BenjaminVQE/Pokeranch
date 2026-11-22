@@ -1,0 +1,48 @@
+export type PatchNoteKind = 'new' | 'improved' | 'fix' | 'balance';
+
+export interface PatchNote {
+  /** Unique, in order (the date of the release is a good id): the player sees the notes newer than the last one they read */
+  id: string;
+  /** Shown as is (« 22 novembre 2026 ») */
+  date: string;
+  title: string;
+  items: { kind: PatchNoteKind; text: string }[];
+}
+
+/**
+ * The patch notes shown to players (a pop-up once per release, and the « Nouveautés » history).
+ * To announce a release: add an entry at the TOP of the list, then deploy.
+ */
+export const PATCH_NOTES: PatchNote[] = [
+  {
+    id: '2026-11-22',
+    date: '22 novembre 2026',
+    title: 'Boss, guildes et mises à jour',
+    items: [
+      {
+        kind: 'balance',
+        text: 'Tour de Combat : les gains en Pokédollars sont bien meilleurs au-dessus de l’étage 100, et augmentent à chaque étage.',
+      },
+      {
+        kind: 'balance',
+        text: 'Boss du Monde : récompenses nettement plus généreuses (participation 15 000 ₽ et 2 000 Baies, pool de victoire de 200 000 ₽, 20 000 Baies et des Master Balls).',
+      },
+      {
+        kind: 'improved',
+        text: 'Ralliement : une armée en position libre sur la carte peut rejoindre sans rentrer à la maison.',
+      },
+      {
+        kind: 'balance',
+        text: 'Guilde : le nombre d’aides par chantier dépend maintenant aussi du nombre de membres.',
+      },
+      {
+        kind: 'fix',
+        text: 'Mises à jour : un simple rechargement de la page suffit pour avoir la dernière version (plus de Ctrl+F5).',
+      },
+      {
+        kind: 'new',
+        text: 'Les notes de mise à jour : tu les lis ici, et dans « Nouveautés » en bas de page.',
+      },
+    ],
+  },
+];

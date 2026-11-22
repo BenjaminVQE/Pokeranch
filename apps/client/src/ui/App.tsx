@@ -12,6 +12,7 @@ import { AchievementPopup } from './components/AchievementPopup';
 import { BossEventPopup } from './components/BossEventPopup';
 import { Chat } from './components/Chat';
 import { OpeningOverlay } from './components/OpeningOverlay';
+import { PatchNotesHost, PatchNotesLink } from './components/PatchNotes';
 import { ProfileModal } from './components/ProfileModal';
 import { Toasts } from './components/Toasts';
 import { ConfirmHost } from './components/ConfirmHost';
@@ -43,6 +44,7 @@ function Footer() {
   return (
     <footer className="footer">
       <LegalLinks />
+      <PatchNotesLink className="link" />
       Fan game non officiel, non affilié à Nintendo / The Pokémon Company.
     </footer>
   );
@@ -183,6 +185,7 @@ export function App() {
       <AutoSync />
       <OtherWindowLock />
       <TypeChart />
+      <PatchNotesHost />
       <ProfileModal />
       <OpeningOverlay />
       <EvolutionOverlay />

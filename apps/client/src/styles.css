@@ -9464,3 +9464,133 @@ body:has(.auto-lock) .toasts {
     grid-column: 1 / -1;
   }
 }
+
+/* Patch notes: a dark window, one card per release, a tag column then the text */
+.modal.patch-notes {
+  width: min(600px, 94vw);
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 22px 22px 18px;
+  background: var(--navy);
+  color: #e2e8f0;
+  border: 2px solid var(--navy-3);
+}
+.modal.patch-notes h3 {
+  margin: 0;
+  padding-right: 36px;
+  font-size: 18px;
+  color: var(--gold);
+}
+.patch-list {
+  overflow-y: auto;
+  display: grid;
+  gap: 12px;
+  padding-right: 4px;
+}
+.patch-list section {
+  background: var(--navy-2);
+  border: 1px solid var(--navy-3);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+.patch-list header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--navy-3);
+}
+.patch-list header b {
+  color: #fff;
+  font-size: 15px;
+}
+.patch-list header small {
+  color: #94a3b8;
+  white-space: nowrap;
+}
+.patch-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+.patch-list li {
+  display: grid;
+  grid-template-columns: 92px 1fr;
+  gap: 10px;
+  align-items: start;
+  line-height: 1.4;
+  font-size: 14px;
+}
+.patch-tag {
+  justify-self: start;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: #0b1020;
+  text-align: center;
+}
+.patch-tag.new {
+  background: #4ade80;
+}
+.patch-tag.improved {
+  background: #60a5fa;
+}
+.patch-tag.fix {
+  background: #fbbf24;
+}
+.patch-tag.balance {
+  background: #c084fc;
+}
+.modal.patch-notes > .btn {
+  align-self: center;
+  min-width: 180px;
+}
+@media (max-width: 520px) {
+  .patch-list li {
+    grid-template-columns: 1fr;
+    gap: 3px;
+  }
+}
+.footer button.link {
+  background: none;
+  border: 0;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 0;
+  font: inherit;
+}
+/* (the modal is a flex column: the close button is put in the top right corner by hand) */
+.modal.patch-notes {
+  position: relative;
+}
+.modal.patch-notes > .modal-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  float: none;
+  margin: 0;
+}
+
+.admin-preview {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 8px;
+}
+.admin-preview > div {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.admin-preview b {
+  color: var(--gold);
+}

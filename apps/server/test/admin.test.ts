@@ -296,3 +296,37 @@ describe('admin: Hard badges', () => {
     });
   });
 });
+
+describe('live settings: Tower money', () => {
+  it('an admin changes the money beyond the first floors, players feel it at once, and others cannot', async () => {
+    const { TOWER_TUNING_DEFAULT, towerPokedollarsOf } = await import('@pokeranch/shared');
+    const { getTowerTuning } = await import('../src/lib/settings');
+    // The default: unchanged below the limit, much better above
+    expect(towerPokedollarsOf(100)).toBe(100 + 100 * 25);
+    expect(towerPokedollarsOf(150)).toBeGreaterThan(towerPokedollarsOf(100) * 10);
+    const player = (await login('TowerPlayer')).cookie;
+    expect((await call('GET', '/api/admin/settings/tower', player)).statusCode).toBe(404);
+    expect(
+      (await call('POST', '/api/admin/settings/tower', player, { from: 100, multiplier: 9, growth: 0 }))
+        .statusCode,
+    ).toBe(404);
+    const set = await call('POST', '/api/admin/settings/tower', admin, {
+      from: 100,
+      multiplier: 10,
+      growth: 0,
+    });
+    expect(set.statusCode).toBe(200);
+    await new Promise((r) => setTimeout(r, 0));
+    expect((await getTowerTuning()).multiplier).toBe(10);
+    const state = (await call('GET', '/api/pve/state', player)).json();
+    expect(state.towerTuning.multiplier).toBe(10);
+    // Invalid values are refused
+    expect(
+      (await call('POST', '/api/admin/settings/tower', admin, { from: 0, multiplier: 1, growth: 0 }))
+        .statusCode,
+    ).toBe(400);
+    const reset = await call('POST', '/api/admin/settings/tower/reset', admin);
+    expect(reset.json().tuning).toEqual(TOWER_TUNING_DEFAULT);
+    expect((await getTowerTuning()).multiplier).toBe(TOWER_TUNING_DEFAULT.multiplier);
+  });
+});
