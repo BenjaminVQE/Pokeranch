@@ -90,7 +90,7 @@ export const GACHA = {
   /** Guaranteed epic (or better) after this many pulls without one */
   pityThreshold: 80,
   /** Balls a player can open at once (any number from 1) */
-  maxPerOpen: 50,
+  maxPerOpen: 100,
   /** Balls a player can buy at once */
   maxPerBuy: 100,
   /** Buying at least this many Balls at once gives a discount… */
