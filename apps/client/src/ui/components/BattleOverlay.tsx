@@ -19,12 +19,21 @@ export function BattleOverlay() {
   const [speed, setSpeed] = useState(1);
   const speedRef = useRef({ value: 1 });
   useEffect(() => setPhase('scene'), [battle]);
-  // The auto mode runs at ×8: still readable, and faster than doing it by hand (no pause between fights)
+  // The auto mode runs at ×8: still readable, and faster than doing it by hand (no pause between fights). The speed the
+  // player had picked comes back when the auto mode ends, so that their own fights are not left at ×8.
   const autoRunning = !!autoFarm;
+  const speedBeforeAuto = useRef(1);
+  const wasAuto = useRef(false);
   useEffect(() => {
-    if (!autoRunning || speedRef.current.value >= 8) return;
-    speedRef.current.value = 8;
-    setSpeed(8);
+    if (autoRunning && !wasAuto.current) {
+      speedBeforeAuto.current = speedRef.current.value;
+      speedRef.current.value = 8;
+      setSpeed(8);
+    } else if (!autoRunning && wasAuto.current) {
+      speedRef.current.value = speedBeforeAuto.current;
+      setSpeed(speedBeforeAuto.current);
+    }
+    wasAuto.current = autoRunning;
   }, [autoRunning]);
   // Auto mode: a won fight closes by itself after a moment (the next one follows); a defeat stops the auto mode
   useEffect(() => {
