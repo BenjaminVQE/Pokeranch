@@ -8761,6 +8761,7 @@ main:has(.world-page) {
 /* while it runs: nothing is hidden, but nothing can be clicked, except the banner */
 .auto-banner {
   position: fixed;
+  z-index: 160; /* above the fights (130) and the summary (150) */
   top: 10px;
   left: 50%;
   translate: -50% 0;

@@ -10,7 +10,10 @@ export function AutoFarmLock() {
   return (
     <>
       {autoFarm && (
-        <div className="auto-lock" role="dialog" aria-label="Mode auto des hautes herbes">
+        <>
+          {/* the layer that catches every click... */}
+          <div className="auto-lock" role="dialog" aria-label="Mode auto des hautes herbes" />
+          {/* ...and the banner, above even the fights, so that the stop button is always within reach */}
           <div className="auto-banner">
             <span>
               ▶ <b>Auto</b> · {autoFarm.zoneName} · {autoFarm.fights} combat{autoFarm.fights > 1 ? 's' : ''} ·{' '}
@@ -20,7 +23,7 @@ export function AutoFarmLock() {
               ⏹ Arrêter
             </button>
           </div>
-        </div>
+        </>
       )}
       {autoSummary && (
         <div className="auto-lock summary" role="dialog" aria-label="Session auto terminée">
