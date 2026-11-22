@@ -21,12 +21,20 @@ export default defineConfig({
         icons: [{ src: '/assets/items/poke-ball.png', sizes: '30x30', type: 'image/png' }],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,woff,woff2}'],
+        // The page itself (index.html) is NOT kept by the service worker: a reload always asks the server for it, so a
+        // new release is there at once (its JS / CSS files have new names). Only the hashed bundle is precached.
+        globPatterns: ['**/*.{js,css,woff,woff2}'],
         cleanupOutdatedCaches: true,
         clientsClaim: true,
-        navigateFallbackDenylist: [/^\/api/, /^\/socket\.io/],
+        navigateFallback: null,
         maximumFileSizeToCacheInBytes: 5_000_000,
         runtimeCaching: [
+          {
+            // Pages: the network first (the latest version), the last copy only when offline
+            urlPattern: ({ request }: { request: Request }) => request.mode === 'navigate',
+            handler: 'NetworkFirst',
+            options: { cacheName: 'pages', networkTimeoutSeconds: 4 },
+          },
           {
             urlPattern: /\/assets\/.*\.(webp|png|ogg|json)$/,
             handler: 'CacheFirst',
