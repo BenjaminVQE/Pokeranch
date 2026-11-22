@@ -100,6 +100,8 @@ export function ProfileView({ data, editable }: { data: Profile; editable: boole
   const qc = useQueryClient();
   const { toast } = useUi();
   const [picker, setPicker] = useState<{ kind: 'showcase'; slot: number } | { kind: 'partner' } | null>(null);
+  // Badges: the normal ones, or the ones of the Hard Arenas
+  const [badgeMode, setBadgeMode] = useState<'normal' | 'hard'>('normal');
   const refresh = () => qc.invalidateQueries({ queryKey: ['profile'] });
   const showcase = data.showcase;
 
@@ -288,14 +290,33 @@ export function ProfileView({ data, editable }: { data: Profile; editable: boole
         <h3>
           Badges{' '}
           <small>
-            {p.badges}/{p.gyms.length} victoires
+            {badgeMode === 'hard' ? p.hardBadges : p.badges}/{p.gyms.length} victoires
           </small>
         </h3>
+        <div className="gen-tabs badge-modes">
+          <button className={badgeMode === 'normal' ? 'active' : ''} onClick={() => setBadgeMode('normal')}>
+            Normal{' '}
+            <small>
+              {p.badges}/{p.gyms.length}
+            </small>
+          </button>
+          <button
+            className={`hard ${badgeMode === 'hard' ? 'active' : ''}`}
+            onClick={() => setBadgeMode('hard')}
+          >
+            🔥 Hard{' '}
+            <small>
+              {p.hardBadges}/{p.gyms.length}
+            </small>
+          </button>
+        </div>
         <div className="badge-regions">
           {REGION_NAMES.map((region) => {
             const gyms = p.gyms.filter((g) => g.region === region);
+            const done = (g: { index: number; beaten: boolean }) =>
+              badgeMode === 'hard' ? p.hardBadges > g.index : g.beaten;
             const league = gyms.filter((g) => g.isLeague);
-            const leagueDone = league.length > 0 && league.every((g) => g.beaten);
+            const leagueDone = league.length > 0 && league.every(done);
             return (
               <div key={region} className="badge-region">
                 <span className={`region-name ${leagueDone ? 'done' : ''}`}>
@@ -307,7 +328,7 @@ export function ProfileView({ data, editable }: { data: Profile; editable: boole
                     .map((g) => (
                       <img
                         key={g.index}
-                        className={`badge-img ${g.beaten ? 'won' : ''} ${g.badgeSprite ? '' : 'round'}`}
+                        className={`badge-img ${done(g) ? 'won' : ''} ${badgeMode === 'hard' ? 'hard' : ''} ${g.badgeSprite ? '' : 'round'}`}
                         src={g.badgeSprite ? badgeUrl(g.badgeSprite) : typeIconUrl(g.type)}
                         style={{ '--tc': TYPE_BY_SLUG[g.type].color } as CSSProperties}
                         title={`${g.badge} — ${g.leader}`}

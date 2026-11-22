@@ -81,6 +81,7 @@ export async function getProfile(userId: string) {
     .from(battles)
     .where(and(eq(battles.userId, userId), eq(battles.winner, 1)));
   const badges = pve?.gymBadges ?? 0;
+  const hardBadges = pve?.hardBadges ?? 0;
   const partner = u.partnerInstanceId ? byId.get(u.partnerInstanceId) : undefined;
 
   return {
@@ -120,6 +121,7 @@ export async function getProfile(userId: string) {
     rarities,
     pve: {
       badges,
+      hardBadges,
       gyms: GYMS.map((g) => ({
         index: g.index,
         region: g.region,

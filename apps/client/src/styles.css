@@ -8687,3 +8687,19 @@ main:has(.world-page) {
 .admin-badges.hard .admin-badge.on {
   box-shadow: 0 0 0 2px #b91c1c;
 }
+
+/* Profile: the badges of the Hard Arenas */
+.badge-modes {
+  margin-bottom: 8px;
+}
+.badge-modes button.hard.active {
+  background: #b91c1c;
+  border-color: #fca5a5;
+}
+.badge-modes button small {
+  margin-left: 4px;
+  opacity: 0.8;
+}
+.badge-img.hard.won {
+  filter: sepia(1) saturate(4) hue-rotate(-30deg) drop-shadow(0 0 5px #ef4444);
+}

@@ -151,6 +151,8 @@ export interface Profile {
   rarities: Record<import('@pokeranch/shared').Rarity, { caught: number; total: number }>;
   pve: {
     badges: number;
+    /** Hard Arenas beaten */
+    hardBadges: number;
     gyms: {
       index: number;
       region: string;
