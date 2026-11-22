@@ -551,6 +551,8 @@ export function armyPosition(a: ArmyRow, home: Point, now: Date): Point {
     );
   if (a.status === 'gathering' || a.status === 'garrison' || a.status === 'standing')
     return { x: a.toX, y: a.toY };
+  // Waiting for a rally where it was camping
+  if (a.status === 'rallying' && a.nextEvent === FROM_POINT) return { x: a.toX, y: a.toY };
   return home;
 }
 
@@ -1920,7 +1922,7 @@ async function myGuildRole(tx: Reader, userId: string) {
   return m ?? null;
 }
 
-/** An army at home with Pokémon, the player's own */
+/** An army with Pokémon, the player's own, at home or camping freely on the map (it does not have to come home first) */
 async function homeArmyOf(tx: Tx, userId: string, armyId: string) {
   const [army] = await tx
     .select()
@@ -1928,17 +1930,28 @@ async function homeArmyOf(tx: Tx, userId: string, armyId: string) {
     .where(and(eq(armies.id, armyId), eq(armies.userId, userId)))
     .for('update');
   if (!army) throw new GameError(404, 'Armée introuvable.');
-  if (army.status !== 'home') throw new GameError(400, 'Cette armée doit être à la maison.');
+  if (army.status !== 'home' && army.status !== 'standing')
+    throw new GameError(400, 'Cette armée doit être à la maison ou en position libre.');
   const [mine] = (await loadArmies(tx, userId)).filter((x) => x.id === army.id);
   if (!mine?.mons.length) throw new GameError(400, 'Cette armée est vide.');
   return army;
 }
 
-const commit = (tx: Tx, armyId: string, rallyId: string) =>
+/** Marks an army that was camping on the map: it leaves for the rally from there, and goes back there if it is cancelled */
+export const FROM_POINT = 'from-point';
+
+const commit = (tx: Tx, army: ArmyRow, rallyId: string) =>
   tx
     .update(armies)
-    .set({ status: 'rallying', targetKind: 'rally', targetId: rallyId, nextEvent: null, nextEventAt: null })
-    .where(eq(armies.id, armyId));
+    .set({
+      status: 'rallying',
+      targetKind: 'rally',
+      targetId: rallyId,
+      nextEvent: army.status === 'standing' ? FROM_POINT : null,
+      nextEventAt: null,
+      ...(army.status === 'standing' ? { fromX: army.toX, fromY: army.toY } : {}),
+    })
+    .where(eq(armies.id, army.id));
 
 /** The leader or an officer calls a rally on an enemy city or a boss camp, committing one of their armies */
 export async function createRally(
@@ -1989,7 +2002,7 @@ export async function createRally(
       })
       .returning();
     await tx.insert(rallyMembers).values({ rallyId: rally!.id, userId, armyId: army.id });
-    await commit(tx, army.id, rally!.id);
+    await commit(tx, army, rally!.id);
     return worldStateIn(tx, userId, now);
   });
 }
@@ -2017,7 +2030,7 @@ export async function joinRally(userId: string, rallyId: string, armyId: string,
     if (members.length >= WORLD.rally.maxArmies) throw new GameError(400, 'Ce ralliement est complet.');
     const army = await homeArmyOf(tx, userId, armyId);
     await tx.insert(rallyMembers).values({ rallyId, userId, armyId: army.id });
-    await commit(tx, army.id, rallyId);
+    await commit(tx, army, rallyId);
     return worldStateIn(tx, userId, now);
   });
 }
@@ -2041,19 +2054,24 @@ export async function cancelRally(userId: string, rallyId: string, key: string) 
 /** Sends the armies committed to a rally back to their cities' gates (still at home) and closes it */
 export async function releaseRally(tx: Tx, rallyId: string, status: 'cancelled' | 'done') {
   const members = await tx.select().from(rallyMembers).where(eq(rallyMembers.rallyId, rallyId));
-  if (members.length)
+  if (members.length) {
+    const waiting = and(
+      inArray(
+        armies.id,
+        members.map((m) => m.armyId),
+      ),
+      eq(armies.status, 'rallying'),
+    );
+    // Those that were camping on the map go back to their place, the others stay at the gate
+    await tx
+      .update(armies)
+      .set({ status: 'standing', targetKind: null, targetId: null, nextEvent: null, nextEventAt: null })
+      .where(and(waiting, eq(armies.nextEvent, FROM_POINT)));
     await tx
       .update(armies)
       .set({ status: 'home', targetKind: null, targetId: null, nextEvent: null, nextEventAt: null })
-      .where(
-        and(
-          inArray(
-            armies.id,
-            members.map((m) => m.armyId),
-          ),
-          eq(armies.status, 'rallying'),
-        ),
-      );
+      .where(waiting);
+  }
   await tx.update(rallies).set({ status }).where(eq(rallies.id, rallyId));
 }
 

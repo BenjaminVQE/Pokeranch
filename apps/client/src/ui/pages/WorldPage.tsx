@@ -327,9 +327,9 @@ function WorldView() {
   // ---- guild rallies
   const canRally = !!guildData?.guild && guildData.guild.role !== 'member';
   const openRally = (kind: 'city' | 'boss', id: string) => {
-    if (!homeArmy) return toast('Aucune armée disponible à la maison.', 'error');
+    if (!rallyArmy) return toast('Aucune armée disponible (à la maison ou en position).', 'error');
     void act(
-      () => post<WorldState>('/api/world/rally', { targetKind: kind, id, armyId: homeArmy.id }),
+      () => post<WorldState>('/api/world/rally', { targetKind: kind, id, armyId: rallyArmy.id }),
       `Ralliement lancé ! Les membres ont ${WORLD.rally.gatherMinutes} minutes pour rejoindre.`,
     ).then(() => qc.invalidateQueries({ queryKey: ['world-rallies'] }));
   };
@@ -341,6 +341,8 @@ function WorldView() {
     window.setTimeout(() => el?.classList.remove('flash'), 1300);
   };
   const homeArmy = state.armies.find((a) => a.status === 'home' && a.pokemon.length > 0);
+  // A rally takes an army at home or camping freely on the map (it leaves from where it stands)
+  const rallyArmy = homeArmy ?? state.armies.find((a) => a.status === 'standing' && a.pokemon.length > 0);
   const marchWith = (kind: 'node' | 'camp' | 'city' | 'ally' | 'army' | 'boss', id: string, ok: string) =>
     homeArmy
       ? act(() => post<WorldState>('/api/world/march', { armyId: homeArmy.id, kind, id }), ok)
@@ -482,7 +484,7 @@ function WorldView() {
                 label: 'Ralliement',
                 icon: 'rally',
                 primary: true,
-                disabled: busy || !homeArmy || !canRally,
+                disabled: busy || !rallyArmy || !canRally,
                 hint: canRally ? undefined : 'chef / officier',
                 onClick: () => openRally('boss', c.id),
               },
@@ -2157,7 +2159,10 @@ function RalliesPanel({
     queryFn: () => api.get<{ rallies: Rally[] }>('/api/world/rallies'),
     refetchInterval: 5000,
   });
-  const home = state.armies.find((a) => a.status === 'home' && a.pokemon.length > 0);
+  // At home first, otherwise camping freely on the map: it leaves from where it stands
+  const home =
+    state.armies.find((a) => a.status === 'home' && a.pokemon.length > 0) ??
+    state.armies.find((a) => a.status === 'standing' && a.pokemon.length > 0);
   if (!data?.rallies.length) return null;
   const done = () => qc.invalidateQueries({ queryKey: ['world-rallies'] });
   return (
@@ -2191,7 +2196,7 @@ function RalliesPanel({
                       ).then(done)
                     }
                   >
-                    {r.full ? 'Complet' : home ? 'Rejoindre avec une armée' : 'Aucune armée à la maison'}
+                    {r.full ? 'Complet' : home ? 'Rejoindre avec une armée' : 'Aucune armée disponible'}
                   </button>
                 )}
                 {(r.mine || r.joined) && r.mine && (

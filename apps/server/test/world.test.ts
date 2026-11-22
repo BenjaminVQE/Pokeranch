@@ -51,6 +51,7 @@ import {
   placementOptions,
   getWorldState,
   march,
+  armyPosition,
   moveBuilding,
   recall,
   setArmy,
@@ -1671,6 +1672,33 @@ describe('World: guild rallies and boss camps', () => {
     await cancelRally(leader, rally!.id, key());
     expect((await db.select().from(rallies).where(eq(rallies.id, rally!.id)))[0]!.status).toBe('cancelled');
     expect((await rawArmy(solo.id)).status).toBe('home');
+  });
+
+  it('an army camping freely on the map joins a rally without going home first, and goes back to its spot if it is cancelled', async () => {
+    const { createRally, joinRally, cancelRally } = await import('../src/modules/world/service');
+    const { spawnBoss } = await import('../src/modules/world/bossEvents');
+    const { leader, mate } = await guildOf();
+    await db.delete(bossEvents);
+    const boss = (await spawnBoss())!;
+    const a1 = await makeArmy(leader, 1, await strong(leader));
+    const a2 = await makeArmy(mate, 1, await strong(mate));
+    // The mate's army camps somewhere on the map
+    await db
+      .update(armies)
+      .set({ status: 'standing', fromX: 40, fromY: 40, toX: 41, toY: 42 })
+      .where(eq(armies.id, a2.id));
+    await createRally(leader, 'boss', boss.id, a1.id, key());
+    const [rally] = await db.select().from(rallies).where(eq(rallies.hostUserId, leader));
+    await joinRally(mate, rally!.id, a2.id, key());
+    const waiting = await rawArmy(a2.id);
+    expect(waiting.status).toBe('rallying');
+    // It waits where it camps (not at the city gate)
+    expect(armyPosition(waiting, { x: 0, y: 0 }, new Date())).toEqual({ x: 41, y: 42 });
+    await cancelRally(leader, rally!.id, key());
+    const back = await rawArmy(a2.id);
+    expect(back.status).toBe('standing');
+    expect([back.toX, back.toY]).toEqual([41, 42]);
+    expect((await rawArmy(a1.id)).status).toBe('home');
   });
 
   it('a rally on the boss is settled; when it wins the boss leaves and the rewards are shared', async () => {
