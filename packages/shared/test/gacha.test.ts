@@ -63,3 +63,17 @@ describe('rollPulls', () => {
     expect(rate).toBeLessThan(3 / 400);
   });
 });
+
+describe('opening many Balls at once', () => {
+  it('accepts up to as many as can be bought at once', async () => {
+    const { GACHA, gachaOpenSchema } = await import('../src');
+    const idem = crypto.randomUUID();
+    expect(GACHA.maxPerOpen).toBeGreaterThanOrEqual(GACHA.maxPerBuy);
+    expect(
+      gachaOpenSchema.safeParse({ ball: 'poke', count: GACHA.maxPerOpen, idempotencyKey: idem }).success,
+    ).toBe(true);
+    expect(
+      gachaOpenSchema.safeParse({ ball: 'poke', count: GACHA.maxPerOpen + 1, idempotencyKey: idem }).success,
+    ).toBe(false);
+  });
+});

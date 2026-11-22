@@ -23,11 +23,20 @@ export function GrassMap({
   badges,
   busy,
   onExplore,
+  autoZoneId,
+  autoFights,
+  onAuto,
+  onStopAuto,
 }: {
   zones: MapZone[];
   badges: number;
   busy: boolean;
   onExplore: (z: MapZone) => void;
+  /** The zone being farmed in auto mode (null: not running) and how many fights it did */
+  autoZoneId: string | null;
+  autoFights: number;
+  onAuto: (z: MapZone) => void;
+  onStopAuto: () => void;
 }) {
   // The most advanced open zone is selected by default
   const frontier = [...zones].reverse().find((z) => z.unlocked) ?? zones[0]!;
@@ -83,9 +92,32 @@ export function GrassMap({
         </div>
         <div className="zd-action">
           {sel.unlocked ? (
-            <button className="btn btn-red" disabled={busy} onClick={() => onExplore(sel)}>
-              Explorer
-            </button>
+            <>
+              <button
+                className="btn btn-red"
+                disabled={busy || autoZoneId !== null}
+                onClick={() => onExplore(sel)}
+              >
+                Explorer
+              </button>
+              {autoZoneId === sel.id ? (
+                <button className="btn btn-gold auto-btn on" onClick={onStopAuto}>
+                  ⏹ Arrêter l’auto{' '}
+                  <small>
+                    {autoFights} combat{autoFights > 1 ? 's' : ''}
+                  </small>
+                </button>
+              ) : (
+                <button
+                  className="btn btn-ghost auto-btn"
+                  disabled={busy || autoZoneId !== null}
+                  title="Enchaîne les combats tout seul : tu les regardes comme d’habitude, et ça s’arrête dès que tu quittes la page"
+                  onClick={() => onAuto(sel)}
+                >
+                  ▶ Auto
+                </button>
+              )}
+            </>
           ) : (
             <div className="lock">🔒 Bats {sel.unlockedBy} pour ouvrir cette zone</div>
           )}

@@ -1,3 +1,6 @@
+import { CLIENT_ID } from '../lib/windowId';
+import { useUi } from '../stores/ui';
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -12,11 +15,18 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   const res = await fetch(path, {
     method,
     credentials: 'include',
-    headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+    headers: {
+      'x-client-id': CLIENT_ID,
+      ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+    },
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-  if (!res.ok) throw new ApiError(res.status, String(data.error ?? 'Erreur réseau'), data);
+  if (!res.ok) {
+    // The game is open in another window: this one is locked until the player takes over
+    if (res.status === 409 && data.code === 'other_window') useUi.getState().setOtherWindow(true);
+    throw new ApiError(res.status, String(data.error ?? 'Erreur réseau'), data);
+  }
   return data as T;
 }
 

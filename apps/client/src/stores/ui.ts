@@ -39,6 +39,38 @@ interface UiState {
   setEvolution: (e: UiState['evolution']) => void;
   battle: { data: BattleResponse; intro: string; enemyName: string } | null;
   setBattle: (b: UiState['battle']) => void;
+  /** Auto mode of the tall grass: fights follow one another like by hand (you watch each one), only while the page is open and in front */
+  autoFarm: {
+    zoneId: string;
+    zoneName: string;
+    fights: number;
+    wins: number;
+    pokedollars: number;
+    /** When the session started, and the presence check: when the next one is due and, once asked, since when it waits for an answer */
+    startedAt: number;
+    checkDueAt: number;
+    askedAt: number | null;
+  } | null;
+  setAutoFarm: (a: UiState['autoFarm']) => void;
+  /** A new version of the game is available: the function that applies it (reloads the page), or null */
+  applyUpdate: (() => void) | null;
+  setUpdate: (apply: (() => void) | null) => void;
+  /** The game is open in another window (this one is locked until the player takes over) */
+  otherWindow: boolean;
+  setOtherWindow: (v: boolean) => void;
+  /** The auto mode running in ANOTHER window of the game (this one is locked while it does) */
+  remoteAuto: (import('../lib/autoChannel').RemoteAuto & { seenAt: number }) | null;
+  setRemoteAuto: (a: UiState['remoteAuto']) => void;
+  /** Presence check (so that nobody leaves the auto mode running all night): ask « still there? », and the answer */
+  autoPresenceAsk: () => void;
+  autoPresenceOk: (nextDueAt: number) => void;
+  /** What the last auto session did, shown once it is over (until the player closes it) */
+  autoSummary: { zoneName: string; fights: number; wins: number; pokedollars: number; reason: string } | null;
+  closeAutoSummary: () => void;
+  /** Ends the auto mode (the player, a defeat, an error, the page leaving the front…) and prepares its summary */
+  stopAutoFarm: (reason: string) => void;
+  /** Adds to the counters of the running auto mode */
+  autoFarmAdd: (d: { fights?: number; wins?: number; pokedollars?: number }) => void;
   profile: string | null;
   setProfile: (id: string | null) => void;
   achievementQueue: import('@pokeranch/shared').Achievement[];
@@ -73,6 +105,50 @@ export const useUi = create<UiState>((set) => ({
   setEvolution: (evolution) => set({ evolution }),
   battle: null,
   setBattle: (battle) => set({ battle }),
+  autoFarm: null,
+  setAutoFarm: (autoFarm) => set({ autoFarm }),
+  applyUpdate: null,
+  setUpdate: (applyUpdate) => set({ applyUpdate }),
+  otherWindow: false,
+  setOtherWindow: (otherWindow) => set({ otherWindow }),
+  remoteAuto: null,
+  setRemoteAuto: (remoteAuto) => set({ remoteAuto }),
+  autoPresenceAsk: () => set((s) => (s.autoFarm ? { autoFarm: { ...s.autoFarm, askedAt: Date.now() } } : s)),
+  autoPresenceOk: (nextDueAt) =>
+    set((s) => (s.autoFarm ? { autoFarm: { ...s.autoFarm, askedAt: null, checkDueAt: nextDueAt } } : s)),
+  autoSummary: null,
+  closeAutoSummary: () => set({ autoSummary: null }),
+  stopAutoFarm: (reason) =>
+    set((s) =>
+      s.autoFarm
+        ? {
+            autoFarm: null,
+            autoSummary:
+              s.autoFarm.fights > 0
+                ? {
+                    zoneName: s.autoFarm.zoneName,
+                    fights: s.autoFarm.fights,
+                    wins: s.autoFarm.wins,
+                    pokedollars: s.autoFarm.pokedollars,
+                    reason,
+                  }
+                : null,
+          }
+        : s,
+    ),
+  autoFarmAdd: (d) =>
+    set((s) =>
+      s.autoFarm
+        ? {
+            autoFarm: {
+              ...s.autoFarm,
+              fights: s.autoFarm.fights + (d.fights ?? 0),
+              wins: s.autoFarm.wins + (d.wins ?? 0),
+              pokedollars: s.autoFarm.pokedollars + (d.pokedollars ?? 0),
+            },
+          }
+        : s,
+    ),
   profile: null,
   setProfile: (profile) => set({ profile }),
   achievementQueue: [],

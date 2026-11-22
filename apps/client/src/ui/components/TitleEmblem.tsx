@@ -8,6 +8,60 @@ import type { ReactNode } from 'react';
  *   e-sa / e-sb / e-sw = same colours as strokes
  */
 const EMBLEM: Record<EmblemId, ReactNode> = {
+  // Hard mode: a horned skull whose eyes burn in the colour of the region
+  skull: (
+    <>
+      <path d="M17 25C6 21 3 11 9 3c2 9 8 13 17 14z" className="e-k" strokeWidth="3" strokeLinejoin="round" />
+      <path
+        d="M47 25c11-4 14-14 8-22-2 9-8 13-17 14z"
+        className="e-k"
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+      <path d="M17 25C7 21 5 12 10 6c2 8 7 11 14 12z" className="e-a" />
+      <path d="M47 25c10-4 12-13 7-19-2 8-7 11-14 12z" className="e-a" />
+      <path
+        d="M32 12c-12 0-19 8-19 18 0 6 3 10 7 13v7c0 2 2 4 4 4h16c2 0 4-2 4-4v-7c4-3 7-7 7-13 0-10-7-18-19-18z"
+        className="e-k"
+        strokeWidth="4"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M32 12c-12 0-19 8-19 18 0 6 3 10 7 13v7c0 2 2 4 4 4h16c2 0 4-2 4-4v-7c4-3 7-7 7-13 0-10-7-18-19-18z"
+        className="e-w"
+      />
+      <path
+        d="M20 30c0-4 4-6 7-4 2 2 2 6 0 8-3 2-7 0-7-4zM44 30c0-4-4-6-7-4-2 2-2 6 0 8 3 2 7 0 7-4z"
+        className="e-a eye"
+      />
+      <path d="M32 36l-3.5 6h7z" className="e-k" />
+      <path d="M24 50v7M28 50v7M32 50v7M36 50v7M40 50v7" className="e-sk teeth" strokeWidth="2" />
+    </>
+  ),
+  // Master of the Hard: the same skull, crowned
+  skullcrown: (
+    <>
+      <path
+        d="M32 18c-11 0-18 7-18 17 0 6 3 9 7 12v6c0 2 2 4 4 4h14c2 0 4-2 4-4v-6c4-3 7-6 7-12 0-10-7-17-18-17z"
+        className="e-k"
+        strokeWidth="4"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M32 18c-11 0-18 7-18 17 0 6 3 9 7 12v6c0 2 2 4 4 4h14c2 0 4-2 4-4v-6c4-3 7-6 7-12 0-10-7-17-18-17z"
+        className="e-w"
+      />
+      <path
+        d="M20 35c0-4 4-6 7-4 2 2 2 6 0 8-3 2-7 0-7-4zM44 35c0-4-4-6-7-4-2 2-2 6 0 8 3 2 7 0 7-4z"
+        className="e-a eye"
+      />
+      <path d="M32 40l-3 5h6z" className="e-k" />
+      <path d="M25 52v6M29 52v6M33 52v6M37 52v6" className="e-sk teeth" strokeWidth="2" />
+      <path d="M14 20l3-14 8 8 7-12 7 12 8-8 3 14z" className="e-k" strokeWidth="4" strokeLinejoin="round" />
+      <path d="M14 20l3-14 8 8 7-12 7 12 8-8 3 14z" className="e-a" />
+      <circle cx="32" cy="9" r="2.4" className="e-w" />
+    </>
+  ),
   // Shooting star: a bright star with its streaks
   shootingstar: (
     <>

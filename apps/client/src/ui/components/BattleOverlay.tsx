@@ -4,17 +4,55 @@ import { useEffect, useRef, useState } from 'react';
 import type { BattleResponse } from '../../api/types';
 import { sfx } from '../../audio/sfx';
 import { BattleScene } from '../../game/BattleScene';
+import { SCENE_OVERHEAD_MS, battleDurationMs } from '../../game/battleTiming';
 import { PhaserOverlay } from '../../game/PhaserOverlay';
 import { useUi } from '../../stores/ui';
 import { badgeUrl } from '../../lib/assets';
+import { setBgTimeout } from '../../lib/bgTimer';
 import { ItemIcon, PokeSprite } from './common';
 
+/** In auto mode the result stays on screen this long (so the loot can be read) before the next fight starts */
+const AUTO_RESULT_MS = 700;
+
 export function BattleOverlay() {
-  const { battle, setBattle } = useUi();
+  const { battle, setBattle, autoFarm, stopAutoFarm, autoFarmAdd } = useUi();
+  const counted = useRef<unknown>(null);
   const [phase, setPhase] = useState<'scene' | 'result'>('scene');
   const [speed, setSpeed] = useState(1);
   const speedRef = useRef({ value: 1 });
   useEffect(() => setPhase('scene'), [battle]);
+  // The player is on another tab or window: the auto mode goes on, without the animation (nobody is watching it, and a
+  // hidden page does not draw anyway): the fight shows its result at once
+  const [hidden, setHidden] = useState(() => document.hidden);
+  useEffect(() => {
+    const on = () => setHidden(document.hidden);
+    document.addEventListener('visibilitychange', on);
+    return () => document.removeEventListener('visibilitychange', on);
+  }, []);
+  const inBackground = !!autoFarm && hidden;
+  const showResult = phase === 'result' || inBackground;
+  // Auto mode: a won fight closes by itself after a moment (the next one follows); a defeat stops the auto mode
+  useEffect(() => {
+    if (!autoFarm || !battle || !showResult) return;
+    // The gains of this fight go to the running total (once per fight)
+    if (counted.current !== battle) {
+      counted.current = battle;
+      if (battle.data.rewards.won)
+        autoFarmAdd({ wins: 1, pokedollars: battle.data.rewards.pokedollars ?? 0 });
+    }
+    if (!battle.data.rewards.won) {
+      stopAutoFarm('Défaite : la zone est trop dure pour ton équipe.');
+      return;
+    }
+    // (a worker timer: it keeps its pace when the tab is hidden)
+    // In a hidden tab the fight lasts as long as its animation would have (at the chosen speed): not faster than by hand
+    const wait = inBackground
+      ? battleDurationMs(battle.data.result.events, !!battle.data.partner) / speedRef.current.value +
+        SCENE_OVERHEAD_MS +
+        AUTO_RESULT_MS
+      : AUTO_RESULT_MS;
+    return setBgTimeout(() => setBattle(null), wait);
+  }, [autoFarm, battle, showResult, inBackground, setBattle, stopAutoFarm, autoFarmAdd]);
   if (!battle) return null;
   const done = () => setPhase('result');
   const changeSpeed = (v: number) => {
@@ -24,7 +62,7 @@ export function BattleOverlay() {
   return (
     <div className="overlay battle-overlay">
       <div className="battle-window">
-        {phase === 'scene' ? (
+        {!showResult ? (
           <>
             <PhaserOverlay
               scene={BattleScene}
@@ -49,7 +87,15 @@ export function BattleOverlay() {
             </div>
           </>
         ) : (
-          <BattleResult battle={battle.data} onClose={() => setBattle(null)} />
+          <BattleResult
+            battle={battle.data}
+            onClose={() => setBattle(null)}
+            auto={
+              autoFarm
+                ? { fights: autoFarm.fights, onStop: () => stopAutoFarm('Tu as arrêté l’auto.') }
+                : null
+            }
+          />
         )}
       </div>
     </div>
@@ -79,18 +125,27 @@ function XpRow({ g }: { g: BattleResponse['rewards']['xp'][number] }) {
   );
 }
 
-function BattleResult({ battle, onClose }: { battle: BattleResponse; onClose: () => void }) {
+function BattleResult({
+  battle,
+  onClose,
+  auto,
+}: {
+  battle: BattleResponse;
+  onClose: () => void;
+  auto: { fights: number; onStop: () => void } | null;
+}) {
   const qc = useQueryClient();
   const won = battle.rewards.won;
   useEffect(() => {
     ['pve', 'player', 'collection', 'pokedex'].forEach((k) => void qc.invalidateQueries({ queryKey: [k] }));
-    if (won) [0, 4, 7, 12].forEach((s, i) => setTimeout(() => sfx.coin(s), 200 + i * 110));
+    if (won && !document.hidden)
+      [0, 4, 7, 12].forEach((s, i) => setTimeout(() => sfx.coin(s), 200 + i * 110));
   }, [qc, won]);
   // A Pokémon that evolved by level during the fight gets its evolution scene (one at a time, the first one)
   const setEvolution = useUi((u) => u.setEvolution);
   useEffect(() => {
     const ev = battle.rewards.xp.find((x) => x.evolvedTo);
-    if (!ev) return;
+    if (!ev || document.hidden) return; // nobody to watch the evolution scene in a hidden tab (the Pokémon evolved anyway)
     const mon = battle.player.find((p) => p.instanceId === ev.instanceId);
     const id = setTimeout(
       () =>
@@ -145,6 +200,14 @@ function BattleResult({ battle, onClose }: { battle: BattleResponse; onClose: ()
         <p className="hint">
           Entraîne tes Pokémon dans les hautes herbes ou fusionne-les pour les rendre plus forts !
         </p>
+      )}
+      {auto && won && (
+        <div className="auto-strip">
+          <span>▶ Auto · combat {auto.fights} · le suivant démarre…</span>
+          <button className="btn btn-ghost small" onClick={auto.onStop}>
+            ⏹ Arrêter
+          </button>
+        </div>
       )}
       <button className="btn btn-red big" onClick={onClose}>
         Continuer

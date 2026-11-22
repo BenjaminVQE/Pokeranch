@@ -13,15 +13,17 @@ import {
   type BallType,
 } from '@pokeranch/shared';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { presenceLimits } from '../../lib/autoPresence';
+import { setBgTimeout } from '../../lib/bgTimer';
 import { api, ApiError, newIdempotencyKey } from '../../api/client';
 import { useCollection, usePatchPlayer, usePve } from '../../api/hooks';
-import type { BattleResponse, PveState } from '../../api/types';
+import type { BattleResponse, Instance, PveState } from '../../api/types';
 import { sfx } from '../../audio/sfx';
 import { artworkUrl, backgroundUrl, badgeUrl, spriteUrl, typeIconUrl } from '../../lib/assets';
 import { useUi } from '../../stores/ui';
 import { ItemIcon, Modal, PokeSprite, Stars, TypeBadge, TypeDots } from '../components/common';
 import { GrassMap } from '../components/GrassMap';
-import { usePokemonFilters } from '../components/PokemonPicker';
+import { PokemonPicker, usePokemonFilters } from '../components/PokemonPicker';
 import { PowerTag } from '../components/PowerTag';
 
 type Sub = 'grass' | 'gyms' | 'tower';
@@ -30,8 +32,72 @@ export function CombatPage({ sub }: { sub: Sub }) {
   const { data: pve } = usePve();
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
-  const { setBattle, toast } = useUi();
+  const {
+    setBattle,
+    toast,
+    battle,
+    evolution,
+    autoFarm,
+    setAutoFarm,
+    stopAutoFarm,
+    autoFarmAdd,
+    autoPresenceAsk,
+  } = useUi();
   const patch = usePatchPlayer();
+  const startRef = useRef<
+    ((path: string, body: object, intro: string, enemy: string) => Promise<void>) | null
+  >(null);
+
+  // Auto mode of the tall grass: one fight after the other, like by hand. It runs while the player is on this page of the
+  // game (leaving it stops it) and goes on when they are on another tab or window.
+  useEffect(() => {
+    // (paused while a presence check waits for its answer)
+    if (!autoFarm || sub !== 'grass' || battle || busy || evolution || autoFarm.askedAt !== null) return;
+    // (a worker timer: it keeps its pace when the player is on another tab)
+    const cancel = setBgTimeout(() => {
+      autoFarmAdd({ fights: 1 });
+      void startRef.current?.(
+        '/api/pve/grass',
+        { zoneId: autoFarm.zoneId },
+        `Tu t’aventures dans : ${autoFarm.zoneName}…`,
+        '',
+      );
+    }, 60);
+    return cancel;
+  }, [autoFarm, battle, busy, evolution, sub, autoFarmAdd]);
+  // Presence check and session limit: the auto mode asks « still there? » now and then, and never runs more than a couple of
+  // hours (timers of a worker: they keep their pace when the tab is hidden)
+  const running = autoFarm !== null;
+  const dueAt = autoFarm?.checkDueAt ?? 0;
+  const askedAt = autoFarm?.askedAt ?? null;
+  const startedAt = autoFarm?.startedAt ?? 0;
+  useEffect(() => {
+    if (!running) return;
+    const lim = presenceLimits();
+    return setBgTimeout(
+      () => stopAutoFarm('Durée maximale d’une session atteinte : relance-la quand tu veux.'),
+      Math.max(0, startedAt + lim.maxMs - Date.now()),
+    );
+  }, [running, startedAt, stopAutoFarm]);
+  useEffect(() => {
+    if (!running || askedAt !== null) return;
+    return setBgTimeout(() => autoPresenceAsk(), Math.max(0, dueAt - Date.now()));
+  }, [running, askedAt, dueAt, autoPresenceAsk]);
+  useEffect(() => {
+    if (!running || askedAt === null) return;
+    const lim = presenceLimits();
+    return setBgTimeout(
+      () => stopAutoFarm('Pas de réponse au contrôle de présence : l’auto s’est arrêté.'),
+      Math.max(0, askedAt + lim.answerMs - Date.now()),
+    );
+  }, [running, askedAt, stopAutoFarm]);
+
+  // Leaving the tall grass (or the combat pages) stops it
+  useEffect(() => {
+    if (sub !== 'grass') stopAutoFarm('Tu as quitté les Hautes herbes.');
+  }, [sub, stopAutoFarm]);
+  useEffect(() => () => stopAutoFarm('Tu as quitté les Hautes herbes.'), [stopAutoFarm]);
+
   if (!pve) return <div className="loading">Chargement…</div>;
 
   const start = async (path: string, body: object, intro: string, enemyName: string) => {
@@ -45,11 +111,13 @@ export function CombatPage({ sub }: { sub: Sub }) {
       setBattle({ data, intro, enemyName });
     } catch (e) {
       sfx.error();
+      stopAutoFarm('Un combat n’a pas pu se lancer.'); // whatever went wrong, the auto mode stops
       toast(e instanceof ApiError ? e.message : 'Erreur réseau', 'error');
     } finally {
       setBusy(false);
     }
   };
+  startRef.current = start;
 
   return (
     <div className="page combat-page">
@@ -64,6 +132,22 @@ export function CombatPage({ sub }: { sub: Sub }) {
           badges={pve.badges}
           busy={busy}
           onExplore={(z) => start('/api/pve/grass', { zoneId: z.id }, `Tu t’aventures dans : ${z.name}…`, '')}
+          autoZoneId={autoFarm?.zoneId ?? null}
+          autoFights={autoFarm?.fights ?? 0}
+          onAuto={(z) => {
+            const now = Date.now();
+            setAutoFarm({
+              zoneId: z.id,
+              zoneName: z.name,
+              fights: 0,
+              wins: 0,
+              pokedollars: 0,
+              startedAt: now,
+              checkDueAt: now + presenceLimits().everyMs,
+              askedAt: null,
+            });
+          }}
+          onStopAuto={() => stopAutoFarm('Tu as arrêté l’auto.')}
         />
       )}
 
@@ -71,8 +155,13 @@ export function CombatPage({ sub }: { sub: Sub }) {
         <GymsView
           pve={pve}
           busy={busy}
-          onFight={(g) =>
-            start('/api/pve/gym', { gymIndex: g.index }, `${g.title} ${g.leader} veut se battre !`, g.leader)
+          onFight={(g, hard) =>
+            start(
+              '/api/pve/gym',
+              { gymIndex: g.index, hard },
+              `${hard ? '🔥 HARD · ' : ''}${g.title} ${g.leader} veut se battre !`,
+              g.leader,
+            )
           }
         />
       )}
@@ -98,8 +187,22 @@ export function CombatPage({ sub }: { sub: Sub }) {
 
 /** The partner's talent boosts the whole team, even if it does not fight. */
 function PartnerBonus({ pve }: { pve: PveState }) {
-  const setTab = useUi((s) => s.setTab);
+  const qc = useQueryClient();
+  const toast = useUi((s) => s.toast);
+  const [picking, setPicking] = useState(false);
   const p = pve.partner;
+  // The partner is chosen right here, with the same window as on the profile (no trip to the profile page)
+  const choose = async (m: Instance) => {
+    try {
+      await api.post('/api/profile/me', { partnerInstanceId: m.id });
+      sfx.coin(4);
+      toast(`${getSpecies(m.speciesId).name} est ton partenaire !`, 'success');
+      await Promise.all(['pve', 'profile'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
+    } catch (e) {
+      sfx.error();
+      toast(e instanceof ApiError ? e.message : 'Erreur', 'error');
+    }
+  };
   return (
     <div className={`partner-bonus ${p ? '' : 'none'}`}>
       <span className="panel-label">Partenaire</span>
@@ -119,11 +222,21 @@ function PartnerBonus({ pve }: { pve: PveState }) {
           </div>
         </div>
       ) : (
-        <p>Choisis un partenaire sur ton profil : son talent donne un bonus à toute ton équipe !</p>
+        <p>Choisis un partenaire : son talent donne un bonus à toute ton équipe !</p>
       )}
-      <button className="btn btn-blue small" onClick={() => setTab('profile')}>
+      <button className="btn btn-blue small" onClick={() => setPicking(true)}>
         {p ? 'Changer' : 'Choisir'}
       </button>
+      {picking && (
+        <PokemonPicker
+          title="Choisis ton partenaire"
+          onClose={() => setPicking(false)}
+          onPick={(m) => {
+            setPicking(false);
+            void choose(m);
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -131,22 +244,54 @@ function PartnerBonus({ pve }: { pve: PveState }) {
 type GymView = PveState['gyms'][number];
 
 /** Gyms and Leagues of every region, the current region selected by default */
-function GymsView({ pve, busy, onFight }: { pve: PveState; busy: boolean; onFight: (g: GymView) => void }) {
-  const current = pve.gyms[Math.min(pve.badges, pve.gyms.length - 1)]!.regionIndex;
-  const [region, setRegion] = useState(current);
+function GymsView({
+  pve,
+  busy,
+  onFight,
+}: {
+  pve: PveState;
+  busy: boolean;
+  onFight: (g: GymView, hard: boolean) => void;
+}) {
+  // Hard mode: the same Arenas, much harder, once all of them are cleared
+  const [hard, setHard] = useState(false);
+  const gyms = hard ? pve.hard.gyms : pve.gyms;
+  const startRegion = (list: GymView[], badges: number) =>
+    list[Math.min(badges, list.length - 1)]!.regionIndex;
+  const [region, setRegion] = useState(startRegion(pve.gyms, pve.badges));
+  const switchMode = (h: boolean) => {
+    setHard(h);
+    setRegion(startRegion(h ? pve.hard.gyms : pve.gyms, h ? pve.hard.badges : pve.badges));
+  };
   const regions = REGION_NAMES.map((name, r) => {
-    const gyms = pve.gyms.filter((g) => g.regionIndex === r);
+    const inRegion = gyms.filter((g) => g.regionIndex === r);
     return {
       name,
       r,
-      gyms,
-      done: gyms.every((g) => g.beaten),
-      unlocked: gyms[0]!.unlocked || gyms[0]!.beaten,
+      gyms: inRegion,
+      done: inRegion.every((g) => g.beaten),
+      unlocked: inRegion[0]!.unlocked || inRegion[0]!.beaten,
     };
   });
   const sel = regions[region]!;
   return (
     <>
+      <div className="difficulty-switch">
+        <button className={!hard ? 'active' : ''} onClick={() => switchMode(false)}>
+          Normal
+        </button>
+        <button
+          className={`hard ${hard ? 'active' : ''}`}
+          disabled={!pve.hard.unlocked}
+          title={pve.hard.unlocked ? undefined : 'Termine toutes les Arènes pour débloquer le mode Hard'}
+          onClick={() => switchMode(true)}
+        >
+          {pve.hard.unlocked ? '🔥' : '🔒'} Hard
+          <small>
+            {pve.hard.unlocked ? `${pve.hard.badges}/${pve.gyms.length}` : 'après toutes les Arènes'}
+          </small>
+        </button>
+      </div>
       <div className="gen-tabs region-tabs">
         {regions.map((x) => (
           <button
@@ -201,9 +346,10 @@ function GymsView({ pve, busy, onFight }: { pve: PveState; busy: boolean; onFigh
           return (
             <article
               key={g.index}
-              className={`gym-card ${g.beaten ? 'beaten' : ''} ${g.unlocked ? '' : 'locked'} ${g.isChampion ? 'champion' : ''}`}
+              className={`gym-card ${hard ? 'hard' : ''} ${g.beaten ? 'beaten' : ''} ${g.unlocked ? '' : 'locked'} ${g.isChampion ? 'champion' : ''}`}
               style={{ '--tc': color, '--bg': `url(${backgroundUrl(g.bg)})` } as CSSProperties}
             >
+              {hard && <span className="hard-tag">HARD</span>}
               <img className="gym-ace" src={artworkUrl(ace.speciesId)} alt="" />
               <div className="gym-info">
                 <small>
@@ -243,7 +389,7 @@ function GymsView({ pve, busy, onFight }: { pve: PveState; busy: boolean; onFigh
                     className={`btn ${g.beaten ? 'btn-ghost' : 'btn-gold'}`}
                     disabled={busy || (g.beaten && pve.rematch.left === 0)}
                     title={g.beaten && pve.rematch.left === 0 ? 'Plus de revanche aujourd’hui' : undefined}
-                    onClick={() => onFight(g)}
+                    onClick={() => onFight(g, hard)}
                   >
                     {g.beaten ? `Revanche (${pve.rematch.left})` : 'Défier'}
                   </button>

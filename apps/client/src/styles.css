@@ -5075,6 +5075,9 @@ main:has(.world-page) {
   line-height: 1.1;
 }
 .account-tag {
+  /* one piece: when the name is long it goes to the next line whole (an inline box split in two left a stray dark stub) */
+  display: inline-block;
+  white-space: nowrap;
   font-style: normal;
   font-size: 10px;
   font-weight: 900;
@@ -6738,6 +6741,13 @@ main:has(.world-page) {
   display: flex;
   flex-direction: column;
   flex: 1;
+  min-width: 0;
+}
+.wprofile-head .account-tag {
+  margin-left: 6px;
+}
+.wprofile-head b {
+  overflow-wrap: anywhere;
 }
 .wprofile-power {
   display: flex;
@@ -8689,4 +8699,213 @@ main:has(.world-page) {
   color: #fde68a;
   font-style: normal;
   font-weight: 800;
+}
+
+/* Normal / Hard switch of the Arenas */
+.difficulty-switch {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.difficulty-switch button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  border: 2px solid var(--navy-3);
+  background: var(--navy-2);
+  color: #cbd5e1;
+  font-weight: 800;
+}
+.difficulty-switch button small {
+  font-weight: 600;
+  color: #94a3b8;
+}
+.difficulty-switch button.active {
+  border-color: #60a5fa;
+  background: rgba(37, 99, 235, 0.3);
+  color: #fff;
+}
+.difficulty-switch button.hard.active {
+  border-color: #ef4444;
+  background: linear-gradient(90deg, rgba(127, 29, 29, 0.8), rgba(30, 10, 10, 0.9));
+  box-shadow: 0 0 14px rgba(239, 68, 68, 0.45);
+}
+.difficulty-switch button:disabled {
+  opacity: 0.55;
+}
+.gym-card.hard {
+  border-color: #b91c1c;
+  box-shadow:
+    0 0 0 1px #7f1d1d,
+    0 0 16px rgba(239, 68, 68, 0.25);
+}
+.gym-card .hard-tag {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  z-index: 3;
+  padding: 1px 8px;
+  border-radius: 6px;
+  background: #b91c1c;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+}
+.gym-card.hard .gym-badge {
+  filter: grayscale(0.2) sepia(1) saturate(4) hue-rotate(-30deg) drop-shadow(0 0 6px #ef4444);
+}
+.gym-card.hard .gym-badge:not(.won) {
+  filter: grayscale(1) brightness(0.6);
+}
+
+/* Admin: the badges of the Hard Arenas */
+.admin-badges.hard .badge-img.won {
+  filter: sepia(1) saturate(4) hue-rotate(-30deg) drop-shadow(0 0 5px #ef4444);
+}
+.admin-badges.hard .admin-badge.on {
+  box-shadow: 0 0 0 2px #b91c1c;
+}
+
+/* Profile: the badges of the Hard Arenas */
+.badge-modes {
+  margin-bottom: 8px;
+}
+.badge-modes button.hard.active {
+  background: #b91c1c;
+  border-color: #fca5a5;
+}
+.badge-modes button small {
+  margin-left: 4px;
+  opacity: 0.8;
+}
+.badge-img.hard.won {
+  filter: sepia(1) saturate(4) hue-rotate(-30deg) drop-shadow(0 0 5px #ef4444);
+}
+
+/* Auto mode of the tall grass */
+.zd-action {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.auto-btn small {
+  margin-left: 4px;
+  opacity: 0.8;
+}
+.auto-btn.on {
+  animation: auto-pulse 1.6s ease-in-out infinite;
+}
+@keyframes auto-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.5);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(250, 204, 21, 0);
+  }
+}
+.auto-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 8px 0;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(250, 204, 21, 0.14);
+  border: 1px solid rgba(250, 204, 21, 0.45);
+  font-size: 13px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .auto-btn.on {
+    animation: none;
+  }
+}
+
+/* The auto mode locks the rest of the game: a layer over everything, the fights stay above it */
+.auto-lock {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+}
+.auto-lock.summary {
+  display: grid;
+  place-items: center;
+  background: rgba(5, 8, 20, 0.78);
+  backdrop-filter: blur(2px);
+  z-index: 150;
+}
+/* while it runs: nothing is hidden, but nothing can be clicked, except the banner */
+.auto-banner {
+  position: fixed;
+  z-index: 160; /* above the fights (130) and the summary (150) */
+  top: 10px;
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.95);
+  border: 2px solid #facc15;
+  box-shadow: 0 0 18px rgba(250, 204, 21, 0.3);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.auto-lock-card {
+  max-width: 420px;
+  margin: 16px;
+  padding: 20px;
+  text-align: center;
+  background: var(--navy-2);
+  border: 2px solid #facc15;
+  border-radius: 16px;
+  box-shadow: 0 0 30px rgba(250, 204, 21, 0.25);
+}
+.auto-lock-card h3 {
+  margin: 0 0 8px;
+}
+.auto-lock-card p {
+  margin: 0 0 12px;
+  color: #cbd5e1;
+  font-size: 14px;
+}
+.auto-lock-stats {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  margin-bottom: 14px;
+  font-size: 15px;
+}
+body:has(.auto-lock) .overlay {
+  z-index: 130;
+}
+body:has(.auto-lock) .toast-host,
+body:has(.auto-lock) .toasts {
+  z-index: 140;
+}
+
+/* A new version of the game is available */
+.update-banner {
+  position: fixed;
+  z-index: 170;
+  left: 50%;
+  bottom: 14px;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.97);
+  border: 2px solid #facc15;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+  font-size: 14px;
 }

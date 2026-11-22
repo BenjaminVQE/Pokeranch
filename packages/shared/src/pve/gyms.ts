@@ -463,3 +463,50 @@ export const GYMS: Gym[] = build();
 export const REGION_NAMES = REGIONS.map((r) => r.name);
 /** Number of gyms needed to finish each region (cumulative) */
 export const REGION_END = REGIONS.map((_, r) => GYMS.filter((g) => g.regionIndex <= r).length);
+
+/**
+ * HARD mode: once every Arena is cleared, the same 112 fights come back much harder, in the same order. The enemies start
+ * where the normal ones end (a high level, fused Pokémon) and keep climbing, with a stat boost that grows over the ramp.
+ * Each has its own progress (`hardBadges`), badges and bigger rewards.
+ */
+export const HARD_GYM = {
+  levelFrom: 92,
+  levelTo: 100,
+  /** Stars of the enemies at the first and at the last fight (an ace gets one more) */
+  starsFrom: 4,
+  starsTo: 6,
+  /** Stat boost of every enemy Pokémon at the first and at the last fight */
+  boostFrom: 1.15,
+  boostTo: 1.7,
+  /** First clear: money × this, Balls × this, rounded (so a Champion pays 2 Master Balls) */
+  moneyFactor: 4,
+  ballFactor: 2,
+  /** A won rematch pays the normal rematch money × this */
+  repeatFactor: 2,
+};
+
+function hardGym(g: Gym): Gym {
+  const t = g.index / Math.max(1, GYMS.length - 1);
+  const baseLevel = HARD_GYM.levelFrom + (HARD_GYM.levelTo - HARD_GYM.levelFrom) * t ** 0.8;
+  const topLevel = Math.max(...g.team.map((m) => m.level));
+  const lowStars = Math.min(...g.team.map((m) => m.stars));
+  const stars = Math.min(6, Math.round(HARD_GYM.starsFrom + (HARD_GYM.starsTo - HARD_GYM.starsFrom) * t));
+  const boost = Math.round((HARD_GYM.boostFrom + (HARD_GYM.boostTo - HARD_GYM.boostFrom) * t) * 1000) / 1000;
+  return {
+    ...g,
+    team: g.team.map((m) => ({
+      ...m,
+      // The team keeps its shape (warm-ups below, an ace above) but starts from the hard ramp
+      level: Math.max(2, Math.min(100, Math.round(baseLevel + (m.level - topLevel)))),
+      stars: Math.min(6, stars + (m.stars > lowStars ? 1 : 0)),
+      boost,
+    })),
+    reward: {
+      pokedollars: g.reward.pokedollars * HARD_GYM.moneyFactor,
+      balls: Object.fromEntries(
+        Object.entries(g.reward.balls).map(([b, n]) => [b, Math.round((n ?? 0) * HARD_GYM.ballFactor)]),
+      ) as Gym['reward']['balls'],
+    },
+  };
+}
+export const GYMS_HARD: Gym[] = GYMS.map(hardGym);

@@ -159,3 +159,24 @@ describe('forms: Raid drops', () => {
     expect(drops.size).toBeGreaterThan(50); // plates, orbs and stones all come up
   });
 });
+
+describe('forms: Fusion auto', () => {
+  it('gives back the items of the copies it fuses away, and fuses forms like any species', async () => {
+    const { fuseAuto } = await import('../src/modules/collection/service');
+    const u = await newUser();
+    const [a, b, c] = [await give(u, 493), await give(u, 493), await give(u, 493)];
+    for (const m of [a, b, c]) {
+      await give1(u, 'flame-plate');
+      await attachForm(u, m!.id, 'flame-plate');
+    }
+    expect(await stock(u, 'flame-plate')).toBe(0);
+    const r = await fuseAuto(u, randomUUID());
+    expect(r.fusions).toBe(1);
+    // three Arceus Feu → one Arceus Feu ★2 that keeps its plate; the two others gave theirs back
+    expect(await stock(u, 'flame-plate')).toBe(2);
+    const left = await db.select().from(pokemonInstances).where(eq(pokemonInstances.userId, u));
+    expect(left).toHaveLength(1);
+    expect(left[0]).toMatchObject({ stars: 2 });
+    expect(getSpecies(left[0]!.speciesId).formItem).toBe('flame-plate');
+  });
+});

@@ -151,6 +151,8 @@ export interface Profile {
   rarities: Record<import('@pokeranch/shared').Rarity, { caught: number; total: number }>;
   pve: {
     badges: number;
+    /** Hard Arenas beaten */
+    hardBadges: number;
     gyms: {
       index: number;
       region: string;
@@ -222,6 +224,12 @@ export interface PveState {
   team: string[];
   zones: (import('@pokeranch/shared').Zone & { unlocked: boolean })[];
   gyms: (import('@pokeranch/shared').Gym & { beaten: boolean; unlocked: boolean })[];
+  /** Hard mode: the same Arenas, much harder, once every Arena is cleared */
+  hard: {
+    unlocked: boolean;
+    badges: number;
+    gyms: (import('@pokeranch/shared').Gym & { beaten: boolean; unlocked: boolean })[];
+  };
   nextFloor: import('@pokeranch/shared').TowerFloor;
   /** Rematches of cleared Arenas left today */
   rematch: { left: number; max: number; resetsAt: string };

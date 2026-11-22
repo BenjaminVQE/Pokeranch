@@ -187,6 +187,7 @@ describe('title styles', () => {
     expect(elite.map((a) => a.id).sort()).toEqual([
       'charm',
       'dex-all',
+      'hard-all',
       'leagues-all',
       'open-5000',
       'shiny-all',
@@ -234,5 +235,24 @@ describe('Reserved pseudos', () => {
     ).id;
     await expect(setPseudo(provisional, '[ADMIN]')).rejects.toThrow();
     await expect(setPseudo(provisional, 'Sacha')).resolves.toEqual({ pseudo: 'Sacha' });
+  });
+});
+
+describe('Hard mode achievements', () => {
+  it('one per region, unlocked by the Hard Arenas of that region, plus one for all of them', async () => {
+    const { ACHIEVEMENTS, GYMS, REGION_END, REGION_NAMES, rewardOf } = await import('@pokeranch/shared');
+    const hard = ACHIEVEMENTS.filter((a) => a.id.startsWith('hard-'));
+    expect(hard).toHaveLength(REGION_NAMES.length + 1);
+    expect(hard.every((a) => a.title && a.ornament && rewardOf(a).balls.master)).toBe(true);
+    const u = await newUser();
+    await db.insert(pveProgress).values({ userId: u, gymBadges: GYMS.length, hardBadges: REGION_END[1]! });
+    const { unlocked } = await syncAchievements(u);
+    expect(unlocked).toEqual(expect.arrayContaining(['hard-r0', 'hard-r1']));
+    expect(unlocked).not.toContain('hard-r2');
+    expect(unlocked).not.toContain('hard-all');
+    await db.update(pveProgress).set({ hardBadges: GYMS.length }).where(eq(pveProgress.userId, u));
+    const more = await syncAchievements(u);
+    expect(more.unlocked).toContain('hard-all');
+    expect(more.unlocked).toContain('hard-r8');
   });
 });

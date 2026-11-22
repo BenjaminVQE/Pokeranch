@@ -28,6 +28,16 @@ const schema = z.object({
     .string()
     .default('true')
     .transform((v) => v !== 'false'),
+  /** One session per account: signing in somewhere signs the player out of every other place (off in the tests, which log in many times) */
+  SINGLE_SESSION: z
+    .string()
+    .default('true')
+    .transform((v) => v !== 'false'),
+  /** One window of the game at a time per account: a second one is told to take over (off in the tests) */
+  SINGLE_WINDOW: z
+    .string()
+    .default('true')
+    .transform((v) => v !== 'false'),
   GOOGLE_CLIENT_ID: z.string().default(''),
   GOOGLE_CLIENT_SECRET: z.string().default(''),
   DEV_LOGIN: z

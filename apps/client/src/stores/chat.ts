@@ -1,4 +1,5 @@
 import { useNotifs } from './notifications';
+import { CLIENT_ID } from '../lib/windowId';
 import type { Achievement, ChatMessage } from '@pokeranch/shared';
 import { useUi } from './ui';
 import { io, type Socket } from 'socket.io-client';
@@ -35,6 +36,15 @@ export const useChat = create<ChatState>((set, get) => ({
       }));
       // Announcements go to the ticker at the top of the page
       if (isAnnounce) sfx.reveal(2);
+    });
+    // Signed in somewhere else: this window's session is over, back to the sign-in page (with the reason)
+    socket.on('session:replaced', () => {
+      useUi.getState().stopAutoFarm('Ton compte s’est connecté ailleurs.');
+      location.href = '/?error=kicked';
+    });
+    // Another window of the game took the place: this one is locked until the player takes it back
+    socket.on('session:taken', (e: { by: string }) => {
+      if (e.by !== CLIENT_ID) useUi.getState().setOtherWindow(true);
     });
     socket.on('online', (n: number) => set({ online: n }));
     // Achievements unlocked by the server for this player

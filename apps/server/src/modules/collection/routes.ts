@@ -1,10 +1,12 @@
 import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
 import {
   evolveSchema,
   favoriteSchema,
   formAttachSchema,
   formDetachSchema,
   fuseSchema,
+  idempotencyKeySchema,
   lockSchema,
   releaseSchema,
 } from '@pokeranch/shared';
@@ -14,6 +16,7 @@ import {
   detachForm,
   evolve,
   fuse,
+  fuseAuto,
   getCollection,
   getFormItems,
   markCollectionSeen,
@@ -45,6 +48,10 @@ export async function collectionRoutes(app: FastifyInstance) {
   app.post('/api/collection/favorite', async (req) => {
     const { instanceId, favorite } = favoriteSchema.parse(req.body);
     return setFavorite(req.userId, instanceId, favorite);
+  });
+  app.post('/api/collection/fuse-auto', async (req) => {
+    const { idempotencyKey } = z.object({ idempotencyKey: idempotencyKeySchema }).parse(req.body);
+    return fuseAuto(req.userId, idempotencyKey);
   });
   app.post('/api/collection/fuse', async (req) => {
     const { instanceIds, idempotencyKey } = fuseSchema.parse(req.body);

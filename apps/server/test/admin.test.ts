@@ -279,3 +279,20 @@ describe('admin: search among a player’s Pokémon', () => {
     expect(byLevel).toEqual([...byLevel].sort((a, b) => b - a));
   });
 });
+
+describe('admin: Hard badges', () => {
+  it('sets the Hard Arena count apart from the normal one, and shows it', async () => {
+    const { cookie } = await login(`Hard${randomUUID().slice(0, 5)}`);
+    const target = (await meOf(cookie)).id as string;
+    const set = (body: object) => call('POST', `/api/admin/players/${target}/badges`, admin, body);
+    expect((await set({ badges: 20 })).statusCode).toBe(200);
+    expect((await set({ badges: 7, hard: true })).statusCode).toBe(200);
+    const d = (await call('GET', `/api/admin/players/${target}`, admin)).json();
+    expect(d).toMatchObject({ gymBadges: 20, hardBadges: 7 });
+    // not beyond the number of Arenas, and normal badges untouched by a Hard change
+    await set({ badges: 500, hard: true }).then((r) => expect(r.statusCode).toBe(400));
+    expect((await call('GET', `/api/admin/players/${target}`, admin)).json()).toMatchObject({
+      gymBadges: 20,
+    });
+  });
+});

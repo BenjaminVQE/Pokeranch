@@ -1,5 +1,5 @@
 {
-  "id": "474974ac-d738-4d95-a670-92900b6f7f9c",
+  "id": "4f19abd4-efc9-4b87-ac85-3198355ef218",
   "prevId": "b92a46c7-ee8e-4e22-8681-d3dd7bb7f30a",
   "version": "7",
   "dialect": "postgresql",
@@ -1202,53 +1202,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.form_items": {
-      "name": "form_items",
-      "schema": "",
-      "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "item": {
-          "name": "item",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "quantity": {
-          "name": "quantity",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "form_items_user_id_users_id_fk": {
-          "name": "form_items_user_id_users_id_fk",
-          "tableFrom": "form_items",
-          "tableTo": "users",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "form_items_user_id_item_pk": {
-          "name": "form_items_user_id_item_pk",
-          "columns": ["user_id", "item"]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.gacha_logs": {
       "name": "gacha_logs",
       "schema": "",
@@ -2384,6 +2337,13 @@
         },
         "gym_badges": {
           "name": "gym_badges",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "hard_badges": {
+          "name": "hard_badges",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
