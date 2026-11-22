@@ -52,6 +52,9 @@ interface UiState {
     askedAt: number | null;
   } | null;
   setAutoFarm: (a: UiState['autoFarm']) => void;
+  /** The auto mode running in ANOTHER window of the game (this one is locked while it does) */
+  remoteAuto: (import('../lib/autoChannel').RemoteAuto & { seenAt: number }) | null;
+  setRemoteAuto: (a: UiState['remoteAuto']) => void;
   /** Presence check (so that nobody leaves the auto mode running all night): ask « still there? », and the answer */
   autoPresenceAsk: () => void;
   autoPresenceOk: (nextDueAt: number) => void;
@@ -98,6 +101,8 @@ export const useUi = create<UiState>((set) => ({
   setBattle: (battle) => set({ battle }),
   autoFarm: null,
   setAutoFarm: (autoFarm) => set({ autoFarm }),
+  remoteAuto: null,
+  setRemoteAuto: (remoteAuto) => set({ remoteAuto }),
   autoPresenceAsk: () => set((s) => (s.autoFarm ? { autoFarm: { ...s.autoFarm, askedAt: Date.now() } } : s)),
   autoPresenceOk: (nextDueAt) =>
     set((s) => (s.autoFarm ? { autoFarm: { ...s.autoFarm, askedAt: null, checkDueAt: nextDueAt } } : s)),

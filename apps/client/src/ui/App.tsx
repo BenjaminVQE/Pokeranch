@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { AutoSync } from './components/AutoSync';
 import { AutoFarmLock } from './components/AutoFarmLock';
 import { TalentsPage } from './pages/TalentsPage';
 import { TypeChart } from './components/TypeChart';
@@ -176,6 +177,7 @@ export function App() {
       <Footer />
       <Chat />
       <AutoFarmLock />
+      <AutoSync />
       <TypeChart />
       <ProfileModal />
       <OpeningOverlay />

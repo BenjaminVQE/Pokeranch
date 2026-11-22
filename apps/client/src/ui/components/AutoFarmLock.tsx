@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { postAuto, TAB_ID } from '../../lib/autoChannel';
 import { presenceLimits } from '../../lib/autoPresence';
 import { useUi } from '../../stores/ui';
 
@@ -8,7 +9,8 @@ import { useUi } from '../../stores/ui';
  * is over, its summary is shown once.
  */
 export function AutoFarmLock() {
-  const { autoFarm, stopAutoFarm, autoSummary, closeAutoSummary, autoPresenceOk } = useUi();
+  const { autoFarm, stopAutoFarm, autoSummary, closeAutoSummary, autoPresenceOk, remoteAuto, setRemoteAuto } =
+    useUi();
   // « Still there? » (so that nobody leaves the auto mode running all night): the tab title changes to call the player back
   const askedAt = autoFarm?.askedAt ?? null;
   const [left, setLeft] = useState(0);
@@ -39,6 +41,28 @@ export function AutoFarmLock() {
             </span>
             <button className="btn btn-red small" onClick={() => stopAutoFarm('Tu as arrêté l’auto.')}>
               ⏹ Arrêter
+            </button>
+          </div>
+        </>
+      )}
+      {!autoFarm && remoteAuto && (
+        <>
+          <div className="auto-lock" role="dialog" aria-label="Mode auto dans une autre fenêtre" />
+          <div className="auto-banner">
+            <span>
+              ▶ <b>Auto en cours dans une autre fenêtre</b> · {remoteAuto.zoneName} · {remoteAuto.fights}{' '}
+              combat
+              {remoteAuto.fights > 1 ? 's' : ''} ·{' '}
+              <span className="pokedollars">+{remoteAuto.pokedollars.toLocaleString('fr-FR')} ₽</span>
+            </span>
+            <button
+              className="btn btn-red small"
+              onClick={() => {
+                postAuto({ type: 'stop', from: TAB_ID });
+                setRemoteAuto(null);
+              }}
+            >
+              ⏹ Arrêter l’auto
             </button>
           </div>
         </>
