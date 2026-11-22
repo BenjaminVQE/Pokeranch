@@ -220,6 +220,7 @@ function GymsView({ pve, busy, onFight }: { pve: PveState; busy: boolean; onFigh
                   {g.team.map((m, i) => (
                     <span key={i} title={getSpecies(m.speciesId).name}>
                       <PokeSprite id={m.speciesId} size={44} silhouette={!g.unlocked && !g.beaten} />
+                      {(g.unlocked || g.beaten) && <TypeDots types={getSpecies(m.speciesId).types} />}
                       <small>
                         Niv. {m.level}
                         {m.stars > 1 && <Stars n={m.stars} />}
