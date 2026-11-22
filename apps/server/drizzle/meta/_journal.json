@@ -225,6 +225,13 @@
       "when": 1795313683800,
       "tag": "0031_fixed_spacker_dave",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1795377159120,
+      "tag": "0032_nasty_starbolt",
+      "breakpoints": true
     }
   ]
 }

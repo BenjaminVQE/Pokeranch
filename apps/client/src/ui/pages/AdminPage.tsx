@@ -1,13 +1,23 @@
 import { confirmDialog } from '../../stores/confirm';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BALL_TYPES, BALLS, GYMS, SPECIES, TYPE_BY_SLUG, getSpecies, type BallType } from '@pokeranch/shared';
+import {
+  BALL_TYPES,
+  BALLS,
+  GYMS,
+  SPECIES,
+  TYPE_BY_SLUG,
+  getSpecies,
+  towerPokedollarsOf,
+  type BallType,
+  type TowerTuning,
+} from '@pokeranch/shared';
 import { useEffect, useState, type CSSProperties, type FormEvent } from 'react';
 import { api, ApiError } from '../../api/client';
 import { useUi } from '../../stores/ui';
 import { badgeUrl, typeIconUrl } from '../../lib/assets';
 import { ItemIcon, PokeSprite } from '../components/common';
 
-type View = 'codes' | 'players' | 'world' | 'log';
+type View = 'codes' | 'players' | 'world' | 'settings' | 'log';
 const nf = (n: number) => n.toLocaleString('fr-FR');
 const when = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '—';
@@ -83,6 +93,7 @@ export function AdminPage() {
               ['codes', 'Codes cadeaux'],
               ['players', 'Joueurs'],
               ['world', 'Monde'],
+              ['settings', 'Réglages'],
               ['log', 'Journal'],
             ] as [View, string][]
           ).map(([v, label]) => (
@@ -95,6 +106,7 @@ export function AdminPage() {
       {view === 'codes' && <Codes />}
       {view === 'players' && <Players />}
       {view === 'world' && <WorldAdmin />}
+      {view === 'settings' && <Settings />}
       {view === 'log' && <Log />}
     </div>
   );
@@ -893,6 +905,91 @@ function WorldAdmin() {
 }
 
 // ---- Log ----------------------------------------------------------------------------------------------------------
+// ---- Settings (changed live, no release needed) -------------------------------------------------------------------
+const PREVIEW_FLOORS = [50, 100, 101, 110, 125, 150, 200, 300];
+
+function Settings() {
+  const qc = useQueryClient();
+  const toast = useUi((s) => s.toast);
+  const { data } = useQuery({
+    queryKey: ['admin-settings-tower'],
+    queryFn: () => api.get<{ tuning: TowerTuning; defaults: TowerTuning }>('/api/admin/settings/tower'),
+  });
+  const [draft, setDraft] = useState<TowerTuning | null>(null);
+  useEffect(() => {
+    if (data && !draft) setDraft(data.tuning);
+  }, [data, draft]);
+  if (!data || !draft) return <div className="settings-card">Chargement…</div>;
+  const dirty = JSON.stringify(draft) !== JSON.stringify(data.tuning);
+  const send = async (path: string, body?: object) => {
+    try {
+      const r = await api.post<{ tuning: TowerTuning }>(path, body ?? {});
+      setDraft(r.tuning);
+      toast('Réglage enregistré : actif tout de suite pour les joueurs.', 'success');
+      await qc.invalidateQueries({ queryKey: ['admin-settings-tower'] });
+      await qc.invalidateQueries({ queryKey: ['admin-log'] });
+    } catch (e) {
+      toast(err(e), 'error');
+    }
+  };
+  const num = (k: keyof TowerTuning, label: string, hint: string, step: number) => (
+    <label>
+      {label}
+      <input
+        type="number"
+        step={step}
+        min={0}
+        value={draft[k]}
+        onChange={(e) => setDraft({ ...draft, [k]: Number(e.target.value) })}
+      />
+      <small className="hint">{hint}</small>
+    </label>
+  );
+  return (
+    <div className="settings-card admin-panel">
+      <h4>🗼 Tour de Combat : gains en Pokédollars</h4>
+      <p className="hint">
+        Au-delà de l’étage de départ, la récompense de base (100 + 25 × étage) est multipliée, puis augmente
+        encore à chaque étage. Les changements s’appliquent dès le prochain combat des joueurs.
+      </p>
+      <div className="admin-row">
+        {num('from', 'À partir de l’étage', 'En dessous : récompense normale', 1)}
+        {num('multiplier', 'Multiplicateur', 'Appliqué dès l’étage suivant', 0.5)}
+        {num('growth', 'Hausse par étage', '0,03 = +3 % par étage au-dessus', 0.01)}
+      </div>
+      <h5>Aperçu (récompense par victoire)</h5>
+      <div className="admin-preview">
+        {PREVIEW_FLOORS.map((f) => (
+          <div key={f}>
+            <small>Étage {f}</small>
+            <b>{towerPokedollarsOf(f, draft).toLocaleString('fr-FR')} ₽</b>
+            {dirty && (
+              <small className="hint">
+                avant : {towerPokedollarsOf(f, data.tuning).toLocaleString('fr-FR')}
+              </small>
+            )}
+          </div>
+        ))}
+      </div>
+      <div className="admin-actions">
+        <button
+          className="btn btn-red small"
+          disabled={!dirty}
+          onClick={() => void send('/api/admin/settings/tower', draft)}
+        >
+          Enregistrer
+        </button>
+        <button className="btn btn-ghost small" disabled={!dirty} onClick={() => setDraft(data.tuning)}>
+          Annuler
+        </button>
+        <button className="btn btn-ghost small" onClick={() => void send('/api/admin/settings/tower/reset')}>
+          Valeurs par défaut
+        </button>
+      </div>
+    </div>
+  );
+}
+
 const ACTIONS: Record<string, string> = {
   grant: 'a donné / repris des ressources à',
   give_pokemon: 'a donné des Pokémon à',
@@ -903,6 +1000,7 @@ const ACTIONS: Record<string, string> = {
   set_badges: 'a réglé les badges de',
   spawn_boss: 'a fait apparaître un boss',
   end_boss: 'a retiré le boss',
+  tower_settings: 'a réglé les gains de la Tour',
 };
 function Log() {
   const { data } = useQuery({

@@ -225,6 +225,24 @@ export const BATTLE = {
 /** XP needed to go from `level` to `level + 1` */
 export const xpToNext = (level: number) => Math.round(10 * level ** 1.5);
 
+/**
+ * Tower money beyond the first hundred floors. Tunable live from the admin panel (the server keeps the current values;
+ * these are the defaults): from floor `from` on, the base reward is multiplied by `multiplier`, and by `growth` more for
+ * every floor above `from`.
+ */
+export interface TowerTuning {
+  from: number;
+  multiplier: number;
+  growth: number;
+}
+export const TOWER_TUNING_DEFAULT: TowerTuning = { from: 100, multiplier: 3, growth: 0.03 };
+
+export function towerPokedollarsOf(floor: number, t: TowerTuning = TOWER_TUNING_DEFAULT) {
+  const base = 100 + floor * 25;
+  if (floor <= t.from) return base;
+  return Math.round(base * t.multiplier * (1 + (floor - t.from) * t.growth));
+}
+
 export const PVE_REWARDS = {
   /** Money of a won wild fight: coefficient × level^power (wild Pokémon level). ~13 ₽ at level 5, ~50 at 30, ~85 at 60, ~105 at 80 */
   grassPokedollarsCoef: 4,
@@ -233,7 +251,7 @@ export const PVE_REWARDS = {
   gymRepeatPokedollarsPerLevel: 4,
   /** Rematches of an Arena already cleared, per trainer and per day (the rest of the money comes from the tall grass) */
   gymRematchesPerDay: 2,
-  towerPokedollars: (floor: number) => 100 + floor * 25,
+  towerPokedollars: (floor: number, t: TowerTuning = TOWER_TUNING_DEFAULT) => towerPokedollarsOf(floor, t),
   /** Extra Balls on milestone floors */
   towerBalls: (floor: number): Partial<Record<BallType, number>> =>
     floor > 100 && floor % 10 === 0

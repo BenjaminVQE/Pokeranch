@@ -231,6 +231,8 @@ export interface PveState {
     gyms: (import('@pokeranch/shared').Gym & { beaten: boolean; unlocked: boolean })[];
   };
   nextFloor: import('@pokeranch/shared').TowerFloor;
+  /** Live Tower money settings (beyond the first floors) */
+  towerTuning: import('@pokeranch/shared').TowerTuning;
   /** Rematches of cleared Arenas left today */
   rematch: { left: number; max: number; resetsAt: string };
   partner: {

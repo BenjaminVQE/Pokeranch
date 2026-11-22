@@ -656,3 +656,11 @@ export const miningSessions = pgTable(
   },
   (t) => [index('mining_sessions_user_idx').on(t.userId, t.status)],
 );
+
+/** Game settings the admins can change without a release (key → JSON value) */
+export const gameSettings = pgTable('game_settings', {
+  key: text('key').primaryKey(),
+  value: jsonb('value').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedBy: uuid('updated_by'),
+});

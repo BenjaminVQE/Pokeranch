@@ -630,7 +630,9 @@ function TowerView({ pve, busy, onFight }: { pve: PveState; busy: boolean; onFig
       </div>
       <div className="tower-reward">
         Récompense :{' '}
-        <span className="pokedollars">{PVE_REWARDS.towerPokedollars(f.floor).toLocaleString('fr-FR')} ₽</span>
+        <span className="pokedollars">
+          {PVE_REWARDS.towerPokedollars(f.floor, pve.towerTuning).toLocaleString('fr-FR')} ₽
+        </span>
         {balls.map(([b, q]) => (
           <span key={b}>
             {' '}

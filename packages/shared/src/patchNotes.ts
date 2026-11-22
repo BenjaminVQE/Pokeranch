@@ -21,6 +21,10 @@ export const PATCH_NOTES: PatchNote[] = [
     items: [
       {
         kind: 'balance',
+        text: 'Tour de Combat : les gains en Pokédollars sont bien meilleurs au-dessus de l’étage 100, et augmentent à chaque étage.',
+      },
+      {
+        kind: 'balance',
         text: 'Boss du Monde : récompenses nettement plus généreuses (participation 15 000 ₽ et 2 000 Baies, pool de victoire de 200 000 ₽, 20 000 Baies et des Master Balls).',
       },
       {
