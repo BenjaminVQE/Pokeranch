@@ -612,6 +612,8 @@ export interface RaidResultView {
   tier: number;
   tierLabel: string;
   pokedollars: number;
+  baies?: number;
+  difficulty?: number;
   balls: Partial<Record<BallType, number>>;
   me: { formItem: string | null; record: boolean; attemptsLeft: number };
 }
@@ -629,6 +631,8 @@ export interface RaidState {
   pity: number;
   pityMax: number;
   drops: number;
+  /** What a World crystal pays by tier (same order as `tiers`) */
+  crystalRewards: { pokedollars: number; baies: number }[];
   tiers: {
     pct: number;
     label: string;
@@ -637,7 +641,18 @@ export interface RaidState {
     drop: number;
   }[];
   board: { rank: number; players: string[]; damage: number; me: boolean }[];
-  crystals: { id: string; speciesId: number; endsAt: string; done: boolean }[];
+  crystals: {
+    id: string;
+    speciesId: number;
+    endsAt: string;
+    x: number;
+    y: number;
+    /** Multiplier of the rewards: a solid Pokémon pays more than a weak one */
+    difficulty: number;
+    done: boolean;
+    /** Pokémon of my armies standing at the crystal: the only ones that can fight there */
+    mons: string[];
+  }[];
   lobby: { id: string; crystalId?: string; leader: string; members: RaidMember[] } | null;
   open: { id: string; leader: string; crystalId?: string; members: RaidMember[] }[];
   result: RaidResultView | null;

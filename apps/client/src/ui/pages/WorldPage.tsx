@@ -478,6 +478,26 @@ function WorldView() {
         title: `💎 Raid Dynamax · ${getSpecies(cr.speciesId).name}`,
         subtitle: `Se referme dans ${fmt(Math.max(0, Math.ceil((Date.parse(cr.endsAt) - serverNow) / 1000)))}`,
         items: [
+          info,
+          {
+            key: 'send',
+            label: 'Envoyer une armée',
+            icon: 'move',
+            disabled: busy || !homeArmy,
+            hint: homeArmy ? undefined : 'aucune armée à la maison',
+            onClick: () =>
+              homeArmy &&
+              void act(
+                () =>
+                  post<WorldState>('/api/world/march', {
+                    armyId: homeArmy.id,
+                    kind: 'point',
+                    x: cr.x,
+                    y: cr.y,
+                  }),
+                'Armée en route vers la faille.',
+              ),
+          },
           {
             key: 'raid',
             label: 'Entrer',

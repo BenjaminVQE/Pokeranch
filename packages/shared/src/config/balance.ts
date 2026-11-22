@@ -880,7 +880,24 @@ export const RAID = {
   /** One Dynamax Pokémon per day, in turn */
   beasts: [3, 6, 9, 25, 68, 94, 99, 131, 133, 143, 569, 823, 849, 869, 879, 884] as number[],
   /** Raid crystals on the World map: an extra Raid (no daily attempt used), once per crystal and per player */
-  crystals: { perRealm: 3, lifetimeMinutes: 180, gapMinutes: 25, minCityDistance: 6 },
+  crystals: {
+    perRealm: 3,
+    lifetimeMinutes: 180,
+    gapMinutes: 25,
+    minCityDistance: 6,
+    /** An army must stand this close to the crystal (tiles) for its Pokémon to take part */
+    reach: 1.5,
+    /** The rewards follow the Pokémon in the crystal: (its base-stat total / `reference`) ^ `power`, kept between `min` and `max` */
+    difficulty: { reference: 520, power: 2, min: 0.5, max: 1.5 },
+    /** What a crystal pays by damage tier (same tiers as the daily Raid): Pokédollars and Baies, nothing else */
+    rewards: [
+      { pokedollars: 3000, baies: 150 },
+      { pokedollars: 8000, baies: 400 },
+      { pokedollars: 20_000, baies: 1000 },
+      { pokedollars: 45_000, baies: 2200 },
+      { pokedollars: 100_000, baies: 5000 },
+    ] as { pokedollars: number; baies: number }[],
+  },
   /** Players in a Raid (one Pokémon each) and turns fought */
   partySize: 4,
   turns: 10,

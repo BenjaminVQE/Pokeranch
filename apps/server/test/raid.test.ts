@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
-import { RAID } from '@pokeranch/shared';
+import { eq } from 'drizzle-orm';
+import { RAID, crystalReward } from '@pokeranch/shared';
 import { db, sql } from '../src/db/client';
-import { pokemonInstances } from '../src/db/schema';
+import { armies, armyPokemon, pokemonInstances } from '../src/db/schema';
 import { redis } from '../src/lib/redis';
 import { upsertUser } from '../src/modules/auth/service';
 import {
@@ -85,20 +86,57 @@ describe('raid (4 players)', () => {
 });
 
 describe('raid crystals (World)', () => {
-  it('a crystal Raid uses no daily attempt and can be done once per player', async () => {
+  /** Puts a Pokémon in an army that stands at the crystal (as if it had been sent there across the map) */
+  const stationAt = async (userId: string, mon: string, x: number, y: number) => {
+    const [a] = await db
+      .insert(armies)
+      .values({ userId, slot: 1, status: 'standing', fromX: x, fromY: y, toX: x, toY: y })
+      .returning({ id: armies.id });
+    await db.insert(armyPokemon).values({ instanceId: mon, armyId: a!.id });
+  };
+
+  it('is fought with a Pokémon of an army standing at the crystal, and pays Baies and Pokédollars by tier', async () => {
     const { spawnCrystal } = await import('../src/modules/raid/crystals');
+    const { wallets } = await import('../src/db/schema');
     const a = await newPlayer();
     const crystal = await spawnCrystal(0);
     expect(crystal).not.toBeNull();
+    // No army at the crystal: nobody can go in
+    await expect(createLobby(a.userId, a.mon, crystal!.id)).rejects.toThrow(/pas dans une de tes armées/);
+    await stationAt(a.userId, a.mon, crystal!.x, crystal!.y);
+    const { monsAtCrystal } = await import('../src/modules/raid/crystals');
+    expect(await monsAtCrystal(a.userId, crystal!)).toEqual([a.mon]);
+    const before = (await db.select().from(wallets).where(eq(wallets.userId, a.userId)))[0]!;
     const lobby = await createLobby(a.userId, a.mon, crystal!.id);
     await launchLobby(a.userId);
     const s = await getRaidState(a.userId);
-    expect(s.attemptsLeft).toBe(RAID.attemptsPerDay);
+    expect(s.attemptsLeft).toBe(RAID.attemptsPerDay); // no daily attempt used
     expect(s.bestDamage).toBe(0);
-    expect((s.result as { crystal: boolean; boss: { speciesId: number } }).crystal).toBe(true);
-    expect((s.result as { boss: { speciesId: number } }).boss.speciesId).toBe(crystal!.speciesId);
+    const res = s.result as {
+      crystal: boolean;
+      tier: number;
+      baies: number;
+      pokedollars: number;
+      boss: { speciesId: number };
+    };
+    expect(res.crystal).toBe(true);
+    expect(res.boss.speciesId).toBe(crystal!.speciesId);
+    // The rewards follow the Pokémon of the crystal (a weak one pays less, a solid one more)
+    expect(res.baies).toBe(crystalReward(crystal!.speciesId, res.tier).baies);
+    expect(res.pokedollars).toBe(crystalReward(crystal!.speciesId, res.tier).pokedollars);
+    const after = (await db.select().from(wallets).where(eq(wallets.userId, a.userId)))[0]!;
+    expect(after.baies - before.baies).toBe(res.baies);
+    expect(after.pokedollars - before.pokedollars).toBe(res.pokedollars);
     expect(lobby.id).toBeTruthy();
     await expect(createLobby(a.userId, a.mon, crystal!.id)).rejects.toThrow(/déjà affronté/);
+  });
+
+  it('an army that is too far from the crystal, or still on its way, does not count', async () => {
+    const { spawnCrystal } = await import('../src/modules/raid/crystals');
+    const a = await newPlayer();
+    const crystal = await spawnCrystal(0);
+    await stationAt(a.userId, a.mon, crystal!.x + 10, crystal!.y);
+    await expect(createLobby(a.userId, a.mon, crystal!.id)).rejects.toThrow(/pas dans une de tes armées/);
   });
 });
 

@@ -33,14 +33,40 @@ export function RaidCrystalModal({ crystalId, onClose }: { crystalId: string; on
                 ))}
               </div>
               <p>
-                Un Raid en plus : il n’utilise pas tes tentatives du jour, mais une seule fois par faille.
-                Elle se referme à{' '}
+                Un Raid en plus, une seule fois par faille : il n’utilise pas tes tentatives du jour et paie
+                des Baies et des Pokédollars selon les dégâts. Envoie une armée sur la faille, puis choisis un
+                de ses Pokémon. Elle se referme à{' '}
                 {new Date(crystal.endsAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
                 .
               </p>
             </div>
           </section>
           <RaidLobby data={data} crystalId={crystalId} />
+          <section className="raid-tiers">
+            <h3>Récompenses par palier de dégâts</h3>
+            <p className="hint">
+              Elles s’adaptent à la solidité du Pokémon de la faille : ×{crystal.difficulty} ici (un Pokémon
+              aux stats faibles paie moins, un solide paie plus).
+            </p>
+            {data.tiers.map((t, i) => (
+              <div key={t.label} className="raid-tier crystal">
+                <b>{t.label}</b>
+                <span>≥ {Math.round((t.pct / 100) * data.bossHp).toLocaleString('fr-FR')} dégâts</span>
+                <span className="pokedollars">
+                  {(
+                    Math.round((data.crystalRewards[i]!.pokedollars * crystal.difficulty) / 10) * 10
+                  ).toLocaleString('fr-FR')}{' '}
+                  ₽
+                </span>
+                <span>
+                  {(
+                    Math.round((data.crystalRewards[i]!.baies * crystal.difficulty) / 10) * 10
+                  ).toLocaleString('fr-FR')}{' '}
+                  Baies
+                </span>
+              </div>
+            ))}
+          </section>
         </div>
       )}
     </Modal>

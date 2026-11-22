@@ -9784,3 +9784,20 @@ body:has(.auto-lock) .toasts {
 .acc-body {
   padding: 4px 12px 14px;
 }
+
+.raid-tier.crystal {
+  grid-template-columns: 1.2fr 1.2fr 1fr 1fr;
+}
+
+/* The window of a World crystal: dark like the rest of the Raid, so its text can be read */
+.modal.raid-modal {
+  background: var(--navy);
+  color: #e2e8f0;
+  border: 2px solid var(--navy-3);
+}
+.modal.raid-modal h3 {
+  color: var(--gold);
+}
+.modal.raid-modal .hint {
+  color: #94a3b8;
+}

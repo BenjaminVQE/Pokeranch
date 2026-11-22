@@ -99,6 +99,11 @@ function RaidSummary({ r, me, onClose }: { r: RaidResultView; me?: string; onClo
         </div>
         <div className="loot">
           <span className="pokedollars">+{r.pokedollars.toLocaleString('fr-FR')} ₽</span>
+          {!!r.baies && (
+            <span className="loot-ball">
+              +{r.baies.toLocaleString('fr-FR')} <ItemIcon slug="oran-berry" size={26} /> Baies
+            </span>
+          )}
           {balls.map(([b, q]) => (
             <span key={b} className="loot-ball">
               +{q} <ItemIcon slug={BALLS[b].itemSlug} size={28} />

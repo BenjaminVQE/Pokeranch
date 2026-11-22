@@ -3,6 +3,8 @@ import { desc, eq, and, inArray, sql } from 'drizzle-orm';
 import {
   FORM_ITEMS,
   RAID,
+  crystalDifficulty,
+  crystalReward,
   simulateRaid,
   talentBattle,
   type BattleMon,
@@ -10,13 +12,13 @@ import {
 } from '@pokeranch/shared';
 import { db, type Tx } from '../../db/client';
 import { cities, pokemonInstances, raidProgress, users } from '../../db/schema';
-import { addBalls, addFormItem, addPokedollars, lockWallet } from '../../lib/economy';
+import { addBaies, addBalls, addFormItem, addPokedollars, lockWallet } from '../../lib/economy';
 import { GameError } from '../../lib/errors';
 import { gameEvents } from '../../lib/events';
 import { redis } from '../../lib/redis';
 import { cryptoRandom } from '../../lib/rng';
 import { parisDay } from '../mining/service';
-import { activeCrystals, crystalDoneKey, getCrystal } from './crystals';
+import { activeCrystals, crystalDoneKey, getCrystal, monsAtCrystal } from './crystals';
 
 // ---- The boss and the rewards -----------------------------------------------------------------------------------------
 
@@ -165,6 +167,14 @@ async function assertAttempts(userId: string) {
     throw new GameError(429, 'Plus de tentative de Raid aujourd’hui : la faille se rouvre demain !');
 }
 
+/** A crystal's Raid is fought with a Pokémon of an army that stands at the crystal */
+async function assertAtCrystal(userId: string, crystalId: string, instanceId: string) {
+  const c = await getCrystal(crystalId);
+  if (!c) throw new GameError(404, 'Cette faille s’est refermée.');
+  if (!(await monsAtCrystal(userId, c)).includes(instanceId))
+    throw new GameError(400, 'Ce Pokémon n’est pas dans une de tes armées arrivées à la faille.');
+}
+
 /** Can this player enter a Raid (the daily one, or the one of a crystal)? */
 async function assertCanEnter(userId: string, crystalId?: string) {
   if (!crystalId) return assertAttempts(userId);
@@ -183,6 +193,7 @@ async function myLobbyId(userId: string) {
 export async function createLobby(userId: string, instanceId: string, crystalId?: string) {
   if (await myLobbyId(userId)) throw new GameError(400, 'Tu es déjà dans un salon.');
   await assertCanEnter(userId, crystalId);
+  if (crystalId) await assertAtCrystal(userId, crystalId, instanceId);
   const m = await memberOf(userId, instanceId);
   const l: Lobby = { id: randomUUID(), crystalId, leader: userId, createdAt: Date.now(), members: [m] };
   await saveLobby(l);
@@ -194,6 +205,7 @@ export async function joinLobby(userId: string, lobbyId: string, instanceId: str
   const target = await getLobby(lobbyId);
   if (!target) throw new GameError(404, 'Ce salon n’existe plus.');
   await assertCanEnter(userId, target.crystalId);
+  if (target.crystalId) await assertAtCrystal(userId, target.crystalId, instanceId);
   const m = await memberOf(userId, instanceId);
   await withLock(lobbyId, async () => {
     const l = await getLobby(lobbyId);
@@ -241,6 +253,8 @@ export async function kickMember(userId: string, targetId: string) {
 export async function pickMon(userId: string, instanceId: string) {
   const id = await myLobbyId(userId);
   if (!id) throw new GameError(400, 'Tu n’es dans aucun salon.');
+  const current = await getLobby(id);
+  if (current?.crystalId) await assertAtCrystal(userId, current.crystalId, instanceId);
   const m = await memberOf(userId, instanceId);
   await withLock(id, async () => {
     const l = await getLobby(id);
@@ -297,7 +311,12 @@ export async function getRaidState(userId: string) {
           id: c.id,
           speciesId: c.speciesId,
           endsAt: c.endsAt.toISOString(),
+          x: c.x,
+          y: c.y,
+          difficulty: crystalDifficulty(c.speciesId),
           done: !!(await redis.sismember(crystalDoneKey(c.id), userId)),
+          /** The Pokémon of my armies that stand at the crystal (the only ones that can fight there) */
+          mons: await monsAtCrystal(userId, c),
         })),
       )
     : [];
@@ -316,6 +335,7 @@ export async function getRaidState(userId: string) {
     pity: p.pity,
     pityMax: RAID.pity,
     drops: p.drops,
+    crystalRewards: RAID.crystals.rewards,
     tiers: RAID.tiers.map((t) => ({
       pct: t.pct,
       label: t.label,
@@ -360,6 +380,14 @@ export async function launchLobby(userId: string) {
     const seed = Math.floor(cryptoRandom() * 2 ** 31);
     const order = [...l.members].sort((a, b) => a.userId.localeCompare(b.userId));
 
+    // The Pokémon must still be at the crystal when the leader launches
+    if (crystal)
+      for (const m of l.members)
+        if (!(await monsAtCrystal(m.userId, crystal)).includes(m.instanceId))
+          throw new GameError(
+            409,
+            `Le Pokémon de ${m.pseudo} n’est plus à la faille : il doit en choisir un autre.`,
+          );
     const out = await db.transaction(async (tx) => {
       // Fresh data of every Pokémon (the level or the owner may have changed while waiting)
       const rows = await tx
@@ -420,9 +448,16 @@ export async function launchLobby(userId: string) {
       const mine: Record<string, unknown> = {};
       for (const m of order) {
         const p = progress.get(m.userId)!;
-        await addPokedollars(tx, m.userId, t.pokedollars);
-        for (const [b, n] of Object.entries(t.balls)) if (n) await addBalls(tx, m.userId, b as never, n);
-        const drop = rollRaidDrop(tier, p.pity);
+        // A crystal pays Pokédollars and Baies by tier; the daily Raid pays Balls and may drop a form item
+        const cr = crystalReward(boss.speciesId, tier);
+        if (crystal) {
+          await addPokedollars(tx, m.userId, cr.pokedollars);
+          await addBaies(tx, m.userId, cr.baies);
+        } else {
+          await addPokedollars(tx, m.userId, t.pokedollars);
+          for (const [b, n] of Object.entries(t.balls)) if (n) await addBalls(tx, m.userId, b as never, n);
+        }
+        const drop = crystal ? { item: null as string | null, pity: p.pity } : rollRaidDrop(tier, p.pity);
         if (drop.item) await addFormItem(tx, m.userId, drop.item, 1);
         await tx
           .update(raidProgress)
@@ -438,7 +473,7 @@ export async function launchLobby(userId: string) {
                   recordDamage: Math.max(p.recordDamage, result.damage),
                 }),
             pity: drop.pity,
-            totalAttempts: p.totalAttempts + 1,
+            totalAttempts: p.totalAttempts + (crystal ? 0 : 1),
             drops: p.drops + (drop.item ? 1 : 0),
           })
           .where(eq(raidProgress.userId, m.userId));
@@ -468,8 +503,10 @@ export async function launchLobby(userId: string) {
       pct: Math.round(out.pct * 10) / 10,
       tier: out.tier,
       tierLabel: out.t.label,
-      pokedollars: out.t.pokedollars,
-      balls: out.t.balls,
+      pokedollars: crystal ? crystalReward(boss.speciesId, out.tier).pokedollars : out.t.pokedollars,
+      baies: crystal ? crystalReward(boss.speciesId, out.tier).baies : 0,
+      difficulty: crystal ? crystalDifficulty(boss.speciesId) : 1,
+      balls: crystal ? {} : out.t.balls,
     };
     for (const m of l.members)
       await redis.set(resultKey(m.userId), JSON.stringify({ ...base, me: out.mine[m.userId] }), 'EX', 3600);

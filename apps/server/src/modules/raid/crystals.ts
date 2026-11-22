@@ -1,10 +1,29 @@
 import { and, desc, eq, gt, lte, sql } from 'drizzle-orm';
 import { RAID, REALMS, WORLD, terrainAt } from '@pokeranch/shared';
 import { db } from '../../db/client';
-import { cities, raidCrystals } from '../../db/schema';
+import { armies, armyPokemon, cities, raidCrystals } from '../../db/schema';
 import { redis } from '../../lib/redis';
 
 const MIN = 60_000;
+
+/**
+ * The Pokémon of a player that can take part in a crystal's Raid: those of their armies standing at the crystal (an army
+ * has to be sent there across the map first). Returns the instance ids.
+ */
+export async function monsAtCrystal(
+  userId: string,
+  crystal: { x: number; y: number },
+  reader: typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0] = db,
+): Promise<string[]> {
+  const rows = await reader
+    .select({ id: armyPokemon.instanceId, x: armies.toX, y: armies.toY })
+    .from(armyPokemon)
+    .innerJoin(armies, eq(armies.id, armyPokemon.armyId))
+    .where(and(eq(armies.userId, userId), eq(armies.status, 'standing')));
+  return rows
+    .filter((r) => Math.hypot(r.x - crystal.x, r.y - crystal.y) <= RAID.crystals.reach)
+    .map((r) => r.id);
+}
 
 export const crystalDoneKey = (id: string) => `raid:crystal:${id}:done`;
 

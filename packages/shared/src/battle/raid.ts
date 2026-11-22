@@ -1,6 +1,7 @@
 import { mulberry32 } from '../rng';
 import { RAID } from '../config/balance';
 import { emptyMods, type SideMods } from '../game/talents';
+import { getSpecies } from '../data';
 import { chooseMove, makeFighter, rollDamage, type BattleMon } from './engine';
 
 export type RaidEvent =
@@ -143,4 +144,22 @@ export function simulateRaid(
     bossMax,
     hp: { max: team.map((f) => f.stats.hp), left: team.map((f) => f.hp) },
   };
+}
+
+/**
+ * How hard the Pokémon of a crystal is, as a multiplier of its rewards: a weak one (low stats: easy to hurt) pays less
+ * than a solid one. Based on its base-stat total.
+ */
+export function crystalDifficulty(speciesId: number): number {
+  const { reference, power, min, max } = RAID.crystals.difficulty;
+  const raw = (getSpecies(speciesId).bst / reference) ** power;
+  return Math.round(Math.min(max, Math.max(min, raw)) * 100) / 100;
+}
+
+/** A crystal's reward for a damage tier, adapted to its Pokémon (rounded to the nearest 10) */
+export function crystalReward(speciesId: number, tier: number): { pokedollars: number; baies: number } {
+  const base = RAID.crystals.rewards[tier]!;
+  const k = crystalDifficulty(speciesId);
+  const round = (n: number) => Math.round((n * k) / 10) * 10;
+  return { pokedollars: round(base.pokedollars), baies: round(base.baies) };
 }

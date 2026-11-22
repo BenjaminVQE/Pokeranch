@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { api, ApiError } from '../../api/client';
+import { useCollection } from '../../api/hooks';
 import type { Instance, RaidState } from '../../api/types';
 import { sfx } from '../../audio/sfx';
 import { useUi } from '../../stores/ui';
@@ -22,6 +23,7 @@ export function useRaidState() {
  * Used by the Raid page and by the crystal's window on the World map.
  */
 export function RaidLobby({ data, crystalId }: { data: RaidState; crystalId?: string }) {
+  const { data: collection } = useCollection();
   const qc = useQueryClient();
   const toast = useUi((s) => s.toast);
   const [playing, setPlaying] = useState<string | null>(null);
@@ -67,7 +69,10 @@ export function RaidLobby({ data, crystalId }: { data: RaidState; crystalId?: st
   const elsewhere = data.lobby && !lobby;
   const isLeader = !!lobby && lobby.leader === me;
   const crystal = crystalId ? data.crystals.find((c) => c.id === crystalId) : null;
-  const canCreate = crystalId ? !!crystal && !crystal.done : data.attemptsLeft > 0;
+  // A crystal's Raid is fought with a Pokémon of an army that stands at the crystal
+  const here = crystal?.mons ?? [];
+  const canCreate = crystalId ? !!crystal && !crystal.done && here.length > 0 : data.attemptsLeft > 0;
+  const hidden = crystalId ? (collection ?? []).filter((m) => !here.includes(m.id)).map((m) => m.id) : [];
   const open = data.open.filter((l) => inScope(l.crystalId));
 
   return (
@@ -154,6 +159,12 @@ export function RaidLobby({ data, crystalId }: { data: RaidState; crystalId?: st
             <p className="hint">Plus de tentative aujourd’hui : la faille se rouvre demain.</p>
           )}
           {crystal?.done && <p className="hint">Tu as déjà affronté cette faille.</p>}
+          {crystal && !crystal.done && here.length === 0 && (
+            <p className="hint">
+              Aucune de tes armées n’est arrivée à la faille : envoie-en une depuis la carte (clic sur la
+              faille, « Envoyer une armée »), puis reviens choisir un de ses Pokémon.
+            </p>
+          )}
           <button
             className="btn btn-red"
             disabled={busy || !canCreate}
@@ -189,6 +200,7 @@ export function RaidLobby({ data, crystalId }: { data: RaidState; crystalId?: st
         <PokemonPicker
           title="Quel Pokémon emmènes-tu dans la faille ?"
           unique={false}
+          exclude={hidden}
           onPick={onPick}
           onClose={() => setPicking(null)}
         />
