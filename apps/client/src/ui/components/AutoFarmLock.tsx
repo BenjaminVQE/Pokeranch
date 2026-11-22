@@ -1,33 +1,49 @@
 import { useUi } from '../../stores/ui';
 
 /**
- * While the auto mode of the tall grass runs, the rest of the game is out of reach: a layer over everything (under the
- * fights themselves) leaves only the stop button. The player watches their fights, they do not play elsewhere meanwhile.
+ * While the auto mode of the tall grass runs, the rest of the game is out of reach: an invisible layer over everything
+ * (under the fights themselves) catches every click, and a small banner keeps the stop button at hand. When the session
+ * is over, its summary is shown once.
  */
 export function AutoFarmLock() {
-  const { autoFarm, setAutoFarm } = useUi();
-  if (!autoFarm) return null;
+  const { autoFarm, stopAutoFarm, autoSummary, closeAutoSummary } = useUi();
   return (
-    <div className="auto-lock" role="dialog" aria-label="Mode auto des hautes herbes">
-      <div className="auto-lock-card">
-        <h3>▶ Mode auto · {autoFarm.zoneName}</h3>
-        <p>
-          Les combats s’enchaînent tout seuls. Tant que l’auto tourne, le reste du jeu est bloqué : arrête-le
-          pour jouer ailleurs.
-        </p>
-        <div className="auto-lock-stats">
-          <span>
-            <b>{autoFarm.fights}</b> combat{autoFarm.fights > 1 ? 's' : ''}
-          </span>
-          <span>
-            <b>{autoFarm.wins}</b> victoire{autoFarm.wins > 1 ? 's' : ''}
-          </span>
-          <span className="pokedollars">+{autoFarm.pokedollars.toLocaleString('fr-FR')} ₽</span>
+    <>
+      {autoFarm && (
+        <div className="auto-lock" role="dialog" aria-label="Mode auto des hautes herbes">
+          <div className="auto-banner">
+            <span>
+              ▶ <b>Auto</b> · {autoFarm.zoneName} · {autoFarm.fights} combat{autoFarm.fights > 1 ? 's' : ''} ·{' '}
+              <span className="pokedollars">+{autoFarm.pokedollars.toLocaleString('fr-FR')} ₽</span>
+            </span>
+            <button className="btn btn-red small" onClick={() => stopAutoFarm('Tu as arrêté l’auto.')}>
+              ⏹ Arrêter
+            </button>
+          </div>
         </div>
-        <button className="btn btn-red big" onClick={() => setAutoFarm(null)}>
-          ⏹ Arrêter l’auto
-        </button>
-      </div>
-    </div>
+      )}
+      {autoSummary && (
+        <div className="auto-lock summary" role="dialog" aria-label="Session auto terminée">
+          <div className="auto-lock-card">
+            <h3>Session auto terminée</h3>
+            <p>
+              {autoSummary.zoneName} · {autoSummary.reason}
+            </p>
+            <div className="auto-lock-stats">
+              <span>
+                <b>{autoSummary.fights}</b> combat{autoSummary.fights > 1 ? 's' : ''}
+              </span>
+              <span>
+                <b>{autoSummary.wins}</b> victoire{autoSummary.wins > 1 ? 's' : ''}
+              </span>
+              <span className="pokedollars">+{autoSummary.pokedollars.toLocaleString('fr-FR')} ₽</span>
+            </div>
+            <button className="btn btn-red big" onClick={closeAutoSummary}>
+              OK
+            </button>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

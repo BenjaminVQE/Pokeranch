@@ -30,7 +30,7 @@ export function CombatPage({ sub }: { sub: Sub }) {
   const { data: pve } = usePve();
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
-  const { setBattle, toast, battle, evolution, autoFarm, setAutoFarm, autoFarmAdd } = useUi();
+  const { setBattle, toast, battle, evolution, autoFarm, setAutoFarm, stopAutoFarm, autoFarmAdd } = useUi();
   const patch = usePatchPlayer();
   const startRef = useRef<
     ((path: string, body: object, intro: string, enemy: string) => Promise<void>) | null
@@ -48,24 +48,23 @@ export function CombatPage({ sub }: { sub: Sub }) {
         `Tu t’aventures dans : ${autoFarm.zoneName}…`,
         '',
       );
-    }, 600);
+    }, 120);
     return () => clearTimeout(t);
   }, [autoFarm, battle, busy, evolution, sub, autoFarmAdd]);
   useEffect(() => {
     const stopIfHidden = () => {
       if (document.hidden && useUi.getState().autoFarm) {
-        setAutoFarm(null);
-        toast('Auto arrêté : la page est passée en arrière-plan.', 'info');
+        stopAutoFarm('La page est passée en arrière-plan.');
       }
     };
     document.addEventListener('visibilitychange', stopIfHidden);
     return () => document.removeEventListener('visibilitychange', stopIfHidden);
-  }, [setAutoFarm, toast]);
+  }, [stopAutoFarm]);
   // Leaving the tall grass (or the combat pages) stops it
   useEffect(() => {
-    if (sub !== 'grass') setAutoFarm(null);
-  }, [sub, setAutoFarm]);
-  useEffect(() => () => setAutoFarm(null), [setAutoFarm]);
+    if (sub !== 'grass') stopAutoFarm('Tu as quitté les Hautes herbes.');
+  }, [sub, stopAutoFarm]);
+  useEffect(() => () => stopAutoFarm('Tu as quitté les Hautes herbes.'), [stopAutoFarm]);
 
   if (!pve) return <div className="loading">Chargement…</div>;
 
@@ -80,7 +79,7 @@ export function CombatPage({ sub }: { sub: Sub }) {
       setBattle({ data, intro, enemyName });
     } catch (e) {
       sfx.error();
-      setAutoFarm(null); // whatever went wrong, the auto mode stops
+      stopAutoFarm('Un combat n’a pas pu se lancer.'); // whatever went wrong, the auto mode stops
       toast(e instanceof ApiError ? e.message : 'Erreur réseau', 'error');
     } finally {
       setBusy(false);
@@ -104,7 +103,7 @@ export function CombatPage({ sub }: { sub: Sub }) {
           autoZoneId={autoFarm?.zoneId ?? null}
           autoFights={autoFarm?.fights ?? 0}
           onAuto={(z) => setAutoFarm({ zoneId: z.id, zoneName: z.name, fights: 0, wins: 0, pokedollars: 0 })}
-          onStopAuto={() => setAutoFarm(null)}
+          onStopAuto={() => stopAutoFarm('Tu as arrêté l’auto.')}
         />
       )}
 

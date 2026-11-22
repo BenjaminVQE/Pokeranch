@@ -42,6 +42,11 @@ interface UiState {
   /** Auto mode of the tall grass: fights follow one another like by hand (you watch each one), only while the page is open and in front */
   autoFarm: { zoneId: string; zoneName: string; fights: number; wins: number; pokedollars: number } | null;
   setAutoFarm: (a: UiState['autoFarm']) => void;
+  /** What the last auto session did, shown once it is over (until the player closes it) */
+  autoSummary: { zoneName: string; fights: number; wins: number; pokedollars: number; reason: string } | null;
+  closeAutoSummary: () => void;
+  /** Ends the auto mode (the player, a defeat, an error, the page leaving the front…) and prepares its summary */
+  stopAutoFarm: (reason: string) => void;
   /** Adds to the counters of the running auto mode */
   autoFarmAdd: (d: { fights?: number; wins?: number; pokedollars?: number }) => void;
   profile: string | null;
@@ -80,6 +85,26 @@ export const useUi = create<UiState>((set) => ({
   setBattle: (battle) => set({ battle }),
   autoFarm: null,
   setAutoFarm: (autoFarm) => set({ autoFarm }),
+  autoSummary: null,
+  closeAutoSummary: () => set({ autoSummary: null }),
+  stopAutoFarm: (reason) =>
+    set((s) =>
+      s.autoFarm
+        ? {
+            autoFarm: null,
+            autoSummary:
+              s.autoFarm.fights > 0
+                ? {
+                    zoneName: s.autoFarm.zoneName,
+                    fights: s.autoFarm.fights,
+                    wins: s.autoFarm.wins,
+                    pokedollars: s.autoFarm.pokedollars,
+                    reason,
+                  }
+                : null,
+          }
+        : s,
+    ),
   autoFarmAdd: (d) =>
     set((s) =>
       s.autoFarm

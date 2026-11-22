@@ -10,15 +10,22 @@ import { badgeUrl } from '../../lib/assets';
 import { ItemIcon, PokeSprite } from './common';
 
 /** In auto mode the result stays on screen this long (so the loot can be read) before the next fight starts */
-const AUTO_RESULT_MS = 2400;
+const AUTO_RESULT_MS = 1000;
 
 export function BattleOverlay() {
-  const { battle, setBattle, autoFarm, setAutoFarm, autoFarmAdd } = useUi();
+  const { battle, setBattle, autoFarm, stopAutoFarm, autoFarmAdd } = useUi();
   const counted = useRef<unknown>(null);
   const [phase, setPhase] = useState<'scene' | 'result'>('scene');
   const [speed, setSpeed] = useState(1);
   const speedRef = useRef({ value: 1 });
   useEffect(() => setPhase('scene'), [battle]);
+  // The auto mode runs at ×8: still readable, and faster than doing it by hand (no pause between fights)
+  const autoRunning = !!autoFarm;
+  useEffect(() => {
+    if (!autoRunning || speedRef.current.value >= 8) return;
+    speedRef.current.value = 8;
+    setSpeed(8);
+  }, [autoRunning]);
   // Auto mode: a won fight closes by itself after a moment (the next one follows); a defeat stops the auto mode
   useEffect(() => {
     if (!autoFarm || !battle || phase !== 'result') return;
@@ -29,12 +36,12 @@ export function BattleOverlay() {
         autoFarmAdd({ wins: 1, pokedollars: battle.data.rewards.pokedollars ?? 0 });
     }
     if (!battle.data.rewards.won) {
-      setAutoFarm(null);
+      stopAutoFarm('Défaite : la zone est trop dure pour ton équipe.');
       return;
     }
     const t = setTimeout(() => setBattle(null), AUTO_RESULT_MS);
     return () => clearTimeout(t);
-  }, [autoFarm, battle, phase, setBattle, setAutoFarm, autoFarmAdd]);
+  }, [autoFarm, battle, phase, setBattle, stopAutoFarm, autoFarmAdd]);
   if (!battle) return null;
   const done = () => setPhase('result');
   const changeSpeed = (v: number) => {
@@ -57,7 +64,7 @@ export function BattleOverlay() {
               }}
             />
             <div className="battle-controls">
-              {[1, 2, 4].map((v) => (
+              {[1, 2, 4, 8].map((v) => (
                 <button
                   key={v}
                   className={`btn btn-ghost small ${speed === v ? 'active' : ''}`}
@@ -72,7 +79,11 @@ export function BattleOverlay() {
           <BattleResult
             battle={battle.data}
             onClose={() => setBattle(null)}
-            auto={autoFarm ? { fights: autoFarm.fights, onStop: () => setAutoFarm(null) } : null}
+            auto={
+              autoFarm
+                ? { fights: autoFarm.fights, onStop: () => stopAutoFarm('Tu as arrêté l’auto.') }
+                : null
+            }
           />
         )}
       </div>
