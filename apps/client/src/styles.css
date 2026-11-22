@@ -8826,3 +8826,68 @@ body:has(.auto-lock) .toasts {
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
   font-size: 14px;
 }
+
+/* Admin: a player's sheet is split in tabs */
+.admin-subtabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 4px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  backdrop-filter: blur(6px);
+}
+.admin-subtabs button {
+  flex: 1 1 auto;
+  border: 0;
+  border-radius: 8px;
+  padding: 8px 12px;
+  background: transparent;
+  color: #cbd5e1;
+  font-weight: 800;
+  cursor: pointer;
+}
+.admin-subtabs button.on {
+  background: var(--gold);
+  color: #3b2500;
+}
+.admin-panel h5 {
+  margin: 14px 0 2px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+.admin-panel .admin-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  align-items: end;
+}
+.admin-panel label.check,
+.admin-panel label.admin-check {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.admin-panel .admin-mon-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  gap: 8px;
+  align-items: center;
+}
+.admin-panel .admin-mon-search input {
+  min-width: 0;
+}
+.admin-panel .btn.btn-red.small {
+  align-self: flex-start;
+}
+@media (max-width: 700px) {
+  .admin-panel .admin-mon-search {
+    grid-template-columns: 1fr 1fr;
+  }
+  .admin-panel .admin-mon-search input {
+    grid-column: 1 / -1;
+  }
+}

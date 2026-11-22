@@ -442,6 +442,7 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
   const [pick, setPick] = useState<number | null>(null);
   const [mon, setMon] = useState({ level: 5, stars: 1, shiny: false, count: 1 });
   const [confirmName, setConfirmName] = useState('');
+  const [sec, setSec] = useState<'res' | 'prog' | 'mons' | 'mod'>('res');
   const [sel, setSel] = useState<Set<string>>(new Set());
 
   const refresh = async () => {
@@ -484,281 +485,320 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
         {BALL_TYPES.map((b) => `${p.balls[b]} ${BALLS[b].label}`).join(' · ')}
       </small>
 
-      <h5>Donner / reprendre (négatif = reprendre)</h5>
-      <div className="admin-row">
-        {(['pokedollars', 'baies', ...BALL_TYPES] as const).map((k) => (
-          <label key={k}>
-            {k === 'pokedollars' ? 'Pokédollars' : k === 'baies' ? 'Baies' : BALLS[k].label}
-            <input
-              type="number"
-              value={money[k]}
-              onChange={(e) => setMoney({ ...money, [k]: Number(e.target.value) })}
-            />
-          </label>
-        ))}
-      </div>
-      <button
-        className="btn btn-red small"
-        onClick={() =>
-          void act(async () => {
-            await api.post(`/api/admin/players/${id}/grant`, {
-              pokedollars: money.pokedollars,
-              baies: money.baies,
-              balls: { poke: money.poke, great: money.great, ultra: money.ultra, master: money.master },
-            });
-            setMoney({ pokedollars: 0, baies: 0, poke: 0, great: 0, ultra: 0, master: 0 });
-          }, 'Fait')
-        }
-      >
-        Appliquer
-      </button>
-
-      <h5>
-        Badges d'arène ({p.gymBadges} / {p.maxBadges})
-      </h5>
-      <div className="admin-row">
-        <label>
-          Nombre de badges
-          <input
-            type="number"
-            min={0}
-            max={p.maxBadges}
-            value={badges ?? p.gymBadges}
-            onChange={(e) => setBadges(Number(e.target.value))}
-          />
-        </label>
-        <button
-          className="btn btn-red small"
-          onClick={() =>
-            void act(async () => {
-              await api.post(`/api/admin/players/${id}/badges`, { badges: badges ?? p.gymBadges });
-              setBadges(null);
-            }, 'Fait')
-          }
-        >
-          Appliquer
-        </button>
-        <button className="btn small" onClick={() => setBadges(p.maxBadges)}>
-          Tous
-        </button>
-        <button className="btn small" onClick={() => setBadges(0)}>
-          Aucun
-        </button>
-      </div>
-      <BadgePicker count={Math.min(p.maxBadges, badges ?? p.gymBadges)} onPick={setBadges} />
-
-      <h5>
-        🔥 Badges d'arène Hard ({p.hardBadges} / {p.maxBadges})
-      </h5>
-      <p className="hint">Le mode Hard s'ouvre quand les {p.maxBadges} badges normaux sont obtenus.</p>
-      <div className="admin-row">
-        <label>
-          Nombre de badges Hard
-          <input
-            type="number"
-            min={0}
-            max={p.maxBadges}
-            value={hardBadges ?? p.hardBadges}
-            onChange={(e) => setHardBadges(Number(e.target.value))}
-          />
-        </label>
-        <button
-          className="btn btn-red small"
-          onClick={() =>
-            void act(async () => {
-              await api.post(`/api/admin/players/${id}/badges`, {
-                badges: hardBadges ?? p.hardBadges,
-                hard: true,
-              });
-              setHardBadges(null);
-            }, 'Fait')
-          }
-        >
-          Appliquer
-        </button>
-        <button className="btn small" onClick={() => setHardBadges(p.maxBadges)}>
-          Tous
-        </button>
-        <button className="btn small" onClick={() => setHardBadges(0)}>
-          Aucun
-        </button>
-      </div>
-      <BadgePicker hard count={Math.min(p.maxBadges, hardBadges ?? p.hardBadges)} onPick={setHardBadges} />
-
-      <h5>Donner des Pokémon</h5>
-      <input
-        placeholder="Nom ou numéro du Pokémon"
-        value={search}
-        onChange={(e) => {
-          setSearch(e.target.value);
-          setPick(null);
-        }}
-      />
-      <div className="admin-matches">
-        {matches.map((s) => (
-          <button
-            key={s.id}
-            className={pick === s.id ? 'on' : ''}
-            onClick={() => setPick(s.id)}
-            type="button"
-          >
-            <PokeSprite id={s.id} size={40} /> {s.name}
+      <nav className="admin-subtabs">
+        {(
+          [
+            ['res', 'Ressources'],
+            ['prog', 'Progression'],
+            ['mons', 'Pokémon'],
+            ...(p.isAdmin ? [] : [['mod', 'Modération']]),
+          ] as [typeof sec, string][]
+        ).map(([k, label]) => (
+          <button key={k} className={sec === k ? 'on' : ''} onClick={() => setSec(k)}>
+            {label}
           </button>
         ))}
-      </div>
-      <div className="admin-row">
-        <label>
-          Niveau
-          <input
-            type="number"
-            min={1}
-            max={100}
-            value={mon.level}
-            onChange={(e) => setMon({ ...mon, level: Number(e.target.value) })}
-          />
-        </label>
-        <label>
-          Étoiles
-          <input
-            type="number"
-            min={1}
-            max={6}
-            value={mon.stars}
-            onChange={(e) => setMon({ ...mon, stars: Number(e.target.value) })}
-          />
-        </label>
-        <label>
-          Quantité
-          <input
-            type="number"
-            min={1}
-            max={50}
-            value={mon.count}
-            onChange={(e) => setMon({ ...mon, count: Number(e.target.value) })}
-          />
-        </label>
-        <label className="admin-check">
-          <input
-            type="checkbox"
-            checked={mon.shiny}
-            onChange={(e) => setMon({ ...mon, shiny: e.target.checked })}
-          />{' '}
-          Chromatique
-        </label>
-      </div>
-      <button
-        className="btn btn-red small"
-        disabled={pick === null}
-        onClick={() =>
-          void act(
-            () => api.post(`/api/admin/players/${id}/pokemon`, { speciesId: pick, ...mon }),
-            pick ? `${getSpecies(pick).name} donné` : '',
-          )
-        }
-      >
-        Donner
-      </button>
+      </nav>
 
-      <h5>
-        Pokémon du joueur (
-        {p.pokemonMatching === p.pokemonTotal ? p.pokemonTotal : `${p.pokemonMatching} sur ${p.pokemonTotal}`}
-        )
-      </h5>
-      <div className="admin-actions admin-mon-search">
-        <input
-          placeholder="Chercher un Pokémon du joueur (nom ou n°)"
-          value={mq}
-          onChange={(e) => setMq(e.target.value)}
-        />
-        <select value={minLevel} onChange={(e) => setMinLevel(Number(e.target.value))}>
-          {[1, 5, 10, 20, 30, 50, 70, 100].map((l) => (
-            <option key={l} value={l}>
-              {l === 1 ? 'Tous niveaux' : `Niveau ${l}+`}
-            </option>
-          ))}
-        </select>
-        <select value={monSort} onChange={(e) => setMonSort(e.target.value as typeof monSort)}>
-          <option value="recent">Tri : récents</option>
-          <option value="level">Tri : niveau</option>
-          <option value="stars">Tri : étoiles</option>
-          <option value="dex">Tri : n° Pokédex</option>
-        </select>
-        <label className="check">
-          <input type="checkbox" checked={onlyShiny} onChange={(e) => setOnlyShiny(e.target.checked)} /> ✦
-          Chromatiques
-        </label>
-      </div>
-      {p.pokemonMatching > p.pokemon.length && (
-        <p className="hint">
-          {p.pokemon.length} affichés sur {p.pokemonMatching} : précise ta recherche pour voir les autres.
-        </p>
-      )}
-      <div className="admin-actions">
-        <button className="btn btn-ghost small" onClick={() => setSel(new Set(p.pokemon.map((m) => m.id)))}>
-          Tout sélectionner
-        </button>
-        <button className="btn btn-ghost small" disabled={!sel.size} onClick={() => setSel(new Set())}>
-          Désélectionner
-        </button>
-        <button
-          className="btn btn-red small"
-          disabled={!sel.size}
-          onClick={async () => {
-            const ids = [...sel].slice(0, 500);
-            if (
-              await confirmDialog(`Retirer ${ids.length} Pokémon de ${p.pseudo} ? C’est définitif.`, {
-                confirmLabel: `Retirer ${ids.length}`,
-                danger: true,
-              })
-            )
-              void act(async () => {
-                await api.post(`/api/admin/players/${id}/pokemon/remove`, { instanceIds: ids });
-                setSel(new Set());
-              }, `${ids.length} Pokémon retirés`);
-          }}
-        >
-          Retirer la sélection ({sel.size})
-        </button>
-      </div>
-      <div className="admin-mons">
-        {p.pokemon.map((m) => (
-          <div
-            key={m.id}
-            className={`${sel.has(m.id) ? 'sel' : ''} ${m.shiny ? 'shiny' : ''}`}
-            title={`${getSpecies(m.speciesId).name}${m.shiny ? ' ✦ chromatique' : ''} niv. ${m.level} · ${m.stars}★`}
+      {sec === 'res' && (
+        <>
+          <h5>Donner / reprendre (négatif = reprendre)</h5>
+          <div className="admin-row">
+            {(['pokedollars', 'baies', ...BALL_TYPES] as const).map((k) => (
+              <label key={k}>
+                {k === 'pokedollars' ? 'Pokédollars' : k === 'baies' ? 'Baies' : BALLS[k].label}
+                <input
+                  type="number"
+                  value={money[k]}
+                  onChange={(e) => setMoney({ ...money, [k]: Number(e.target.value) })}
+                />
+              </label>
+            ))}
+          </div>
+          <button
+            className="btn btn-red small"
             onClick={() =>
-              setSel((cur) => {
-                const next = new Set(cur);
-                if (!next.delete(m.id)) next.add(m.id);
-                return next;
-              })
+              void act(async () => {
+                await api.post(`/api/admin/players/${id}/grant`, {
+                  pokedollars: money.pokedollars,
+                  baies: money.baies,
+                  balls: { poke: money.poke, great: money.great, ultra: money.ultra, master: money.master },
+                });
+                setMoney({ pokedollars: 0, baies: 0, poke: 0, great: 0, ultra: 0, master: 0 });
+              }, 'Fait')
             }
           >
-            <PokeSprite id={m.speciesId} shiny={m.shiny} size={44} />
-            <b className="admin-mon-name">{getSpecies(m.speciesId).name}</b>
-            <small>
-              {m.shiny ? '✦ ' : ''}Niv. {m.level} · {m.stars}★
-            </small>
+            Appliquer
+          </button>
+        </>
+      )}
+
+      {sec === 'prog' && (
+        <>
+          <h5>
+            Badges d'arène ({p.gymBadges} / {p.maxBadges})
+          </h5>
+          <div className="admin-row">
+            <label>
+              Nombre de badges
+              <input
+                type="number"
+                min={0}
+                max={p.maxBadges}
+                value={badges ?? p.gymBadges}
+                onChange={(e) => setBadges(Number(e.target.value))}
+              />
+            </label>
             <button
-              className="link-btn"
-              onClick={async (e) => {
-                e.stopPropagation();
+              className="btn btn-red small"
+              onClick={() =>
+                void act(async () => {
+                  await api.post(`/api/admin/players/${id}/badges`, { badges: badges ?? p.gymBadges });
+                  setBadges(null);
+                }, 'Fait')
+              }
+            >
+              Appliquer
+            </button>
+            <button className="btn small" onClick={() => setBadges(p.maxBadges)}>
+              Tous
+            </button>
+            <button className="btn small" onClick={() => setBadges(0)}>
+              Aucun
+            </button>
+          </div>
+          <BadgePicker count={Math.min(p.maxBadges, badges ?? p.gymBadges)} onPick={setBadges} />
+
+          <h5>
+            🔥 Badges d'arène Hard ({p.hardBadges} / {p.maxBadges})
+          </h5>
+          <p className="hint">Le mode Hard s'ouvre quand les {p.maxBadges} badges normaux sont obtenus.</p>
+          <div className="admin-row">
+            <label>
+              Nombre de badges Hard
+              <input
+                type="number"
+                min={0}
+                max={p.maxBadges}
+                value={hardBadges ?? p.hardBadges}
+                onChange={(e) => setHardBadges(Number(e.target.value))}
+              />
+            </label>
+            <button
+              className="btn btn-red small"
+              onClick={() =>
+                void act(async () => {
+                  await api.post(`/api/admin/players/${id}/badges`, {
+                    badges: hardBadges ?? p.hardBadges,
+                    hard: true,
+                  });
+                  setHardBadges(null);
+                }, 'Fait')
+              }
+            >
+              Appliquer
+            </button>
+            <button className="btn small" onClick={() => setHardBadges(p.maxBadges)}>
+              Tous
+            </button>
+            <button className="btn small" onClick={() => setHardBadges(0)}>
+              Aucun
+            </button>
+          </div>
+          <BadgePicker
+            hard
+            count={Math.min(p.maxBadges, hardBadges ?? p.hardBadges)}
+            onPick={setHardBadges}
+          />
+        </>
+      )}
+
+      {sec === 'mons' && (
+        <>
+          <h5>Donner des Pokémon</h5>
+          <input
+            placeholder="Nom ou numéro du Pokémon"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPick(null);
+            }}
+          />
+          <div className="admin-matches">
+            {matches.map((s) => (
+              <button
+                key={s.id}
+                className={pick === s.id ? 'on' : ''}
+                onClick={() => setPick(s.id)}
+                type="button"
+              >
+                <PokeSprite id={s.id} size={40} /> {s.name}
+              </button>
+            ))}
+          </div>
+          <div className="admin-row">
+            <label>
+              Niveau
+              <input
+                type="number"
+                min={1}
+                max={100}
+                value={mon.level}
+                onChange={(e) => setMon({ ...mon, level: Number(e.target.value) })}
+              />
+            </label>
+            <label>
+              Étoiles
+              <input
+                type="number"
+                min={1}
+                max={6}
+                value={mon.stars}
+                onChange={(e) => setMon({ ...mon, stars: Number(e.target.value) })}
+              />
+            </label>
+            <label>
+              Quantité
+              <input
+                type="number"
+                min={1}
+                max={50}
+                value={mon.count}
+                onChange={(e) => setMon({ ...mon, count: Number(e.target.value) })}
+              />
+            </label>
+            <label className="admin-check">
+              <input
+                type="checkbox"
+                checked={mon.shiny}
+                onChange={(e) => setMon({ ...mon, shiny: e.target.checked })}
+              />{' '}
+              Chromatique
+            </label>
+          </div>
+          <button
+            className="btn btn-red small"
+            disabled={pick === null}
+            onClick={() =>
+              void act(
+                () => api.post(`/api/admin/players/${id}/pokemon`, { speciesId: pick, ...mon }),
+                pick ? `${getSpecies(pick).name} donné` : '',
+              )
+            }
+          >
+            Donner
+          </button>
+
+          <h5>
+            Pokémon du joueur (
+            {p.pokemonMatching === p.pokemonTotal
+              ? p.pokemonTotal
+              : `${p.pokemonMatching} sur ${p.pokemonTotal}`}
+            )
+          </h5>
+          <div className="admin-actions admin-mon-search">
+            <input
+              placeholder="Chercher un Pokémon du joueur (nom ou n°)"
+              value={mq}
+              onChange={(e) => setMq(e.target.value)}
+            />
+            <select value={minLevel} onChange={(e) => setMinLevel(Number(e.target.value))}>
+              {[1, 5, 10, 20, 30, 50, 70, 100].map((l) => (
+                <option key={l} value={l}>
+                  {l === 1 ? 'Tous niveaux' : `Niveau ${l}+`}
+                </option>
+              ))}
+            </select>
+            <select value={monSort} onChange={(e) => setMonSort(e.target.value as typeof monSort)}>
+              <option value="recent">Tri : récents</option>
+              <option value="level">Tri : niveau</option>
+              <option value="stars">Tri : étoiles</option>
+              <option value="dex">Tri : n° Pokédex</option>
+            </select>
+            <label className="check">
+              <input type="checkbox" checked={onlyShiny} onChange={(e) => setOnlyShiny(e.target.checked)} /> ✦
+              Chromatiques
+            </label>
+          </div>
+          {p.pokemonMatching > p.pokemon.length && (
+            <p className="hint">
+              {p.pokemon.length} affichés sur {p.pokemonMatching} : précise ta recherche pour voir les autres.
+            </p>
+          )}
+          <div className="admin-actions">
+            <button
+              className="btn btn-ghost small"
+              onClick={() => setSel(new Set(p.pokemon.map((m) => m.id)))}
+            >
+              Tout sélectionner
+            </button>
+            <button className="btn btn-ghost small" disabled={!sel.size} onClick={() => setSel(new Set())}>
+              Désélectionner
+            </button>
+            <button
+              className="btn btn-red small"
+              disabled={!sel.size}
+              onClick={async () => {
+                const ids = [...sel].slice(0, 500);
                 if (
-                  await confirmDialog(`Retirer ${getSpecies(m.speciesId).name} de ${p.pseudo} ?`, {
-                    confirmLabel: 'Retirer',
+                  await confirmDialog(`Retirer ${ids.length} Pokémon de ${p.pseudo} ? C’est définitif.`, {
+                    confirmLabel: `Retirer ${ids.length}`,
                     danger: true,
                   })
                 )
-                  void act(() => api.delete(`/api/admin/players/${id}/pokemon/${m.id}`), 'Pokémon retiré');
+                  void act(async () => {
+                    await api.post(`/api/admin/players/${id}/pokemon/remove`, { instanceIds: ids });
+                    setSel(new Set());
+                  }, `${ids.length} Pokémon retirés`);
               }}
             >
-              retirer
+              Retirer la sélection ({sel.size})
             </button>
           </div>
-        ))}
-      </div>
+          <div className="admin-mons">
+            {p.pokemon.map((m) => (
+              <div
+                key={m.id}
+                className={`${sel.has(m.id) ? 'sel' : ''} ${m.shiny ? 'shiny' : ''}`}
+                title={`${getSpecies(m.speciesId).name}${m.shiny ? ' ✦ chromatique' : ''} niv. ${m.level} · ${m.stars}★`}
+                onClick={() =>
+                  setSel((cur) => {
+                    const next = new Set(cur);
+                    if (!next.delete(m.id)) next.add(m.id);
+                    return next;
+                  })
+                }
+              >
+                <PokeSprite id={m.speciesId} shiny={m.shiny} size={44} />
+                <b className="admin-mon-name">{getSpecies(m.speciesId).name}</b>
+                <small>
+                  {m.shiny ? '✦ ' : ''}Niv. {m.level} · {m.stars}★
+                </small>
+                <button
+                  className="link-btn"
+                  onClick={async (e) => {
+                    e.stopPropagation();
+                    if (
+                      await confirmDialog(`Retirer ${getSpecies(m.speciesId).name} de ${p.pseudo} ?`, {
+                        confirmLabel: 'Retirer',
+                        danger: true,
+                      })
+                    )
+                      void act(
+                        () => api.delete(`/api/admin/players/${id}/pokemon/${m.id}`),
+                        'Pokémon retiré',
+                      );
+                  }}
+                >
+                  retirer
+                </button>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
 
-      {!p.isAdmin && (
+      {sec === 'mod' && !p.isAdmin && (
         <>
           <h5>Modération</h5>
           <div className="admin-actions">
