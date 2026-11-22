@@ -1843,13 +1843,15 @@ function reportText(r: WorldReport): { title: string; detail: string; tone: 'goo
     baies?: number;
     campLevel?: number;
     type?: WorldNodeType;
-    balls?: { poke?: number; great?: number };
+    balls?: { poke?: number; great?: number; ultra?: number; master?: number };
   };
   const gains = [
     d.pokedollars ? `${nf(d.pokedollars)} ₽` : '',
     d.baies ? `${nf(d.baies)} Baies` : '',
     d.balls?.poke ? `${d.balls.poke} Poké Ball` : '',
     d.balls?.great ? `${d.balls.great} Super Ball` : '',
+    d.balls?.ultra ? `${d.balls.ultra} Hyper Ball` : '',
+    d.balls?.master ? `${d.balls.master} Master Ball` : '',
   ]
     .filter(Boolean)
     .join(' · ');
@@ -1920,7 +1922,38 @@ function reportText(r: WorldReport): { title: string; detail: string; tone: 'goo
     };
   }
   if (r.kind === 'boss') {
-    const b = r.data as { defeated?: boolean; share?: number; rank?: number; of?: number; formItem?: string };
+    const b = r.data as {
+      ok?: boolean;
+      why?: string;
+      hit?: boolean;
+      damage?: number;
+      hpLeft?: number;
+      maxHp?: number;
+      defeated?: boolean;
+      share?: number;
+      rank?: number;
+      of?: number;
+      xp?: number;
+      formItem?: string;
+    };
+    // The boss was gone when the army arrived
+    if (b.ok === false) return { title: 'Boss déjà parti', detail: b.why ?? '', tone: 'info' };
+    // One of your armies hit it
+    if (b.hit) {
+      const left = Math.round(((b.hpLeft ?? 0) / Math.max(1, b.maxHp ?? 1)) * 100);
+      return b.defeated
+        ? {
+            title: 'Tu as porté le coup final au boss !',
+            detail: `Dégâts : ${nf(b.damage ?? 0)}`,
+            tone: 'good',
+          }
+        : {
+            title: 'Ton armée a frappé le boss',
+            detail: `Dégâts : ${nf(b.damage ?? 0)} · il lui reste ${left} % de vie`,
+            tone: 'info',
+          };
+    }
+    // The boss fell (your share and your rewards, and the Raid item if you found one), or left unbeaten (consolation)
     const item = b.formItem ? FORM_ITEM_BY_SLUG[b.formItem]?.name : null;
     const loot = [gains, item ? `✦ ${item}` : ''].filter(Boolean).join(' · ');
     return b.defeated
