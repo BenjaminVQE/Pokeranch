@@ -1,5 +1,5 @@
-import { and, desc, eq, inArray } from 'drizzle-orm';
-import { checkFusion, EVOLUTION_LEVELS, getSpecies, RELEASE_REWARD, WEEKLY } from '@pokeranch/shared';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { checkFusion, EVOLUTION_LEVELS, FUSION, getSpecies, RELEASE_REWARD, WEEKLY } from '@pokeranch/shared';
 import { db, type Tx } from '../../db/client';
 import { armies, armyPokemon, buildingPokemon, pokemonInstances } from '../../db/schema';
 import { addPokedollars, lockWallet } from '../../lib/economy';
@@ -150,6 +150,93 @@ export async function fuse(userId: string, instanceIds: string[], idempotencyKey
       userId,
       weeklyPoints: WEEKLY.pointsPerFusion + (result.isNewSpecies ? WEEKLY.pointsPerNewSpecies : 0),
       newSpecies: result.isNewSpecies ? [result.instance.speciesId] : [],
+    });
+  return result;
+}
+
+/**
+ * « Fusion auto »: every fusion that needs no choice, in one go. Three free (unlocked) copies of a species at the same
+ * stars make one copy with one more star, and what that makes can be fused again, until nothing is left to do. A shiny is
+ * never fused away, a Pokémon in a Pension or in an army that is away is left alone. Replaces dozens of requests (one per
+ * fusion) by a single one.
+ */
+export async function fuseAuto(userId: string, idempotencyKey: string) {
+  const result = await withIdempotency(userId, idempotencyKey, async (tx) => {
+    await lockWallet(tx, userId);
+    const rows = await tx
+      .select()
+      .from(pokemonInstances)
+      .where(eq(pokemonInstances.userId, userId))
+      .orderBy(pokemonInstances.obtainedAt)
+      .for('update');
+    // Out of reach: in a Pension, or in an army that is not at home
+    const busy = new Set<string>([
+      ...(await tx.select({ id: buildingPokemon.instanceId }).from(buildingPokemon)).map((r) => r.id),
+      ...(
+        await tx
+          .select({ id: armyPokemon.instanceId })
+          .from(armyPokemon)
+          .innerJoin(armies, eq(armies.id, armyPokemon.armyId))
+          .where(sql`${armies.status} <> 'home' and ${armies.userId} = ${userId}`)
+      ).map((r) => r.id),
+    ]);
+    const inArmy = new Set(
+      (
+        await tx
+          .select({ id: armyPokemon.instanceId })
+          .from(armyPokemon)
+          .innerJoin(armies, eq(armies.id, armyPokemon.armyId))
+          .where(eq(armies.userId, userId))
+      ).map((r) => r.id),
+    );
+    type Row = (typeof rows)[number];
+    const pool = rows.filter((r) => !r.locked && !r.isShiny && !busy.has(r.id));
+    const consumed: string[] = [];
+    const changed = new Map<string, Row>(); // the copies that stay, with their new stars and level
+    const fusedByStars: Record<number, number> = {};
+    let fusions = 0;
+    // Group by species and stars, fuse by threes, and what is made goes back to the pool of the next star level
+    const groups = new Map<string, Row[]>();
+    const keyOf = (r: Row) => `${r.speciesId}:${r.stars}`;
+    for (const r of pool) groups.set(keyOf(r), [...(groups.get(keyOf(r)) ?? []), r]);
+    for (let stars = 1; stars < FUSION.maxStars; stars++) {
+      for (const [k, list] of [...groups.entries()]) {
+        if (!k.endsWith(`:${stars}`)) continue;
+        while (list.length >= FUSION.copiesRequired) {
+          const three = list.splice(0, FUSION.copiesRequired);
+          const keep = three.find((r) => inArmy.has(r.id)) ?? three[0]!;
+          for (const r of three) if (r.id !== keep.id) consumed.push(r.id);
+          const made: Row = { ...keep, stars: keep.stars + 1, level: Math.max(...three.map((r) => r.level)) };
+          changed.set(keep.id, made);
+          const next = `${made.speciesId}:${made.stars}`;
+          groups.set(next, [...(groups.get(next) ?? []), made]);
+          fusions++;
+          fusedByStars[made.stars] = (fusedByStars[made.stars] ?? 0) + 1;
+        }
+      }
+    }
+    // What was consumed after having been made (a copy made at ★2 then used for a ★3) is not to be updated
+    const gone = new Set(consumed);
+    const updates = [...changed.values()].filter((r) => !gone.has(r.id));
+    for (let i = 0; i < consumed.length; i += 500)
+      await tx.delete(pokemonInstances).where(inArray(pokemonInstances.id, consumed.slice(i, i + 500)));
+    for (const r of updates)
+      await tx
+        .update(pokemonInstances)
+        .set({ stars: r.stars, level: r.level, isNew: true })
+        .where(eq(pokemonInstances.id, r.id));
+    return {
+      fusions,
+      fusedByStars,
+      best: updates.reduce((m, r) => Math.max(m, r.stars), 0),
+      replayed: false,
+    };
+  });
+  if (!result.replayed && result.fusions > 0)
+    gameEvents.emit('progress', {
+      userId,
+      weeklyPoints: WEEKLY.pointsPerFusion * result.fusions,
+      newSpecies: [],
     });
   return result;
 }

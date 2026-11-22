@@ -9,7 +9,6 @@ import {
   RARITY_ORDER,
   TYPE_SLUGS,
   TYPE_BY_SLUG,
-  checkFusion,
   computePower,
   computeStats,
   getSpecies,
@@ -150,37 +149,24 @@ export function CollectionPage() {
   const fusable = groups.filter((g) => g.canFuse);
   const current = groups.find((g) => g.key === selected) ?? null;
 
-  /** Fuse every group that does not need a player choice (no shiny consumed, no branching evolution). */
+  /** Fuse every group that does not need a player choice (no shiny consumed, nothing locked): the server does it all in one request. */
   const autoFuse = async () => {
     setAutoBusy(true);
-    let fusions = 0;
     try {
-      for (let pass = 0; pass < 6; pass++) {
-        const fresh = buildGroups(qc.getQueryData<Instance[]>(['collection']) ?? []);
-        const todo = fresh.filter((g) => {
-          if (!g.canFuse) return false;
-          const pick = pickForFusion(g);
-          if (pick.some((i) => i.isShiny)) return false;
-          return checkFusion(pick).ok;
-        });
-        if (!todo.length) break;
-        for (const g of todo) {
-          const pick = pickForFusion(g);
-          const r = await api.post<FuseResult>('/api/collection/fuse', {
-            instanceIds: pick.map((i) => i.id),
-            idempotencyKey: newIdempotencyKey(),
-          });
-          sfx.coin(Math.min(fusions, 24));
-          fusions++;
-          void r;
-        }
-        await qc.invalidateQueries({ queryKey: ['collection'] });
-        await qc.refetchQueries({ queryKey: ['collection'] });
+      const r = await api.post<{ fusions: number; best: number }>('/api/collection/fuse-auto', {
+        idempotencyKey: newIdempotencyKey(),
+      });
+      if (r.fusions) {
+        sfx.shiny();
+        [0, 4, 7, 12, 16].forEach((n, i) => setTimeout(() => sfx.coin(n), i * 110));
       }
       toast(
-        fusions ? `${fusions} fusion${fusions > 1 ? 's' : ''} !` : 'Aucune fusion automatique possible.',
-        fusions ? 'success' : 'info',
+        r.fusions
+          ? `${r.fusions} fusion${r.fusions > 1 ? 's' : ''} !${r.best >= 2 ? ` (jusqu’à ${'★'.repeat(r.best)})` : ''}`
+          : 'Aucune fusion automatique possible.',
+        r.fusions ? 'success' : 'info',
       );
+      await qc.invalidateQueries({ queryKey: ['collection'] });
     } catch (e) {
       toast(e instanceof ApiError ? e.message : 'Erreur', 'error');
     } finally {

@@ -1,7 +1,24 @@
 import type { FastifyInstance } from 'fastify';
-import { evolveSchema, favoriteSchema, fuseSchema, lockSchema, releaseSchema } from '@pokeranch/shared';
+import { z } from 'zod';
+import {
+  evolveSchema,
+  favoriteSchema,
+  fuseSchema,
+  idempotencyKeySchema,
+  lockSchema,
+  releaseSchema,
+} from '@pokeranch/shared';
 import { requireAuth } from '../../lib/session';
-import { evolve, fuse, getCollection, markCollectionSeen, release, setFavorite, setLocked } from './service';
+import {
+  evolve,
+  fuse,
+  fuseAuto,
+  getCollection,
+  markCollectionSeen,
+  release,
+  setFavorite,
+  setLocked,
+} from './service';
 
 export async function collectionRoutes(app: FastifyInstance) {
   app.addHook('preHandler', requireAuth);
@@ -17,6 +34,10 @@ export async function collectionRoutes(app: FastifyInstance) {
   app.post('/api/collection/favorite', async (req) => {
     const { instanceId, favorite } = favoriteSchema.parse(req.body);
     return setFavorite(req.userId, instanceId, favorite);
+  });
+  app.post('/api/collection/fuse-auto', async (req) => {
+    const { idempotencyKey } = z.object({ idempotencyKey: idempotencyKeySchema }).parse(req.body);
+    return fuseAuto(req.userId, idempotencyKey);
   });
   app.post('/api/collection/fuse', async (req) => {
     const { instanceIds, idempotencyKey } = fuseSchema.parse(req.body);
