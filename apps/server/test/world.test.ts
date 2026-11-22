@@ -17,6 +17,7 @@ import {
 import { db, sql } from '../src/db/client';
 import {
   armies,
+  armyPokemon,
   ballsInventory,
   battles,
   bossEvents,
@@ -423,18 +424,21 @@ describe('World: city buildings', () => {
 });
 
 describe('World: Pokémon in armies', () => {
-  it('cannot be released or fused while they are in an army', async () => {
+  it('cannot be released while they are in an army, nor fused while the army is away', async () => {
     const u = await newUser();
     const mons = await Promise.all([10, 10, 10].map((id) => give(u, id, 10)));
-    await makeArmy(u, 1, mons);
+    const army = await makeArmy(u, 1, mons);
     await expect(release(u, [mons[0]!.id], key())).rejects.toThrow(/armée/);
+    // (an army at home can be fused, see below; one that is away cannot)
+    await db.update(armies).set({ status: 'marching' }).where(eq(armies.id, army.id));
     await expect(
       fuse(
         u,
         mons.map((m) => m.id),
         key(),
       ),
-    ).rejects.toThrow(/armée/);
+    ).rejects.toThrow(/en mission/);
+    await db.update(armies).set({ status: 'home' }).where(eq(armies.id, army.id));
     // Free again once the army is emptied
     await setArmy(u, 1, [], key());
     await release(u, [mons[0]!.id], key());
@@ -1714,5 +1718,28 @@ describe('World: placing the city', () => {
     expect({ x: mine!.x, y: mine!.y }).toEqual(pick);
     expect((await placementOptions(second, 0)).hasCity).toBe(true);
     await expect(foundCity(second, { realm: 0, ...pick }, key())).rejects.toThrow();
+  });
+});
+
+describe('World: fusing Pokémon that are in an army', () => {
+  it('an army at home can be fused (the one in the army stays); an army that is away cannot', async () => {
+    const { fuse, release } = await import('../src/modules/collection/service');
+    const u = await newUser();
+    await getWorldState(u);
+    const [a, b, c] = [await give(u, 25, 20), await give(u, 25, 30), await give(u, 25, 40)];
+    // b and c are in an army, a is not: the fusion is allowed, b (first of the army) is the one that stays
+    const army = await makeArmy(u, 1, [b!, c!]);
+    await expect(release(u, [b!.id], key())).rejects.toThrow(/relâché/);
+    const r = await fuse(u, [a!.id, b!.id, c!.id], key());
+    expect(r.instance.id).toBe(b!.id);
+    expect(r.instance.stars).toBe(2);
+    expect(r.instance.level).toBe(40);
+    const left = await db.select().from(armyPokemon).where(eq(armyPokemon.armyId, army.id));
+    expect(left.map((x) => x.instanceId)).toEqual([b!.id]); // the one fused away left the army
+    // An army that is away: refused
+    const [d, e, f] = [await give(u, 4, 10), await give(u, 4, 11), await give(u, 4, 12)];
+    const away = await makeArmy(u, 2, [d!]);
+    await db.update(armies).set({ status: 'marching' }).where(eq(armies.id, away.id));
+    await expect(fuse(u, [d!.id, e!.id, f!.id], key())).rejects.toThrow(/en mission/);
   });
 });

@@ -1,7 +1,7 @@
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import { checkFusion, EVOLUTION_LEVELS, getSpecies, RELEASE_REWARD, WEEKLY } from '@pokeranch/shared';
 import { db, type Tx } from '../../db/client';
-import { armyPokemon, buildingPokemon, pokemonInstances } from '../../db/schema';
+import { armies, armyPokemon, buildingPokemon, pokemonInstances } from '../../db/schema';
 import { addPokedollars, lockWallet } from '../../lib/economy';
 import { GameError } from '../../lib/errors';
 import { gameEvents } from '../../lib/events';
@@ -50,15 +50,27 @@ export async function setFavorite(userId: string, instanceId: string, favorite: 
   return { ok: true };
 }
 
-/** Pokémon that are part of an army cannot be fused or released: they would vanish from a mission */
-async function assertNotInArmy(tx: Tx, ids: string[]) {
-  const [row] = await tx
-    .select({ id: armyPokemon.instanceId })
+/**
+ * Pokémon that are part of an army cannot be released, and cannot be fused while the army is away (they would vanish from
+ * a mission). An army that is at home may be fused: the Pokémon that is fused away just leaves it, the one that is kept
+ * stays in place.
+ */
+async function assertNotInArmy(tx: Tx, ids: string[], opts: { homeArmyOk?: boolean } = {}) {
+  const rows = await tx
+    .select({ id: armyPokemon.instanceId, status: armies.status })
     .from(armyPokemon)
-    .where(inArray(armyPokemon.instanceId, ids))
-    .limit(1);
-  if (row)
-    throw new GameError(400, 'Un Pokémon qui fait partie d’une armée ne peut pas être fusionné ni relâché.');
+    .innerJoin(armies, eq(armies.id, armyPokemon.armyId))
+    .where(inArray(armyPokemon.instanceId, ids));
+  if (rows.length && !opts.homeArmyOk)
+    throw new GameError(
+      400,
+      'Un Pokémon qui fait partie d’une armée ne peut pas être relâché : retire-le de l’armée.',
+    );
+  if (rows.some((r) => r.status !== 'home'))
+    throw new GameError(
+      400,
+      'Une de ces armées est en mission : attends son retour (ou rappelle-la) pour fusionner.',
+    );
   const [home] = await tx
     .select({ id: buildingPokemon.instanceId })
     .from(buildingPokemon)
@@ -81,13 +93,23 @@ export async function fuse(userId: string, instanceIds: string[], idempotencyKey
     if (rows.length !== instanceIds.length) throw new GameError(404, 'Pokémon introuvable.');
     if (rows.some((r) => r.locked))
       throw new GameError(400, 'Un Pokémon verrouillé ne peut pas être fusionné.');
-    await assertNotInArmy(tx, instanceIds);
+    await assertNotInArmy(tx, instanceIds, { homeArmyOk: true });
 
     const check = checkFusion(rows);
     if (!check.ok) throw new GameError(400, check.error);
 
     // Keep the first row (shiny first, then the oldest) and consume the others.
-    const [keep, ...consumed] = rows;
+    // The Pokémon that stays is one of an army when there is one (the army keeps its place), otherwise the usual one
+    const inArmy = new Set(
+      (
+        await tx
+          .select({ id: armyPokemon.instanceId })
+          .from(armyPokemon)
+          .where(inArray(armyPokemon.instanceId, instanceIds))
+      ).map((r) => r.id),
+    );
+    const keep = rows.find((r) => inArmy.has(r.id)) ?? rows[0]!;
+    const consumed = rows.filter((r) => r.id !== keep.id);
     await tx.delete(pokemonInstances).where(
       inArray(
         pokemonInstances.id,
@@ -103,12 +125,12 @@ export async function fuse(userId: string, instanceIds: string[], idempotencyKey
         level: Math.max(...rows.map((r) => r.level)),
         isNew: true,
       })
-      .where(eq(pokemonInstances.id, keep!.id))
+      .where(eq(pokemonInstances.id, keep.id))
       .returning();
     // The species and any shiny were registered when the three Pokémon were obtained: nothing new for the Pokédex
     return {
       instance: updated!,
-      fromSpeciesId: keep!.speciesId,
+      fromSpeciesId: keep.speciesId,
       consumedIds: consumed.map((r) => r.id),
       isNewSpecies: false,
       isNewShiny: false,
