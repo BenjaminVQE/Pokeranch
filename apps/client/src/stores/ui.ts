@@ -12,6 +12,7 @@ export type Tab =
   | 'guild'
   | 'settings'
   | 'pokedex'
+  | 'talents'
   | 'mine'
   | 'ranking'
   | 'profile'

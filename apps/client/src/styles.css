@@ -8509,3 +8509,98 @@ main:has(.world-page) {
 .instances .act-btn:disabled {
   opacity: 0.45;
 }
+
+/* Passives list */
+.talents-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.talents-head small {
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 11px;
+}
+.talents-head h2 {
+  margin: 2px 0 4px;
+}
+.talents-head p {
+  margin: 0;
+  color: #cbd5e1;
+  max-width: 560px;
+}
+.talents-count {
+  text-align: center;
+  background: var(--navy-2);
+  border: 2px solid var(--navy-3);
+  border-radius: 14px;
+  padding: 8px 18px;
+  font-size: 22px;
+}
+.talents-count small {
+  display: block;
+}
+.talent-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+.talent-card {
+  background: var(--navy-2);
+  border: 2px solid var(--navy-3);
+  border-radius: 14px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.talent-card h3 {
+  margin: 0;
+  font-size: 15px;
+  color: #fde68a;
+}
+.talent-card p {
+  margin: 0;
+  font-size: 13px;
+  color: #e2e8f0;
+}
+.talent-mons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+.talent-mons span {
+  display: inline-grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 2px solid #475569;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.talent-owned {
+  color: #94a3b8;
+  font-size: 11px;
+}
+.talent-card.hidden {
+  border-style: dashed;
+  opacity: 0.7;
+}
+.talent-card.hidden h3 {
+  color: #64748b;
+  letter-spacing: 0.3em;
+}
+.talent-card.hidden p {
+  color: #94a3b8;
+  font-style: italic;
+}
+.talent-card.hidden .talent-mons span {
+  color: #64748b;
+  font-weight: 800;
+  border-style: dashed;
+}

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { TalentsPage } from './pages/TalentsPage';
 import { TypeChart } from './components/TypeChart';
 import { PseudoPage, isProvisionalPseudo } from './components/PseudoForm';
 import { useMe } from '../api/hooks';
@@ -166,6 +167,7 @@ export function App() {
         {tab === 'settings' && <SettingsPage />}
         {tab === 'admin' && data.user.isAdmin && <AdminPage />}
         {tab === 'pokedex' && <PokedexPage />}
+        {tab === 'talents' && <TalentsPage />}
         {tab === 'mine' && <MiningPage />}
         {tab === 'ranking' && <RankingPage />}
         {tab === 'profile' && <ProfilePage />}
