@@ -65,6 +65,9 @@ describe('admins are not ranked', () => {
     const player = await newUser('Joueur');
     const before = env.ADMIN_IDS;
     env.ADMIN_IDS = admin;
+    // The weekly board lives in Redis, which outlives the test database: members left by earlier runs (their players no
+    // longer exist) would fill the top of the board and push this test's player out of it
+    await redis.del(weeklyKey());
     try {
       for (const u of [admin, player]) await openBalls(u, 'poke', 10, randomUUID());
       for (const u of [admin, player]) await refreshUserScores(u);

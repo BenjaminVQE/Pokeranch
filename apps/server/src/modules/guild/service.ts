@@ -15,11 +15,32 @@ import { addBaies, addPokedollars, lockWallet } from '../../lib/economy';
 import { recallAllies } from '../world/service';
 import { GameError } from '../../lib/errors';
 import { withIdempotency } from '../../lib/idempotency';
+import { getIo } from '../chat/service';
 
 type Reader = Tx | typeof db;
 export type GuildRole = 'leader' | 'officer' | 'member';
 const RANK: Record<GuildRole, number> = { member: 0, officer: 1, leader: 2 };
 const DAY = 24 * 3_600_000;
+
+/** Tells guild members something that happened in the guild (the client shows it in the bell, and as a pop-up when it is for them) */
+function guildNotice(
+  userIds: string[],
+  notice: { kind: 'gift' | 'donation' | 'hall'; title: string; text?: string },
+) {
+  const io = getIo();
+  if (!io) return;
+  const id = `guild:${notice.kind}:${Date.now()}:${Math.random().toString(36).slice(2, 7)}`;
+  for (const u of userIds) io?.to(`user:${u}`).emit('guild:notice', { id, ...notice });
+}
+const pseudoOf = async (userId: string) =>
+  (await db.select({ p: users.pseudo }).from(users).where(eq(users.id, userId)))[0]?.p ?? 'Un membre';
+const amounts = (pokedollars: number, baies: number) =>
+  [
+    pokedollars ? `${pokedollars.toLocaleString('fr-FR')} ₽` : '',
+    baies ? `${baies.toLocaleString('fr-FR')} Baies` : '',
+  ]
+    .filter(Boolean)
+    .join(' + ');
 
 const maxMembers = (hall: number) =>
   GUILD.maxMembersByHall[Math.min(hall, GUILD.maxMembersByHall.length) - 1]!;
@@ -470,6 +491,33 @@ export async function updateDescription(actorId: string, description: string) {
 
 /** Donation to the guild hall. It never takes more than what is still missing for the next level. */
 export async function donate(userId: string, pokedollars: number, baies: number, key: string) {
+  const r = await donateIn(userId, pokedollars, baies, key);
+  if (!(r as { replayed?: boolean }).replayed) {
+    const members = await db
+      .select({ id: guildMembers.userId })
+      .from(guildMembers)
+      .where(eq(guildMembers.guildId, (await membership(db, userId))?.guildId ?? ''));
+    const from = await pseudoOf(userId);
+    const text = amounts(r.donated.pokedollars, r.donated.baies);
+    // Everybody sees a donation in their bell; a level of the hall is announced to the whole guild
+    guildNotice(
+      members.map((m) => m.id).filter((id) => id !== userId),
+      { kind: 'donation', title: `${from} a donné ${text} à la Maison de guilde` },
+    );
+    if (r.levelUp)
+      guildNotice(
+        members.map((m) => m.id),
+        {
+          kind: 'hall',
+          title: `La Maison de guilde passe au niveau ${r.hallLevel} !`,
+          text: 'Merci pour vos dons.',
+        },
+      );
+  }
+  return r;
+}
+
+async function donateIn(userId: string, pokedollars: number, baies: number, key: string) {
   return withIdempotency(userId, key, async (tx) => {
     await lockWallet(tx, userId);
     const m = await requireMember(tx, userId);
@@ -513,6 +561,17 @@ export async function donate(userId: string, pokedollars: number, baies: number,
 
 /** A gift to a guildmate, limited per 24 hours */
 export async function gift(userId: string, toId: string, pokedollars: number, baies: number, key: string) {
+  const r = await giftIn(userId, toId, pokedollars, baies, key);
+  if (!(r as { replayed?: boolean }).replayed)
+    guildNotice([toId], {
+      kind: 'gift',
+      title: `${await pseudoOf(userId)} t’a envoyé un cadeau !`,
+      text: amounts(pokedollars, baies),
+    });
+  return r;
+}
+
+async function giftIn(userId: string, toId: string, pokedollars: number, baies: number, key: string) {
   return withIdempotency(userId, key, async (tx) => {
     if (userId === toId) throw new GameError(400, 'Tu ne peux pas t’envoyer un cadeau.');
     if (pokedollars + baies <= 0) throw new GameError(400, 'Indique un montant.');

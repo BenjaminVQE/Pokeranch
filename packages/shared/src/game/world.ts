@@ -1,5 +1,5 @@
 import { CITY, REALMS, WORLD, realmDef, type WorldNodeType } from '../config/balance';
-import { SPECIES } from '../data';
+import { SPECIES, findSpecies } from '../data';
 import type { BattleMon } from '../battle/engine';
 import { computeStats, worldStatLevel } from './stats';
 import { mulberry32 } from '../rng';
@@ -178,7 +178,7 @@ export interface Reach {
   portals?: boolean;
 }
 export function reachOf(speciesIds: number[], realm = 0): Reach {
-  const types = speciesIds.flatMap((id) => SPECIES.find((s) => s.id === id)?.types ?? []);
+  const types = speciesIds.flatMap((id) => findSpecies(id)?.types ?? []);
   return { swim: types.includes('water'), fly: types.includes('flying'), ...(realm ? { realm } : {}) };
 }
 /**

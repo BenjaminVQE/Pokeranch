@@ -2,11 +2,11 @@ import { create } from 'zustand';
 
 export interface Notif {
   id: string;
-  kind: 'boss' | 'call' | 'world' | 'info';
+  kind: 'boss' | 'call' | 'world' | 'info' | 'guild';
   title: string;
   text?: string;
   /** Where the bell takes the player when they click it */
-  go?: { tab: 'world'; x?: number; y?: number; id?: string };
+  go?: { tab: 'world' | 'guild'; x?: number; y?: number; id?: string };
   at: number;
 }
 

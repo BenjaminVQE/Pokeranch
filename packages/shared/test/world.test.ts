@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  REALMS,
   WORLD,
   armyLoad,
   armySlots,
@@ -7,6 +8,8 @@ import {
   campTeam,
   cityUpgrade,
   dist,
+  findRoute,
+  isPortalJump,
   pickCityPlot,
   gatherSeconds,
   generateWorld,
@@ -292,5 +295,41 @@ describe('World power: what a Pokémon is counts more than its level', () => {
   it('one more star is worth far more than a few levels', async () => {
     const { worldPower } = await import('../src');
     expect(worldPower(6, 2, 40)).toBeGreaterThan(worldPower(6, 1, 60));
+  });
+});
+
+describe('mountains and water in every kingdom', () => {
+  it('an army without a Flying or Water type never walks through mountains or water, wherever it goes', () => {
+    let seed = 7;
+    const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
+    let checked = 0;
+    for (let realm = 0; realm < REALMS.length; realm++) {
+      const reach = { swim: false, fly: false, realm };
+      for (let i = 0; i < 50; i++) {
+        const a = { x: Math.floor(rnd() * WORLD.size), y: Math.floor(rnd() * WORLD.size) };
+        const b = { x: Math.floor(rnd() * WORLD.size), y: Math.floor(rnd() * WORLD.size) };
+        if (['water', 'rock'].includes(terrainAt(a.x, a.y, realm))) continue;
+        const road = findRoute(a, b, reach);
+        if (!road) continue;
+        checked++;
+        for (let k = 1; k < road.length; k++) {
+          const p = road[k - 1]!;
+          const q = road[k]!;
+          if (isPortalJump(p, q)) continue; // a portal goes over everything
+          const n = Math.max(1, Math.ceil(Math.hypot(q.x - p.x, q.y - p.y) * 40));
+          let run = 0;
+          for (let t = 0; t <= n; t++) {
+            const x = Math.floor(p.x + 0.5 + ((q.x - p.x) * t) / n);
+            const y = Math.floor(p.y + 0.5 + ((q.y - p.y) * t) / n);
+            const ter = terrainAt(x, y, realm);
+            const bad = (ter === 'rock' || ter === 'water') && !(k === 1 && t < 40); // the tile it leaves is free
+            run = bad ? run + 1 : 0;
+            // at most the corner of a tile may be clipped (a quarter of a tile), never a stretch of mountain
+            expect(run, `${realm}: ${JSON.stringify(a)} → ${JSON.stringify(b)}`).toBeLessThan(14);
+          }
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(80);
   });
 });

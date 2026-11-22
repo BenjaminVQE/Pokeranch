@@ -49,30 +49,39 @@ export const useChat = create<ChatState>((set, get) => ({
       useUi.getState().bumpWorld();
       sfx.reveal(1);
     });
+    // Gifts and donations inside the guild: always in the bell; a gift to you and a level of the hall also pop up
+    socket.on(
+      'guild:notice',
+      (n: { id: string; kind: 'gift' | 'donation' | 'hall'; title: string; text?: string }) => {
+        useNotifs
+          .getState()
+          .push({ id: n.id, kind: 'guild', title: n.title, text: n.text, go: { tab: 'guild' } });
+        if (n.kind !== 'donation') {
+          useUi.getState().toast(n.text ? `${n.title} ${n.text}` : n.title, 'success');
+          sfx.coin(n.kind === 'gift' ? 4 : 7);
+        }
+      },
+    );
     socket.on('world:boss', (b: { id: string; x: number; y: number; endsAt: string; realm?: number }) => {
       useUi.getState().setBossAlert(b);
-      useNotifs
-        .getState()
-        .push({
-          id: `boss:${b.id}`,
-          kind: 'boss',
-          title: 'Un boss est apparu dans le Monde',
-          text: 'Frappez-le à plusieurs avant qu’il ne reparte.',
-          go: { tab: 'world', x: b.x, y: b.y, id: b.id },
-        });
+      useNotifs.getState().push({
+        id: `boss:${b.id}`,
+        kind: 'boss',
+        title: 'Un boss est apparu dans le Monde',
+        text: 'Frappez-le à plusieurs avant qu’il ne reparte.',
+        go: { tab: 'world', x: b.x, y: b.y, id: b.id },
+      });
     });
     socket.on(
       'world:boss-call',
       (c: { from: string; id: string; x: number; y: number; hp: number; maxHp: number }) => {
-        useNotifs
-          .getState()
-          .push({
-            id: `call:${c.from}:${Date.now()}`,
-            kind: 'call',
-            title: `${c.from} appelle la guilde à l’aide`,
-            text: `Boss du Monde : ${Math.ceil((c.hp / Math.max(1, c.maxHp)) * 100)} % de vie restante.`,
-            go: { tab: 'world', x: c.x, y: c.y, id: c.id },
-          });
+        useNotifs.getState().push({
+          id: `call:${c.from}:${Date.now()}`,
+          kind: 'call',
+          title: `${c.from} appelle la guilde à l’aide`,
+          text: `Boss du Monde : ${Math.ceil((c.hp / Math.max(1, c.maxHp)) * 100)} % de vie restante.`,
+          go: { tab: 'world', x: c.x, y: c.y, id: c.id },
+        });
         useUi
           .getState()
           .toast(
