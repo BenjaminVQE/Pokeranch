@@ -1,9 +1,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BALLS, FORM_ITEM_BY_SLUG, MOVE_BY_SLUG, getSpecies, type BallType } from '@pokeranch/shared';
-import { useEffect, useMemo, useState } from 'react';
+import { BALLS, FORM_ITEM_BY_SLUG, getSpecies, type BallType } from '@pokeranch/shared';
+import { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../../api/client';
 import type { Instance, RaidMember, RaidResultView, RaidState } from '../../api/types';
 import { sfx } from '../../audio/sfx';
+import { PhaserOverlay } from '../../game/PhaserOverlay';
+import { RaidScene } from '../../game/RaidScene';
 import { artworkUrl } from '../../lib/assets';
 import { useUi } from '../../stores/ui';
 import { ItemIcon, PokeSprite, Stars } from '../components/common';
@@ -245,33 +247,11 @@ export function RaidPage() {
 
 const ENTRANCE_MS = 3000;
 
-interface View {
-  turn: number;
-  bossDmg: number;
-  hp: number[];
-  dead: Set<number>;
-  last: RaidResultView['result']['events'][number] | null;
-}
-
-function fold(r: RaidResultView, upTo: number): View {
-  const v: View = { turn: 0, bossDmg: 0, hp: [...r.result.hp.max], dead: new Set(), last: null };
-  for (const e of r.result.events.slice(0, upTo)) {
-    v.last = e;
-    if (e.t === 'turn') v.turn = e.n;
-    else if (e.t === 'hit') {
-      if (e.to === 'boss') v.bossDmg += e.dmg;
-      else v.hp[e.to] = e.hp;
-    } else if (e.t === 'ko') v.dead.add(e.member);
-  }
-  return v;
-}
-
 function RaidReplay({ r, me, onClose }: { r: RaidResultView; me?: string; onClose: () => void }) {
   const [phase, setPhase] = useState<'entrance' | 'battle' | 'summary'>('entrance');
-  const [i, setI] = useState(0);
   const [speed, setSpeed] = useState(1);
+  const speedRef = useRef({ value: 1 });
   const boss = getSpecies(r.boss.speciesId);
-  const events = r.result.events;
 
   useEffect(() => {
     if (phase !== 'entrance') return;
@@ -279,23 +259,6 @@ function RaidReplay({ r, me, onClose }: { r: RaidResultView; me?: string; onClos
     const id = setTimeout(() => setPhase('battle'), ENTRANCE_MS);
     return () => clearTimeout(id);
   }, [phase]);
-
-  useEffect(() => {
-    if (phase !== 'battle') return;
-    if (i >= events.length) {
-      const id = setTimeout(() => setPhase('summary'), 900 / speed);
-      return () => clearTimeout(id);
-    }
-    const e = events[i]!;
-    const wait = e.t === 'turn' ? 700 : e.t === 'hit' ? 650 : e.t === 'ko' ? 500 : 350;
-    const id = setTimeout(() => setI((x) => x + 1), wait / speed);
-    return () => clearTimeout(id);
-  }, [phase, i, events, speed]);
-
-  const v = useMemo(() => fold(r, i), [r, i]);
-  const last = v.last;
-  const actor =
-    last && (last.t === 'move' || last.t === 'miss') ? last.from : last?.t === 'hit' ? last.from : null;
 
   if (phase === 'entrance')
     return (
@@ -308,73 +271,36 @@ function RaidReplay({ r, me, onClose }: { r: RaidResultView; me?: string; onClos
       </div>
     );
 
-  if (phase === 'summary') return <RaidSummary r={r} me={me} onClose={onClose} />;
-
-  const bossLeft = Math.max(0, r.result.bossMax - v.bossDmg);
   return (
-    <div className="overlay raid-battle">
-      <div className="raid-arena">
-        <div className="raid-turn">
-          Tour {Math.max(1, v.turn)} / {events.filter((e) => e.t === 'turn').length}
-        </div>
-        <div
-          className={`raid-foe ${actor === 'boss' ? 'acting-boss' : ''} ${last?.t === 'hit' && last.to === 'boss' ? 'hurt' : ''}`}
-        >
-          <img src={artworkUrl(boss.id)} alt={boss.name} />
-          <div className="raid-hpbar boss">
-            <div style={{ width: `${(bossLeft / r.result.bossMax) * 100}%` }} />
-          </div>
-          <b className="raid-score">{v.bossDmg.toLocaleString('fr-FR')} dégâts</b>
-          {last?.t === 'hit' && last.to === 'boss' && (
-            <span key={i} className="raid-pop">
-              -{last.dmg.toLocaleString('fr-FR')}
-              {last.crit ? ' !' : ''}
-            </span>
-          )}
-        </div>
-        <div className="raid-team">
-          {r.members.map((m, k) => (
-            <div
-              key={m.userId}
-              className={`raid-ally ${actor === k ? 'acting' : ''} ${v.dead.has(k) ? 'dead' : ''} ${last?.t === 'hit' && last.to === k ? 'hurt' : ''}`}
-            >
-              <PokeSprite id={m.speciesId} shiny={m.shiny} size={72} />
-              <small>{m.pseudo}</small>
-              <div className="raid-hpbar">
-                <div style={{ width: `${(v.hp[k]! / r.result.hp.max[k]!) * 100}%` }} />
-              </div>
-              {last?.t === 'hit' && last.to === k && (
-                <span key={i} className="raid-pop foe">
-                  -{last.dmg.toLocaleString('fr-FR')}
-                </span>
-              )}
+    <div className="overlay battle-overlay">
+      <div className="battle-window">
+        {phase === 'battle' ? (
+          <>
+            <PhaserOverlay
+              scene={RaidScene}
+              data={{ r, speed: speedRef.current, onDone: () => setPhase('summary') }}
+            />
+            <div className="battle-controls">
+              {[1, 2, 4].map((s) => (
+                <button
+                  key={s}
+                  className={`btn btn-ghost small ${speed === s ? 'active' : ''}`}
+                  onClick={() => {
+                    speedRef.current.value = s;
+                    setSpeed(s);
+                  }}
+                >
+                  ×{s}
+                </button>
+              ))}
+              <button className="btn btn-ghost small" onClick={() => setPhase('summary')}>
+                Passer
+              </button>
             </div>
-          ))}
-        </div>
-        <div className="raid-log">
-          {last && (last.t === 'move' || last.t === 'miss') && (
-            <span>
-              {last.from === 'boss' ? boss.name : (r.members[last.from]?.pseudo ?? '?')}
-              {last.t === 'move'
-                ? ` utilise ${MOVE_BY_SLUG[last.move]?.name ?? last.move} !`
-                : ' rate son attaque…'}
-            </span>
-          )}
-        </div>
-        <div className="battle-controls">
-          {[1, 2, 4].map((s) => (
-            <button
-              key={s}
-              className={`btn btn-ghost small ${speed === s ? 'active' : ''}`}
-              onClick={() => setSpeed(s)}
-            >
-              ×{s}
-            </button>
-          ))}
-          <button className="btn btn-ghost small" onClick={() => setPhase('summary')}>
-            Passer
-          </button>
-        </div>
+          </>
+        ) : (
+          <RaidSummary r={r} me={me} onClose={onClose} />
+        )}
       </div>
     </div>
   );
@@ -388,7 +314,7 @@ function RaidSummary({ r, me, onClose }: { r: RaidResultView; me?: string; onClo
     if (mine.formItem) setTimeout(() => sfx.reveal(5), 900);
   }, [mine.formItem]);
   return (
-    <div className="overlay raid-battle">
+    <>
       <div className="battle-result raid-result">
         <h2 className="win">{r.tierLabel.toUpperCase()} !</h2>
         <div className="raid-dmg">
@@ -429,7 +355,7 @@ function RaidSummary({ r, me, onClose }: { r: RaidResultView; me?: string; onClo
           Continuer
         </button>
       </div>
-    </div>
+    </>
   );
 }
 
