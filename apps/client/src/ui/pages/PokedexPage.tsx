@@ -49,7 +49,9 @@ export function PokedexPage() {
   const { toast } = useUi();
   const [gen, setGen] = useState(1);
   const [filter, setFilter] = useState<Filter>('all');
-  const [selected, setSelected] = useState<number | null>(null);
+  // The Pokémon opened, and the ones visited before it (the « Retour » button of the sheet goes back along it)
+  const [trail, setTrail] = useState<number[]>([]);
+  const selected = trail.length ? trail[trail.length - 1]! : null;
   const [q, setQ] = useState('');
   const [type, setType] = useState<TypeSlug | ''>('');
 
@@ -226,7 +228,7 @@ export function PokedexPage() {
             <button
               key={s.id}
               className={`dex-cell ${e?.caught ? 'caught' : ''}`}
-              onClick={() => setSelected(s.id)}
+              onClick={() => setTrail([s.id])}
             >
               {e?.isNew && <span className="new-badge">NEW</span>}
               {e?.caughtShiny && <span className="shiny-mark corner">✦</span>}
@@ -243,8 +245,9 @@ export function PokedexPage() {
           species={getSpecies(selected)}
           entry={byId.get(selected)}
           entries={byId}
-          onClose={() => setSelected(null)}
-          onNavigate={setSelected}
+          onClose={() => setTrail([])}
+          onNavigate={(id) => setTrail((t) => (t[t.length - 1] === id ? t : [...t, id]))}
+          onBack={trail.length > 1 ? () => setTrail((t) => t.slice(0, -1)) : undefined}
         />
       )}
     </div>
@@ -269,6 +272,7 @@ function DexDetail({
   entries,
   onClose,
   onNavigate,
+  onBack,
 }: {
   species: SpeciesData;
   entry?: PokedexEntry;
@@ -276,6 +280,8 @@ function DexDetail({
   entries: Map<number, PokedexEntry>;
   onClose: () => void;
   onNavigate: (id: number) => void;
+  /** Back to the Pokémon seen just before (when one was) */
+  onBack?: () => void;
 }) {
   const [shiny, setShiny] = useState(false);
   const caught = !!entry?.caught;
@@ -299,6 +305,11 @@ function DexDetail({
           )}
         </div>
         <div className="dex-info">
+          {onBack && (
+            <button className="btn btn-ghost small dex-back" onClick={onBack}>
+              ← Retour
+            </button>
+          )}
           <div className="dex-num">{dexNumber(s.id)}</div>
           <h2>{caught ? s.name : '???'}</h2>
           {caught ? (

@@ -9736,3 +9736,7 @@ body:has(.auto-lock) .toasts {
   border-color: #ef4444;
   background: rgba(239, 68, 68, 0.15);
 }
+
+.dex-back {
+  margin-bottom: 6px;
+}
