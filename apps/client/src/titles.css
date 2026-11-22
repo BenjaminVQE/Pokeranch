@@ -1229,3 +1229,95 @@
     animation: none;
   }
 }
+
+/* More life for the Hard titles: the skull's teeth chatter, flames lick the plaque, the skull shivers */
+[class*='orn-hard-'] .tb-emblem .teeth {
+  animation: tb-chatter 1.6s ease-in-out infinite;
+}
+@keyframes tb-chatter {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+  }
+  66% {
+    transform: translateY(2px);
+  }
+  72% {
+    transform: translateY(0);
+  }
+  78% {
+    transform: translateY(2.4px);
+  }
+  84% {
+    transform: translateY(0);
+  }
+}
+[class*='orn-hard-'] .tb-medal .tb-emblem {
+  animation: tb-shiver 5s linear infinite;
+}
+@keyframes tb-shiver {
+  0%,
+  70%,
+  100% {
+    rotate: 0deg;
+  }
+  74% {
+    rotate: -3deg;
+  }
+  78% {
+    rotate: 3deg;
+  }
+  82% {
+    rotate: -2deg;
+  }
+  86% {
+    rotate: 0deg;
+  }
+}
+/* flames licking the bottom edge of the plaque (an element of its own: the plaque's pseudo-elements are taken) */
+.tb-flames {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: -0.35em;
+  width: 78%;
+  height: 0.95em;
+  translate: -50% 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse at 12% 100%, #fff6 0 8%, transparent 30%),
+    radial-gradient(ellipse at 34% 100%, var(--c1) 0 13%, transparent 46%),
+    radial-gradient(ellipse at 58% 100%, #ef4444 0 15%, transparent 50%),
+    radial-gradient(ellipse at 80% 100%, var(--c1) 0 12%, transparent 44%),
+    radial-gradient(ellipse at 95% 100%, #fff6 0 6%, transparent 28%);
+  transform-origin: 50% 100%;
+  animation: tb-flames 0.8s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+@keyframes tb-flames {
+  0% {
+    opacity: 0.6;
+    scale: 1 0.7;
+  }
+  50% {
+    opacity: 1;
+    scale: 1.05 1.2;
+  }
+  100% {
+    opacity: 0.8;
+    scale: 0.97 0.9;
+  }
+}
+/* the rays of the Master turn faster, red-hot */
+.orn-hard-all .tb-rays {
+  animation-duration: 6s;
+  filter: hue-rotate(-20deg) saturate(1.6);
+}
+@media (prefers-reduced-motion: reduce) {
+  [class*='orn-hard-'] .tb-emblem .teeth,
+  [class*='orn-hard-'] .tb-medal .tb-emblem,
+  .tb-flames {
+    animation: none;
+  }
+}

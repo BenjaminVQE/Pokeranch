@@ -103,6 +103,7 @@ export function TitleBanner({ title, size = 'md' }: { title?: TitleData | null; 
               {lv >= 4 && <span className="tb-wing right b" aria-hidden />}
             </>
           )}
+          {title.ornament?.startsWith('hard-') && <span className="tb-flames" aria-hidden />}
           <span className="tb-fx" aria-hidden>
             {(lv >= 5 ? FX_ELITE : FX).map((i) => (
               <i key={i} />
