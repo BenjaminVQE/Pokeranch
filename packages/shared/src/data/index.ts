@@ -4,12 +4,45 @@ import pokemonJson from './pokemon.json';
 import typesJson from './types.json';
 import movesJson from './moves.json';
 import evolutionLevelsJson from './evolution-levels.json';
+import formsJson from './forms.json';
+import megaItemsJson from './form-items.json';
+import { HAND_FORM_ITEMS, type FormItem } from '../config/forms';
 
 export const SPECIES = pokemonJson as SpeciesData[];
 export const TYPES = typesJson as TypeData[];
 export const MOVES = movesJson as MoveData[];
 export const TOTAL_SPECIES = SPECIES.length;
-const speciesById = new Map(SPECIES.map((s) => [s.id, s]));
+/** Alternate forms (Arceus Feu, Méga-Dracaufeu, Lougaroc Nuit…): species of their own, kept out of `SPECIES` so that the Pokédex and every pool of the game ignore them */
+export const FORMS = formsJson as SpeciesData[];
+const speciesById = new Map([...SPECIES, ...FORMS].map((s) => [s.id, s]));
+// A form that comes by evolution is one more choice for the species it evolves from (Rocabot: Jour, Nuit, Crépuscule)
+for (const f of FORMS) if (f.evolvesFrom) speciesById.get(f.evolvesFrom)?.evolvesTo.push(f.id);
+
+/** Every form item: the ones written by hand, and the Mega Stones (named from PokéAPI) */
+export const FORM_ITEMS: FormItem[] = [
+  ...HAND_FORM_ITEMS,
+  ...(megaItemsJson as { slug: string; name: string }[]).map((m) => ({
+    slug: m.slug,
+    name: m.name,
+    description: m.slug.endsWith('-orb')
+      ? 'Attaché à son Pokémon, il lui donne sa Primo-Résurgence.'
+      : 'Attachée à son Pokémon, elle lui donne sa Méga-Évolution.',
+    weight: 2,
+  })),
+];
+export const FORM_ITEM_BY_SLUG = Object.fromEntries(FORM_ITEMS.map((i) => [i.slug, i])) as Record<
+  string,
+  FormItem
+>;
+/** The species a form is a form of, or the species itself */
+export const baseSpeciesId = (id: number) => speciesById.get(id)?.formOf ?? id;
+/** Is it an alternate form? */
+export const isForm = (id: number) => speciesById.get(id)?.formOf !== undefined;
+/** The form a base species takes with an item (undefined when the item does nothing to it) */
+export const formWithItem = (baseId: number, item: string) =>
+  FORMS.find((f) => f.formOf === baseId && f.formItem === item);
+/** The forms an item can give, with the species that can take each */
+export const formsOfItem = (item: string) => FORMS.filter((f) => f.formItem === item);
 
 /**
  * Level at which each species evolves from its previous form. The plain level-up evolutions of the main games come from
@@ -31,6 +64,8 @@ export const EVOLUTION_LEVELS: Record<string, number> = (() => {
       levels[String(s.id)] = parentLevel + 6;
     }
   }
+  // An evolution form evolves at the level of the species it is a form of (Lougaroc Nuit as Lougaroc)
+  for (const f of FORMS) if (f.evolvesFrom && f.formOf) levels[String(f.id)] = levels[String(f.formOf)] ?? 25;
   return levels;
 })();
 export const TYPE_BY_SLUG = Object.fromEntries(TYPES.map((t) => [t.slug, t])) as Record<TypeSlug, TypeData>;

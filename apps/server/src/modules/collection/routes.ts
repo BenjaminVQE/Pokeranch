@@ -1,7 +1,26 @@
 import type { FastifyInstance } from 'fastify';
-import { evolveSchema, favoriteSchema, fuseSchema, lockSchema, releaseSchema } from '@pokeranch/shared';
+import {
+  evolveSchema,
+  favoriteSchema,
+  formAttachSchema,
+  formDetachSchema,
+  fuseSchema,
+  lockSchema,
+  releaseSchema,
+} from '@pokeranch/shared';
 import { requireAuth } from '../../lib/session';
-import { evolve, fuse, getCollection, markCollectionSeen, release, setFavorite, setLocked } from './service';
+import {
+  attachForm,
+  detachForm,
+  evolve,
+  fuse,
+  getCollection,
+  getFormItems,
+  markCollectionSeen,
+  release,
+  setFavorite,
+  setLocked,
+} from './service';
 
 export async function collectionRoutes(app: FastifyInstance) {
   app.addHook('preHandler', requireAuth);
@@ -13,6 +32,15 @@ export async function collectionRoutes(app: FastifyInstance) {
   app.post('/api/collection/lock', async (req) => {
     const { instanceId, locked } = lockSchema.parse(req.body);
     return setLocked(req.userId, instanceId, locked);
+  });
+  app.get('/api/collection/form-items', async (req) => ({ items: await getFormItems(req.userId) }));
+  app.post('/api/collection/form/attach', async (req) => {
+    const { instanceId, item } = formAttachSchema.parse(req.body);
+    return attachForm(req.userId, instanceId, item);
+  });
+  app.post('/api/collection/form/detach', async (req) => {
+    const { instanceId } = formDetachSchema.parse(req.body);
+    return detachForm(req.userId, instanceId);
   });
   app.post('/api/collection/favorite', async (req) => {
     const { instanceId, favorite } = favoriteSchema.parse(req.body);

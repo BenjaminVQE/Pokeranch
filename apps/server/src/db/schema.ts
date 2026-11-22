@@ -54,6 +54,19 @@ export const authLinks = pgTable(
   (t) => [uniqueIndex('auth_links_identity_idx').on(t.identity), index('auth_links_user_idx').on(t.userId)],
 );
 
+/** Form items (Plates, Orbs, Mega Stones…) a player owns: they only drop from Raids */
+export const formItems = pgTable(
+  'form_items',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    item: text('item').notNull(),
+    quantity: integer('quantity').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.item] })],
+);
+
 /** E-mail + password login (Google / Discord players have no row here and no e-mail on file) */
 export const authCredentials = pgTable('auth_credentials', {
   userId: uuid('user_id')

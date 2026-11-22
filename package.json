@@ -12,6 +12,7 @@
     "format": "prettier --write .",
     "data:fetch": "tsx scripts/fetch-pokeapi-data.ts",
     "evolution:fetch": "tsx scripts/fetch-evolution-levels.ts",
+    "forms:fetch": "tsx scripts/fetch-forms.ts",
     "assets:fetch": "tsx scripts/fetch-assets.ts",
     "assets:spritesheets": "tsx scripts/build-spritesheets.ts",
     "db:generate": "pnpm --filter @pokeranch/server db:generate",

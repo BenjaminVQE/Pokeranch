@@ -8,6 +8,7 @@ import sharp from 'sharp';
 import { BALLS } from '../packages/shared/src/config/balance';
 import { GYMS } from '../packages/shared/src/pve/gyms';
 import { FOSSILS, MINERALS } from '../packages/shared/src/game/mining';
+import { FORMS, FORM_ITEMS } from '../packages/shared/src/data';
 import { TYPE_SLUGS } from '../packages/shared/src/types/pokemon';
 import { exists, fetchWithRetry, pool, sleep } from './lib/http';
 
@@ -41,10 +42,23 @@ const flag = (name: string) => process.argv.includes(`--${name}`);
 const MAX = Number(arg('max') ?? 1025);
 const ONLY = arg('only')?.split(',').map(Number);
 const ids = ONLY ?? Array.from({ length: MAX }, (_, i) => i + 1);
+/** What to fetch: the species, and the alternate forms (their pictures come from `assetKey` in PokéAPI but are stored under the form's own id) */
+const entries: { id: number; key: string; cry: string }[] = [
+  ...ids.map((id) => ({ id, key: String(id), cry: String(id) })),
+  // (a form that has no cry of its own, like the Arceus forms, uses the one of its species)
+  ...(ONLY
+    ? []
+    : FORMS.map((f) => {
+        const key = f.assetKey ?? String(f.id);
+        return { id: f.id, key, cry: key.includes('-') ? String(f.formOf) : key };
+      })),
+];
 
 const ITEMS = [
   ...Object.values(BALLS).map((b) => b.itemSlug),
   // The Mine: fossils and minerals (read from the game data, so a new one is fetched without touching this list)
+  // Form items (Plates, Orbs, Mega Stones): they drop from Raids
+  ...FORM_ITEMS.map((i) => i.slug),
   ...FOSSILS.map((f) => f.item),
   ...MINERALS.map((m) => m.item),
   'oran-berry',
@@ -143,29 +157,34 @@ async function main() {
       sharp(buf).webp({ quality: 85 }).toBuffer(),
     );
 
-  console.log(`Pokémon sprites, artworks, cries (${ids.length} species)`);
-  await pool(ids, 8, async (id) => {
-    await fetchTo(`${SPRITES}/pokemon/other/home/${id}.png`, `${OUT}/pokemon/${id}.webp`, toWebp(256));
+  console.log(
+    `Pokémon sprites, artworks, cries (${ids.length} species + ${entries.length - ids.length} forms)`,
+  );
+  await pool(entries, 8, async ({ id, key, cry }) => {
+    await fetchTo(`${SPRITES}/pokemon/other/home/${key}.png`, `${OUT}/pokemon/${id}.webp`, toWebp(256));
     await fetchTo(
-      `${SPRITES}/pokemon/other/home/shiny/${id}.png`,
+      `${SPRITES}/pokemon/other/home/shiny/${key}.png`,
       `${OUT}/pokemon/shiny/${id}.webp`,
       toWebp(256),
     );
     await fetchTo(
-      `${SPRITES}/pokemon/other/official-artwork/${id}.png`,
+      `${SPRITES}/pokemon/other/official-artwork/${key}.png`,
       `${OUT}/artwork/${id}.webp`,
       toWebp(475),
     );
     await fetchTo(
-      `${SPRITES}/pokemon/other/official-artwork/shiny/${id}.png`,
+      `${SPRITES}/pokemon/other/official-artwork/shiny/${key}.png`,
       `${OUT}/artwork/shiny/${id}.webp`,
       toWebp(475),
     );
-    if (!flag('no-cries')) await fetchTo(`${CRIES}/${id}.ogg`, `${OUT}/cries/${id}.ogg`);
+    if (!flag('no-cries')) await fetchTo(`${CRIES}/${cry}.ogg`, `${OUT}/cries/${id}.ogg`);
     if (!flag('no-anim')) {
       // Raw GIFs are cached; build-spritesheets turns them into Phaser atlases.
-      await fetchTo(`${SPRITES}/pokemon/other/showdown/${id}.gif`, `${CACHE}/showdown/${id}.gif`);
-      await fetchTo(`${SPRITES}/pokemon/other/showdown/shiny/${id}.gif`, `${CACHE}/showdown/shiny/${id}.gif`);
+      await fetchTo(`${SPRITES}/pokemon/other/showdown/${key}.gif`, `${CACHE}/showdown/${id}.gif`);
+      await fetchTo(
+        `${SPRITES}/pokemon/other/showdown/shiny/${key}.gif`,
+        `${CACHE}/showdown/shiny/${id}.gif`,
+      );
     }
   });
 

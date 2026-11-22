@@ -36,6 +36,8 @@ export const releaseSchema = z.object({
 });
 
 export const lockSchema = z.object({ instanceId: z.string().uuid(), locked: z.boolean() });
+export const formAttachSchema = z.object({ instanceId: z.string().uuid(), item: z.string().min(1).max(40) });
+export const formDetachSchema = z.object({ instanceId: z.string().uuid() });
 export const favoriteSchema = z.object({ instanceId: z.string().uuid(), favorite: z.boolean() });
 
 export const claimSchema = z.object({ idempotencyKey: idempotencyKeySchema });

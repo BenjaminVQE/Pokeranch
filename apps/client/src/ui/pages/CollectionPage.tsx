@@ -14,18 +14,20 @@ import {
   computeStats,
   getSpecies,
   evolutionChoices,
+  FORMS,
+  FORM_ITEM_BY_SLUG,
   type Rarity,
   type StatKey,
   type TypeSlug,
 } from '@pokeranch/shared';
 import { useMemo, useState, type CSSProperties } from 'react';
 import { api, ApiError, newIdempotencyKey } from '../../api/client';
-import { useCollection, usePatchPlayer } from '../../api/hooks';
+import { useCollection, useFormItems, usePatchPlayer } from '../../api/hooks';
 import type { EvolveResult, FuseResult, Instance } from '../../api/types';
 import { sfx } from '../../audio/sfx';
 import { useUi } from '../../stores/ui';
 import { useMarkSeenOnLeave } from '../../lib/useMarkSeenOnLeave';
-import { Modal, PokeSprite, Stars, TypeDots } from '../components/common';
+import { ItemIcon, Modal, PokeSprite, Stars, TypeDots } from '../components/common';
 import { IconLock, IconMedal, IconStar } from '../components/ActionIcons';
 import { SpeciesDetail } from '../components/SpeciesDetail';
 
@@ -193,6 +195,7 @@ export function CollectionPage() {
 
   return (
     <div className="page collection-page">
+      <FormItemsBar />
       <div className="toolbar">
         <input placeholder="Rechercher…" value={search} onChange={(e) => setSearch(e.target.value)} />
         <select value={rarity} onChange={(e) => setRarity(e.target.value as Rarity | '')}>
@@ -335,6 +338,23 @@ export function CollectionPage() {
   );
 }
 
+/** The form items the player owns (Plates, Orbs, Mega Stones): they only drop from Raids */
+function FormItemsBar() {
+  const { data } = useFormItems();
+  if (!data?.items.length) return null;
+  return (
+    <section className="form-items-bar" aria-label="Objets de forme">
+      <b>Objets de Raid</b>
+      {data.items.map((i) => (
+        <span key={i.slug} title={FORM_ITEM_BY_SLUG[i.slug]?.description}>
+          <ItemIcon slug={i.slug} size={28} />
+          {FORM_ITEM_BY_SLUG[i.slug]?.name} <em>×{i.quantity}</em>
+        </span>
+      ))}
+    </section>
+  );
+}
+
 function GroupDetail({
   group,
   onClose,
@@ -467,6 +487,26 @@ function GroupDetail({
       await qc.invalidateQueries({ queryKey: ['collection'] });
     });
 
+  // Forms: what the species can become with a form item (Plates, Orbs, Mega Stones: they drop from Raids)
+  const { data: bag } = useFormItems();
+  const owned = (item: string) => bag?.items.find((x) => x.slug === item)?.quantity ?? 0;
+  const forms = FORMS.filter((f) => f.formOf === s.id && f.formItem);
+  const [formFor, setFormFor] = useState<string | null>(null);
+  const changeForm = (inst: Instance, item: string | null) =>
+    act(async () => {
+      await api.post(item ? '/api/collection/form/attach' : '/api/collection/form/detach', {
+        instanceId: inst.id,
+        ...(item ? { item } : {}),
+      });
+      sfx.shiny();
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['collection'] }),
+        qc.invalidateQueries({ queryKey: ['form-items'] }),
+      ]);
+      toast(item ? 'Nouvelle forme !' : 'Objet retiré : le Pokémon reprend sa forme.', 'success');
+      onClose();
+    });
+
   return (
     <Modal onClose={onClose} className="detail-modal">
       <SpeciesDetail speciesId={s.id} shiny={shiny} stars={group.stars} power={group.power} />
@@ -500,6 +540,32 @@ function GroupDetail({
           ✦ Fusionner ✦
         </button>
       </div>
+
+      {forms.length > 0 && (
+        <div className="forms-box">
+          <h4>Formes</h4>
+          <p className="hint dark">
+            Les objets de forme ne se trouvent que dans les Raids (les boss du Monde). Attache-en un à un
+            exemplaire ci-dessous pour changer sa forme.
+          </p>
+          <div className="forms-list">
+            {forms.map((f) => {
+              const have = owned(f.formItem!);
+              return (
+                <div key={f.id} className={`form-card ${have ? 'have' : ''}`}>
+                  <PokeSprite id={f.id} size={52} silhouette={!have} />
+                  <b>{have ? f.name : '? ? ?'}</b>
+                  {have > 0 && <TypeDots types={f.types} />}
+                  <small>
+                    <ItemIcon slug={f.formItem!} size={20} /> {FORM_ITEM_BY_SLUG[f.formItem!]?.name}
+                    {have ? ` ×${have}` : ' · à trouver en Raid'}
+                  </small>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {evolving && (
         <div className="fusion-box">
@@ -553,6 +619,25 @@ function GroupDetail({
             >
               <IconMedal />
             </button>
+            {getSpecies(i.speciesId).formItem && (
+              <button
+                className="btn btn-ghost small"
+                disabled={busy}
+                title="Retirer l’objet : le Pokémon reprend sa forme et tu récupères l’objet"
+                onClick={() => changeForm(i, null)}
+              >
+                <ItemIcon slug={getSpecies(i.speciesId).formItem!} size={18} /> Retirer
+              </button>
+            )}
+            {forms.some((f) => owned(f.formItem!) > 0) && (
+              <button
+                className="btn btn-gold small"
+                disabled={busy}
+                onClick={() => setFormFor(formFor === i.id ? null : i.id)}
+              >
+                Forme
+              </button>
+            )}
             <button
               className={`icon-btn act-btn fav-btn ${i.favorite ? 'on' : ''}`}
               title={
@@ -576,6 +661,26 @@ function GroupDetail({
             <button className="btn btn-ghost small" disabled={busy || i.locked} onClick={() => release(i)}>
               Relâcher
             </button>
+            {formFor === i.id && (
+              <div className="form-chooser">
+                {forms
+                  .filter((f) => owned(f.formItem!) > 0)
+                  .map((f) => (
+                    <button
+                      key={f.id}
+                      className="form-choice"
+                      disabled={busy}
+                      onClick={() => changeForm(i, f.formItem!)}
+                    >
+                      <PokeSprite id={f.id} size={44} />
+                      {f.name}
+                      <small>
+                        <ItemIcon slug={f.formItem!} size={16} /> {FORM_ITEM_BY_SLUG[f.formItem!]?.name}
+                      </small>
+                    </button>
+                  ))}
+              </div>
+            )}
           </div>
         ))}
       </div>

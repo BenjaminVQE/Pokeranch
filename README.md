@@ -238,6 +238,20 @@ La production tourne derrière **Nginx Proxy Manager** (NPM), qui gère le nom d
 
 Trois pages publiques, lisibles sans compte (liens en bas de chaque page, y compris celle de connexion) : **Mentions légales** (`#/mentions`), **Politique de confidentialité** (`#/confidentialite`, RGPD : données traitées, finalités et bases légales, durées, destinataires, cookies, droits, CNIL, mineurs) et **Conditions d'utilisation** (`#/conditions`) ; code dans `apps/client/src/ui/pages/LegalPage.tsx`. **À renseigner dans `packages/shared/src/config/legal.ts`** : l'adresse de contact et l'hébergeur (tant qu'ils sont vides, les pages affichent « [à renseigner] »). Le droit à l'effacement est le bouton « Supprimer définitivement mon compte » des Paramètres ; les journaux des conteneurs tournent tout seuls (5 × 10 Mo), les sauvegardes sont gardées 7 jours / 4 semaines / 6 mois.
 
+### Formes alternatives (Arceus, Méga-évolutions, Lougaroc…)
+
+Une forme est une espèce à part entière (`packages/shared/src/data/forms.json`) qui **ne compte pas** dans le Pokédex : l'entrée du
+Pokédex est l'espèce de base. Deux façons de l'obtenir :
+
+- par **évolution** (Rocabot → Lougaroc Jour / Nuit / Crépuscule), au choix du joueur ;
+- avec un **objet de forme** (Plaques d'Arceus, Orbes, Méga-Gemmes…), qu'on s'attache à un Pokémon dans la Collection (et qu'on
+  récupère en le retirant). Ces objets ne tombent **que des Raids** (les boss du Monde) : chance de base 6 %, 40 / 25 / 15 % pour
+  les trois meilleurs (`WORLD.bosses.formItem`).
+
+La liste des formes est dans `packages/shared/src/config/forms.ts`. Pour en ajouter une : l'ajouter à `FORM_DEFS` (et son objet à
+`HAND_FORM_ITEMS`), puis `pnpm forms:fetch` (données PokéAPI) et `pnpm assets:fetch && pnpm assets:spritesheets` (images, cris,
+objets : tout est téléchargé automatiquement, aussi par le job `assets` en production).
+
 ### Tests de charge
 
 `apps/server/scripts/load/` : de faux joueurs (comptes de dev) jouent comme de vrais joueurs (tirages, combats, Tour, carte du Monde, armées, chat, classements) sur un serveur **à part** (port 3200, base `pokeranch_load`, Redis base 5), jamais sur le serveur de dev. Trois commandes, depuis `apps/server` :

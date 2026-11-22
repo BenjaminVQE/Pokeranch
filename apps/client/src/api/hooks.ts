@@ -8,6 +8,13 @@ export const usePlayer = () =>
   useQuery({ queryKey: ['player'], queryFn: () => api.get<PlayerState>('/api/player/state') });
 export const useCollection = () =>
   useQuery({ queryKey: ['collection'], queryFn: () => api.get<Instance[]>('/api/collection') });
+/** The form items (Plates, Orbs, Mega Stones) the player owns */
+export const useFormItems = () =>
+  useQuery({
+    queryKey: ['form-items'],
+    queryFn: () => api.get<{ items: { slug: string; quantity: number }[] }>('/api/collection/form-items'),
+  });
+
 export const usePokedex = () =>
   useQuery({ queryKey: ['pokedex'], queryFn: () => api.get<Pokedex>('/api/pokedex') });
 

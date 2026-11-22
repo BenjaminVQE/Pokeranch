@@ -547,6 +547,11 @@ export const WORLD = {
         Record<'poke' | 'great' | 'ultra' | 'master', number>
       >,
     },
+    /**
+     * Form items (Plates, Orbs, Mega Stones) only drop here: when the boss falls, each player who hit it has a chance
+     * to find one (the best three have a bigger one)
+     */
+    formItem: { base: 0.06, top: [0.4, 0.25, 0.15] as number[] },
     /** When it leaves unbeaten, those who hit it still get this share of the participation reward */
     consolation: 0.4,
   },

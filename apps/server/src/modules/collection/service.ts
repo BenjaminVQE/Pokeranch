@@ -1,8 +1,18 @@
 import { and, desc, eq, inArray } from 'drizzle-orm';
-import { checkFusion, EVOLUTION_LEVELS, getSpecies, RELEASE_REWARD, WEEKLY } from '@pokeranch/shared';
+import {
+  baseSpeciesId,
+  checkFusion,
+  EVOLUTION_LEVELS,
+  FORM_ITEM_BY_SLUG,
+  FORM_ITEMS,
+  formWithItem,
+  getSpecies,
+  RELEASE_REWARD,
+  WEEKLY,
+} from '@pokeranch/shared';
 import { db, type Tx } from '../../db/client';
-import { armyPokemon, buildingPokemon, pokemonInstances } from '../../db/schema';
-import { addPokedollars, lockWallet } from '../../lib/economy';
+import { armyPokemon, buildingPokemon, formItems, pokemonInstances } from '../../db/schema';
+import { addFormItem, addPokedollars, lockWallet } from '../../lib/economy';
 import { GameError } from '../../lib/errors';
 import { gameEvents } from '../../lib/events';
 import { withIdempotency } from '../../lib/idempotency';
@@ -88,6 +98,7 @@ export async function fuse(userId: string, instanceIds: string[], idempotencyKey
 
     // Keep the first row (shiny first, then the oldest) and consume the others.
     const [keep, ...consumed] = rows;
+    await refundFormItems(tx, userId, consumed);
     await tx.delete(pokemonInstances).where(
       inArray(
         pokemonInstances.id,
@@ -155,9 +166,74 @@ export async function evolve(userId: string, instanceId: string, to: number, ide
       .set({ speciesId: to, isNew: true })
       .where(eq(pokemonInstances.id, instanceId))
       .returning();
-    const flags = await registerCaught(tx, userId, to, row.isShiny);
-    gameEvents.emit('progress', { userId, weeklyPoints: 0, newSpecies: flags.isNewSpecies ? [to] : [] });
+    const flags = await registerCaught(tx, userId, baseSpeciesId(to), row.isShiny);
+    gameEvents.emit('progress', {
+      userId,
+      weeklyPoints: 0,
+      newSpecies: flags.isNewSpecies ? [baseSpeciesId(to)] : [],
+    });
     return { instance: instance!, fromSpeciesId: row.speciesId, toSpeciesId: to, ...flags, replayed: false };
+  });
+}
+
+/** The form items a player owns */
+export async function getFormItems(userId: string) {
+  const rows = await db.select().from(formItems).where(eq(formItems.userId, userId));
+  const qty = new Map(rows.map((r) => [r.item, r.quantity]));
+  return FORM_ITEMS.map((i) => ({ slug: i.slug, quantity: qty.get(i.slug) ?? 0 })).filter(
+    (i) => i.quantity > 0,
+  );
+}
+
+/** A Pokémon that leaves the collection while it wears a form item gives the item back */
+async function refundFormItems(tx: Tx, userId: string, rows: { speciesId: number }[]) {
+  for (const r of rows) {
+    const item = getSpecies(r.speciesId).formItem;
+    if (item) await addFormItem(tx, userId, item, 1);
+  }
+}
+
+/** Attaches a form item to a Pokémon of the species it works on: it takes the form, the item leaves the bag. */
+export async function attachForm(userId: string, instanceId: string, item: string) {
+  return db.transaction(async (tx) => {
+    if (!FORM_ITEM_BY_SLUG[item]) throw new GameError(400, 'Objet inconnu.');
+    const [row] = await tx
+      .select()
+      .from(pokemonInstances)
+      .where(and(eq(pokemonInstances.userId, userId), eq(pokemonInstances.id, instanceId)))
+      .for('update');
+    if (!row) throw new GameError(404, 'Pokémon introuvable.');
+    const form = formWithItem(row.speciesId, item);
+    if (!form) throw new GameError(400, 'Cet objet ne fait rien à ce Pokémon.');
+    await addFormItem(tx, userId, item, -1);
+    const [instance] = await tx
+      .update(pokemonInstances)
+      .set({ speciesId: form.id, isNew: true })
+      .where(eq(pokemonInstances.id, instanceId))
+      .returning();
+    return { instance: instance! };
+  });
+}
+
+/** Takes the item off: the Pokémon goes back to its base form and the item goes back to the bag. */
+export async function detachForm(userId: string, instanceId: string) {
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .select()
+      .from(pokemonInstances)
+      .where(and(eq(pokemonInstances.userId, userId), eq(pokemonInstances.id, instanceId)))
+      .for('update');
+    if (!row) throw new GameError(404, 'Pokémon introuvable.');
+    const sp = getSpecies(row.speciesId);
+    if (!sp.formItem || sp.formOf === undefined)
+      throw new GameError(400, 'Ce Pokémon ne porte aucun objet de forme.');
+    await addFormItem(tx, userId, sp.formItem, 1);
+    const [instance] = await tx
+      .update(pokemonInstances)
+      .set({ speciesId: sp.formOf })
+      .where(eq(pokemonInstances.id, instanceId))
+      .returning();
+    return { instance: instance! };
   });
 }
 
@@ -173,6 +249,7 @@ export async function release(userId: string, instanceIds: string[], idempotency
     if (rows.length !== new Set(instanceIds).size) throw new GameError(404, 'Pokémon introuvable.');
     if (rows.some((r) => r.locked)) throw new GameError(400, 'Déverrouille d’abord ce Pokémon.');
     await assertNotInArmy(tx, instanceIds);
+    await refundFormItems(tx, userId, rows);
     const gain = rows.reduce(
       (s, r) => s + RELEASE_REWARD[getSpecies(r.speciesId).rarity] * 3 ** (r.stars - 1) * (r.isShiny ? 5 : 1),
       0,

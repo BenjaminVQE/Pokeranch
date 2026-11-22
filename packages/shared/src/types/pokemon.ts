@@ -29,6 +29,14 @@ export type StatKey = (typeof STAT_KEYS)[number];
 export type BaseStats = Record<StatKey, number>;
 
 export interface SpeciesData {
+  /** A form of another species (Arceus Feu, Lougaroc Nuit…): the species it is a form of */
+  formOf?: number;
+  /** Short name of the form (« Feu », « Nuit »…) */
+  formLabel?: string;
+  /** Where the pictures of a form come from in the PokéAPI sprites repository (`493-fire`, `10007`…) */
+  assetKey?: string;
+  /** The item that gives this form (none: it comes by evolution) */
+  formItem?: string;
   /** National Pokédex number */
   id: number;
   /** French name (displayed in game) */

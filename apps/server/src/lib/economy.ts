@@ -1,7 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm';
 import type { BallType } from '@pokeranch/shared';
 import type { Tx } from '../db/client';
-import { ballsInventory, wallets } from '../db/schema';
+import { ballsInventory, formItems, wallets } from '../db/schema';
 import { GameError } from './errors';
 
 /** Locks the user's wallet row. Every economic operation calls this first: it serialises a user's ops. */
@@ -54,4 +54,26 @@ export async function addBalls(tx: Tx, userId: string, ball: BallType, delta: nu
     )
     .returning();
   if (!row) throw new GameError(400, 'Pas assez de Balls.');
+}
+
+/** Gives (or takes, never below zero) form items: Plates, Orbs, Mega Stones… */
+export async function addFormItem(tx: Tx, userId: string, item: string, delta: number) {
+  if (delta > 0) {
+    await tx
+      .insert(formItems)
+      .values({ userId, item, quantity: delta })
+      .onConflictDoUpdate({
+        target: [formItems.userId, formItems.item],
+        set: { quantity: sql`${formItems.quantity} + ${delta}` },
+      });
+    return;
+  }
+  const [row] = await tx
+    .update(formItems)
+    .set({ quantity: sql`${formItems.quantity} + ${delta}` })
+    .where(
+      and(eq(formItems.userId, userId), eq(formItems.item, item), sql`${formItems.quantity} + ${delta} >= 0`),
+    )
+    .returning();
+  if (!row) throw new GameError(400, 'Tu n’as pas cet objet.');
 }

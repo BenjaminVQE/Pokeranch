@@ -1,6 +1,7 @@
 export * from './types/pokemon';
 export * from './config/balance';
 export * from './config/legal';
+export * from './config/forms';
 export * from './rng';
 export * from './data';
 export * from './game/gacha';

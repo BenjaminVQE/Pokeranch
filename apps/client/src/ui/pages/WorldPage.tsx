@@ -2,6 +2,7 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-quer
 import {
   BALLS,
   CITY,
+  FORM_ITEM_BY_SLUG,
   bossTeam,
   campMonLevel,
   campTeam,
@@ -1917,6 +1918,18 @@ function reportText(r: WorldReport): { title: string; detail: string; tone: 'goo
       detail: ball ? `Récompense : ${ball}` : '',
       tone: 'good',
     };
+  }
+  if (r.kind === 'boss') {
+    const b = r.data as { defeated?: boolean; share?: number; rank?: number; of?: number; formItem?: string };
+    const item = b.formItem ? FORM_ITEM_BY_SLUG[b.formItem]?.name : null;
+    const loot = [gains, item ? `✦ ${item}` : ''].filter(Boolean).join(' · ');
+    return b.defeated
+      ? {
+          title: 'Boss du Monde vaincu !',
+          detail: `Ta part : ${b.share} % des dégâts (${b.rank}ᵉ sur ${b.of})${loot ? ` · ${loot}` : ''}`,
+          tone: 'good',
+        }
+      : { title: 'Le boss est reparti', detail: loot ? `Consolation : ${loot}` : '', tone: 'info' };
   }
   if (r.kind === 'rally') {
     const d2 = r.data as {
