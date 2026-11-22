@@ -2,13 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { desc, eq, and, inArray, sql } from 'drizzle-orm';
 import { FORM_ITEMS, RAID, simulateRaid, type BattleMon, type RaidResult } from '@pokeranch/shared';
 import { db, type Tx } from '../../db/client';
-import { pokemonInstances, raidProgress, users } from '../../db/schema';
+import { cities, pokemonInstances, raidProgress, users } from '../../db/schema';
 import { addBalls, addFormItem, addPokedollars, lockWallet } from '../../lib/economy';
 import { GameError } from '../../lib/errors';
 import { gameEvents } from '../../lib/events';
 import { redis } from '../../lib/redis';
 import { cryptoRandom } from '../../lib/rng';
 import { parisDay } from '../mining/service';
+import { activeCrystals, crystalDoneKey, getCrystal } from './crystals';
 
 // ---- The boss and the rewards -----------------------------------------------------------------------------------------
 
@@ -88,6 +89,8 @@ export interface LobbyMember {
 }
 interface Lobby {
   id: string;
+  /** A World crystal's Raid (an extra one, without the daily attempts) */
+  crystalId?: string;
   leader: string;
   createdAt: number;
   members: LobbyMember[];
@@ -155,6 +158,14 @@ async function assertAttempts(userId: string) {
     throw new GameError(429, 'Plus de tentative de Raid aujourd’hui : la faille se rouvre demain !');
 }
 
+/** Can this player enter a Raid (the daily one, or the one of a crystal)? */
+async function assertCanEnter(userId: string, crystalId?: string) {
+  if (!crystalId) return assertAttempts(userId);
+  if (!(await getCrystal(crystalId))) throw new GameError(404, 'Cette faille s’est refermée.');
+  if (await redis.sismember(crystalDoneKey(crystalId), userId))
+    throw new GameError(409, 'Tu as déjà affronté cette faille.');
+}
+
 async function myLobbyId(userId: string) {
   const id = await redis.get(inKey(userId));
   if (id && (await getLobby(id))) return id;
@@ -162,18 +173,20 @@ async function myLobbyId(userId: string) {
   return null;
 }
 
-export async function createLobby(userId: string, instanceId: string) {
+export async function createLobby(userId: string, instanceId: string, crystalId?: string) {
   if (await myLobbyId(userId)) throw new GameError(400, 'Tu es déjà dans un salon.');
-  await assertAttempts(userId);
+  await assertCanEnter(userId, crystalId);
   const m = await memberOf(userId, instanceId);
-  const l: Lobby = { id: randomUUID(), leader: userId, createdAt: Date.now(), members: [m] };
+  const l: Lobby = { id: randomUUID(), crystalId, leader: userId, createdAt: Date.now(), members: [m] };
   await saveLobby(l);
   return { id: l.id };
 }
 
 export async function joinLobby(userId: string, lobbyId: string, instanceId: string) {
   if (await myLobbyId(userId)) throw new GameError(400, 'Tu es déjà dans un salon.');
-  await assertAttempts(userId);
+  const target = await getLobby(lobbyId);
+  if (!target) throw new GameError(404, 'Ce salon n’existe plus.');
+  await assertCanEnter(userId, target.crystalId);
   const m = await memberOf(userId, instanceId);
   await withLock(lobbyId, async () => {
     const l = await getLobby(lobbyId);
@@ -242,7 +255,7 @@ export async function getRaidState(userId: string) {
   const mineId = await myLobbyId(userId);
   const mine = mineId ? await getLobby(mineId) : null;
   // Open lobbies (the ones that are full, or mine, are not offered)
-  const open: { id: string; leader: string; members: LobbyMember[] }[] = [];
+  const open: { id: string; leader: string; crystalId?: string; members: LobbyMember[] }[] = [];
   for (const id of await redis.smembers(LOBBIES)) {
     const l = await getLobby(id);
     if (!l) {
@@ -250,8 +263,19 @@ export async function getRaidState(userId: string) {
       continue;
     }
     if (l.id !== mineId && l.members.length < RAID.partySize)
-      open.push({ id: l.id, leader: l.leader, members: l.members });
+      open.push({ id: l.id, leader: l.leader, crystalId: l.crystalId, members: l.members });
   }
+  const [myCity] = await db.select({ realm: cities.realm }).from(cities).where(eq(cities.userId, userId));
+  const crystals = myCity
+    ? await Promise.all(
+        (await activeCrystals(myCity.realm)).map(async (c) => ({
+          id: c.id,
+          speciesId: c.speciesId,
+          endsAt: c.endsAt.toISOString(),
+          done: !!(await redis.sismember(crystalDoneKey(c.id), userId)),
+        })),
+      )
+    : [];
   const rawResult = await redis.get(resultKey(userId));
   return {
     day,
@@ -280,7 +304,10 @@ export async function getRaidState(userId: string) {
       damage: b.damage,
       me: b.me,
     })),
-    lobby: mine ? { id: mine.id, leader: mine.leader, members: mine.members } : null,
+    crystals,
+    lobby: mine
+      ? { id: mine.id, crystalId: mine.crystalId, leader: mine.leader, members: mine.members }
+      : null,
     open: open.slice(0, 20),
     result: rawResult ? (JSON.parse(rawResult) as unknown) : null,
   };
@@ -302,7 +329,9 @@ export async function launchLobby(userId: string) {
     if (!l) throw new GameError(404, 'Ce salon n’existe plus.');
     if (l.leader !== userId) throw new GameError(403, 'Seul le chef du salon peut lancer.');
     const day = parisDay(new Date());
-    const boss = raidBoss(day);
+    const crystal = l.crystalId ? await getCrystal(l.crystalId) : null;
+    if (l.crystalId && !crystal) throw new GameError(404, 'Cette faille s’est refermée.');
+    const boss: BattleMon = crystal ? { ...raidBoss(day), speciesId: crystal.speciesId } : raidBoss(day);
     const seed = Math.floor(cryptoRandom() * 2 ** 31);
     const order = [...l.members].sort((a, b) => a.userId.localeCompare(b.userId));
 
@@ -355,11 +384,16 @@ export async function launchLobby(userId: string) {
         await tx
           .update(raidProgress)
           .set({
-            attempts: p.attempts + 1,
-            ...(result.damage > p.bestDamage
-              ? { bestDamage: result.damage, bestRun: runId, bestParty: party }
-              : {}),
-            recordDamage: Math.max(p.recordDamage, result.damage),
+            // A crystal's Raid is an extra: it uses no daily attempt and stays out of the day's board
+            ...(crystal
+              ? {}
+              : {
+                  attempts: p.attempts + 1,
+                  ...(result.damage > p.bestDamage
+                    ? { bestDamage: result.damage, bestRun: runId, bestParty: party }
+                    : {}),
+                  recordDamage: Math.max(p.recordDamage, result.damage),
+                }),
             pity: drop.pity,
             totalAttempts: p.totalAttempts + 1,
             drops: p.drops + (drop.item ? 1 : 0),
@@ -367,8 +401,8 @@ export async function launchLobby(userId: string) {
           .where(eq(raidProgress.userId, m.userId));
         mine[m.userId] = {
           formItem: drop.item,
-          record: result.damage > p.recordDamage,
-          attemptsLeft: RAID.attemptsPerDay - p.attempts - 1,
+          record: !crystal && result.damage > p.recordDamage,
+          attemptsLeft: RAID.attemptsPerDay - p.attempts - (crystal ? 0 : 1),
         };
       }
       return { mons, result, pct, tier, t, mine };
@@ -378,6 +412,7 @@ export async function launchLobby(userId: string) {
       id: randomUUID(),
       day,
       boss,
+      crystal: !!crystal,
       members: l.members.map((m, i) => ({
         userId: m.userId,
         pseudo: m.pseudo,
@@ -395,6 +430,7 @@ export async function launchLobby(userId: string) {
     };
     for (const m of l.members)
       await redis.set(resultKey(m.userId), JSON.stringify({ ...base, me: out.mine[m.userId] }), 'EX', 3600);
+    if (crystal) for (const m of l.members) await redis.sadd(crystalDoneKey(crystal.id), m.userId);
     await dropLobby(l);
     const points = RAID.weeklyPoints[out.tier] ?? 0;
     for (const m of l.members)

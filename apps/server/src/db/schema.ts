@@ -689,3 +689,18 @@ export const raidProgress = pgTable('raid_progress', {
   drops: integer('drops').notNull().default(0),
   recordDamage: integer('record_damage').notNull().default(0),
 });
+
+/** Dynamax Raid crystals on the World map: a few at a time, each a Raid on its own Pokémon, for a few hours */
+export const raidCrystals = pgTable(
+  'raid_crystals',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    realm: smallint('realm').notNull().default(0),
+    x: smallint('x').notNull(),
+    y: smallint('y').notNull(),
+    speciesId: smallint('species_id').notNull(),
+    endsAt: timestamp('ends_at', { withTimezone: true }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('raid_crystals_realm_idx').on(t.realm, t.endsAt)],
+);

@@ -369,6 +369,8 @@ export interface BuildingsCollect {
 }
 export interface WorldArea {
   serverNow: string;
+  /** Dynamax Raid crystals in sight */
+  crystals?: { id: string; x: number; y: number; speciesId: number; endsAt: string }[];
   cities: {
     userId: string;
     pseudo: string;
@@ -590,6 +592,7 @@ export type RaidEvent =
 export interface RaidResultView {
   id: string;
   day: string;
+  crystal?: boolean;
   boss: { speciesId: number; level: number; stars: number };
   members: RaidMember[];
   result: {
@@ -628,7 +631,8 @@ export interface RaidState {
     drop: number;
   }[];
   board: { rank: number; players: string[]; damage: number; me: boolean }[];
-  lobby: { id: string; leader: string; members: RaidMember[] } | null;
-  open: { id: string; leader: string; members: RaidMember[] }[];
+  crystals: { id: string; speciesId: number; endsAt: string; done: boolean }[];
+  lobby: { id: string; crystalId?: string; leader: string; members: RaidMember[] } | null;
+  open: { id: string; leader: string; crystalId?: string; members: RaidMember[] }[];
   result: RaidResultView | null;
 }

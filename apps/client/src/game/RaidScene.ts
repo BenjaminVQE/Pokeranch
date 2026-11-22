@@ -77,7 +77,7 @@ export class RaidScene extends Phaser.Scene {
     return { x: this.scale.width * 0.7, y: this.scale.height * 0.27 };
   }
   private get bossSize() {
-    return Math.min(this.scale.width * 0.32, this.scale.height * 0.36, 250);
+    return Math.min(this.scale.width * 0.36, this.scale.height * 0.4, 290);
   }
   private get allySize() {
     return Math.min(this.scale.width * 0.17, this.scale.height * 0.22, 130);
@@ -111,6 +111,14 @@ export class RaidScene extends Phaser.Scene {
       0x000000,
       0.3,
     );
+    // Dynamax: a red aura and a bigger body
+    const aura = this.add
+      .image(bp.x, bp.y, 'glow')
+      .setTint(0xf43f5e)
+      .setAlpha(0.55)
+      .setBlendMode('ADD')
+      .setScale(5);
+    this.tweens.add({ targets: aura, alpha: 0.3, duration: 1200, yoyo: true, repeat: -1 });
     this.boss = this.add
       .image(bp.x, bp.y, this.key(r.boss.speciesId, false))
       .setDisplaySize(this.bossSize, this.bossSize);

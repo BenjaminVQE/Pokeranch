@@ -3,16 +3,17 @@ import { z } from 'zod';
 import { requireAuth } from '../../lib/session';
 import { ackResult, createLobby, getRaidState, joinLobby, launchLobby, leaveLobby, pickMon } from './service';
 
-const mon = z.object({ instanceId: z.string().uuid() });
+const mon = z.object({ instanceId: z.string().uuid(), crystalId: z.string().uuid().optional() });
 const join = mon.extend({ lobbyId: z.string().uuid() });
 const limit = { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } };
 
 export async function raidRoutes(app: FastifyInstance) {
   app.addHook('preHandler', requireAuth);
   app.get('/api/raid/state', async (req) => getRaidState(req.userId));
-  app.post('/api/raid/lobby/create', limit, async (req) =>
-    createLobby(req.userId, mon.parse(req.body).instanceId),
-  );
+  app.post('/api/raid/lobby/create', limit, async (req) => {
+    const b = mon.parse(req.body);
+    return createLobby(req.userId, b.instanceId, b.crystalId);
+  });
   app.post('/api/raid/lobby/join', limit, async (req) => {
     const b = join.parse(req.body);
     return joinLobby(req.userId, b.lobbyId, b.instanceId);

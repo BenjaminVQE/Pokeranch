@@ -89,6 +89,7 @@ import { GameError } from '../../lib/errors';
 import { withIdempotency } from '../../lib/idempotency';
 import { evolveByLevel } from '../../lib/evolve';
 import { activeBoss, bossCap } from './bossEvents';
+import { activeCrystals } from '../raid/crystals';
 import { redis } from '../../lib/redis';
 import { isAdminCached } from '../admin/access';
 import { guildBonus } from '../guild/bonus';
@@ -1497,6 +1498,9 @@ export async function getArea(userId: string, box: Box) {
   const [myCity] = await db.select({ realm: cities.realm }).from(cities).where(eq(cities.userId, userId));
   const realm = myCity?.realm ?? 0;
   const boss = await activeBoss(now, realm);
+  const crystals = (await activeCrystals(realm, now)).filter(
+    (c) => c.x >= b.x0 && c.x <= b.x1 && c.y >= b.y0 && c.y <= b.y1,
+  );
   const [allCityRows, nodeRows, campRows, allArmyRows] = await Promise.all([
     db
       .select({
@@ -1646,6 +1650,13 @@ export async function getArea(userId: string, box: Box) {
             ]
           : [],
       ),
+    crystals: crystals.map((c) => ({
+      id: c.id,
+      x: c.x,
+      y: c.y,
+      speciesId: c.speciesId,
+      endsAt: c.endsAt.toISOString(),
+    })),
     armies: armyRows
       .filter((a) => a.status !== 'garrison')
       .map((a) => ({

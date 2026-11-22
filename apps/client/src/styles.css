@@ -9324,3 +9324,69 @@ body:has(.auto-lock) .toasts {
     grid-template-columns: 1fr auto;
   }
 }
+
+/* Raid entrance: a ring grows from the middle of the screen until we are inside it, the white fades to show the fight */
+.raid-entrance {
+  background: #0b0618;
+}
+.raid-ring-halo {
+  width: 40vmin;
+  height: 40vmin;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fb718588, transparent 70%);
+  animation: raid-halo 2.5s ease-in forwards;
+}
+.raid-ring {
+  width: 14vmin;
+  height: 14vmin;
+  border-radius: 50%;
+  border: 1.6vmin solid #fb7185;
+  background: radial-gradient(circle, #fff 0 60%, #ffe4e6 100%);
+  box-shadow:
+    0 0 5vmin #f43f5e,
+    inset 0 0 4vmin #f43f5e;
+  animation: raid-ring-zoom 2.5s cubic-bezier(0.55, 0, 0.9, 0.5) forwards;
+}
+.raid-entrance .raid-warn {
+  z-index: 1;
+  animation: raid-fade-out 1s 0.5s forwards;
+}
+.raid-whitefade {
+  position: fixed;
+  inset: 0;
+  z-index: 450;
+  background: #fff;
+  pointer-events: none;
+  opacity: 0;
+  animation: raid-white-out 1.3s ease-out;
+}
+.raid-boss.dynamax {
+  filter: drop-shadow(0 0 22px #f43f5e) drop-shadow(0 0 40px #be123c);
+}
+@keyframes raid-ring-zoom {
+  0% {
+    transform: scale(0.1);
+  }
+  100% {
+    transform: scale(30);
+  }
+}
+@keyframes raid-halo {
+  to {
+    transform: scale(10);
+    opacity: 0;
+  }
+}
+@keyframes raid-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes raid-white-out {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}

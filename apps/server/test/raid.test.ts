@@ -82,3 +82,21 @@ describe('raid (4 players)', () => {
     expect((await getRaidState(a.userId)).attemptsLeft).toBe(0);
   });
 });
+
+describe('raid crystals (World)', () => {
+  it('a crystal Raid uses no daily attempt and can be done once per player', async () => {
+    const { spawnCrystal } = await import('../src/modules/raid/crystals');
+    const a = await newPlayer();
+    const crystal = await spawnCrystal(0);
+    expect(crystal).not.toBeNull();
+    const lobby = await createLobby(a.userId, a.mon, crystal!.id);
+    await launchLobby(a.userId);
+    const s = await getRaidState(a.userId);
+    expect(s.attemptsLeft).toBe(RAID.attemptsPerDay);
+    expect(s.bestDamage).toBe(0);
+    expect((s.result as { crystal: boolean; boss: { speciesId: number } }).crystal).toBe(true);
+    expect((s.result as { boss: { speciesId: number } }).boss.speciesId).toBe(crystal!.speciesId);
+    expect(lobby.id).toBeTruthy();
+    await expect(createLobby(a.userId, a.mon, crystal!.id)).rejects.toThrow(/déjà affronté/);
+  });
+});

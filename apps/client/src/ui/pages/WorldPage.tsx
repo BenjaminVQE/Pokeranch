@@ -129,7 +129,7 @@ export function WorldPage() {
 
 function WorldView() {
   const qc = useQueryClient();
-  const { toast, setBattle, worldTick } = useUi();
+  const { toast, setBattle, worldTick, setTab } = useUi();
   const { data: state } = useWorld();
   const { data: guildData } = useGuild();
   const stateRef = useRef(state);
@@ -463,6 +463,23 @@ function WorldView() {
             disabled: busy || n.busy || !homeArmy,
             hint: n.busy ? 'occupé' : undefined,
             onClick: () => marchWith('node', n.id, 'Armée en route vers le site.'),
+          },
+        ],
+      };
+    }
+    if (sel.kind === 'crystal') {
+      const cr = area?.crystals?.find((x) => x.id === sel.id);
+      if (!cr) return null;
+      return {
+        title: `💎 Raid Dynamax · ${getSpecies(cr.speciesId).name}`,
+        subtitle: `Se referme dans ${fmt(Math.max(0, Math.ceil((Date.parse(cr.endsAt) - serverNow) / 1000)))}`,
+        items: [
+          {
+            key: 'raid',
+            label: 'Entrer',
+            icon: 'swords',
+            primary: true,
+            onClick: () => setTab('raid'),
           },
         ],
       };

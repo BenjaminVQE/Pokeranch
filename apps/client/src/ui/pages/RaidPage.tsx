@@ -17,7 +17,7 @@ export function RaidPage() {
   const toast = useUi((s) => s.toast);
   const [playing, setPlaying] = useState<string | null>(null);
   const [picking, setPicking] = useState<
-    null | { kind: 'create' } | { kind: 'join'; id: string } | { kind: 'pick' }
+    null | { kind: 'create'; crystalId?: string } | { kind: 'join'; id: string } | { kind: 'pick' }
   >(null);
   const [busy, setBusy] = useState(false);
   const { data } = useQuery({
@@ -56,7 +56,8 @@ export function RaidPage() {
     const p = picking;
     setPicking(null);
     if (!p) return;
-    if (p.kind === 'create') void call('/api/raid/lobby/create', { instanceId: m.id });
+    if (p.kind === 'create')
+      void call('/api/raid/lobby/create', { instanceId: m.id, crystalId: p.crystalId });
     else if (p.kind === 'join') void call('/api/raid/lobby/join', { lobbyId: p.id, instanceId: m.id });
     else void call('/api/raid/lobby/pick', { instanceId: m.id });
   };
@@ -67,15 +68,15 @@ export function RaidPage() {
     <div className="raid-page">
       <section className="raid-hero">
         <div className="raid-rift" aria-hidden />
-        <img className="raid-boss" src={artworkUrl(boss.id)} alt={boss.name} />
+        <img className="raid-boss dynamax" src={artworkUrl(boss.id)} alt={boss.name} />
         <div className="raid-info">
           <h2>
-            <RaidDen size={36} /> Faille Ultra · {boss.name}
+            <RaidDen size={36} /> Raid Dynamax · {boss.name}
           </h2>
           <p>
-            Une Ultra-Chimère déchire le ciel. Elle a énormément de PV et frappe une fois par tour : à{' '}
-            {data.partySize} dresseurs (un Pokémon chacun), infligez-lui un maximum de dégâts en {data.turns}{' '}
-            tours ! Plus le score d’équipe est haut, meilleures sont les récompenses.
+            Un Pokémon Dynamax géant surgit d’une faille. Il a énormément de PV et frappe une fois par tour :
+            à {data.partySize} dresseurs (un Pokémon chacun), infligez-lui un maximum de dégâts en{' '}
+            {data.turns} tours ! Plus le score d’équipe est haut, meilleures sont les récompenses.
           </p>
           <div className="raid-stats">
             <span>
@@ -95,7 +96,8 @@ export function RaidPage() {
       {lobby ? (
         <section className="raid-lobby">
           <h3>
-            Ton salon ({lobby.members.length}/{data.partySize})
+            {lobby.crystalId ? '💎 Faille du Monde · ' : ''}Ton salon ({lobby.members.length}/{data.partySize}
+            )
           </h3>
           <div className="raid-slots">
             {Array.from({ length: data.partySize }, (_, i) => {
@@ -161,6 +163,7 @@ export function RaidPage() {
           {data.open.map((l) => (
             <div key={l.id} className="raid-open">
               <span>
+                {l.crystalId ? '💎 ' : ''}
                 <b>{l.members.find((m) => m.userId === l.leader)?.pseudo ?? '?'}</b> · {l.members.length}/
                 {data.partySize}
               </span>
@@ -171,10 +174,33 @@ export function RaidPage() {
               </span>
               <button
                 className="btn btn-blue small"
-                disabled={busy || !data.attemptsLeft}
+                disabled={busy || (!l.crystalId && !data.attemptsLeft)}
                 onClick={() => setPicking({ kind: 'join', id: l.id })}
               >
                 Rejoindre
+              </button>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {!lobby && data.crystals.length > 0 && (
+        <section className="raid-lobby">
+          <h3>Failles du Monde</h3>
+          <p className="hint">Un Raid en plus, sans utiliser tes tentatives du jour : une fois par faille.</p>
+          {data.crystals.map((c) => (
+            <div key={c.id} className="raid-open">
+              <span>
+                <b>💎 {getSpecies(c.speciesId).name}</b> · se referme à{' '}
+                {new Date(c.endsAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
+              </span>
+              <PokeSprite id={c.speciesId} size={36} />
+              <button
+                className="btn btn-red small"
+                disabled={busy || c.done}
+                onClick={() => setPicking({ kind: 'create', crystalId: c.id })}
+              >
+                {c.done ? 'Déjà fait' : 'Créer un salon'}
               </button>
             </div>
           ))}
@@ -245,13 +271,12 @@ export function RaidPage() {
 
 // ---- Entrance + replay ------------------------------------------------------------------------------------------------
 
-const ENTRANCE_MS = 3000;
+const ENTRANCE_MS = 2500;
 
 function RaidReplay({ r, me, onClose }: { r: RaidResultView; me?: string; onClose: () => void }) {
   const [phase, setPhase] = useState<'entrance' | 'battle' | 'summary'>('entrance');
   const [speed, setSpeed] = useState(1);
   const speedRef = useRef({ value: 1 });
-  const boss = getSpecies(r.boss.speciesId);
 
   useEffect(() => {
     if (phase !== 'entrance') return;
@@ -263,16 +288,15 @@ function RaidReplay({ r, me, onClose }: { r: RaidResultView; me?: string; onClos
   if (phase === 'entrance')
     return (
       <div className="raid-entrance" role="status">
-        <div className="raid-flash" />
-        <div className="raid-portal" />
-        <img className="raid-silhouette" src={artworkUrl(boss.id)} alt="" />
+        <div className="raid-ring-halo" />
+        <div className="raid-ring" />
         <p className="raid-warn">Une faille s’ouvre…</p>
-        <p className="raid-name">{boss.name} approche !</p>
       </div>
     );
 
   return (
     <div className="overlay battle-overlay">
+      {phase === 'battle' && <div className="raid-whitefade" />}
       <div className="battle-window">
         {phase === 'battle' ? (
           <>

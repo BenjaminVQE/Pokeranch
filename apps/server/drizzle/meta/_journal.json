@@ -246,6 +246,13 @@
       "when": 1795372086688,
       "tag": "0034_friendly_shotgun",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1795372716115,
+      "tag": "0035_overconfident_silhouette",
+      "breakpoints": true
     }
   ]
 }

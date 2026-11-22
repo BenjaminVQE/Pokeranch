@@ -27,6 +27,7 @@ export type Selection =
   | { kind: 'city'; id: string }
   | { kind: 'node'; id: string }
   | { kind: 'camp'; id: string }
+  | { kind: 'crystal'; id: string }
   | { kind: 'army'; id: string }
   | { kind: 'building'; id: string };
 
@@ -968,6 +969,59 @@ export const WorldMap = forwardRef<WorldMapHandle, Props>(function WorldMap(prop
             x: c.x,
             y: c.y - s * 0.2,
             r: Math.max(14, s * 0.4),
+            priority: 2,
+          });
+        }
+
+        // 6b. Dynamax Raid crystals: a ring of red slabs around a hole, with the Pokémon that waits inside
+        for (const cr of area.crystals ?? []) {
+          const c = toScreen(cr.x + 0.5, cr.y + 0.5);
+          if (c.x < -s || c.x > W + s || c.y < -s * 1.5 || c.y > H + s) continue;
+          const rr = Math.max(5, far ? s * 0.3 : s * 0.45);
+          items.push({
+            depth: cr.x + cr.y + 1,
+            draw: () => {
+              g.save();
+              g.fillStyle = 'rgba(244,63,94,0.25)';
+              g.beginPath();
+              g.ellipse(c.x, c.y, rr * 1.5, rr * 1.0, 0, 0, Math.PI * 2);
+              g.fill();
+              for (let i = 0; i < 7; i++) {
+                const a = (Math.PI * 2 * i) / 7;
+                const px = c.x + Math.cos(a) * rr;
+                const py = c.y + Math.sin(a) * rr * 0.6;
+                g.fillStyle = '#fb7185';
+                g.strokeStyle = '#9f1239';
+                g.lineWidth = 1.5;
+                g.beginPath();
+                g.ellipse(px, py, rr * 0.36, rr * 0.24, 0, 0, Math.PI * 2);
+                g.fill();
+                g.stroke();
+              }
+              g.fillStyle = '#1a0510';
+              g.beginPath();
+              g.ellipse(c.x, c.y, rr * 0.5, rr * 0.3, 0, 0, Math.PI * 2);
+              g.fill();
+              g.restore();
+              if (!far) {
+                drawPokemon(g, cr.speciesId, false, c.x, c.y - s * 0.1, pk * 1.6, false, T, 0, true);
+                if (s >= 34)
+                  label(
+                    '💎 Raid Dynamax',
+                    c.x,
+                    c.y + s * 0.42,
+                    '#fecdd3',
+                    Math.max(10, Math.min(13, s * 0.18)),
+                  );
+              }
+              if (isSel('crystal', cr.id)) ground(c.x, c.y, rr * 1.7, '#fde047', 3);
+            },
+          });
+          found.push({
+            sel: { kind: 'crystal', id: cr.id },
+            x: c.x,
+            y: c.y - s * 0.1,
+            r: Math.max(12, rr * 1.4),
             priority: 2,
           });
         }

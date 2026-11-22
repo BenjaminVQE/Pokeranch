@@ -45,6 +45,7 @@ import {
 } from '../../db/schema';
 import { evolveByLevel } from '../../lib/evolve';
 import { applyBossDamage, tickBossEvents } from './bossEvents';
+import { tickCrystals } from '../raid/crystals';
 import { isAdminCached } from '../admin/access';
 import { redis } from '../../lib/redis';
 import { addBalls, addBaies, addPokedollars, lockWallet } from '../../lib/economy';
@@ -840,6 +841,7 @@ export async function resolveDue(now = new Date(), maxEvents = 500) {
   await launchDueRallies(now);
   await closeStaleRallies(now);
   await tickBossEvents(now);
+  await tickCrystals(now);
   for (let pass = 0; pass < 50; pass++) {
     const due = await db
       .select({ id: armies.id })

@@ -848,13 +848,15 @@ export const ballsPrice = (unitPrice: number, quantity: number) =>
   Math.round(unitPrice * quantity * (quantity >= GACHA.bulkDiscountFrom ? GACHA.bulkPriceFactor : 1));
 
 /**
- * Raids: a rift opens on an Ultra-Chimère. It cannot be beaten: the whole point is to deal as much damage as possible
+ * Raids: a Dynamax rift opens on a giant Pokémon. It cannot be beaten: the whole point is to deal as much damage as possible
  * with your team, a few times a day. The harder you hit, the bigger the reward. Form items (Plates, Orbs, Mega Stones,
  * a big buff) only drop here, and rarely.
  */
 export const RAID = {
-  /** One Ultra-Chimère per day, in turn */
-  beasts: [793, 794, 795, 796, 797, 798, 799, 803, 804, 805, 806] as number[],
+  /** One Dynamax Pokémon per day, in turn */
+  beasts: [3, 6, 9, 25, 68, 94, 99, 131, 133, 143, 569, 823, 849, 869, 879, 884] as number[],
+  /** Raid crystals on the World map: an extra Raid (no daily attempt used), once per crystal and per player */
+  crystals: { perRealm: 3, lifetimeMinutes: 180, gapMinutes: 25, minCityDistance: 6 },
   /** Players in a Raid (one Pokémon each) and turns fought */
   partySize: 4,
   turns: 10,
