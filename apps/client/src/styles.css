@@ -8891,3 +8891,66 @@ body:has(.auto-lock) .toasts {
     grid-column: 1 / -1;
   }
 }
+
+/* Patch notes */
+.modal.patch-notes {
+  width: min(560px, 94vw);
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.patch-list {
+  overflow-y: auto;
+  display: grid;
+  gap: 14px;
+}
+.patch-list section {
+  background: var(--navy-2);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+.patch-list header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.patch-list ul {
+  margin: 0;
+  padding-left: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+.patch-tag {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 1px 7px;
+  border-radius: 999px;
+  margin-right: 4px;
+  color: #0b1020;
+}
+.patch-tag.new {
+  background: #4ade80;
+}
+.patch-tag.improved {
+  background: #60a5fa;
+}
+.patch-tag.fix {
+  background: #fbbf24;
+}
+.patch-tag.balance {
+  background: #c084fc;
+}
+.footer button.link {
+  background: none;
+  border: 0;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 0;
+  font: inherit;
+}
