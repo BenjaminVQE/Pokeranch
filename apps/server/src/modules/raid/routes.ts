@@ -1,7 +1,16 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { requireAuth } from '../../lib/session';
-import { ackResult, createLobby, getRaidState, joinLobby, launchLobby, leaveLobby, pickMon } from './service';
+import {
+  ackResult,
+  createLobby,
+  getRaidState,
+  joinLobby,
+  kickMember,
+  launchLobby,
+  leaveLobby,
+  pickMon,
+} from './service';
 
 const mon = z.object({ instanceId: z.string().uuid(), crystalId: z.string().uuid().optional() });
 const join = mon.extend({ lobbyId: z.string().uuid() });
@@ -20,6 +29,9 @@ export async function raidRoutes(app: FastifyInstance) {
   });
   app.post('/api/raid/lobby/leave', limit, async (req) => leaveLobby(req.userId));
   app.post('/api/raid/lobby/pick', limit, async (req) => pickMon(req.userId, mon.parse(req.body).instanceId));
+  app.post('/api/raid/lobby/kick', limit, async (req) =>
+    kickMember(req.userId, z.object({ userId: z.string().uuid() }).parse(req.body).userId),
+  );
   app.post('/api/raid/lobby/launch', limit, async (req) => launchLobby(req.userId));
   app.post('/api/raid/result/ack', async (req) => ackResult(req.userId));
 }

@@ -213,6 +213,24 @@ export async function leaveLobby(userId: string) {
   return { ok: true };
 }
 
+/** The leader sends a member away */
+export async function kickMember(userId: string, targetId: string) {
+  const id = await myLobbyId(userId);
+  if (!id) throw new GameError(400, 'Tu n’es dans aucun salon.');
+  await withLock(id, async () => {
+    const l = await getLobby(id);
+    if (!l) throw new GameError(404, 'Ce salon n’existe plus.');
+    if (l.leader !== userId) throw new GameError(403, 'Seul le chef du salon peut expulser.');
+    if (targetId === userId) throw new GameError(400, 'Tu ne peux pas t’expulser toi-même.');
+    if (!l.members.some((m) => m.userId === targetId))
+      throw new GameError(404, 'Ce joueur n’est pas dans le salon.');
+    l.members = l.members.filter((m) => m.userId !== targetId);
+    await redis.del(inKey(targetId));
+    await saveLobby(l);
+  });
+  return { ok: true };
+}
+
 export async function pickMon(userId: string, instanceId: string) {
   const id = await myLobbyId(userId);
   if (!id) throw new GameError(400, 'Tu n’es dans aucun salon.');

@@ -10,6 +10,7 @@ import {
   createLobby,
   getRaidState,
   joinLobby,
+  kickMember,
   launchLobby,
   leaveLobby,
   pickMon,
@@ -98,5 +99,21 @@ describe('raid crystals (World)', () => {
     expect((s.result as { boss: { speciesId: number } }).boss.speciesId).toBe(crystal!.speciesId);
     expect(lobby.id).toBeTruthy();
     await expect(createLobby(a.userId, a.mon, crystal!.id)).rejects.toThrow(/déjà affronté/);
+  });
+});
+
+describe('raid kick', () => {
+  it('only the leader can send a member away', async () => {
+    const a = await newPlayer();
+    const b = await newPlayer();
+    const lobby = await createLobby(a.userId, a.mon);
+    await joinLobby(b.userId, lobby.id, b.mon);
+    await expect(kickMember(b.userId, a.userId)).rejects.toThrow(/chef/);
+    await expect(kickMember(a.userId, a.userId)).rejects.toThrow(/toi-même/);
+    await kickMember(a.userId, b.userId);
+    expect((await getRaidState(b.userId)).lobby).toBeNull();
+    expect((await getRaidState(a.userId)).lobby?.members).toHaveLength(1);
+    // The kicked player can join again
+    await joinLobby(b.userId, lobby.id, b.mon);
   });
 });

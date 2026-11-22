@@ -109,6 +109,15 @@ export function RaidLobby({ data, crystalId }: { data: RaidState; crystalId?: st
                           Changer
                         </button>
                       )}
+                      {isLeader && m.userId !== me && (
+                        <button
+                          className="btn btn-ghost small"
+                          disabled={busy}
+                          onClick={() => void call('/api/raid/lobby/kick', { userId: m.userId })}
+                        >
+                          Expulser
+                        </button>
+                      )}
                     </>
                   ) : (
                     <span className="empty-slot">En attente…</span>
