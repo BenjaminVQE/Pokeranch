@@ -1,7 +1,33 @@
 import { useMemo, useState } from 'react';
-import { RARITY_COLOR, RARITY_LABEL, SPECIES, TALENT_BONUS, getSpecies, talentOf } from '@pokeranch/shared';
+import {
+  RARITY_COLOR,
+  RARITY_LABEL,
+  SPECIES,
+  TALENT_BONUS,
+  TYPES,
+  getSpecies,
+  talentOf,
+} from '@pokeranch/shared';
 import { usePokedex } from '../../api/hooks';
 import { PokeSprite } from '../components/common';
+
+/** Themes to filter on when the player does not know a talent by its name: what it does */
+const THEMES: { id: string; label: string; test: RegExp }[] = [
+  { id: 'attack', label: 'Attaque', test: /attaque|dégâts|première attaque/i },
+  { id: 'defense', label: 'Défense', test: /défense|subi|adverse −|réduit|survit/i },
+  { id: 'heal', label: 'Soins', test: /récupère|soigne|PV à chaque tour/i },
+  { id: 'immune', label: 'Immunité', test: /immunité/i },
+  { id: 'crit', label: 'Critiques', test: /critique/i },
+  { id: 'speed', label: 'Vitesse', test: /vitesse/i },
+  { id: 'xp', label: 'XP', test: /d’xp|xp/i },
+  { id: 'loot', label: 'Récompenses', test: /pokédollars|poké ball|baie|₽|butin/i },
+  { id: 'weather', label: 'Météo', test: /météo|soleil|pluie|tempête de sable|grêle/i },
+];
+const plain = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
 
 /**
  * The list of talents. A talent is only shown once the player has caught a Pokémon that has it: the others
@@ -10,6 +36,8 @@ import { PokeSprite } from '../components/common';
 export function TalentsPage() {
   const { data: dex } = usePokedex();
   const [q, setQ] = useState('');
+  const [theme, setTheme] = useState('');
+  const [type, setType] = useState('');
   const caught = useMemo(
     () => new Set((dex?.entries ?? []).filter((e) => e.caught).map((e) => e.speciesId)),
     [dex],
@@ -26,12 +54,21 @@ export function TalentsPage() {
 
   const found = talents.filter((t) => t.mine.length > 0);
   const hidden = talents.length - found.length;
-  const term = q.trim().toLowerCase();
+  const term = plain(q.trim());
+  const themeTest = THEMES.find((t) => t.id === theme)?.test;
+  const filtering = Boolean(term || theme || type);
   const shown = found
+    // Searches the name, the effect, and the names of the Pokémon you caught that have it (so you can look a talent up
+    // from a Pokémon you know)
     .filter(
       (t) =>
-        !term || t.info.name.toLowerCase().includes(term) || t.info.description.toLowerCase().includes(term),
+        !term ||
+        plain(t.info.name).includes(term) ||
+        plain(t.info.description).includes(term) ||
+        t.mine.some((id) => plain(getSpecies(id).name).includes(term)),
     )
+    .filter((t) => !themeTest || themeTest.test(t.info.description))
+    .filter((t) => !type || plain(t.info.description).includes(plain(type)))
     .sort((a, b) => a.info.name.localeCompare(b.info.name, 'fr'));
 
   if (!dex) return <div className="loading">Chargement…</div>;
@@ -57,7 +94,33 @@ export function TalentsPage() {
         {Math.round(TALENT_BONUS.starScale * 100)} %.
       </p>
       <div className="toolbar">
-        <input placeholder="Chercher un talent…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input
+          placeholder="Chercher un talent, un effet (XP, soins…) ou un Pokémon que tu as capturé"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+        <select value={type} onChange={(e) => setType(e.target.value)}>
+          <option value="">Tous types</option>
+          {TYPES.map((t) => (
+            <option key={t.slug} value={t.name}>
+              {t.name}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="rarity-chips talent-themes">
+        <button className={`chip ${theme === '' ? 'active' : ''}`} onClick={() => setTheme('')}>
+          Tous les effets
+        </button>
+        {THEMES.map((t) => (
+          <button
+            key={t.id}
+            className={`chip ${theme === t.id ? 'active' : ''}`}
+            onClick={() => setTheme(theme === t.id ? '' : t.id)}
+          >
+            {t.label}
+          </button>
+        ))}
       </div>
 
       <div className="talent-grid">
@@ -86,7 +149,7 @@ export function TalentsPage() {
             </small>
           </article>
         ))}
-        {!term &&
+        {!filtering &&
           Array.from({ length: Math.min(hidden, 5) }, (_, i) => (
             <article key={`h${i}`} className="talent-card hidden">
               <h3>? ? ?</h3>
@@ -96,13 +159,13 @@ export function TalentsPage() {
               </div>
             </article>
           ))}
-        {!term && hidden > 5 && (
+        {!filtering && hidden > 5 && (
           <article className="talent-card hidden">
             <h3>+ {hidden - 5}</h3>
             <p>autres talents à découvrir… Chaque nouveau Pokémon capturé peut en révéler un.</p>
           </article>
         )}
-        {term && shown.length === 0 && <p className="hint">Aucun talent découvert ne correspond.</p>}
+        {filtering && shown.length === 0 && <p className="hint">Aucun talent découvert ne correspond.</p>}
       </div>
     </div>
   );
