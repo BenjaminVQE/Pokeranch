@@ -478,9 +478,11 @@ export const HARD_GYM = {
   /** Stat boost of every enemy Pokémon at the first and at the last fight */
   boostFrom: 1.15,
   boostTo: 1.7,
-  /** First clear: money × this, Balls × this, rounded (so a Champion pays 2 Master Balls) */
-  moneyFactor: 3,
-  ballFactor: 1.5,
+  /**
+   * First clear: the rewards carry on from the end of the normal Arenas (the first Hard fight pays what the last normal
+   * ones do) and keep growing: the money is that of the last normal fight × (1 + moneyGrowth × progress)
+   */
+  moneyGrowth: 1,
   /** A won rematch pays the normal rematch money × this */
   repeatFactor: 2,
 };
@@ -501,12 +503,30 @@ function hardGym(g: Gym): Gym {
       stars: Math.min(6, stars + (m.stars > lowStars ? 1 : 0)),
       boost,
     })),
-    reward: {
-      pokedollars: g.reward.pokedollars * HARD_GYM.moneyFactor,
-      balls: Object.fromEntries(
-        Object.entries(g.reward.balls).map(([b, n]) => [b, Math.round((n ?? 0) * HARD_GYM.ballFactor)]),
-      ) as Gym['reward']['balls'],
-    },
+    reward: hardReward(g, t),
   };
+}
+
+/** What a Hard Arena pays the first time: Hyper Balls are the base, and a Master Ball for every Champion */
+function hardReward(g: Gym, t: number): Gym['reward'] {
+  const role = g.isChampion ? 2.5 : g.isLeague ? 1.25 : 1;
+  const endOfNormal = GYM_CURVE.moneyBase + GYM_CURVE.moneyRange;
+  const pokedollars = Math.round(endOfNormal * (1 + HARD_GYM.moneyGrowth * t) * role);
+  const r = g.regionIndex;
+  const inRegion = GYMS.filter((x) => x.regionIndex === r && !x.isLeague);
+  const lastGym = !g.isLeague && g.step === inRegion.length - 1;
+  const late = t > 0.5 ? 1 : 0;
+  const balls: Gym['reward']['balls'] = g.isChampion
+    ? { great: 5, ultra: 3 + Math.floor(r / 3), master: 2 }
+    : g.isLeague
+      ? { great: 6 + Math.floor(r / 2), ultra: 2 + Math.floor(r / 3) }
+      : lastGym
+        ? { great: 4, ultra: 2 + late }
+        : [
+            { great: 3, ultra: 1 + late },
+            { great: 2, ultra: 2 + late },
+            { great: 4, ultra: 1 + late },
+          ][g.step % 3]!;
+  return { pokedollars, balls };
 }
 export const GYMS_HARD: Gym[] = GYMS.map(hardGym);
