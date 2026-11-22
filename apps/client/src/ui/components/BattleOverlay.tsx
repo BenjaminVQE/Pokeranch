@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { BattleResponse } from '../../api/types';
 import { sfx } from '../../audio/sfx';
 import { BattleScene } from '../../game/BattleScene';
+import { SCENE_OVERHEAD_MS, battleDurationMs } from '../../game/battleTiming';
 import { PhaserOverlay } from '../../game/PhaserOverlay';
 import { useUi } from '../../stores/ui';
 import { badgeUrl } from '../../lib/assets';
@@ -12,8 +13,6 @@ import { ItemIcon, PokeSprite } from './common';
 
 /** In auto mode the result stays on screen this long (so the loot can be read) before the next fight starts */
 const AUTO_RESULT_MS = 700;
-/** How long a fight's animation lasts at ×1: in a hidden tab the fight waits as long as it would have been watched, so the auto mode keeps the same pace there */
-const SCENE_MS_AT_X1 = 17_600;
 
 export function BattleOverlay() {
   const { battle, setBattle, autoFarm, stopAutoFarm, autoFarmAdd } = useUi();
@@ -46,7 +45,12 @@ export function BattleOverlay() {
       return;
     }
     // (a worker timer: it keeps its pace when the tab is hidden)
-    const wait = inBackground ? SCENE_MS_AT_X1 / speedRef.current.value + AUTO_RESULT_MS : AUTO_RESULT_MS;
+    // In a hidden tab the fight lasts as long as its animation would have (at the chosen speed): not faster than by hand
+    const wait = inBackground
+      ? battleDurationMs(battle.data.result.events, !!battle.data.partner) / speedRef.current.value +
+        SCENE_OVERHEAD_MS +
+        AUTO_RESULT_MS
+      : AUTO_RESULT_MS;
     return setBgTimeout(() => setBattle(null), wait);
   }, [autoFarm, battle, showResult, inBackground, setBattle, stopAutoFarm, autoFarmAdd]);
   if (!battle) return null;
