@@ -1,58 +1,84 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
-import { eq } from 'drizzle-orm';
 import { RAID } from '@pokeranch/shared';
 import { db, sql } from '../src/db/client';
-import { formItems, pokemonInstances, raidProgress } from '../src/db/schema';
+import { pokemonInstances } from '../src/db/schema';
 import { redis } from '../src/lib/redis';
 import { upsertUser } from '../src/modules/auth/service';
-import { fightRaid, getRaidState } from '../src/modules/raid/service';
+import {
+  ackResult,
+  createLobby,
+  getRaidState,
+  joinLobby,
+  launchLobby,
+  leaveLobby,
+  pickMon,
+} from '../src/modules/raid/service';
 
-const newUser = async () => {
-  const id = (await upsertUser(`test:${randomUUID()}`, 'Red', null)).id;
-  await db.insert(pokemonInstances).values({ userId: id, speciesId: 150, level: 100, stars: 6 });
-  return id;
+const newPlayer = async () => {
+  const userId = (await upsertUser(`test:${randomUUID()}`, 'Red', null)).id;
+  const [m] = await db
+    .insert(pokemonInstances)
+    .values({ userId, speciesId: 150, level: 100, stars: 6 })
+    .returning({ id: pokemonInstances.id });
+  return { userId, mon: m!.id };
 };
 afterAll(async () => {
   await sql.end();
   redis.disconnect();
 });
 
-describe('raid', () => {
-  it('pays every attempt, counts the damage, and stops after the daily attempts', async () => {
-    const u = await newUser();
-    const s0 = await getRaidState(u);
-    expect(s0.attemptsLeft).toBe(RAID.attemptsPerDay);
-    const r = await fightRaid(u, randomUUID());
-    const raid = (r.rewards as { raid: { damage: number; attemptsLeft: number } }).raid;
-    expect(raid.damage).toBeGreaterThan(0);
-    expect(raid.attemptsLeft).toBe(RAID.attemptsPerDay - 1);
-    expect(r.mode).toBe('raid');
-    const s1 = await getRaidState(u);
-    expect(s1.bestDamage).toBe(raid.damage);
-    expect(s1.rank).toBe(1);
-    for (let i = 1; i < RAID.attemptsPerDay; i++) await fightRaid(u, randomUUID());
-    await expect(fightRaid(u, randomUUID())).rejects.toThrow(/Plus de tentative/);
-    expect((await getRaidState(u)).attemptsLeft).toBe(0);
+describe('raid (4 players)', () => {
+  it('a party of up to four fights together, everyone is paid with the team score', async () => {
+    const ps = await Promise.all([newPlayer(), newPlayer(), newPlayer(), newPlayer()]);
+    const lobby = await createLobby(ps[0]!.userId, ps[0]!.mon);
+    for (const p of ps.slice(1, 4)) await joinLobby(p.userId, lobby.id, p.mon);
+    // The lobby is full: a fifth player cannot get in
+    const extra = await newPlayer();
+    await expect(joinLobby(extra.userId, lobby.id, extra.mon)).rejects.toThrow(/complet/);
+    // Only the leader launches
+    await expect(launchLobby(ps[1]!.userId)).rejects.toThrow(/chef/);
+    await launchLobby(ps[0]!.userId);
+    const s = await getRaidState(ps[2]!.userId);
+    expect(s.lobby).toBeNull();
+    const res = s.result as {
+      result: { damage: number; events: { t: string }[] };
+      members: unknown[];
+      tier: number;
+    };
+    expect(res.members).toHaveLength(4);
+    expect(res.result.damage).toBeGreaterThan(0);
+    expect(res.result.events.filter((e) => e.t === 'turn')).toHaveLength(RAID.turns);
+    for (const p of ps) {
+      const st = await getRaidState(p.userId);
+      expect(st.attemptsLeft).toBe(RAID.attemptsPerDay - 1);
+      expect(st.bestDamage).toBe(res.result.damage);
+    }
+    await ackResult(ps[2]!.userId);
+    expect((await getRaidState(ps[2]!.userId)).result).toBeNull();
   });
-  it('replaying the same key does not use another attempt', async () => {
-    const v = await newUser();
-    const key = randomUUID();
-    await fightRaid(v, key);
-    const again = await fightRaid(v, key);
-    expect(again.replayed).toBe(true);
-    expect((await getRaidState(v)).attemptsLeft).toBe(RAID.attemptsPerDay - 1);
+
+  it('can start with fewer than four, change Pokémon, leave, and hand over the lead', async () => {
+    const a = await newPlayer();
+    const b = await newPlayer();
+    const lobby = await createLobby(a.userId, a.mon);
+    await expect(createLobby(a.userId, a.mon)).rejects.toThrow(/déjà/);
+    await joinLobby(b.userId, lobby.id, b.mon);
+    await pickMon(b.userId, b.mon);
+    await leaveLobby(a.userId);
+    const s = await getRaidState(b.userId);
+    expect(s.lobby?.leader).toBe(b.userId);
+    await leaveLobby(b.userId);
+    expect((await getRaidState(b.userId)).lobby).toBeNull();
   });
-  it('a full pity counter gives a form item', async () => {
-    const v = await newUser();
-    await db
-      .insert(raidProgress)
-      .values({ userId: v, day: '', pity: RAID.pity - 1 })
-      .onConflictDoNothing();
-    // The best tier a fresh team reaches may be 0 (no drop chance): force the counter and check it only moves with a tier
-    await fightRaid(v, randomUUID());
-    const items = await db.select().from(formItems).where(eq(formItems.userId, v));
-    const [p] = await db.select().from(raidProgress).where(eq(raidProgress.userId, v));
-    expect(items.length + (p!.pity === RAID.pity - 1 ? 1 : 0)).toBeGreaterThan(0);
+
+  it('a player with no attempt left cannot create or join a lobby', async () => {
+    const a = await newPlayer();
+    for (let i = 0; i < RAID.attemptsPerDay; i++) {
+      await createLobby(a.userId, a.mon);
+      await launchLobby(a.userId);
+    }
+    await expect(createLobby(a.userId, a.mon)).rejects.toThrow(/Plus de tentative/);
+    expect((await getRaidState(a.userId)).attemptsLeft).toBe(0);
   });
 });

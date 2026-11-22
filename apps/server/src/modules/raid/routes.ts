@@ -1,12 +1,24 @@
 import type { FastifyInstance } from 'fastify';
-import { towerSchema } from '@pokeranch/shared';
+import { z } from 'zod';
 import { requireAuth } from '../../lib/session';
-import { fightRaid, getRaidState } from './service';
+import { ackResult, createLobby, getRaidState, joinLobby, launchLobby, leaveLobby, pickMon } from './service';
+
+const mon = z.object({ instanceId: z.string().uuid() });
+const join = mon.extend({ lobbyId: z.string().uuid() });
+const limit = { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } };
 
 export async function raidRoutes(app: FastifyInstance) {
   app.addHook('preHandler', requireAuth);
   app.get('/api/raid/state', async (req) => getRaidState(req.userId));
-  app.post('/api/raid/fight', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req) =>
-    fightRaid(req.userId, towerSchema.parse(req.body).idempotencyKey),
+  app.post('/api/raid/lobby/create', limit, async (req) =>
+    createLobby(req.userId, mon.parse(req.body).instanceId),
   );
+  app.post('/api/raid/lobby/join', limit, async (req) => {
+    const b = join.parse(req.body);
+    return joinLobby(req.userId, b.lobbyId, b.instanceId);
+  });
+  app.post('/api/raid/lobby/leave', limit, async (req) => leaveLobby(req.userId));
+  app.post('/api/raid/lobby/pick', limit, async (req) => pickMon(req.userId, mon.parse(req.body).instanceId));
+  app.post('/api/raid/lobby/launch', limit, async (req) => launchLobby(req.userId));
+  app.post('/api/raid/result/ack', async (req) => ackResult(req.userId));
 }

@@ -151,7 +151,7 @@ describe('forms: Raid drops', () => {
     expect(rollRaidDrop(2, 0, () => 0).item).toBe(FORM_ITEMS[0]!.slug);
     expect(rollRaidDrop(1, RAID.pity - 1, () => 0.99).item).not.toBeNull();
     expect(raidTier(0)).toBe(0);
-    expect(raidTier(10)).toBe(2);
+    expect(raidTier(10)).toBe(3);
     expect(raidTier(99)).toBe(tiers.length - 1);
     const drops = new Set<string>();
     for (let k = 0; k < 3000; k++) {

@@ -855,9 +855,13 @@ export const ballsPrice = (unitPrice: number, quantity: number) =>
 export const RAID = {
   /** One Ultra-Chimère per day, in turn */
   beasts: [793, 794, 795, 796, 797, 798, 799, 803, 804, 805, 806] as number[],
+  /** Players in a Raid (one Pokémon each) and turns fought */
+  partySize: 4,
+  turns: 10,
   attemptsPerDay: 3,
-  /** hpBoost: the boss is not meant to fall, its HP bar is only the scale of the damage */
-  boss: { level: 100, stars: 6, boost: 1.5, hpBoost: 3 },
+  /** The boss is not meant to fall: its HP bar (fixed) is only the scale of the score */
+  bossHp: 30_000,
+  boss: { level: 100, stars: 6, boost: 1 },
   /** Damage tiers, in % of the boss's HP: the reward is the one of the highest tier reached */
   tiers: [
     {
@@ -867,10 +871,10 @@ export const RAID = {
       balls: { great: 1 } as Partial<Record<BallType, number>>,
       drop: 0,
     },
-    { pct: 3, label: 'Impact', pokedollars: 3000, balls: { great: 2 }, drop: 0.002 },
-    { pct: 10, label: 'Choc', pokedollars: 8000, balls: { ultra: 1 }, drop: 0.005 },
-    { pct: 25, label: 'Fracas', pokedollars: 20000, balls: { ultra: 2 }, drop: 0.012 },
-    { pct: 50, label: 'Cataclysme', pokedollars: 50000, balls: { ultra: 4, master: 1 }, drop: 0.03 },
+    { pct: 1, label: 'Impact', pokedollars: 3000, balls: { great: 2 }, drop: 0.002 },
+    { pct: 4, label: 'Choc', pokedollars: 8000, balls: { ultra: 1 }, drop: 0.005 },
+    { pct: 10, label: 'Fracas', pokedollars: 20000, balls: { ultra: 2 }, drop: 0.012 },
+    { pct: 25, label: 'Cataclysme', pokedollars: 50000, balls: { ultra: 4, master: 1 }, drop: 0.03 },
   ],
   /** Attempts that earned a drop chance without any drop: past this, the next one is a sure drop */
   pity: 120,

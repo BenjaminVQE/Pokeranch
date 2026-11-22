@@ -1,13 +1,16 @@
-import { desc, eq, and, sql } from 'drizzle-orm';
-import { FORM_ITEMS, RAID, type BattleMon } from '@pokeranch/shared';
+import { randomUUID } from 'node:crypto';
+import { desc, eq, and, inArray, sql } from 'drizzle-orm';
+import { FORM_ITEMS, RAID, simulateRaid, type BattleMon, type RaidResult } from '@pokeranch/shared';
 import { db, type Tx } from '../../db/client';
-import { raidProgress, users } from '../../db/schema';
-import { addBalls, addFormItem, addPokedollars } from '../../lib/economy';
+import { pokemonInstances, raidProgress, users } from '../../db/schema';
+import { addBalls, addFormItem, addPokedollars, lockWallet } from '../../lib/economy';
 import { GameError } from '../../lib/errors';
 import { gameEvents } from '../../lib/events';
+import { redis } from '../../lib/redis';
 import { cryptoRandom } from '../../lib/rng';
-import { fight } from '../pve/service';
 import { parisDay } from '../mining/service';
+
+// ---- The boss and the rewards -----------------------------------------------------------------------------------------
 
 /** The Ultra-Chimère of a given Paris day: one after the other */
 export function raidBeastOf(day: string): number {
@@ -20,7 +23,6 @@ export const raidBoss = (day: string): BattleMon => ({
   level: RAID.boss.level,
   stars: RAID.boss.stars,
   boost: RAID.boss.boost,
-  hpBoost: RAID.boss.hpBoost,
 });
 
 /** Highest tier reached by `pct` % of the boss's HP removed */
@@ -67,6 +69,152 @@ async function ensureRow(tx: Tx | typeof db, userId: string, day: string) {
   return p!;
 }
 
+// ---- Lobbies (short-lived, in Redis) ----------------------------------------------------------------------------------
+
+const LOBBY_TTL = 20 * 60;
+const lobbyKey = (id: string) => `raid:lobby:${id}`;
+const inKey = (userId: string) => `raid:in:${userId}`;
+const resultKey = (userId: string) => `raid:result:${userId}`;
+const LOBBIES = 'raid:lobbies';
+
+export interface LobbyMember {
+  userId: string;
+  pseudo: string;
+  instanceId: string;
+  speciesId: number;
+  level: number;
+  stars: number;
+  shiny: boolean;
+}
+interface Lobby {
+  id: string;
+  leader: string;
+  createdAt: number;
+  members: LobbyMember[];
+}
+
+async function getLobby(id: string): Promise<Lobby | null> {
+  const raw = await redis.get(lobbyKey(id));
+  return raw ? (JSON.parse(raw) as Lobby) : null;
+}
+async function saveLobby(l: Lobby) {
+  await redis.set(lobbyKey(l.id), JSON.stringify(l), 'EX', LOBBY_TTL);
+  await redis.sadd(LOBBIES, l.id);
+  for (const m of l.members) await redis.set(inKey(m.userId), l.id, 'EX', LOBBY_TTL);
+}
+async function dropLobby(l: Lobby) {
+  await redis.del(lobbyKey(l.id));
+  await redis.srem(LOBBIES, l.id);
+  for (const m of l.members) await redis.del(inKey(m.userId));
+}
+
+/** One change at a time per lobby (two players joining the last place at once must not both get in) */
+async function withLock<T>(id: string, fn: () => Promise<T>): Promise<T> {
+  const k = `raid:lock:${id}`;
+  for (let i = 0; i < 20; i++) {
+    if ((await redis.set(k, '1', 'PX', 5000, 'NX')) === 'OK') {
+      try {
+        return await fn();
+      } finally {
+        await redis.del(k);
+      }
+    }
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new GameError(409, 'Le salon est occupé, réessaie.');
+}
+
+async function memberOf(userId: string, instanceId: string): Promise<LobbyMember> {
+  const [row] = await db
+    .select({
+      id: pokemonInstances.id,
+      speciesId: pokemonInstances.speciesId,
+      level: pokemonInstances.level,
+      stars: pokemonInstances.stars,
+      shiny: pokemonInstances.isShiny,
+      pseudo: users.pseudo,
+    })
+    .from(pokemonInstances)
+    .innerJoin(users, eq(users.id, pokemonInstances.userId))
+    .where(and(eq(pokemonInstances.id, instanceId), eq(pokemonInstances.userId, userId)));
+  if (!row) throw new GameError(404, 'Pokémon introuvable.');
+  return {
+    userId,
+    pseudo: row.pseudo,
+    instanceId: row.id,
+    speciesId: row.speciesId,
+    level: row.level,
+    stars: row.stars,
+    shiny: row.shiny,
+  };
+}
+
+async function assertAttempts(userId: string) {
+  const p = await ensureRow(db, userId, parisDay(new Date()));
+  if (p.attempts >= RAID.attemptsPerDay)
+    throw new GameError(429, 'Plus de tentative de Raid aujourd’hui : la faille se rouvre demain !');
+}
+
+async function myLobbyId(userId: string) {
+  const id = await redis.get(inKey(userId));
+  if (id && (await getLobby(id))) return id;
+  if (id) await redis.del(inKey(userId));
+  return null;
+}
+
+export async function createLobby(userId: string, instanceId: string) {
+  if (await myLobbyId(userId)) throw new GameError(400, 'Tu es déjà dans un salon.');
+  await assertAttempts(userId);
+  const m = await memberOf(userId, instanceId);
+  const l: Lobby = { id: randomUUID(), leader: userId, createdAt: Date.now(), members: [m] };
+  await saveLobby(l);
+  return { id: l.id };
+}
+
+export async function joinLobby(userId: string, lobbyId: string, instanceId: string) {
+  if (await myLobbyId(userId)) throw new GameError(400, 'Tu es déjà dans un salon.');
+  await assertAttempts(userId);
+  const m = await memberOf(userId, instanceId);
+  await withLock(lobbyId, async () => {
+    const l = await getLobby(lobbyId);
+    if (!l) throw new GameError(404, 'Ce salon n’existe plus.');
+    if (l.members.length >= RAID.partySize) throw new GameError(409, 'Ce salon est complet.');
+    l.members.push(m);
+    await saveLobby(l);
+  });
+  return { id: lobbyId };
+}
+
+export async function leaveLobby(userId: string) {
+  const id = await myLobbyId(userId);
+  if (!id) return { ok: true };
+  await withLock(id, async () => {
+    const l = await getLobby(id);
+    await redis.del(inKey(userId));
+    if (!l) return;
+    l.members = l.members.filter((m) => m.userId !== userId);
+    if (!l.members.length) return dropLobby(l);
+    if (l.leader === userId) l.leader = l.members[0]!.userId;
+    await saveLobby(l);
+  });
+  return { ok: true };
+}
+
+export async function pickMon(userId: string, instanceId: string) {
+  const id = await myLobbyId(userId);
+  if (!id) throw new GameError(400, 'Tu n’es dans aucun salon.');
+  const m = await memberOf(userId, instanceId);
+  await withLock(id, async () => {
+    const l = await getLobby(id);
+    if (!l) throw new GameError(404, 'Ce salon n’existe plus.');
+    l.members = l.members.map((x) => (x.userId === userId ? m : x));
+    await saveLobby(l);
+  });
+  return { ok: true };
+}
+
+// ---- State ------------------------------------------------------------------------------------------------------------
+
 export async function getRaidState(userId: string) {
   const day = parisDay(new Date());
   const p = await ensureRow(db, userId, day);
@@ -81,9 +229,27 @@ export async function getRaidState(userId: string) {
     .select({ better: sql<number>`count(*)::int` })
     .from(raidProgress)
     .where(and(eq(raidProgress.day, day), sql`${raidProgress.bestDamage} > ${p.bestDamage}`));
+
+  const mineId = await myLobbyId(userId);
+  const mine = mineId ? await getLobby(mineId) : null;
+  // Open lobbies (the ones that are full, or mine, are not offered)
+  const open: { id: string; leader: string; members: LobbyMember[] }[] = [];
+  for (const id of await redis.smembers(LOBBIES)) {
+    const l = await getLobby(id);
+    if (!l) {
+      await redis.srem(LOBBIES, id);
+      continue;
+    }
+    if (l.id !== mineId && l.members.length < RAID.partySize)
+      open.push({ id: l.id, leader: l.leader, members: l.members });
+  }
+  const rawResult = await redis.get(resultKey(userId));
   return {
     day,
     boss: raidBoss(day),
+    bossHp: RAID.bossHp,
+    turns: RAID.turns,
+    partySize: RAID.partySize,
     attemptsLeft: Math.max(0, RAID.attemptsPerDay - p.attempts),
     attemptsPerDay: RAID.attemptsPerDay,
     bestDamage: p.bestDamage,
@@ -105,62 +271,121 @@ export async function getRaidState(userId: string) {
       damage: b.damage,
       me: b.userId === userId,
     })),
+    lobby: mine ? { id: mine.id, leader: mine.leader, members: mine.members } : null,
+    open: open.slice(0, 20),
+    result: rawResult ? (JSON.parse(rawResult) as unknown) : null,
   };
 }
 
-export async function fightRaid(userId: string, key: string) {
-  const day = parisDay(new Date());
-  const boss = raidBoss(day);
-  const r = await fight(userId, key, async () => ({
-    mode: 'raid' as const,
-    ref: day,
-    enemy: [boss],
-    trainer: false,
-    onWin: async () => ({}),
-    // Every attempt pays, victory or not: the damage is what counts
-    onDone: async (tx, result) => {
-      const p = await ensureRow(tx, userId, day);
-      if (p.attempts >= RAID.attemptsPerDay)
-        throw new GameError(429, 'Plus de tentative de Raid aujourd’hui : la faille se rouvre demain !');
-      const max = result.hp[1]!.max.reduce((a, b) => a + b, 0);
-      const damage = Math.max(0, max - result.hp[1]!.left.reduce((a, b) => a + b, 0));
-      const pct = (damage / max) * 100;
+export async function ackResult(userId: string) {
+  await redis.del(resultKey(userId));
+  return { ok: true };
+}
+
+// ---- The fight --------------------------------------------------------------------------------------------------------
+
+/** The leader launches: one fight for the whole party, every member pays an attempt and is rewarded by the team score */
+export async function launchLobby(userId: string) {
+  const id = await myLobbyId(userId);
+  if (!id) throw new GameError(400, 'Tu n’es dans aucun salon.');
+  return withLock(id, async () => {
+    const l = await getLobby(id);
+    if (!l) throw new GameError(404, 'Ce salon n’existe plus.');
+    if (l.leader !== userId) throw new GameError(403, 'Seul le chef du salon peut lancer.');
+    const day = parisDay(new Date());
+    const boss = raidBoss(day);
+    const seed = Math.floor(cryptoRandom() * 2 ** 31);
+    const order = [...l.members].sort((a, b) => a.userId.localeCompare(b.userId));
+
+    const out = await db.transaction(async (tx) => {
+      // Fresh data of every Pokémon (the level or the owner may have changed while waiting)
+      const rows = await tx
+        .select()
+        .from(pokemonInstances)
+        .where(
+          inArray(
+            pokemonInstances.id,
+            l.members.map((m) => m.instanceId),
+          ),
+        );
+      const progress = new Map<string, Awaited<ReturnType<typeof ensureRow>>>();
+      for (const m of order) {
+        await lockWallet(tx, m.userId);
+        const p = await ensureRow(tx, m.userId, day);
+        if (p.attempts >= RAID.attemptsPerDay)
+          throw new GameError(
+            409,
+            `${m.pseudo} n’a plus de tentative aujourd’hui : il doit quitter le salon.`,
+          );
+        progress.set(m.userId, p);
+      }
+      const mons: BattleMon[] = l.members.map((m) => {
+        const r = rows.find((x) => x.id === m.instanceId && x.userId === m.userId);
+        if (!r) throw new GameError(409, `Le Pokémon de ${m.pseudo} n’est plus disponible.`);
+        return {
+          speciesId: r.speciesId,
+          level: r.level,
+          stars: r.stars,
+          shiny: r.isShiny,
+          instanceId: r.id,
+        };
+      });
+      const result: RaidResult = simulateRaid(mons, boss, seed);
+      const pct = (result.damage / result.bossMax) * 100;
       const tier = raidTier(pct);
       const t = RAID.tiers[tier]!;
-      await addPokedollars(tx, userId, t.pokedollars);
-      for (const [b, n] of Object.entries(t.balls)) if (n) await addBalls(tx, userId, b as never, n);
-      const drop = rollRaidDrop(tier, p.pity);
-      if (drop.item) await addFormItem(tx, userId, drop.item, 1);
-      await tx
-        .update(raidProgress)
-        .set({
-          attempts: p.attempts + 1,
-          bestDamage: Math.max(p.bestDamage, damage),
-          recordDamage: Math.max(p.recordDamage, damage),
-          pity: drop.pity,
-          totalAttempts: p.totalAttempts + 1,
-          drops: p.drops + (drop.item ? 1 : 0),
-        })
-        .where(eq(raidProgress.userId, userId));
-      return {
-        raid: {
-          damage,
-          maxHp: max,
-          pct: Math.round(pct * 10) / 10,
-          tier,
-          tierLabel: t.label,
-          record: damage > p.recordDamage,
-          attemptsLeft: RAID.attemptsPerDay - p.attempts - 1,
+      const mine: Record<string, unknown> = {};
+      for (const m of order) {
+        const p = progress.get(m.userId)!;
+        await addPokedollars(tx, m.userId, t.pokedollars);
+        for (const [b, n] of Object.entries(t.balls)) if (n) await addBalls(tx, m.userId, b as never, n);
+        const drop = rollRaidDrop(tier, p.pity);
+        if (drop.item) await addFormItem(tx, m.userId, drop.item, 1);
+        await tx
+          .update(raidProgress)
+          .set({
+            attempts: p.attempts + 1,
+            bestDamage: Math.max(p.bestDamage, result.damage),
+            recordDamage: Math.max(p.recordDamage, result.damage),
+            pity: drop.pity,
+            totalAttempts: p.totalAttempts + 1,
+            drops: p.drops + (drop.item ? 1 : 0),
+          })
+          .where(eq(raidProgress.userId, m.userId));
+        mine[m.userId] = {
           formItem: drop.item,
-        },
-        pokedollars: t.pokedollars,
-        balls: t.balls,
-      };
-    },
-  }));
-  if (!r.replayed) {
-    const tier = (r.rewards as { raid?: { tier: number } }).raid?.tier ?? 0;
-    gameEvents.emit('progress', { userId, weeklyPoints: RAID.weeklyPoints[tier] ?? 0, newSpecies: [] });
-  }
-  return r;
+          record: result.damage > p.recordDamage,
+          attemptsLeft: RAID.attemptsPerDay - p.attempts - 1,
+        };
+      }
+      return { mons, result, pct, tier, t, mine };
+    });
+
+    const base = {
+      id: randomUUID(),
+      day,
+      boss,
+      members: l.members.map((m, i) => ({
+        userId: m.userId,
+        pseudo: m.pseudo,
+        speciesId: out.mons[i]!.speciesId,
+        level: out.mons[i]!.level,
+        stars: out.mons[i]!.stars,
+        shiny: !!out.mons[i]!.shiny,
+      })),
+      result: out.result,
+      pct: Math.round(out.pct * 10) / 10,
+      tier: out.tier,
+      tierLabel: out.t.label,
+      pokedollars: out.t.pokedollars,
+      balls: out.t.balls,
+    };
+    for (const m of l.members)
+      await redis.set(resultKey(m.userId), JSON.stringify({ ...base, me: out.mine[m.userId] }), 'EX', 3600);
+    await dropLobby(l);
+    const points = RAID.weeklyPoints[out.tier] ?? 0;
+    for (const m of l.members)
+      gameEvents.emit('progress', { userId: m.userId, weeklyPoints: points, newSpecies: [] });
+    return { ok: true };
+  });
 }

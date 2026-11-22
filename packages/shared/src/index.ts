@@ -18,3 +18,4 @@ export * from './pve/content';
 export * from './game/talents';
 export * from './achievements';
 export * from './pve/gyms';
+export * from './battle/raid';

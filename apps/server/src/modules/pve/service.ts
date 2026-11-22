@@ -32,7 +32,7 @@ import { redis } from '../../lib/redis';
 import { getBalls } from '../player/service';
 import { nextDigReset, parisDay } from '../mining/service';
 
-export type Mode = 'grass' | 'gym' | 'tower' | 'raid';
+type Mode = 'grass' | 'gym' | 'tower';
 
 async function getProgress(tx: Tx | typeof db, userId: string, lock = false) {
   await tx.insert(pveProgress).values({ userId }).onConflictDoNothing();
@@ -153,7 +153,7 @@ export async function setTeam(userId: string, instanceIds: string[]) {
   return { team: ids };
 }
 
-export interface BattleOpts {
+interface BattleOpts {
   mode: Mode;
   ref: string;
   enemy: BattleMon[];
@@ -162,8 +162,6 @@ export interface BattleOpts {
   onWin: (
     tx: Tx,
   ) => Promise<{ pokedollars?: number; balls?: Partial<Record<BallType, number>>; [k: string]: unknown }>;
-  /** Raids: runs after every fight, won or not; pays its own rewards and returns what the result screen shows */
-  onDone?: (tx: Tx, result: ReturnType<typeof simulateBattle>) => Promise<Record<string, unknown>>;
 }
 
 /** Shared flow: lock, simulate, XP, rewards, store the battle. */
@@ -248,7 +246,6 @@ export async function fight(
       if (r.pokedollars) await addPokedollars(tx, userId, r.pokedollars);
       for (const b of BALL_TYPES) if (r.balls?.[b]) await addBalls(tx, userId, b, r.balls[b]!);
     }
-    if (opts.onDone) Object.assign(rewards, await opts.onDone(tx, result));
     await registerSeen(
       tx,
       userId,
@@ -289,7 +286,7 @@ export async function fight(
   });
 }
 
-export function afterBattle(userId: string, r: Awaited<ReturnType<typeof fight>>) {
+function afterBattle(userId: string, r: Awaited<ReturnType<typeof fight>>) {
   if (r.replayed) return;
   const won = r.result.winner === 0;
   gameEvents.emit('progress', {

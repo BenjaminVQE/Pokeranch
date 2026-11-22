@@ -17,8 +17,6 @@ export interface BattleMon {
   shiny?: boolean;
   /** Optional extra stat multiplier (tower / late gyms scaling) */
   boost?: number;
-  /** Extra multiplier on the HP only (Raid bosses: they are not meant to fall) */
-  hpBoost?: number;
   /** Level used for the stats and the damage formula instead of `level` (World fights); `level` stays the displayed one */
   statLevel?: number;
   /** Optional reference to the owner's instance */
@@ -55,7 +53,7 @@ export interface BattleResult {
   kos: number[][];
 }
 
-interface Fighter {
+export interface Fighter {
   mon: BattleMon;
   types: TypeSlug[];
   stats: BaseStats;
@@ -80,7 +78,6 @@ export function makeFighter(mon: BattleMon, mods: SideMods = emptyMods()): Fight
   const stats = computeStats(mon.speciesId, mon.stars, mon.statLevel ?? mon.level);
   if (mon.boost && mon.boost !== 1)
     for (const k of Object.keys(stats) as (keyof BaseStats)[]) stats[k] = Math.floor(stats[k] * mon.boost);
-  if (mon.hpBoost && mon.hpBoost !== 1) stats.hp = Math.floor(stats.hp * mon.hpBoost);
   for (const [k, v] of Object.entries(mods.stat) as [keyof BaseStats, number][])
     stats[k] = Math.max(1, Math.floor(stats[k] * (1 + v)));
   const moves = sp.moves.map((m) => MOVE_BY_SLUG[m]).filter((m): m is MoveData => !!m);
@@ -166,7 +163,7 @@ export function chooseMove(a: Fighter, d: Fighter, weather: Weather | null = nul
   return best;
 }
 
-function damage(a: Fighter, d: Fighter, m: MoveData, rng: () => number, weather: Weather | null) {
+export function rollDamage(a: Fighter, d: Fighter, m: MoveData, rng: () => number, weather: Weather | null) {
   const atk = m.category === 'physical' ? a.stats.atk : a.stats.spa;
   const def = m.category === 'physical' ? d.stats.def : d.stats.spd;
   const lvl = a.mon.statLevel ?? a.mon.level;
@@ -252,7 +249,7 @@ export function simulateBattle(
         att.acted = true;
         continue;
       }
-      const { dmg, eff, crit } = damage(att, def, move, rng, weather);
+      const { dmg, eff, crit } = rollDamage(att, def, move, rng, weather);
       att.acted = true;
       let left = Math.max(0, def.hp - dmg);
       // Fermeté: a full-HP Pokémon survives a lethal hit with 1 HP (once)

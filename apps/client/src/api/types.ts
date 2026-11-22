@@ -191,7 +191,7 @@ export interface XpGain {
 }
 export interface BattleResponse {
   battleId: number;
-  mode: 'grass' | 'gym' | 'tower' | 'raid';
+  mode: 'grass' | 'gym' | 'tower';
   ref: string;
   player: BattleMonView[];
   enemy: BattleMonView[];
@@ -206,16 +206,6 @@ export interface BattleResponse {
     firstClear?: boolean;
     floor?: number;
     foundBall?: boolean;
-    raid?: {
-      damage: number;
-      maxHp: number;
-      pct: number;
-      tier: number;
-      tierLabel: string;
-      record: boolean;
-      attemptsLeft: number;
-      formItem: string | null;
-    };
   };
   pokedollars: number;
   balls: Record<BallType, number>;
@@ -574,9 +564,54 @@ export interface RealmsOverview {
   realms: { id: number; name: string; tagline: string; traits: string[]; color: string; players: number }[];
 }
 
+export interface RaidMember {
+  userId: string;
+  pseudo: string;
+  instanceId?: string;
+  speciesId: number;
+  level: number;
+  stars: number;
+  shiny: boolean;
+}
+export type RaidEvent =
+  | { t: 'turn'; n: number }
+  | { t: 'move'; from: number | 'boss'; move: string }
+  | { t: 'miss'; from: number | 'boss' }
+  | {
+      t: 'hit';
+      from: number | 'boss';
+      to: number | 'boss';
+      dmg: number;
+      hp: number;
+      eff: number;
+      crit: boolean;
+    }
+  | { t: 'ko'; member: number };
+export interface RaidResultView {
+  id: string;
+  day: string;
+  boss: { speciesId: number; level: number; stars: number };
+  members: RaidMember[];
+  result: {
+    events: RaidEvent[];
+    damage: number;
+    byMember: number[];
+    bossMax: number;
+    hp: { max: number[]; left: number[] };
+  };
+  pct: number;
+  tier: number;
+  tierLabel: string;
+  pokedollars: number;
+  balls: Partial<Record<BallType, number>>;
+  me: { formItem: string | null; record: boolean; attemptsLeft: number };
+}
 export interface RaidState {
   day: string;
   boss: { speciesId: number; level: number; stars: number };
+  bossHp: number;
+  turns: number;
+  partySize: number;
   attemptsLeft: number;
   attemptsPerDay: number;
   bestDamage: number;
@@ -593,4 +628,7 @@ export interface RaidState {
     drop: number;
   }[];
   board: { rank: number; pseudo: string; damage: number; me: boolean }[];
+  lobby: { id: string; leader: string; members: RaidMember[] } | null;
+  open: { id: string; leader: string; members: RaidMember[] }[];
+  result: RaidResultView | null;
 }

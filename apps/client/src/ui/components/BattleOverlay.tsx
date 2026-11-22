@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { BALLS, FORM_ITEM_BY_SLUG, getSpecies, xpToNext, type BallType } from '@pokeranch/shared';
+import { BALLS, getSpecies, xpToNext, type BallType } from '@pokeranch/shared';
 import { useEffect, useRef, useState } from 'react';
 import type { BattleResponse } from '../../api/types';
 import { sfx } from '../../audio/sfx';
@@ -136,7 +136,6 @@ function BattleResult({
 }) {
   const qc = useQueryClient();
   const won = battle.rewards.won;
-  const raid = battle.rewards.raid;
   useEffect(() => {
     ['pve', 'player', 'collection', 'pokedex'].forEach((k) => void qc.invalidateQueries({ queryKey: [k] }));
     if (won && !document.hidden)
@@ -159,30 +158,7 @@ function BattleResult({
 
   return (
     <div className="battle-result">
-      {raid ? (
-        <div className="raid-result">
-          <h2 className="win">{raid.tierLabel.toUpperCase()} !</h2>
-          <div className="raid-dmg">
-            <b>{raid.damage.toLocaleString('fr-FR')}</b> dégâts <em>({raid.pct} % de la Chimère)</em>
-          </div>
-          {raid.record && <div className="badge-won">🏆 Nouveau record personnel !</div>}
-          {raid.formItem && (
-            <div className="raid-drop">
-              <ItemIcon slug={raid.formItem} size={48} />
-              <span>
-                Objet rare trouvé : <b>{FORM_ITEM_BY_SLUG[raid.formItem]?.name ?? raid.formItem}</b> !
-              </span>
-            </div>
-          )}
-          <p className="hint">
-            {raid.attemptsLeft > 0
-              ? `Il te reste ${raid.attemptsLeft} tentative(s) aujourd’hui.`
-              : 'Plus de tentative aujourd’hui : la faille se rouvre demain.'}
-          </p>
-        </div>
-      ) : (
-        <h2 className={won ? 'win' : 'lose'}>{won ? 'VICTOIRE !' : 'Défaite…'}</h2>
-      )}
+      <h2 className={won ? 'win' : 'lose'}>{won ? 'VICTOIRE !' : 'Défaite…'}</h2>
       {battle.rewards.badge && (
         <div className="badge-won">
           {battle.rewards.badgeSprite ? (
@@ -198,7 +174,7 @@ function BattleResult({
         </div>
       )}
       {battle.rewards.floor && <div className="badge-won">🗼 Étage {battle.rewards.floor} conquis !</div>}
-      {(won || raid) && (
+      {won && (
         <div className="loot">
           {battle.rewards.pokedollars ? (
             <span className="pokedollars">+{battle.rewards.pokedollars.toLocaleString('fr-FR')} ₽</span>
@@ -220,7 +196,7 @@ function BattleResult({
           <XpRow key={g.instanceId} g={g} />
         ))}
       </div>
-      {!won && !raid && (
+      {!won && (
         <p className="hint">
           Entraîne tes Pokémon dans les hautes herbes ou fusionne-les pour les rendre plus forts !
         </p>

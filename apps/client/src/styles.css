@@ -9144,3 +9144,183 @@ body:has(.auto-lock) .toasts {
     animation: none;
   }
 }
+
+.raid-lobby {
+  display: grid;
+  gap: 0.7rem;
+}
+.raid-slots {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.6rem;
+}
+.raid-slot {
+  display: grid;
+  justify-items: center;
+  gap: 0.2rem;
+  padding: 0.7rem;
+  border-radius: 12px;
+  background: var(--panel, #1f2937);
+  min-height: 150px;
+  align-content: center;
+}
+.raid-slot.empty {
+  opacity: 0.5;
+  border: 2px dashed #6b7280;
+}
+.raid-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+.raid-open {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 0.6rem;
+  align-items: center;
+  padding: 0.4rem 0.6rem;
+  border-radius: 8px;
+  background: var(--panel, #1f2937);
+}
+.raid-open-mons {
+  display: flex;
+}
+.raid-battle {
+  z-index: 300;
+}
+.raid-arena {
+  position: relative;
+  width: min(900px, 96vw);
+  display: grid;
+  gap: 1rem;
+  padding: 1rem;
+  border-radius: 16px;
+  background: radial-gradient(circle at 50% 0%, #4c1d95, #0b0618 75%);
+  color: #f5f3ff;
+}
+.raid-turn {
+  text-align: center;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+.raid-foe {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 0.3rem;
+}
+.raid-foe img {
+  width: min(40vw, 260px);
+  filter: drop-shadow(0 0 20px #c084fc);
+}
+.raid-foe.acting-boss img {
+  animation: raid-lunge 0.45s ease-out;
+}
+.raid-foe.hurt img {
+  animation: raid-shake 0.25s linear 2;
+}
+.raid-hpbar {
+  width: 100%;
+  max-width: 160px;
+  height: 8px;
+  border-radius: 4px;
+  background: #00000066;
+  overflow: hidden;
+}
+.raid-hpbar.boss {
+  max-width: 420px;
+  height: 14px;
+}
+.raid-hpbar > div {
+  height: 100%;
+  background: linear-gradient(90deg, #22c55e, #eab308);
+  transition: width 0.3s;
+}
+.raid-hpbar.boss > div {
+  background: linear-gradient(90deg, #a855f7, #ec4899);
+}
+.raid-score {
+  font-size: 1.4rem;
+  color: #e9d5ff;
+}
+.raid-team {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.5rem;
+}
+.raid-ally {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 0.2rem;
+  transition: transform 0.2s;
+}
+.raid-ally.acting {
+  transform: translateY(-14px) scale(1.08);
+}
+.raid-ally.hurt {
+  animation: raid-shake 0.25s linear 2;
+}
+.raid-ally.dead {
+  opacity: 0.3;
+  filter: grayscale(1);
+}
+.raid-pop {
+  position: absolute;
+  top: 20%;
+  font-weight: 800;
+  font-size: 1.6rem;
+  color: #fde047;
+  text-shadow: 0 2px 0 #000;
+  animation: raid-pop 0.9s ease-out forwards;
+  pointer-events: none;
+}
+.raid-pop.foe {
+  color: #f87171;
+  top: 0;
+}
+.raid-log {
+  min-height: 1.6rem;
+  text-align: center;
+}
+.raid-contrib {
+  display: flex;
+  justify-content: center;
+  gap: 0.8rem;
+  flex-wrap: wrap;
+}
+.raid-contrib > div {
+  display: grid;
+  justify-items: center;
+}
+.raid-contrib .me {
+  outline: 2px solid #a855f7;
+  border-radius: 8px;
+  padding: 0 0.3rem;
+}
+@keyframes raid-pop {
+  from {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  to {
+    transform: translateY(-40px);
+    opacity: 0;
+  }
+}
+@keyframes raid-lunge {
+  50% {
+    transform: scale(1.15) translateY(20px);
+  }
+}
+@media (max-width: 700px) {
+  .raid-slots,
+  .raid-team {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .raid-open {
+    grid-template-columns: 1fr auto;
+  }
+}
