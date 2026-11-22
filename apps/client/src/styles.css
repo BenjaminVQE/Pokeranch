@@ -8808,3 +8808,21 @@ body:has(.auto-lock) .toast-host,
 body:has(.auto-lock) .toasts {
   z-index: 140;
 }
+
+/* A new version of the game is available */
+.update-banner {
+  position: fixed;
+  z-index: 170;
+  left: 50%;
+  bottom: 14px;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.97);
+  border: 2px solid #facc15;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+  font-size: 14px;
+}

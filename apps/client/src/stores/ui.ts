@@ -52,6 +52,9 @@ interface UiState {
     askedAt: number | null;
   } | null;
   setAutoFarm: (a: UiState['autoFarm']) => void;
+  /** A new version of the game is available: the function that applies it (reloads the page), or null */
+  applyUpdate: (() => void) | null;
+  setUpdate: (apply: (() => void) | null) => void;
   /** The game is open in another window (this one is locked until the player takes over) */
   otherWindow: boolean;
   setOtherWindow: (v: boolean) => void;
@@ -104,6 +107,8 @@ export const useUi = create<UiState>((set) => ({
   setBattle: (battle) => set({ battle }),
   autoFarm: null,
   setAutoFarm: (autoFarm) => set({ autoFarm }),
+  applyUpdate: null,
+  setUpdate: (applyUpdate) => set({ applyUpdate }),
   otherWindow: false,
   setOtherWindow: (otherWindow) => set({ otherWindow }),
   remoteAuto: null,

@@ -6,7 +6,10 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // The game registers the service worker itself (src/lib/pwa.ts): it checks for a new version now and then and
+      // offers (then applies) the update, instead of leaving players on an old version until a hard refresh
+      registerType: 'prompt',
+      injectRegister: false,
       manifest: {
         name: 'PokéRanch',
         short_name: 'PokéRanch',
@@ -19,6 +22,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,woff,woff2}'],
+        cleanupOutdatedCaches: true,
+        clientsClaim: true,
         navigateFallbackDenylist: [/^\/api/, /^\/socket\.io/],
         maximumFileSizeToCacheInBytes: 5_000_000,
         runtimeCaching: [
