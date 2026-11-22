@@ -9,6 +9,7 @@ import { upsertUser } from '../src/modules/auth/service';
 import {
   ackResult,
   createLobby,
+  getRaidDock,
   getRaidState,
   joinLobby,
   kickMember,
@@ -153,5 +154,23 @@ describe('raid kick', () => {
     expect((await getRaidState(a.userId)).lobby?.members).toHaveLength(1);
     // The kicked player can join again
     await joinLobby(b.userId, lobby.id, b.mon);
+  });
+});
+
+describe('raid group window', () => {
+  it('shows my lobby, then the pending result, from Redis only', async () => {
+    const a = await newPlayer();
+    expect((await getRaidDock(a.userId)).lobby).toBeNull();
+    await createLobby(a.userId, a.mon);
+    const d = await getRaidDock(a.userId);
+    expect(d.lobby?.members).toHaveLength(1);
+    expect(d.partySize).toBe(RAID.partySize);
+    expect(d.result).toBeNull();
+    await launchLobby(a.userId);
+    const after = await getRaidDock(a.userId);
+    expect(after.lobby).toBeNull();
+    expect(after.result).toEqual({ crystal: false });
+    await ackResult(a.userId);
+    expect((await getRaidDock(a.userId)).result).toBeNull();
   });
 });

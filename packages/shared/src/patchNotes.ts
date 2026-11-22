@@ -37,6 +37,14 @@ export const PATCH_NOTES: PatchNote[] = [
       },
       {
         kind: 'improved',
+        text: 'Raid : une petite fenêtre en bas à droite rappelle ton groupe (et ses Pokémon) sur toutes les pages, avec un accès direct pour l’ouvrir.',
+      },
+      {
+        kind: 'improved',
+        text: 'Pokédex : la recherche (nom, numéro, type) trouve n’importe quel Pokémon dans tous les Pokédex, sans avoir à choisir une région.',
+      },
+      {
+        kind: 'improved',
         text: 'Pokédex : un bouton « Retour » dans la fiche d’un Pokémon ouvert depuis une évolution.',
       },
     ],

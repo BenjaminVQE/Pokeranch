@@ -5,6 +5,7 @@ import { modeGate } from '../../lib/modes';
 import {
   ackResult,
   createLobby,
+  getRaidDock,
   getRaidState,
   joinLobby,
   kickMember,
@@ -20,6 +21,7 @@ const limit = { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } };
 export async function raidRoutes(app: FastifyInstance) {
   app.addHook('preHandler', requireAuth);
   app.addHook('preHandler', modeGate('raid'));
+  app.get('/api/raid/dock', async (req) => getRaidDock(req.userId));
   app.get('/api/raid/state', async (req) => getRaidState(req.userId));
   app.post('/api/raid/lobby/create', limit, async (req) => {
     const b = mon.parse(req.body);

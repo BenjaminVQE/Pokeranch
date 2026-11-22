@@ -358,6 +358,19 @@ export async function getRaidState(userId: string) {
   };
 }
 
+/** What the small « group » window needs, from Redis only (it is asked every few seconds, on every page) */
+export async function getRaidDock(userId: string) {
+  const id = await myLobbyId(userId);
+  const l = id ? await getLobby(id) : null;
+  const raw = await redis.get(resultKey(userId));
+  const pending = raw ? (JSON.parse(raw) as { crystal?: boolean }) : null;
+  return {
+    lobby: l ? { id: l.id, crystalId: l.crystalId, leader: l.leader, members: l.members } : null,
+    partySize: RAID.partySize,
+    result: pending ? { crystal: !!pending.crystal } : null,
+  };
+}
+
 export async function ackResult(userId: string) {
   await redis.del(resultKey(userId));
   return { ok: true };

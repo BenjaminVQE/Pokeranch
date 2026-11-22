@@ -9882,3 +9882,85 @@ body:has(.auto-lock) .toasts {
 .modal.patch-notes > .btn {
   align-self: center;
 }
+
+/* The small Raid group window, bottom right (above the chat button) */
+.raid-dock {
+  position: fixed;
+  right: 16px;
+  bottom: 84px;
+  z-index: 31;
+  width: min(300px, calc(100vw - 32px));
+  border-radius: 14px;
+  background: var(--navy);
+  border: 2px solid #a855f7;
+  color: #e2e8f0;
+  box-shadow:
+    0 8px 22px rgba(0, 0, 0, 0.55),
+    0 0 14px #a855f755;
+  overflow: hidden;
+}
+.rd-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 0;
+  background: linear-gradient(90deg, #4c1d95, #7c3aed);
+  color: #fff;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  text-align: left;
+}
+.rd-title {
+  flex: 1;
+}
+.rd-body {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px 12px;
+}
+.rd-body p {
+  margin: 0;
+  font-size: 13px;
+}
+.rd-team {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.rd-team > div {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 4px 2px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  min-height: 62px;
+  align-content: center;
+}
+.rd-team > div.me {
+  outline: 2px solid #a855f7;
+}
+.rd-team > div.empty {
+  border: 2px dashed #475569;
+  background: transparent;
+  color: #64748b;
+}
+.rd-team small {
+  font-size: 10px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rd-actions {
+  display: flex;
+  gap: 8px;
+}
+@media (max-width: 700px) {
+  .raid-dock {
+    bottom: 140px;
+  }
+}

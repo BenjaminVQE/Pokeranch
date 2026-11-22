@@ -657,3 +657,10 @@ export interface RaidState {
   open: { id: string; leader: string; crystalId?: string; members: RaidMember[] }[];
   result: RaidResultView | null;
 }
+
+/** The small Raid group window: my lobby, and whether a fight I was in has ended */
+export interface RaidDockState {
+  lobby: { id: string; crystalId?: string; leader: string; members: RaidMember[] } | null;
+  partySize: number;
+  result: { crystal: boolean } | null;
+}

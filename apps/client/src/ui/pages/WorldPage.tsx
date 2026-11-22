@@ -132,6 +132,12 @@ function WorldView() {
   const qc = useQueryClient();
   const { toast, setBattle, worldTick } = useUi();
   const [raidCrystal, setRaidCrystal] = useState<string | null>(null);
+  const crystalToOpen = useUi((s) => s.crystalToOpen);
+  useEffect(() => {
+    if (!crystalToOpen) return;
+    setRaidCrystal(crystalToOpen);
+    useUi.getState().setCrystalToOpen(null);
+  }, [crystalToOpen]);
   const { data: state } = useWorld();
   const { data: guildData } = useGuild();
   const stateRef = useRef(state);

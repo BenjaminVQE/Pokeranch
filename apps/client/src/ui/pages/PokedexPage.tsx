@@ -58,8 +58,8 @@ export function PokedexPage() {
   useMarkSeenOnLeave('/api/pokedex/seen', 'pokedex');
 
   const byId = useMemo(() => new Map((dex?.entries ?? []).map((e) => [e.speciesId, e])), [dex]);
-  // A search looks in every region at once. Names and types only count for Pokémon the player has seen (the others
-  // stay « ??? »); a number always works.
+  // A search looks in every region at once, among every Pokémon (seen or not): the player does not have to know in
+  // which Pokédex it is. A Pokémon found this way shows its name (its picture stays a silhouette until it is caught).
   const needle = plain(q);
   const asNumber = /^(?:n\s*°?|#)?\s*0*(\d{1,4})$/.exec(needle)?.[1];
   const searching = needle !== '' || type !== '';
@@ -76,11 +76,10 @@ export function PokedexPage() {
     })
     .filter((s) => {
       if (!searching) return true;
-      const e = byId.get(s.id);
-      if (type && !(e?.seen && s.types.includes(type))) return false;
+      if (type && !s.types.includes(type)) return false;
       if (!needle) return true;
-      if (asNumber && s.id === Number(asNumber)) return true;
-      return !!e?.seen && plain(s.name).includes(needle);
+      if (asNumber && (s.regionalOf ?? s.id) === Number(asNumber)) return true;
+      return plain(s.name).includes(needle);
     });
 
   if (!dex) return <div className="loading">Chargement…</div>;
@@ -209,8 +208,7 @@ export function PokedexPage() {
       </div>
       {searching && (
         <p className="hint">
-          {list.length} résultat{list.length > 1 ? 's' : ''} dans toutes les régions. Seuls les Pokémon déjà
-          vus sont trouvables par leur nom ou leur type (le n° marche toujours).
+          {list.length} résultat{list.length > 1 ? 's' : ''} dans tous les Pokédex.
         </p>
       )}
       <div className="toolbar">
@@ -235,7 +233,7 @@ export function PokedexPage() {
               {s.region && <span className={`region-tag ${s.region}`}>{REGION_LABEL[s.region]}</span>}
               <PokeSprite id={s.id} size={72} silhouette={!e?.caught} />
               <span className="num">{dexNumber(s.regionalOf ?? s.id)}</span>
-              <span className="name">{e?.seen ? s.name : '???'}</span>
+              <span className="name">{e?.seen || searching ? s.name : '???'}</span>
             </button>
           );
         })}

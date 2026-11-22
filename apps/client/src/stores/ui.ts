@@ -33,6 +33,9 @@ export interface Toast {
 
 interface UiState {
   /** The patch notes window: opened by itself on a new release ('new'), or by the player ('all') */
+  /** A World crystal whose window must open (asked from elsewhere, e.g. the Raid group window) */
+  crystalToOpen: string | null;
+  setCrystalToOpen: (id: string | null) => void;
   patchNotes: 'new' | 'all' | null;
   setPatchNotes: (m: UiState['patchNotes']) => void;
   tab: Tab;
@@ -111,6 +114,8 @@ export const useUi = create<UiState>((set) => ({
   setBattle: (battle) => set({ battle }),
   autoFarm: null,
   setAutoFarm: (autoFarm) => set({ autoFarm }),
+  crystalToOpen: null,
+  setCrystalToOpen: (crystalToOpen) => set({ crystalToOpen }),
   patchNotes: null,
   setPatchNotes: (patchNotes) => set({ patchNotes }),
   applyUpdate: null,

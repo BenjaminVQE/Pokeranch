@@ -13,6 +13,7 @@ import { BossEventPopup } from './components/BossEventPopup';
 import { Chat } from './components/Chat';
 import { OpeningOverlay } from './components/OpeningOverlay';
 import { ModeGate } from './components/ModeGate';
+import { RaidDock } from './components/RaidDock';
 import { PatchNotesHost, PatchNotesLink } from './components/PatchNotes';
 import { ProfileModal } from './components/ProfileModal';
 import { Toasts } from './components/Toasts';
@@ -206,6 +207,7 @@ export function App() {
       <AutoSync />
       <OtherWindowLock />
       <TypeChart />
+      <RaidDock />
       <PatchNotesHost />
       <ProfileModal />
       <OpeningOverlay />
