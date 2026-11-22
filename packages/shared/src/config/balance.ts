@@ -543,20 +543,20 @@ export const WORLD = {
     maxShare: 0.3,
     /** Everyone who hit it gets this when it falls */
     participation: {
-      pokedollars: 4000,
-      baies: 200,
-      balls: { great: 2, ultra: 1 } as Partial<Record<'poke' | 'great' | 'ultra' | 'master', number>>,
+      pokedollars: 15_000,
+      baies: 2000,
+      balls: { great: 4, ultra: 2 } as Partial<Record<'poke' | 'great' | 'ultra' | 'master', number>>,
     },
     /** The kill pool, shared by the share of the damage each player dealt (the rare Balls go to the best first) */
     kill: {
-      pokedollars: 40000,
-      baies: 2000,
-      balls: { great: 6, ultra: 4, master: 1 } as Partial<
+      pokedollars: 200_000,
+      baies: 20_000,
+      balls: { great: 12, ultra: 8, master: 2 } as Partial<
         Record<'poke' | 'great' | 'ultra' | 'master', number>
       >,
     },
     /** When it leaves unbeaten, those who hit it still get this share of the participation reward */
-    consolation: 0.4,
+    consolation: 0.5,
   },
   /**
    * Kill points: the levels of the enemy Pokémon put out of the fight, scaled by the kind of fight. They rank players
