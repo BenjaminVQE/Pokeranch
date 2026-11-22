@@ -187,7 +187,7 @@ export const WEEKLY = {
   },
   /** Rewards by final rank (index 0 = 1st) */
   rewards: [
-    { master: 5 },
+    { master: 5, ultra: 3 },
     { master: 1, ultra: 2 },
     { master: 1, ultra: 2 },
     { ultra: 2 },
