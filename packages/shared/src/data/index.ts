@@ -59,8 +59,11 @@ export const baseSpeciesId = (id: number) => speciesById.get(id)?.formOf ?? id;
 /** Is it an alternate form? */
 export const isForm = (id: number) => speciesById.get(id)?.formOf !== undefined;
 /** The form a base species takes with an item (undefined when the item does nothing to it) */
-export const formWithItem = (baseId: number, item: string) =>
-  FORMS.find((f) => f.formOf === baseId && f.formItem === item);
+export const formWithItem = (baseId: number, item: string, formId?: number) =>
+  FORMS.find((f) => f.formOf === baseId && f.formItem === item && (formId === undefined || f.id === formId));
+/** Every form an item gives to a species (some items give several: choose by id) */
+export const formsWithItem = (baseId: number, item: string) =>
+  FORMS.filter((f) => f.formOf === baseId && f.formItem === item);
 /** The forms an item can give, with the species that can take each */
 export const formsOfItem = (item: string) => FORMS.filter((f) => f.formItem === item);
 

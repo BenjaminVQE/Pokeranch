@@ -108,6 +108,22 @@ describe('forms: items', () => {
     await expect(detachForm(u, arceus.id)).rejects.toThrow(/aucun objet/);
   });
 
+  it('an item that gives several forms to a species needs the form to be chosen', async () => {
+    const u = await newUser();
+    const kyurem = await give(u, 646);
+    await give1(u, 'dna-splicers');
+    await expect(attachForm(u, kyurem.id, 'dna-splicers')).rejects.toThrow(/Choisis la forme/);
+    const black = FORMS.find((f) => f.formOf === 646 && f.formLabel === 'Noir')!;
+    const white = FORMS.find((f) => f.formOf === 646 && f.formLabel === 'Blanc')!;
+    await expect(attachForm(u, kyurem.id, 'dna-splicers', 999999)).rejects.toThrow(/ne donne pas/);
+    const r = await attachForm(u, kyurem.id, 'dna-splicers', white.id);
+    expect(r.instance.speciesId).toBe(white.id);
+    expect(white.id).not.toBe(black.id);
+    // the same item gives the other form after detaching
+    await detachForm(u, kyurem.id);
+    expect((await attachForm(u, kyurem.id, 'dna-splicers', black.id)).instance.speciesId).toBe(black.id);
+  });
+
   it('nobody can use another player’s Pokémon', async () => {
     const a = await newUser();
     const b = await newUser();

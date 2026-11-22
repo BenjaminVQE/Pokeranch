@@ -38,8 +38,8 @@ export async function collectionRoutes(app: FastifyInstance) {
   });
   app.get('/api/collection/form-items', async (req) => ({ items: await getFormItems(req.userId) }));
   app.post('/api/collection/form/attach', async (req) => {
-    const { instanceId, item } = formAttachSchema.parse(req.body);
-    return attachForm(req.userId, instanceId, item);
+    const { instanceId, item, form } = formAttachSchema.parse(req.body);
+    return attachForm(req.userId, instanceId, item, form);
   });
   app.post('/api/collection/form/detach', async (req) => {
     const { instanceId } = formDetachSchema.parse(req.body);

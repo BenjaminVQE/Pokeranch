@@ -36,7 +36,12 @@ export const releaseSchema = z.object({
 });
 
 export const lockSchema = z.object({ instanceId: z.string().uuid(), locked: z.boolean() });
-export const formAttachSchema = z.object({ instanceId: z.string().uuid(), item: z.string().min(1).max(40) });
+export const formAttachSchema = z.object({
+  instanceId: z.string().uuid(),
+  item: z.string().min(1).max(40),
+  /** The form wanted, when the item can give several to this species (Kyurem Noir / Blanc with the same item) */
+  form: z.number().int().positive().optional(),
+});
 export const formDetachSchema = z.object({ instanceId: z.string().uuid() });
 export const favoriteSchema = z.object({ instanceId: z.string().uuid(), favorite: z.boolean() });
 

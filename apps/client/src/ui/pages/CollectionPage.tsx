@@ -478,11 +478,11 @@ function GroupDetail({
   const owned = (item: string) => bag?.items.find((x) => x.slug === item)?.quantity ?? 0;
   const forms = FORMS.filter((f) => f.formOf === s.id && f.formItem);
   const [formFor, setFormFor] = useState<string | null>(null);
-  const changeForm = (inst: Instance, item: string | null) =>
+  const changeForm = (inst: Instance, item: string | null, form?: number) =>
     act(async () => {
       await api.post(item ? '/api/collection/form/attach' : '/api/collection/form/detach', {
         instanceId: inst.id,
-        ...(item ? { item } : {}),
+        ...(item ? { item, form } : {}),
       });
       sfx.shiny();
       await Promise.all([
@@ -656,7 +656,7 @@ function GroupDetail({
                       key={f.id}
                       className="form-choice"
                       disabled={busy}
-                      onClick={() => changeForm(i, f.formItem!)}
+                      onClick={() => changeForm(i, f.formItem!, f.id)}
                     >
                       <PokeSprite id={f.id} size={44} />
                       {f.name}

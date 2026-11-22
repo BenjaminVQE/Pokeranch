@@ -6,6 +6,7 @@ import {
   FORM_ITEM_BY_SLUG,
   FORM_ITEMS,
   formWithItem,
+  formsWithItem,
   FUSION,
   getSpecies,
   RELEASE_REWARD,
@@ -311,7 +312,7 @@ async function refundFormItems(tx: Tx, userId: string, rows: { speciesId: number
 }
 
 /** Attaches a form item to a Pokémon of the species it works on: it takes the form, the item leaves the bag. */
-export async function attachForm(userId: string, instanceId: string, item: string) {
+export async function attachForm(userId: string, instanceId: string, item: string, formId?: number) {
   return db.transaction(async (tx) => {
     if (!FORM_ITEM_BY_SLUG[item]) throw new GameError(400, 'Objet inconnu.');
     const [row] = await tx
@@ -320,8 +321,11 @@ export async function attachForm(userId: string, instanceId: string, item: strin
       .where(and(eq(pokemonInstances.userId, userId), eq(pokemonInstances.id, instanceId)))
       .for('update');
     if (!row) throw new GameError(404, 'Pokémon introuvable.');
-    const form = formWithItem(row.speciesId, item);
-    if (!form) throw new GameError(400, 'Cet objet ne fait rien à ce Pokémon.');
+    const options = formsWithItem(row.speciesId, item);
+    if (!options.length) throw new GameError(400, 'Cet objet ne fait rien à ce Pokémon.');
+    if (options.length > 1 && formId === undefined) throw new GameError(400, 'Choisis la forme voulue.');
+    const form = formWithItem(row.speciesId, item, formId);
+    if (!form) throw new GameError(400, 'Cet objet ne donne pas cette forme à ce Pokémon.');
     await addFormItem(tx, userId, item, -1);
     const [instance] = await tx
       .update(pokemonInstances)
