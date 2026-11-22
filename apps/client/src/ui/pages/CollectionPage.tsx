@@ -484,6 +484,17 @@ function GroupDetail({
             </span>
           ))}
         </div>
+        {group.items.length > group.unlocked.length && group.stars < FUSION.maxStars && (
+          <p className="fusion-locked-note">
+            🔒 {group.items.length - group.unlocked.length} exemplaire
+            {group.items.length - group.unlocked.length > 1
+              ? 's verrouillés ne sont'
+              : ' verrouillé n’est'}{' '}
+            pas compté{group.items.length - group.unlocked.length > 1 ? 's' : ''} pour la fusion : clique sur
+            le cadenas de la liste ci-dessous pour{' '}
+            {group.items.length - group.unlocked.length > 1 ? 'les' : 'le'} déverrouiller.
+          </p>
+        )}
         <button className="btn btn-gold big" disabled={!group.canFuse || busy} onClick={() => fuse()}>
           ✦ Fusionner ✦
         </button>

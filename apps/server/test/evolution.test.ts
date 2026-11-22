@@ -71,3 +71,23 @@ describe('evolution by level (server)', () => {
     await expect(evolve(await newUser(), young.id, 134, key())).rejects.toThrow(/introuvable/);
   });
 });
+
+describe('evolution and fusion', () => {
+  it('an evolved Pokémon fuses with the copies of its new species (and keeps no lock it never had)', async () => {
+    const { fuse } = await import('../src/modules/collection/service');
+    const u = await newUser();
+    // Two Blaziken (257) and a Combusken (256) at the level where it evolves into one
+    const a = await give(u, 257, 10);
+    const b = await give(u, 257, 20);
+    const c = await give(u, 256, 36);
+    expect(await db.transaction((tx) => evolveByLevel(tx, c.id, 256, 36))).toBe(257);
+    expect((await row(c.id)).locked).toBe(false);
+    const r = await fuse(u, [a.id, b.id, c.id], randomUUID());
+    expect(r.instance).toMatchObject({ speciesId: 257, stars: 2 });
+    // A locked copy is never counted: it has to be unlocked first
+    const x = await give(u, 257, 5);
+    const y = await give(u, 257, 6);
+    const z = await give(u, 257, 7, { locked: true });
+    await expect(fuse(u, [x.id, y.id, z.id], randomUUID())).rejects.toThrow(/verrouillé/);
+  });
+});
