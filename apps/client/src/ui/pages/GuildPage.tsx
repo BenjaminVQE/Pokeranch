@@ -462,7 +462,8 @@ function HallCard({ g }: { g: G }) {
       <h3>Maison de guilde · niveau {g.hall.level}</h3>
       <p className="guild-note">
         Bonus : +{pct(g.hall.bonus)} sur ce que les armées de tous les membres rapportent · jusqu’à{' '}
-        {g.hall.maxMembers} membres · {g.hall.maxHelps} aides par chantier.
+        {g.hall.maxMembers} membres · {g.hall.maxHelps} aides par chantier (selon le niveau et le nombre de
+        membres).
       </p>
       {next ? (
         <>

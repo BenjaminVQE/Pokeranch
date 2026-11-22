@@ -806,8 +806,10 @@ export const GUILD = {
   /** Construction help: each help removes this share of the total build time (at least `helpMinSeconds`) */
   helpShare: 0.1,
   helpMinSeconds: 10,
-  /** How many guildmates can help one construction, by hall level */
+  /** How many guildmates can help one construction, by hall level (a ceiling) */
   maxHelpsByHall: [3, 4, 5, 6, 7],
+  /** …and at most this share of the other members of the guild (at least 1): a small guild cannot rush every site */
+  helpMemberShare: 0.5,
   /** Gifts between guildmates: what one player may send in 24 hours */
   giftDailyLimit: { pokedollars: 2000, baies: 100 },
 };
