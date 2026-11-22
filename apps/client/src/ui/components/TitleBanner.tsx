@@ -63,7 +63,12 @@ export function TitleBanner({ title, size = 'md' }: { title?: TitleData | null; 
   const fx = orn?.fx ?? 'none';
   // Ball titles: the harder the title, the better the Ball (Poké → Super → Hyper → Master)
   const ballSlug = title.ball && title.ball in BALLS ? BALLS[title.ball as BallType].itemSlug : null;
-  const glyph = orn?.glyph ?? null;
+  // The drawn emblem of the ornament replaces its text symbol (many symbols are missing from the fonts and show as an empty box)
+  const rawGlyph = orn?.glyph ?? null;
+  const glyph =
+    rawGlyph && !rawGlyph.startsWith('item:') && !rawGlyph.startsWith('emblem:') && orn?.emblem
+      ? `emblem:${orn.emblem}`
+      : rawGlyph;
   if (ballSlug && lv === 1) Object.assign(look, POKE_BALL_LOOK);
   const text = (
     <span className="tb-plate">

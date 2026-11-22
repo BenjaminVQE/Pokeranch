@@ -477,37 +477,41 @@ const EMBLEM: Record<EmblemId, ReactNode> = {
   ),
   wingcrown: (
     <>
+      {/* three feathers on each side, mirrored around the middle (x = 32) */}
       {[
-        [11, 20, -38],
-        [8, 30, -18],
-        [9, 40, 4],
+        [13, 25, -34],
+        [9, 34, -14],
+        [11, 43, 10],
       ].map(([x, y, r], i) => (
         <g key={i}>
-          <ellipse cx={x} cy={y} rx="11.5" ry="4.8" transform={`rotate(${r} ${x} ${y})`} className="e-k" />
-          <ellipse cx={x} cy={y} rx="9.6" ry="3.3" transform={`rotate(${r} ${x} ${y})`} className="e-w" />
+          <ellipse cx={x} cy={y} rx="12" ry="4.8" transform={`rotate(${r} ${x} ${y})`} className="e-k" />
+          <ellipse cx={x} cy={y} rx="10" ry="3.2" transform={`rotate(${r} ${x} ${y})`} className="e-w" />
           <ellipse
-            cx={63 - x!}
+            cx={64 - x!}
             cy={y}
-            rx="11.5"
+            rx="12"
             ry="4.8"
-            transform={`rotate(${-r!} ${63 - x!} ${y})`}
+            transform={`rotate(${-r!} ${64 - x!} ${y})`}
             className="e-k"
           />
           <ellipse
-            cx={63 - x!}
+            cx={64 - x!}
             cy={y}
-            rx="9.6"
-            ry="3.3"
-            transform={`rotate(${-r!} ${63 - x!} ${y})`}
+            rx="10"
+            ry="3.2"
+            transform={`rotate(${-r!} ${64 - x!} ${y})`}
             className="e-w"
           />
         </g>
       ))}
-      <path d="M16 56L18 26l9 9 5-15 5 15 9-9 2 30z" className="e-k" />
-      <path d="M20 52L21 33l7 7 4-11 4 11 7-7 1 19z" className="e-a" />
-      <rect x="16" y="52" width="32" height="7" rx="2" className="e-k" />
-      <rect x="18" y="54" width="28" height="3.2" rx="1.4" className="e-b" />
-      <circle cx="32" cy="22" r="3.4" className="e-w" />
+      <path d="M18 54L15 22l11 11 6-16 6 16 11-11-3 32z" className="e-k" />
+      <path d="M21 50L19.5 31l7 7 5.5-12 5.5 12 7-7L43 50z" className="e-a" />
+      <rect x="18" y="49" width="28" height="8" rx="2.4" className="e-k" />
+      <rect x="20" y="51.2" width="24" height="3.6" rx="1.6" className="e-b" />
+      <circle cx="32" cy="42" r="2.8" className="e-w" />
+      <circle cx="15" cy="21" r="2.3" className="e-w" />
+      <circle cx="32" cy="15.5" r="2.5" className="e-w" />
+      <circle cx="49" cy="21" r="2.3" className="e-w" />
     </>
   ),
   towerbolt: (
