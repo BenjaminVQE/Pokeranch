@@ -42,6 +42,7 @@ import { CityPlacement } from '../components/CityPlacement';
 import { WorldTutorial, currentTutorialStep } from '../components/WorldTutorial';
 import { PowerTag } from '../components/PowerTag';
 import { PokemonPicker } from '../components/PokemonPicker';
+import { RaidCrystalModal } from '../components/RaidCrystalModal';
 import { WorldProfileBody, WorldProfileHover, useWorldProfile } from '../components/WorldProfile';
 import {
   WorldMap,
@@ -129,7 +130,8 @@ export function WorldPage() {
 
 function WorldView() {
   const qc = useQueryClient();
-  const { toast, setBattle, worldTick, setTab } = useUi();
+  const { toast, setBattle, worldTick } = useUi();
+  const [raidCrystal, setRaidCrystal] = useState<string | null>(null);
   const { data: state } = useWorld();
   const { data: guildData } = useGuild();
   const stateRef = useRef(state);
@@ -479,7 +481,10 @@ function WorldView() {
             label: 'Entrer',
             icon: 'swords',
             primary: true,
-            onClick: () => setTab('raid'),
+            onClick: () => {
+              setSel(null);
+              setRaidCrystal(sel.id);
+            },
           },
         ],
       };
@@ -659,6 +664,7 @@ function WorldView() {
             }}
           />
           <WorldProfileHover hover={hoverCity} />
+          {raidCrystal && <RaidCrystalModal crystalId={raidCrystal} onClose={() => setRaidCrystal(null)} />}
           {menuSpec && !ordering && !placing && (
             <MapMenu
               ref={menuRef}

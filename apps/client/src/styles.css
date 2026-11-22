@@ -9390,3 +9390,8 @@ body:has(.auto-lock) .toasts {
     opacity: 0;
   }
 }
+.modal.raid-modal {
+  width: min(900px, 96vw);
+  max-height: 92vh;
+  overflow-y: auto;
+}

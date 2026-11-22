@@ -1,0 +1,200 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import { api, ApiError } from '../../api/client';
+import type { Instance, RaidState } from '../../api/types';
+import { sfx } from '../../audio/sfx';
+import { useUi } from '../../stores/ui';
+import { PokeSprite, Stars } from './common';
+import { PokemonPicker } from './PokemonPicker';
+import { RaidReplay } from './RaidReplay';
+
+/** The state of the Raids, kept fresh while somebody is looking at a lobby */
+export function useRaidState() {
+  return useQuery({
+    queryKey: ['raid'],
+    queryFn: () => api.get<RaidState>('/api/raid/state'),
+    refetchInterval: 2500,
+  });
+}
+
+/**
+ * Lobbies, party and fight of one Raid: the daily one (`crystalId` undefined) or the one of a World crystal.
+ * Used by the Raid page and by the crystal's window on the World map.
+ */
+export function RaidLobby({ data, crystalId }: { data: RaidState; crystalId?: string }) {
+  const qc = useQueryClient();
+  const toast = useUi((s) => s.toast);
+  const [playing, setPlaying] = useState<string | null>(null);
+  const [picking, setPicking] = useState<
+    null | { kind: 'create' } | { kind: 'join'; id: string } | { kind: 'pick' }
+  >(null);
+  const [busy, setBusy] = useState(false);
+  const me = useQuery({
+    queryKey: ['me'],
+    queryFn: () => api.get<{ user: { id: string } | null }>('/api/auth/me'),
+  }).data?.user?.id;
+  const inScope = (c?: string | boolean) => (crystalId ? c === crystalId || c === true : !c);
+
+  // A fight just ended (the leader launched): everybody in the lobby sees it
+  const result = data.result && !!data.result.crystal === !!crystalId ? data.result : null;
+  useEffect(() => {
+    if (result && playing !== result.id) setPlaying(result.id);
+  }, [result, playing]);
+
+  const call = async (path: string, body: object = {}) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await api.post(path, body);
+      await qc.invalidateQueries({ queryKey: ['raid'] });
+    } catch (e) {
+      sfx.error();
+      toast(e instanceof ApiError ? e.message : 'Erreur réseau', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const onPick = (m: Instance) => {
+    const p = picking;
+    setPicking(null);
+    if (!p) return;
+    if (p.kind === 'create') void call('/api/raid/lobby/create', { instanceId: m.id, crystalId });
+    else if (p.kind === 'join') void call('/api/raid/lobby/join', { lobbyId: p.id, instanceId: m.id });
+    else void call('/api/raid/lobby/pick', { instanceId: m.id });
+  };
+
+  const lobby = data.lobby && inScope(data.lobby.crystalId) ? data.lobby : null;
+  const elsewhere = data.lobby && !lobby;
+  const isLeader = !!lobby && lobby.leader === me;
+  const crystal = crystalId ? data.crystals.find((c) => c.id === crystalId) : null;
+  const canCreate = crystalId ? !!crystal && !crystal.done : data.attemptsLeft > 0;
+  const open = data.open.filter((l) => inScope(l.crystalId));
+
+  return (
+    <>
+      {elsewhere ? (
+        <section className="raid-lobby">
+          <p className="hint">
+            Tu es déjà dans un autre salon de Raid (
+            {data.lobby!.crystalId ? 'faille du Monde' : 'Raid du jour'}).
+          </p>
+          <button
+            className="btn btn-ghost"
+            disabled={busy}
+            onClick={() => void call('/api/raid/lobby/leave')}
+          >
+            Quitter ce salon
+          </button>
+        </section>
+      ) : lobby ? (
+        <section className="raid-lobby">
+          <h3>
+            Ton salon ({lobby.members.length}/{data.partySize})
+          </h3>
+          <div className="raid-slots">
+            {Array.from({ length: data.partySize }, (_, i) => {
+              const m = lobby.members[i];
+              return (
+                <div key={i} className={`raid-slot ${m ? '' : 'empty'}`}>
+                  {m ? (
+                    <>
+                      <PokeSprite id={m.speciesId} shiny={m.shiny} size={72} />
+                      <b>
+                        {m.pseudo} {m.userId === lobby.leader && '👑'}
+                      </b>
+                      <small>Niv. {m.level}</small>
+                      <Stars n={m.stars} />
+                      {m.userId === me && (
+                        <button className="btn btn-ghost small" onClick={() => setPicking({ kind: 'pick' })}>
+                          Changer
+                        </button>
+                      )}
+                    </>
+                  ) : (
+                    <span className="empty-slot">En attente…</span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          <div className="raid-actions">
+            {isLeader ? (
+              <button
+                className="btn btn-red big"
+                disabled={busy}
+                onClick={() => void call('/api/raid/lobby/launch')}
+              >
+                Entrer dans la faille ({lobby.members.length} joueur{lobby.members.length > 1 ? 's' : ''})
+              </button>
+            ) : (
+              <span className="hint">Le chef du salon lancera le combat.</span>
+            )}
+            <button
+              className="btn btn-ghost"
+              disabled={busy}
+              onClick={() => void call('/api/raid/lobby/leave')}
+            >
+              Quitter le salon
+            </button>
+          </div>
+        </section>
+      ) : (
+        <section className="raid-lobby">
+          <h3>Salons ouverts</h3>
+          {!crystalId && data.attemptsLeft === 0 && (
+            <p className="hint">Plus de tentative aujourd’hui : la faille se rouvre demain.</p>
+          )}
+          {crystal?.done && <p className="hint">Tu as déjà affronté cette faille.</p>}
+          <button
+            className="btn btn-red"
+            disabled={busy || !canCreate}
+            onClick={() => setPicking({ kind: 'create' })}
+          >
+            Créer un salon
+          </button>
+          {open.length === 0 && <p className="hint">Aucun salon pour l’instant : crée le tien !</p>}
+          {open.map((l) => (
+            <div key={l.id} className="raid-open">
+              <span>
+                <b>{l.members.find((m) => m.userId === l.leader)?.pseudo ?? '?'}</b> · {l.members.length}/
+                {data.partySize}
+              </span>
+              <span className="raid-open-mons">
+                {l.members.map((m) => (
+                  <PokeSprite key={m.userId} id={m.speciesId} shiny={m.shiny} size={36} />
+                ))}
+              </span>
+              <button
+                className="btn btn-blue small"
+                disabled={busy || !canCreate}
+                onClick={() => setPicking({ kind: 'join', id: l.id })}
+              >
+                Rejoindre
+              </button>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {picking && (
+        <PokemonPicker
+          title="Quel Pokémon emmènes-tu dans la faille ?"
+          unique={false}
+          onPick={onPick}
+          onClose={() => setPicking(null)}
+        />
+      )}
+      {result && playing === result.id && (
+        <RaidReplay
+          r={result}
+          me={me}
+          onClose={async () => {
+            await api.post('/api/raid/result/ack').catch(() => undefined);
+            setPlaying(null);
+            for (const k of ['raid', 'player', 'collection']) void qc.invalidateQueries({ queryKey: [k] });
+          }}
+        />
+      )}
+    </>
+  );
+}
