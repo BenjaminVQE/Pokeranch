@@ -32,13 +32,6 @@ export function RaidPage() {
             <span>
               Tentatives : <b>{data.attemptsLeft}</b> / {data.attemptsPerDay}
             </span>
-            <span>
-              Meilleur du jour : <b>{data.bestDamage.toLocaleString('fr-FR')}</b>
-              {data.rank ? ` (n°${data.rank})` : ''}
-            </span>
-            <span>
-              Record : <b>{data.recordDamage.toLocaleString('fr-FR')}</b>
-            </span>
           </div>
         </div>
       </section>
