@@ -33,7 +33,23 @@ describe('regional forms', () => {
     expect(getSpecies(555).types).toEqual(['fire']);
   });
 
-  it('come from the Balls with the rarity of their species, and evolve within their region', () => {
+  it('an evolution line is as rare as its rarest form (a common first stage is not a cheap way to an epic one)', () => {
+    const rank = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythical'];
+    const root = (r: (typeof REGIONAL_FORMS)[number]): (typeof REGIONAL_FORMS)[number] => {
+      const p = REGIONAL_FORMS.find((x) => x.id === r.evolvesFrom);
+      return p ? root(p) : r;
+    };
+    for (const r of REGIONAL_FORMS) {
+      const line = REGIONAL_FORMS.filter((x) => root(x).id === root(r).id);
+      for (const x of line)
+        expect(x.rarity).toBe(line.map((y) => y.rarity).sort((a, b) => rank.indexOf(b) - rank.indexOf(a))[0]);
+    }
+    const goodra = REGIONAL_FORMS.find((r) => r.slug === 'goodra-hisui')!;
+    const sliggoo = REGIONAL_FORMS.find((r) => r.slug === 'sliggoo-hisui')!;
+    expect(sliggoo.rarity).toBe(goodra.rarity);
+  });
+
+  it('come from the Balls, and evolve within their region', () => {
     for (const r of REGIONAL_FORMS) if (r.pullable) expect(PULL_POOL[r.rarity]).toContain(r.id);
     const rattata = REGIONAL_FORMS.find((r) => r.slug === 'rattata-alola')!;
     const raticate = REGIONAL_FORMS.find((r) => r.slug === 'raticate-alola')!;

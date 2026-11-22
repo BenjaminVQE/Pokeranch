@@ -149,6 +149,17 @@ async function main() {
     });
     console.log(`${p.id} ${def.pokeapi} → ${regionals[regionals.length - 1]!.name} (${bst})`);
   }
+  // An evolution line of regional forms is as rare as its rarest form: otherwise a common first stage (Colimucus de
+  // Hisui) would evolve into an epic one (Muplodocus de Hisui) for the price of a common Pokémon
+  const RANK = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythical'];
+  const rootOf = (r: SpeciesData): SpeciesData => {
+    const parent = r.evolvesFrom ? regionals.find((x) => x.id === r.evolvesFrom) : undefined;
+    return parent ? rootOf(parent) : r;
+  };
+  for (const r of regionals) {
+    const line = regionals.filter((x) => rootOf(x).id === rootOf(r).id);
+    r.rarity = line.map((x) => x.rarity).reduce((a, b) => (RANK.indexOf(b) > RANK.indexOf(a) ? b : a));
+  }
   await writeFile(`${OUT}/regional-forms.json`, JSON.stringify(regionals));
 
   const items = [];
