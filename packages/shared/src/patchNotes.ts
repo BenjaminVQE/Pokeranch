@@ -20,6 +20,10 @@ export const PATCH_NOTES: PatchNote[] = [
     title: 'Boss, guildes et mises à jour',
     items: [
       {
+        kind: 'new',
+        text: 'Pokédex : une recherche par nom ou par numéro, et un filtre par type, dans toutes les régions à la fois.',
+      },
+      {
         kind: 'balance',
         text: 'Tour de Combat : les gains en Pokédollars sont bien meilleurs au-dessus de l’étage 100, et augmentent à chaque étage.',
       },
