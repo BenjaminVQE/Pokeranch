@@ -6,7 +6,7 @@
  * Usage: pnpm forms:fetch
  */
 import { readFile, writeFile } from 'node:fs/promises';
-import { FORM_DEFS, MEGA_ITEM_SLUGS } from '../packages/shared/src/config/forms';
+import { FORM_DEFS, MEGA_ITEM_SLUGS, REGIONAL_DEFS } from '../packages/shared/src/config/forms';
 import type { SpeciesData, TypeSlug } from '../packages/shared/src/types/pokemon';
 import { createCachedJsonFetcher, idFromUrl } from './lib/http';
 import { MOVE_POOL, STRONG_MOVE_BST } from './lib/moves';
@@ -101,6 +101,56 @@ async function main() {
   }
   await writeFile(`${OUT}/forms.json`, JSON.stringify(forms));
 
+  // Regional forms: Pokémon of their own (id = their PokéAPI id), with the rarity of their species
+  const regionalId = new Map<string, number>();
+  const regionals: SpeciesData[] = [];
+  const fetched = [];
+  for (const def of REGIONAL_DEFS) {
+    const p = await getJson<ApiPokemon>(`${API}/pokemon/${def.pokeapi}`);
+    regionalId.set(`${def.region}:${def.base}`, p.id);
+    fetched.push({ def, p });
+  }
+  for (const { def, p } of fetched) {
+    const base = species.find((s) => s.id === def.base);
+    if (!base) throw new Error(`No base species ${def.base} for ${def.pokeapi}`);
+    const stats = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };
+    for (const st of p.stats) {
+      const k = STAT_MAP[st.stat.name];
+      if (k) stats[k] = st.base_stat;
+    }
+    const bst = Object.values(stats).reduce((a, b) => a + b, 0);
+    const types = [...p.types].sort((a, b) => a.slot - b.slot).map((t) => t.type.name as TypeSlug);
+    const cat = stats.atk >= stats.spa ? 'physical' : 'special';
+    const tier = bst >= STRONG_MOVE_BST ? 1 : 0;
+    const moves: string[] = [MOVE_POOL[types[0]!][cat][tier]];
+    const second = types[1] ?? (types[0] !== 'normal' ? 'normal' : null);
+    if (second) moves.push(MOVE_POOL[second][cat][tier]);
+    const ab = [...p.abilities].sort((x, y) => x.slot - y.slot).find((x) => !x.is_hidden)?.ability.name;
+    const parent = def.from ? regionalId.get(`${def.region}:${def.from}`) : undefined;
+    if (def.from && !parent) throw new Error(`${def.pokeapi}: no ${def.region} form of ${def.from}`);
+    regionals.push({
+      ...base,
+      id: p.id,
+      assetKey: String(p.id),
+      name: `${base.name} ${def.label}`,
+      slug: p.name,
+      types,
+      stats,
+      bst,
+      height: p.height,
+      weight: p.weight,
+      regionalOf: base.id,
+      region: def.region,
+      evolvesFrom: parent ?? null,
+      evolvesTo: [],
+      stage: parent ? base.stage : base.stage,
+      moves,
+      ability: ab && abilities.has(ab) ? ab : base.ability,
+    });
+    console.log(`${p.id} ${def.pokeapi} → ${regionals[regionals.length - 1]!.name} (${bst})`);
+  }
+  await writeFile(`${OUT}/regional-forms.json`, JSON.stringify(regionals));
+
   const items = [];
   for (const slug of MEGA_ITEM_SLUGS) {
     const it = await getJson<ApiItem>(`${API}/item/${slug}`);
@@ -111,7 +161,7 @@ async function main() {
     items.push({ slug, name });
   }
   await writeFile(`${OUT}/form-items.json`, JSON.stringify(items, null, 1));
-  console.log(`Done: ${forms.length} forms, ${items.length} stones.`);
+  console.log(`Done: ${forms.length} forms, ${regionals.length} regional forms, ${items.length} stones.`);
 }
 
 main().catch((e) => {

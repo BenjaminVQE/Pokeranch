@@ -1,9 +1,10 @@
 import { env } from '../../env';
-import { and, count, eq, inArray, sql } from 'drizzle-orm';
+import { and, count, eq, inArray, lte, sql } from 'drizzle-orm';
 import { isAdminCached } from '../admin/access';
 import {
   LEADERBOARDS,
   WEEKLY,
+  TOTAL_SPECIES,
   WORLD,
   armySlots,
   computePower,
@@ -38,11 +39,23 @@ async function computeScores(userId: string) {
   const [dex] = await db
     .select({ n: count() })
     .from(pokedexEntries)
-    .where(and(eq(pokedexEntries.userId, userId), eq(pokedexEntries.caught, true)));
+    .where(
+      and(
+        eq(pokedexEntries.userId, userId),
+        eq(pokedexEntries.caught, true),
+        lte(pokedexEntries.speciesId, TOTAL_SPECIES),
+      ),
+    );
   const [shiny] = await db
     .select({ n: count() })
     .from(pokedexEntries)
-    .where(and(eq(pokedexEntries.userId, userId), eq(pokedexEntries.caughtShiny, true)));
+    .where(
+      and(
+        eq(pokedexEntries.userId, userId),
+        eq(pokedexEntries.caughtShiny, true),
+        lte(pokedexEntries.speciesId, TOTAL_SPECIES),
+      ),
+    );
   const mons = await db
     .select({ s: pokemonInstances.speciesId, st: pokemonInstances.stars, l: pokemonInstances.level })
     .from(pokemonInstances)

@@ -28,7 +28,13 @@ export const STAT_KEYS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'] as const;
 export type StatKey = (typeof STAT_KEYS)[number];
 export type BaseStats = Record<StatKey, number>;
 
+export const FORM_REGIONS = ['alola', 'galar', 'hisui', 'paldea'] as const;
+export type FormRegion = (typeof FORM_REGIONS)[number];
+
 export interface SpeciesData {
+  /** A regional form (Rattata d'Alola, Darumacho de Galar…): the species it is the regional form of. It has its own Pokédex entry (outside the 1025 species) and comes from the Balls like any Pokémon */
+  regionalOf?: number;
+  region?: FormRegion;
   /** A form of another species (Arceus Feu, Lougaroc Nuit…): the species it is a form of */
   formOf?: number;
   /** Short name of the form (« Feu », « Nuit »…) */

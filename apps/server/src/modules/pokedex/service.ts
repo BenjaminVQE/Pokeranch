@@ -1,5 +1,11 @@
-import { and, count, eq } from 'drizzle-orm';
-import { BALL_TYPES, POKEDEX_MILESTONES, TOTAL_SPECIES, type BallType } from '@pokeranch/shared';
+import { and, count, eq, lte } from 'drizzle-orm';
+import {
+  BALL_TYPES,
+  POKEDEX_MILESTONES,
+  REGIONAL_FORMS,
+  TOTAL_SPECIES,
+  type BallType,
+} from '@pokeranch/shared';
 import { db, type Tx } from '../../db/client';
 import { claimedRewards, pokedexEntries } from '../../db/schema';
 import { addBalls, addPokedollars, lockWallet } from '../../lib/economy';
@@ -44,7 +50,13 @@ export async function hasShinyCharm(tx: Tx | typeof db, userId: string): Promise
   const [row] = await tx
     .select({ n: count() })
     .from(pokedexEntries)
-    .where(and(eq(pokedexEntries.userId, userId), eq(pokedexEntries.caught, true)));
+    .where(
+      and(
+        eq(pokedexEntries.userId, userId),
+        eq(pokedexEntries.caught, true),
+        lte(pokedexEntries.speciesId, TOTAL_SPECIES),
+      ),
+    );
   return (row?.n ?? 0) >= TOTAL_SPECIES;
 }
 
@@ -63,11 +75,17 @@ export async function getPokedex(userId: string) {
     .select({ key: claimedRewards.rewardKey })
     .from(claimedRewards)
     .where(eq(claimedRewards.userId, userId));
-  const caughtCount = entries.filter((e) => e.caught).length;
+  // The 1025 species of the main Pokédex: the regional forms have their own entries and are not counted
+  const main = entries.filter((e) => e.speciesId <= TOTAL_SPECIES);
+  const caughtCount = main.filter((e) => e.caught).length;
   return {
     entries,
     caughtCount,
-    shinyCount: entries.filter((e) => e.caughtShiny).length,
+    shinyCount: main.filter((e) => e.caughtShiny).length,
+    regional: {
+      total: REGIONAL_FORMS.length,
+      caught: entries.filter((e) => e.speciesId > TOTAL_SPECIES && e.caught).length,
+    },
     shinyCharm: caughtCount >= TOTAL_SPECIES,
     total: TOTAL_SPECIES,
     milestones: POKEDEX_MILESTONES.map((m) => ({
@@ -90,7 +108,13 @@ export async function claimMilestone(userId: string, pct: number, idempotencyKey
     const [row] = await tx
       .select({ n: count() })
       .from(pokedexEntries)
-      .where(and(eq(pokedexEntries.userId, userId), eq(pokedexEntries.caught, true)));
+      .where(
+        and(
+          eq(pokedexEntries.userId, userId),
+          eq(pokedexEntries.caught, true),
+          lte(pokedexEntries.speciesId, TOTAL_SPECIES),
+        ),
+      );
     if ((row?.n ?? 0) < Math.ceil((pct / 100) * TOTAL_SPECIES))
       throw new GameError(400, 'Palier non atteint.');
     const ins = await tx

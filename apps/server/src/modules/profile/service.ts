@@ -1,10 +1,11 @@
-import { and, count, eq, inArray } from 'drizzle-orm';
+import { and, count, eq, inArray, lte } from 'drizzle-orm';
 import {
   ACHIEVEMENTS,
   GYMS,
   RARITIES,
   SOCIAL,
   SPECIES,
+  TOTAL_SPECIES,
   computePower,
   getSpecies,
   type Rarity,
@@ -59,7 +60,8 @@ export async function getProfile(userId: string) {
       caughtShiny: pokedexEntries.caughtShiny,
     })
     .from(pokedexEntries)
-    .where(eq(pokedexEntries.userId, userId));
+    // (the regional forms have their own entries, outside the 1025 species)
+    .where(and(eq(pokedexEntries.userId, userId), lte(pokedexEntries.speciesId, TOTAL_SPECIES)));
   const caught = new Set(dex.filter((e) => e.caught).map((e) => e.speciesId));
   const dexByRegion = GEN_REGION.slice(1).map((region, i) => {
     const ids = SPECIES.filter((s) => s.generation === i + 1);

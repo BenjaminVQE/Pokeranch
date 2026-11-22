@@ -1,10 +1,11 @@
-import { and, count, eq, max } from 'drizzle-orm';
+import { and, count, eq, lte, max } from 'drizzle-orm';
 import {
   ACHIEVEMENTS,
   ACHIEVEMENT_BY_ID,
   BALL_TYPES,
   LEGEND_GROUPS,
   SPECIES,
+  TOTAL_SPECIES,
   getSpecies,
   reachedAchievements,
   rewardOf,
@@ -35,7 +36,8 @@ export async function computeAchievementStats(userId: string): Promise<Achieveme
       shiny: pokedexEntries.caughtShiny,
     })
     .from(pokedexEntries)
-    .where(eq(pokedexEntries.userId, userId));
+    // (the regional forms have their own entries, outside the 1025 species)
+    .where(and(eq(pokedexEntries.userId, userId), lte(pokedexEntries.speciesId, TOTAL_SPECIES)));
   const caught = new Set(dex.filter((e) => e.caught).map((e) => e.speciesId));
   let regionsDone = 0;
   for (let g = 1; g <= 9; g++) {

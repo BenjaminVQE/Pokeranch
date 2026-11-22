@@ -188,3 +188,19 @@ describe('forms: Fusion auto', () => {
     expect(getSpecies(left[0]!.speciesId).formItem).toBe('flame-plate');
   });
 });
+
+describe('regional forms in the Pokédex', () => {
+  it('have their own entries and do not count in the 1025 species', async () => {
+    const { registerCaught, getPokedex } = await import('../src/modules/pokedex/service');
+    const { REGIONAL_FORMS } = await import('@pokeranch/shared');
+    const u = await newUser();
+    const regional = REGIONAL_FORMS[0]!.id;
+    await db.transaction((tx) => registerCaught(tx, u, regional, true));
+    await db.transaction((tx) => registerCaught(tx, u, 25, false));
+    const dex = await getPokedex(u);
+    expect(dex.caughtCount).toBe(1); // Pikachu only
+    expect(dex.shinyCount).toBe(0); // the shiny regional form is not counted either
+    expect(dex.regional).toEqual({ total: REGIONAL_FORMS.length, caught: 1 });
+    expect(dex.entries.some((e) => e.speciesId === regional && e.caught)).toBe(true);
+  });
+});

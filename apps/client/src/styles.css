@@ -9614,3 +9614,32 @@ body:has(.auto-lock) .toasts {
   flex: 1 1 240px;
   min-width: 0;
 }
+
+/* Regional forms in the Pokédex: a small tag in the corner of the cell */
+.dex-cell {
+  position: relative;
+}
+.region-tag {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 1;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  color: #0b1020;
+  background: #94a3b8;
+}
+.region-tag.alola {
+  background: #fbbf24;
+}
+.region-tag.galar {
+  background: #c084fc;
+}
+.region-tag.hisui {
+  background: #7dd3fc;
+}
+.region-tag.paldea {
+  background: #f87171;
+}

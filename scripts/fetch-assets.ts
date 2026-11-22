@@ -8,7 +8,7 @@ import sharp from 'sharp';
 import { BALLS } from '../packages/shared/src/config/balance';
 import { GYMS } from '../packages/shared/src/pve/gyms';
 import { FOSSILS, MINERALS } from '../packages/shared/src/game/mining';
-import { FORMS, FORM_ITEMS } from '../packages/shared/src/data';
+import { FORMS, FORM_ITEMS, REGIONAL_FORMS } from '../packages/shared/src/data';
 import { TYPE_SLUGS } from '../packages/shared/src/types/pokemon';
 import { exists, fetchWithRetry, pool, sleep } from './lib/http';
 
@@ -48,9 +48,9 @@ const entries: { id: number; key: string; cry: string }[] = [
   // (a form that has no cry of its own, like the Arceus forms, uses the one of its species)
   ...(ONLY
     ? []
-    : FORMS.map((f) => {
+    : [...FORMS, ...REGIONAL_FORMS].map((f) => {
         const key = f.assetKey ?? String(f.id);
-        return { id: f.id, key, cry: key.includes('-') ? String(f.formOf) : key };
+        return { id: f.id, key, cry: key.includes('-') ? String(f.formOf ?? f.regionalOf) : key };
       })),
 ];
 

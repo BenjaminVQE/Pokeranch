@@ -186,3 +186,102 @@ export const FORM_DEFS: FormDef[] = [
   { pokeapi: 'lycanroc-midnight', base: 745, label: 'Nuit', item: null, evolvesFrom: 744 },
   { pokeapi: 'lycanroc-dusk', base: 745, label: 'Crépuscule', item: null, evolvesFrom: 744 },
 ];
+
+/**
+ * Regional forms (Alola, Galar, Hisui, Paldea): ordinary Pokémon of their own, with their own Pokédex entry (outside the
+ * 1025 species of the main Pokédex), pulled from the Balls with the rarity of their species. Written once by
+ * scripts/fetch-forms.ts into data/regional-forms.json.
+ */
+export interface RegionalDef {
+  /** PokéAPI Pokémon slug */
+  pokeapi: string;
+  /** National Pokédex number of the species it is the regional form of */
+  base: number;
+  region: 'alola' | 'galar' | 'hisui' | 'paldea';
+  /** Shown after the name: « d’Alola », « de Galar »… (Tauros: « de Paldea (Combat) ») */
+  label: string;
+  /** National number of the species it evolves from, when that one has a regional form of the same region too */
+  from?: number;
+}
+
+const A = (pokeapi: string, base: number, from?: number): RegionalDef => ({
+  pokeapi,
+  base,
+  region: 'alola',
+  label: 'd’Alola',
+  from,
+});
+const G = (pokeapi: string, base: number, from?: number): RegionalDef => ({
+  pokeapi,
+  base,
+  region: 'galar',
+  label: 'de Galar',
+  from,
+});
+const H = (pokeapi: string, base: number, from?: number): RegionalDef => ({
+  pokeapi,
+  base,
+  region: 'hisui',
+  label: 'de Hisui',
+  from,
+});
+
+export const REGIONAL_DEFS: RegionalDef[] = [
+  A('rattata-alola', 19),
+  A('raticate-alola', 20, 19),
+  A('raichu-alola', 26),
+  A('sandshrew-alola', 27),
+  A('sandslash-alola', 28, 27),
+  A('vulpix-alola', 37),
+  A('ninetales-alola', 38, 37),
+  A('diglett-alola', 50),
+  A('dugtrio-alola', 51, 50),
+  A('meowth-alola', 52),
+  A('persian-alola', 53, 52),
+  A('geodude-alola', 74),
+  A('graveler-alola', 75, 74),
+  A('golem-alola', 76, 75),
+  A('grimer-alola', 88),
+  A('muk-alola', 89, 88),
+  A('exeggutor-alola', 103),
+  A('marowak-alola', 105),
+  G('meowth-galar', 52),
+  G('ponyta-galar', 77),
+  G('rapidash-galar', 78, 77),
+  G('slowpoke-galar', 79),
+  G('slowbro-galar', 80, 79),
+  G('slowking-galar', 199),
+  G('farfetchd-galar', 83),
+  G('weezing-galar', 110),
+  G('mr-mime-galar', 122),
+  G('articuno-galar', 144),
+  G('zapdos-galar', 145),
+  G('moltres-galar', 146),
+  G('corsola-galar', 222),
+  G('zigzagoon-galar', 263),
+  G('linoone-galar', 264, 263),
+  G('darumaka-galar', 554),
+  G('darmanitan-galar-standard', 555, 554),
+  G('yamask-galar', 562),
+  G('stunfisk-galar', 618),
+  H('growlithe-hisui', 58),
+  H('arcanine-hisui', 59, 58),
+  H('voltorb-hisui', 100),
+  H('electrode-hisui', 101, 100),
+  H('typhlosion-hisui', 157),
+  H('qwilfish-hisui', 211),
+  H('sneasel-hisui', 215),
+  H('samurott-hisui', 503),
+  H('lilligant-hisui', 549),
+  H('zorua-hisui', 570),
+  H('zoroark-hisui', 571, 570),
+  H('braviary-hisui', 628),
+  H('sliggoo-hisui', 705),
+  H('goodra-hisui', 706, 705),
+  H('avalugg-hisui', 713),
+  H('decidueye-hisui', 724),
+  { pokeapi: 'wooper-paldea', base: 194, region: 'paldea', label: 'de Paldea' },
+  { pokeapi: 'tauros-paldea-combat-breed', base: 128, region: 'paldea', label: 'de Paldea (Combat)' },
+  { pokeapi: 'tauros-paldea-blaze-breed', base: 128, region: 'paldea', label: 'de Paldea (Flammes)' },
+  { pokeapi: 'tauros-paldea-aqua-breed', base: 128, region: 'paldea', label: 'de Paldea (Aquatique)' },
+];

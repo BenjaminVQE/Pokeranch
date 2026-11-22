@@ -5,6 +5,7 @@ import typesJson from './types.json';
 import movesJson from './moves.json';
 import evolutionLevelsJson from './evolution-levels.json';
 import formsJson from './forms.json';
+import regionalJson from './regional-forms.json';
 import megaItemsJson from './form-items.json';
 import { HAND_FORM_ITEMS, type FormItem } from '../config/forms';
 
@@ -14,7 +15,14 @@ export const MOVES = movesJson as MoveData[];
 export const TOTAL_SPECIES = SPECIES.length;
 /** Alternate forms (Arceus Feu, Méga-Dracaufeu, Lougaroc Nuit…): species of their own, kept out of `SPECIES` so that the Pokédex and every pool of the game ignore them */
 export const FORMS = formsJson as SpeciesData[];
-const speciesById = new Map([...SPECIES, ...FORMS].map((s) => [s.id, s]));
+/** Regional forms (Rattata d'Alola, Darumacho de Galar…): Pokémon of their own with their own Pokédex entry, outside the 1025 species */
+export const REGIONAL_FORMS = regionalJson as SpeciesData[];
+export const REGIONAL_IDS = new Set(REGIONAL_FORMS.map((s) => s.id));
+/** Is this a species of the main Pokédex (the 1025 of the game), not a regional form? */
+export const isMainDex = (id: number) => id <= TOTAL_SPECIES;
+const speciesById = new Map([...SPECIES, ...FORMS, ...REGIONAL_FORMS].map((s) => [s.id, s]));
+// A regional form that evolves (Rattata d'Alola → Raticate d'Alola) points to its regional parent
+for (const r of REGIONAL_FORMS) if (r.evolvesFrom) speciesById.get(r.evolvesFrom)?.evolvesTo.push(r.id);
 // A form that comes by evolution is one more choice for the species it evolves from (Rocabot: Jour, Nuit, Crépuscule)
 for (const f of FORMS) if (f.evolvesFrom) speciesById.get(f.evolvesFrom)?.evolvesTo.push(f.id);
 
@@ -66,6 +74,9 @@ export const EVOLUTION_LEVELS: Record<string, number> = (() => {
   }
   // An evolution form evolves at the level of the species it is a form of (Lougaroc Nuit as Lougaroc)
   for (const f of FORMS) if (f.evolvesFrom && f.formOf) levels[String(f.id)] = levels[String(f.formOf)] ?? 25;
+  // A regional form evolves at the level of the species it is the regional form of
+  for (const r of REGIONAL_FORMS)
+    if (r.evolvesFrom && r.regionalOf) levels[String(r.id)] = levels[String(r.regionalOf)] ?? 25;
   return levels;
 })();
 export const TYPE_BY_SLUG = Object.fromEntries(TYPES.map((t) => [t.slug, t])) as Record<TypeSlug, TypeData>;
@@ -92,6 +103,9 @@ export const PULL_POOL: Record<Rarity, number[]> = {
 // Fossil lines come from mining only (see game/mining.ts), never from the Balls
 const FOSSIL_LINES = new Set(FOSSIL_LINE_SPECIES);
 for (const s of SPECIES) if (s.pullable && !FOSSIL_LINES.has(s.id)) PULL_POOL[s.rarity].push(s.id);
+// The regional forms come from the Balls too, with the rarity of their species
+for (const s of REGIONAL_FORMS)
+  if (s.pullable && !FOSSIL_LINES.has(s.regionalOf!)) PULL_POOL[s.rarity].push(s.id);
 
 /** Type effectiveness multiplier of an attack type against a defender's types */
 export function typeMultiplier(attack: TypeSlug, defender: TypeSlug[]): number {

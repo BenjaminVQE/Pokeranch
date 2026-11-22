@@ -69,6 +69,8 @@ export interface PokedexEntry {
 }
 export interface Pokedex {
   entries: PokedexEntry[];
+  /** Regional forms (Alola, Galar…): their own entries, outside the main Pokédex count */
+  regional: { total: number; caught: number };
   caughtCount: number;
   shinyCount: number;
   shinyCharm: boolean;

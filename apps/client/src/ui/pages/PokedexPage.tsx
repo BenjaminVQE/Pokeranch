@@ -3,11 +3,13 @@ import {
   BALLS,
   EVOLUTION_LEVELS,
   GACHA,
+  REGIONAL_FORMS,
   SPECIES,
   TYPE_BY_SLUG,
   TYPE_SLUGS,
   getSpecies,
   type BallType,
+  type FormRegion,
   type SpeciesData,
   type TypeSlug,
 } from '@pokeranch/shared';
@@ -25,6 +27,13 @@ import { TalentInfo } from '../components/TalentInfo';
 const GENS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 const GEN_REGION = ['', 'Kanto', 'Johto', 'Hoenn', 'Sinnoh', 'Unys', 'Kalos', 'Alola', 'Galar', 'Paldea'];
 type Filter = 'all' | 'caught' | 'missing' | 'shiny';
+const REGION_LABEL: Record<FormRegion, string> = {
+  alola: 'Alola',
+  galar: 'Galar',
+  hisui: 'Hisui',
+  paldea: 'Paldea',
+};
+const REGION_CHIPS = Object.keys(REGION_LABEL) as FormRegion[];
 
 /** Lower case without accents: « Pikachu », « pikachü » and « PIKACHU » are the same search */
 const plain = (t: string) =>
@@ -38,7 +47,8 @@ export function PokedexPage() {
   const { data: dex } = usePokedex();
   const qc = useQueryClient();
   const { toast } = useUi();
-  const [gen, setGen] = useState(1);
+  const [gen, setGen] = useState<number | 'regional'>(1);
+  const [rg, setRg] = useState<FormRegion | ''>('');
   const [filter, setFilter] = useState<Filter>('all');
   const [selected, setSelected] = useState<number | null>(null);
   const [q, setQ] = useState('');
@@ -52,7 +62,12 @@ export function PokedexPage() {
   const needle = plain(q);
   const asNumber = /^(?:n\s*°?|#)?\s*0*(\d{1,4})$/.exec(needle)?.[1];
   const searching = needle !== '' || type !== '';
-  const list = SPECIES.filter((s) => (searching ? true : s.generation === gen))
+  const pool: SpeciesData[] = searching
+    ? [...SPECIES, ...REGIONAL_FORMS]
+    : gen === 'regional'
+      ? REGIONAL_FORMS.filter((s) => !rg || s.region === rg)
+      : SPECIES.filter((s) => s.generation === gen);
+  const list = pool
     .filter((s) => {
       const e = byId.get(s.id);
       if (filter === 'caught') return e?.caught;
@@ -155,7 +170,32 @@ export function PokedexPage() {
             </small>
           </button>
         ))}
+        <button
+          className={gen === 'regional' && !searching ? 'active' : ''}
+          onClick={() => {
+            setQ('');
+            setType('');
+            setGen('regional');
+          }}
+        >
+          Formes régionales
+          <small>
+            {dex.regional?.caught ?? 0}/{REGIONAL_FORMS.length}
+          </small>
+        </button>
       </div>
+      {gen === 'regional' && !searching && (
+        <div className="toolbar">
+          <button className={`chip ${rg === '' ? 'active' : ''}`} onClick={() => setRg('')}>
+            Toutes
+          </button>
+          {REGION_CHIPS.map((r) => (
+            <button key={r} className={`chip ${rg === r ? 'active' : ''}`} onClick={() => setRg(r)}>
+              {REGION_LABEL[r]}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="toolbar dex-search">
         <input
           type="search"
@@ -209,8 +249,9 @@ export function PokedexPage() {
             >
               {e?.isNew && <span className="new-badge">NEW</span>}
               {e?.caughtShiny && <span className="shiny-mark corner">✦</span>}
+              {s.region && <span className={`region-tag ${s.region}`}>{REGION_LABEL[s.region]}</span>}
               <PokeSprite id={s.id} size={72} silhouette={!e?.caught} />
-              <span className="num">{dexNumber(s.id)}</span>
+              <span className="num">{dexNumber(s.regionalOf ?? s.id)}</span>
               <span className="name">{e?.seen ? s.name : '???'}</span>
             </button>
           );
