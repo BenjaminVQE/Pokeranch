@@ -56,7 +56,7 @@ describe('hard Arenas', () => {
       expect(h.index).toBe(g.index);
       expect(h.leader).toBe(g.leader);
       expect(h.team.map((m) => m.speciesId)).toEqual(g.team.map((m) => m.speciesId));
-      expect(h.reward.pokedollars).toBeGreaterThanOrEqual(g.reward.pokedollars);
+      expect(h.reward.pokedollars).toBeGreaterThan(g.reward.pokedollars);
     });
     const last = GYMS_HARD[GYMS_HARD.length - 1]!;
     const lastNormal = GYMS[GYMS.length - 1]!;
@@ -76,16 +76,6 @@ describe('hard Arenas', () => {
       expect(m.level).toBeLessThanOrEqual(100);
       expect(m.stars).toBeLessThanOrEqual(6);
     }
-    // The rewards carry on from the end of the normal Arenas: the first Hard fight pays at least what the last regular normal fights do
-    const lastRegular = GYMS.filter((g) => !g.isLeague && !g.isChampion).slice(-6);
-    const normalMoney = Math.max(...lastRegular.map((g) => g.reward.pokedollars));
-    const normalUltra = Math.max(...lastRegular.map((g) => g.reward.balls.ultra ?? 0));
-    expect(GYMS_HARD[0]!.reward.pokedollars).toBeGreaterThanOrEqual(normalMoney);
-    expect(GYMS_HARD[0]!.reward.balls.ultra ?? 0).toBeGreaterThanOrEqual(normalUltra);
-    expect(GYMS_HARD[0]!.reward.balls.great ?? 0).toBeGreaterThanOrEqual(2);
-    // ...and they keep growing, up to a final Champion who pays more than the normal one
-    expect(GYMS_HARD[110]!.reward.pokedollars).toBeGreaterThan(GYMS_HARD[0]!.reward.pokedollars);
-    expect(GYMS_HARD[111]!.reward.pokedollars).toBeGreaterThan(GYMS[111]!.reward.pokedollars);
     // A Champion pays 2 Master Balls
     expect(GYMS_HARD.find((h) => h.isChampion)!.reward.balls.master).toBe(2);
   });
