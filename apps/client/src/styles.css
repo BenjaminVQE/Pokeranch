@@ -9801,3 +9801,74 @@ body:has(.auto-lock) .toasts {
 .modal.raid-modal .hint {
   color: #94a3b8;
 }
+
+/* The window of a World crystal, laid out in two columns: the party on the left, the rewards on the right */
+.modal.raid-modal {
+  width: min(1060px, 96vw);
+}
+.modal.raid-modal .raid-hero {
+  grid-template-columns: minmax(120px, 190px) 1fr;
+  padding: 0.9rem 1.1rem;
+  gap: 1rem;
+}
+.modal.raid-modal .raid-hero h2 {
+  font-size: 18px;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.modal.raid-modal .raid-hero p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #e9d5ff;
+}
+.modal.raid-modal .raid-boss {
+  max-width: 190px;
+}
+.crystal-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 1.2rem;
+  align-items: start;
+}
+.crystal-cols h3 {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+.crystal-cols .raid-lobby,
+.crystal-cols .raid-tiers {
+  gap: 0.5rem;
+}
+.crystal-cols .hint {
+  margin: 0;
+  text-align: left;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.crystal-cols .raid-slots {
+  grid-template-columns: repeat(2, 1fr);
+}
+.crystal-cols .raid-tier.crystal {
+  grid-template-columns: 1.1fr 1.1fr 1fr 0.9fr;
+  font-size: 13px;
+  padding: 0.35rem 0.6rem;
+}
+.crystal-cols .raid-actions {
+  flex-direction: column;
+  align-items: stretch;
+}
+@media (max-width: 860px) {
+  .crystal-cols {
+    grid-template-columns: 1fr;
+  }
+  .modal.raid-modal .raid-hero {
+    grid-template-columns: 1fr;
+    text-align: center;
+  }
+  .modal.raid-modal .raid-boss {
+    margin: 0 auto;
+    max-width: 150px;
+  }
+}
