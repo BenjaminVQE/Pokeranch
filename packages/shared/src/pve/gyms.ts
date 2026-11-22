@@ -470,14 +470,23 @@ export const REGION_END = REGIONS.map((_, r) => GYMS.filter((g) => g.regionIndex
  * Each has its own progress (`hardBadges`), badges and bigger rewards.
  */
 export const HARD_GYM = {
-  levelFrom: 92,
+  levelFrom: 90,
   levelTo: 100,
   /** Stars of the enemies at the first and at the last fight (an ace gets one more) */
-  starsFrom: 4,
-  starsTo: 6,
-  /** Stat boost of every enemy Pokémon at the first and at the last fight */
-  boostFrom: 1.15,
-  boostTo: 1.7,
+  starsFrom: 3,
+  starsTo: 5,
+  /** Stat boost of every enemy Pokémon at the first and at the last fight (before the adjustment below) */
+  boostFrom: 1.1,
+  boostTo: 1.45,
+  /**
+   * Teams are faithful to the games, so their species differ a lot in strength: the boost is adjusted by the team's
+   * average base stat total against this one, so that a fight with weak species is not a pushover and one with
+   * Legendaries is not a wall. Measured with the best teams of the game (3 of the 14 strongest species, picked against
+   * each Arena): ★2 teams clear about a third of the Hard Arenas, ★3 half, ★4 two thirds, ★6 more than four fifths.
+   */
+  refBst: 580,
+  bstAdjustMin: 0.8,
+  bstAdjustMax: 1.35,
   /**
    * First clear: the rewards carry on from the end of the normal Arenas (the first Hard fight pays what the last normal
    * ones do) and keep growing: the money is that of the last normal fight × (1 + moneyGrowth × progress)
@@ -493,7 +502,11 @@ function hardGym(g: Gym): Gym {
   const topLevel = Math.max(...g.team.map((m) => m.level));
   const lowStars = Math.min(...g.team.map((m) => m.stars));
   const stars = Math.min(6, Math.round(HARD_GYM.starsFrom + (HARD_GYM.starsTo - HARD_GYM.starsFrom) * t));
-  const boost = Math.round((HARD_GYM.boostFrom + (HARD_GYM.boostTo - HARD_GYM.boostFrom) * t) * 1000) / 1000;
+  const avgBst =
+    g.team.reduce((sum, m) => sum + (SPECIES_BY_ID.get(m.speciesId)?.bst ?? 500), 0) / g.team.length;
+  const adjust = Math.min(HARD_GYM.bstAdjustMax, Math.max(HARD_GYM.bstAdjustMin, HARD_GYM.refBst / avgBst));
+  const boost =
+    Math.round((HARD_GYM.boostFrom + (HARD_GYM.boostTo - HARD_GYM.boostFrom) * t) * adjust * 1000) / 1000;
   return {
     ...g,
     team: g.team.map((m) => ({
