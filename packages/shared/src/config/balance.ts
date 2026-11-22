@@ -372,6 +372,14 @@ export const ACHIEVEMENT_REWARDS: Record<
   league: { pokedollars: 8000, balls: { ultra: 1 } }, // (13k)
   'leagues-3': { pokedollars: 20000, balls: { ultra: 3, great: 7 } }, // (40k)
   'leagues-6': { pokedollars: 30000, balls: { master: 1, ultra: 3 } }, // (75k)
+  // Hard mode: the Hard League of each region (r = 0 Kanto … 8 Paldea), then every Hard Arena
+  ...Object.fromEntries(
+    Array.from({ length: 9 }, (_, r) => [
+      `hard-r${r}`,
+      { pokedollars: 25000 + 5000 * r, balls: { master: 1, ultra: 2 + Math.floor(r / 3) } },
+    ]),
+  ),
+  'hard-all': { pokedollars: 300000, balls: { master: 5 } },
   'leagues-all': { pokedollars: 60000, balls: { master: 2, ultra: 6 } }, // (150k)
   // One badge set and one League for each region after Kanto (r = 1 Johto … 8 Paldea): they grow with the region
   ...Object.fromEntries(

@@ -55,6 +55,17 @@ export const ORNAMENTS = {
   'chroma-crown': 'Couronne de tous les éclats',
   runes: 'Runes anciennes',
   // Regional Leagues (Johto … Paldea)
+  // Hard mode: one seal per region, and one for all of them
+  'hard-kanto': 'Sceau Hard de Kanto',
+  'hard-johto': 'Sceau Hard de Johto',
+  'hard-hoenn': 'Sceau Hard de Hoenn',
+  'hard-sinnoh': 'Sceau Hard de Sinnoh',
+  'hard-unys': 'Sceau Hard d’Unys',
+  'hard-kalos': 'Sceau Hard de Kalos',
+  'hard-alola': 'Sceau Hard d’Alola',
+  'hard-galar': 'Sceau Hard de Galar',
+  'hard-paldea': 'Sceau Hard de Paldea',
+  'hard-all': 'Couronne du Hard',
   'league-johto': 'Cloches de Johto',
   'league-hoenn': 'Marées de Hoenn',
   'league-sinnoh': 'Neiges de Sinnoh',
@@ -273,6 +284,86 @@ export const ORNAMENT_STYLE: Record<OrnamentId, OrnamentStyle> = {
     fx: 'orbit',
   },
   meteor: { glyph: '☄', emblem: 'towerbolt', flourish: 'blades', c1: '#fde68a', c2: '#ea580c', fx: 'rain' },
+  'hard-kanto': {
+    glyph: '☠',
+    emblem: 'swords',
+    flourish: 'blades',
+    c1: '#f87171',
+    c2: '#7f1d1d',
+    fx: 'ember',
+  },
+  'hard-johto': {
+    glyph: '☠',
+    emblem: 'swords',
+    flourish: 'blades',
+    c1: '#fbbf24',
+    c2: '#78350f',
+    fx: 'ember',
+  },
+  'hard-hoenn': {
+    glyph: '☠',
+    emblem: 'swords',
+    flourish: 'blades',
+    c1: '#fb923c',
+    c2: '#7c2d12',
+    fx: 'ember',
+  },
+  'hard-sinnoh': {
+    glyph: '☠',
+    emblem: 'swords',
+    flourish: 'blades',
+    c1: '#cbd5e1',
+    c2: '#1e293b',
+    fx: 'ember',
+  },
+  'hard-unys': {
+    glyph: '☠',
+    emblem: 'swords',
+    flourish: 'blades',
+    c1: '#f1f5f9',
+    c2: '#0f172a',
+    fx: 'ember',
+  },
+  'hard-kalos': {
+    glyph: '☠',
+    emblem: 'swords',
+    flourish: 'blades',
+    c1: '#f472b6',
+    c2: '#831843',
+    fx: 'ember',
+  },
+  'hard-alola': {
+    glyph: '☠',
+    emblem: 'swords',
+    flourish: 'blades',
+    c1: '#fdba74',
+    c2: '#9a3412',
+    fx: 'ember',
+  },
+  'hard-galar': {
+    glyph: '☠',
+    emblem: 'swords',
+    flourish: 'blades',
+    c1: '#c084fc',
+    c2: '#3b0764',
+    fx: 'ember',
+  },
+  'hard-paldea': {
+    glyph: '☠',
+    emblem: 'swords',
+    flourish: 'blades',
+    c1: '#a3e635',
+    c2: '#365314',
+    fx: 'ember',
+  },
+  'hard-all': {
+    glyph: '☠',
+    emblem: 'wingcrown',
+    flourish: 'horns',
+    c1: '#fecaca',
+    c2: '#7f1d1d',
+    fx: 'ember',
+  },
   'league-johto': {
     glyph: '✧',
     emblem: 'feather',
@@ -487,6 +578,8 @@ export interface AchievementStats {
   maxLevel: number;
   battlesWon: number;
   badges: number;
+  /** Hard Arenas beaten */
+  hardBadges: number;
   tower: number;
   chatMessages: number;
   /** The account was created through Discord (not a development login) */
@@ -1003,6 +1096,33 @@ export const ACHIEVEMENTS: Achievement[] = [
         target: REGION_END[r]!,
       }),
     ];
+  }),
+  // Hard mode: the Hard League of each region, then all of them
+  ...REGION_NAMES.map((region, r) => {
+    const key = region.toLowerCase();
+    const of = region === 'Unys' ? 'd’Unys' : region === 'Alola' ? 'd’Alola' : `de ${region}`;
+    return a({
+      id: `hard-r${r}`,
+      name: `Hard : ${region}`,
+      description: `Battre la Ligue ${of} en mode Hard`,
+      category: 'Combat',
+      tier: 'legendary',
+      title: `Champion Hard ${of}`,
+      ornament: `hard-${key}` as OrnamentId,
+      stat: 'hardBadges',
+      target: REGION_END[r]!,
+    });
+  }),
+  a({
+    id: 'hard-all',
+    name: 'Maître du Hard',
+    description: 'Terminer toutes les Arènes en mode Hard',
+    category: 'Combat',
+    tier: 'legendary',
+    title: 'Maître du Hard',
+    ornament: 'hard-all',
+    stat: 'hardBadges',
+    target: GYMS.length,
   }),
   a({
     id: 'leagues-3',

@@ -74,6 +74,7 @@ export async function computeAchievementStats(userId: string): Promise<Achieveme
     maxLevel: mons?.level ?? 0,
     battlesWon: won?.n ?? 0,
     badges: pve?.gymBadges ?? 0,
+    hardBadges: pve?.hardBadges ?? 0,
     tower: pve?.towerMaxFloor ?? 0,
     chatMessages: chat?.n ?? 0,
     // Discord ids are long numbers; development logins are `dev:name` and tests `test:…`
