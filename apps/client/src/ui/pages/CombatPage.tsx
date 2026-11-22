@@ -12,7 +12,7 @@ import {
   getSpecies,
   type BallType,
 } from '@pokeranch/shared';
-import { useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { api, ApiError, newIdempotencyKey } from '../../api/client';
 import { useCollection, usePatchPlayer, usePve } from '../../api/hooks';
 import type { BattleResponse, PveState } from '../../api/types';
@@ -335,8 +335,20 @@ function TeamPicker({ current, onClose }: { current: string[]; onClose: () => vo
       toast(e instanceof ApiError ? e.message : 'Erreur', 'error');
     }
   };
+  // Leaving the window (click outside, ✕, Escape) keeps what was chosen: no need to press « Valider »
+  const changed = sel.join(',') !== current.join(',');
+  const closeAndSave = () => (changed && sel.length ? void save() : onClose());
+  const closeRef = useRef(closeAndSave);
+  closeRef.current = closeAndSave;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeRef.current();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   return (
-    <Modal onClose={onClose} className="team-picker">
+    <Modal onClose={closeAndSave} className="team-picker">
       <h2>
         Ton équipe ({sel.length}/{BATTLE.teamSize})
       </h2>
