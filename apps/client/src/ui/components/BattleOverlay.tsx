@@ -7,10 +7,13 @@ import { BattleScene } from '../../game/BattleScene';
 import { PhaserOverlay } from '../../game/PhaserOverlay';
 import { useUi } from '../../stores/ui';
 import { badgeUrl } from '../../lib/assets';
+import { setBgTimeout } from '../../lib/bgTimer';
 import { ItemIcon, PokeSprite } from './common';
 
 /** In auto mode the result stays on screen this long (so the loot can be read) before the next fight starts */
-const AUTO_RESULT_MS = 1000;
+const AUTO_RESULT_MS = 700;
+/** How long a fight's animation lasts at ×1: in a hidden tab the fight waits as long as it would have been watched, so the auto mode keeps the same pace there */
+const SCENE_MS_AT_X1 = 17_600;
 
 export function BattleOverlay() {
   const { battle, setBattle, autoFarm, stopAutoFarm, autoFarmAdd } = useUi();
@@ -19,25 +22,19 @@ export function BattleOverlay() {
   const [speed, setSpeed] = useState(1);
   const speedRef = useRef({ value: 1 });
   useEffect(() => setPhase('scene'), [battle]);
-  // The auto mode runs at ×8: still readable, and faster than doing it by hand (no pause between fights). The speed the
-  // player had picked comes back when the auto mode ends, so that their own fights are not left at ×8.
-  const autoRunning = !!autoFarm;
-  const speedBeforeAuto = useRef(1);
-  const wasAuto = useRef(false);
+  // The player is on another tab or window: the auto mode goes on, without the animation (nobody is watching it, and a
+  // hidden page does not draw anyway): the fight shows its result at once
+  const [hidden, setHidden] = useState(() => document.hidden);
   useEffect(() => {
-    if (autoRunning && !wasAuto.current) {
-      speedBeforeAuto.current = speedRef.current.value;
-      speedRef.current.value = 8;
-      setSpeed(8);
-    } else if (!autoRunning && wasAuto.current) {
-      speedRef.current.value = speedBeforeAuto.current;
-      setSpeed(speedBeforeAuto.current);
-    }
-    wasAuto.current = autoRunning;
-  }, [autoRunning]);
+    const on = () => setHidden(document.hidden);
+    document.addEventListener('visibilitychange', on);
+    return () => document.removeEventListener('visibilitychange', on);
+  }, []);
+  const inBackground = !!autoFarm && hidden;
+  const showResult = phase === 'result' || inBackground;
   // Auto mode: a won fight closes by itself after a moment (the next one follows); a defeat stops the auto mode
   useEffect(() => {
-    if (!autoFarm || !battle || phase !== 'result') return;
+    if (!autoFarm || !battle || !showResult) return;
     // The gains of this fight go to the running total (once per fight)
     if (counted.current !== battle) {
       counted.current = battle;
@@ -48,9 +45,10 @@ export function BattleOverlay() {
       stopAutoFarm('Défaite : la zone est trop dure pour ton équipe.');
       return;
     }
-    const t = setTimeout(() => setBattle(null), AUTO_RESULT_MS);
-    return () => clearTimeout(t);
-  }, [autoFarm, battle, phase, setBattle, stopAutoFarm, autoFarmAdd]);
+    // (a worker timer: it keeps its pace when the tab is hidden)
+    const wait = inBackground ? SCENE_MS_AT_X1 / speedRef.current.value + AUTO_RESULT_MS : AUTO_RESULT_MS;
+    return setBgTimeout(() => setBattle(null), wait);
+  }, [autoFarm, battle, showResult, inBackground, setBattle, stopAutoFarm, autoFarmAdd]);
   if (!battle) return null;
   const done = () => setPhase('result');
   const changeSpeed = (v: number) => {
@@ -60,7 +58,7 @@ export function BattleOverlay() {
   return (
     <div className="overlay battle-overlay">
       <div className="battle-window">
-        {phase === 'scene' ? (
+        {!showResult ? (
           <>
             <PhaserOverlay
               scene={BattleScene}
@@ -73,7 +71,7 @@ export function BattleOverlay() {
               }}
             />
             <div className="battle-controls">
-              {[1, 2, 4, 8].map((v) => (
+              {[1, 2, 4].map((v) => (
                 <button
                   key={v}
                   className={`btn btn-ghost small ${speed === v ? 'active' : ''}`}
@@ -136,13 +134,14 @@ function BattleResult({
   const won = battle.rewards.won;
   useEffect(() => {
     ['pve', 'player', 'collection', 'pokedex'].forEach((k) => void qc.invalidateQueries({ queryKey: [k] }));
-    if (won) [0, 4, 7, 12].forEach((s, i) => setTimeout(() => sfx.coin(s), 200 + i * 110));
+    if (won && !document.hidden)
+      [0, 4, 7, 12].forEach((s, i) => setTimeout(() => sfx.coin(s), 200 + i * 110));
   }, [qc, won]);
   // A Pokémon that evolved by level during the fight gets its evolution scene (one at a time, the first one)
   const setEvolution = useUi((u) => u.setEvolution);
   useEffect(() => {
     const ev = battle.rewards.xp.find((x) => x.evolvedTo);
-    if (!ev) return;
+    if (!ev || document.hidden) return; // nobody to watch the evolution scene in a hidden tab (the Pokémon evolved anyway)
     const mon = battle.player.find((p) => p.instanceId === ev.instanceId);
     const id = setTimeout(
       () =>

@@ -13,6 +13,7 @@ import {
   type BallType,
 } from '@pokeranch/shared';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { setBgTimeout } from '../../lib/bgTimer';
 import { api, ApiError, newIdempotencyKey } from '../../api/client';
 import { useCollection, usePatchPlayer, usePve } from '../../api/hooks';
 import type { BattleResponse, PveState } from '../../api/types';
@@ -36,11 +37,12 @@ export function CombatPage({ sub }: { sub: Sub }) {
     ((path: string, body: object, intro: string, enemy: string) => Promise<void>) | null
   >(null);
 
-  // Auto mode of the tall grass: one fight after the other, like by hand. It only runs while this page is open and in
-  // front: leaving the page, switching tab or locking the screen stops it.
+  // Auto mode of the tall grass: one fight after the other, like by hand. It runs while the player is on this page of the
+  // game (leaving it stops it) and goes on when they are on another tab or window.
   useEffect(() => {
-    if (!autoFarm || sub !== 'grass' || battle || busy || evolution || document.hidden) return;
-    const t = setTimeout(() => {
+    if (!autoFarm || sub !== 'grass' || battle || busy || evolution) return;
+    // (a worker timer: it keeps its pace when the player is on another tab)
+    const cancel = setBgTimeout(() => {
       autoFarmAdd({ fights: 1 });
       void startRef.current?.(
         '/api/pve/grass',
@@ -48,18 +50,9 @@ export function CombatPage({ sub }: { sub: Sub }) {
         `Tu t’aventures dans : ${autoFarm.zoneName}…`,
         '',
       );
-    }, 120);
-    return () => clearTimeout(t);
+    }, 60);
+    return cancel;
   }, [autoFarm, battle, busy, evolution, sub, autoFarmAdd]);
-  useEffect(() => {
-    const stopIfHidden = () => {
-      if (document.hidden && useUi.getState().autoFarm) {
-        stopAutoFarm('La page est passée en arrière-plan.');
-      }
-    };
-    document.addEventListener('visibilitychange', stopIfHidden);
-    return () => document.removeEventListener('visibilitychange', stopIfHidden);
-  }, [stopAutoFarm]);
   // Leaving the tall grass (or the combat pages) stops it
   useEffect(() => {
     if (sub !== 'grass') stopAutoFarm('Tu as quitté les Hautes herbes.');
