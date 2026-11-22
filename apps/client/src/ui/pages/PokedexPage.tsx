@@ -13,12 +13,12 @@ import {
   type SpeciesData,
   type TypeSlug,
 } from '@pokeranch/shared';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { api, ApiError, newIdempotencyKey } from '../../api/client';
 import { usePokedex } from '../../api/hooks';
 import type { PokedexEntry } from '../../api/types';
 import { playCry, sfx } from '../../audio/sfx';
-import { artworkUrl, dexNumber } from '../../lib/assets';
+import { artworkUrl, dexNumber, typeIconUrl } from '../../lib/assets';
 import { useUi } from '../../stores/ui';
 import { useMarkSeenOnLeave } from '../../lib/useMarkSeenOnLeave';
 import { ItemIcon, Modal, PokeSprite, RarityTag, StatBar, TypeBadge } from '../components/common';
@@ -181,14 +181,6 @@ export function PokedexPage() {
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => e.key === 'Escape' && setQ('')}
         />
-        <select value={type} onChange={(e) => setType(e.target.value as TypeSlug | '')}>
-          <option value="">Tous les types</option>
-          {TYPE_SLUGS.map((t) => (
-            <option key={t} value={t}>
-              {TYPE_BY_SLUG[t].name}
-            </option>
-          ))}
-        </select>
         {searching && (
           <button
             className="chip"
@@ -200,6 +192,20 @@ export function PokedexPage() {
             ✕ Effacer
           </button>
         )}
+      </div>
+      <div className="dex-types" role="group" aria-label="Filtrer par type">
+        {TYPE_SLUGS.map((t) => (
+          <button
+            key={t}
+            className={`dex-type ${type === t ? 'on' : ''}`}
+            style={{ '--tc': TYPE_BY_SLUG[t].color } as CSSProperties}
+            aria-pressed={type === t}
+            onClick={() => setType(type === t ? '' : t)}
+          >
+            <img src={typeIconUrl(t)} alt="" />
+            {TYPE_BY_SLUG[t].name}
+          </button>
+        ))}
       </div>
       {searching && (
         <p className="hint">
