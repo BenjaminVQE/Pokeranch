@@ -187,6 +187,7 @@ describe('title styles', () => {
     expect(elite.map((a) => a.id).sort()).toEqual([
       'charm',
       'dex-all',
+      'hard-all',
       'leagues-all',
       'open-5000',
       'shiny-all',

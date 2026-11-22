@@ -1119,3 +1119,113 @@
     animation: none;
   }
 }
+
+/* ---- Hard mode titles: something harsh. Red-hot aura, a beating medallion, burning eyes, a plaque that glows with heat ---- */
+[class*='orn-hard-'] .tb-aura {
+  background: radial-gradient(ellipse, color-mix(in srgb, var(--c1) 45%, #ef4444), transparent 68%);
+  animation:
+    tb-glow 1.5s ease-in-out infinite,
+    tb-heat-hue 3s ease-in-out infinite;
+}
+[class*='orn-hard-'] .tb-medal {
+  animation: tb-beat 1.5s ease-in-out infinite;
+}
+@keyframes tb-beat {
+  0%,
+  100% {
+    scale: 1;
+  }
+  14% {
+    scale: 1.09;
+  }
+  28% {
+    scale: 1;
+  }
+  42% {
+    scale: 1.06;
+  }
+}
+[class*='orn-hard-'] .tb-emblem .eye {
+  animation: tb-eyes 2.2s ease-in-out infinite;
+}
+@keyframes tb-eyes {
+  0%,
+  100% {
+    opacity: 0.75;
+    filter: drop-shadow(0 0 1px var(--c1));
+  }
+  45% {
+    opacity: 1;
+    filter: drop-shadow(0 0 5px var(--c1)) brightness(1.8);
+  }
+  50% {
+    opacity: 0.3;
+  }
+  55% {
+    opacity: 1;
+    filter: drop-shadow(0 0 6px #fff) brightness(2);
+  }
+}
+[class*='orn-hard-'] .tb-plate {
+  animation: tb-heat 2.4s ease-in-out infinite;
+}
+@keyframes tb-heat {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0.9em color-mix(in srgb, var(--c1) 40%, transparent),
+      inset 0 0 0.6em color-mix(in srgb, var(--c1) 25%, transparent);
+  }
+  50% {
+    box-shadow:
+      0 0 1.7em color-mix(in srgb, var(--c1) 85%, #ef4444),
+      inset 0 0 0.9em color-mix(in srgb, var(--c1) 50%, #ef4444);
+  }
+}
+@keyframes tb-heat-hue {
+  0%,
+  100% {
+    filter: hue-rotate(0deg) brightness(1);
+  }
+  50% {
+    filter: hue-rotate(-14deg) brightness(1.25);
+  }
+}
+/* Master of the Hard: the whole banner trembles, at times, as if it could not hold it back */
+.orn-hard-all .tb-stage {
+  animation: tb-tremble 3.6s linear infinite;
+}
+@keyframes tb-tremble {
+  0%,
+  86%,
+  100% {
+    translate: 0 0;
+  }
+  88% {
+    translate: -2px 1px;
+  }
+  90% {
+    translate: 2px -1px;
+  }
+  92% {
+    translate: -1px -1px;
+  }
+  94% {
+    translate: 1px 1px;
+  }
+  96% {
+    translate: 0 0;
+  }
+}
+.orn-hard-all .tb-medal .tb-emblem {
+  filter: drop-shadow(0 0 0.35em #ef4444);
+}
+@media (prefers-reduced-motion: reduce) {
+  [class*='orn-hard-'] .tb-aura,
+  [class*='orn-hard-'] .tb-medal,
+  [class*='orn-hard-'] .tb-emblem .eye,
+  [class*='orn-hard-'] .tb-plate,
+  .orn-hard-all .tb-stage {
+    animation: none;
+  }
+}
