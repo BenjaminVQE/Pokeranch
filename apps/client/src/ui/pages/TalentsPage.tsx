@@ -4,7 +4,7 @@ import { usePokedex } from '../../api/hooks';
 import { PokeSprite } from '../components/common';
 
 /**
- * The list of passives (talents). A passive is only shown once the player has caught a Pokémon that has it: the others
+ * The list of talents. A talent is only shown once the player has caught a Pokémon that has it: the others
  * stay as « ??? » cards, so the player knows there is more to find without knowing what or where.
  */
 export function TalentsPage() {
@@ -40,10 +40,10 @@ export function TalentsPage() {
       <header className="talents-head">
         <div>
           <small>Pokémon</small>
-          <h2>Passifs</h2>
+          <h2>Talents</h2>
           <p>
             Le talent du Pokémon que tu choisis comme partenaire profite à toute ton équipe. Capture des
-            Pokémon pour découvrir de nouveaux passifs.
+            Pokémon pour découvrir de nouveaux talents.
           </p>
         </div>
         <div className="talents-count">
@@ -57,7 +57,7 @@ export function TalentsPage() {
         {Math.round(TALENT_BONUS.starScale * 100)} %.
       </p>
       <div className="toolbar">
-        <input placeholder="Chercher un passif…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input placeholder="Chercher un talent…" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
 
       <div className="talent-grid">
@@ -90,7 +90,7 @@ export function TalentsPage() {
           Array.from({ length: Math.min(hidden, 5) }, (_, i) => (
             <article key={`h${i}`} className="talent-card hidden">
               <h3>? ? ?</h3>
-              <p>Passif inconnu. Un Pokémon que tu n’as pas encore capturé le possède…</p>
+              <p>Talent inconnu. Un Pokémon que tu n’as pas encore capturé le possède…</p>
               <div className="talent-mons">
                 <span>?</span>
               </div>
@@ -99,10 +99,10 @@ export function TalentsPage() {
         {!term && hidden > 5 && (
           <article className="talent-card hidden">
             <h3>+ {hidden - 5}</h3>
-            <p>autres passifs à découvrir… Chaque nouveau Pokémon capturé peut en révéler un.</p>
+            <p>autres talents à découvrir… Chaque nouveau Pokémon capturé peut en révéler un.</p>
           </article>
         )}
-        {term && shown.length === 0 && <p className="hint">Aucun passif découvert ne correspond.</p>}
+        {term && shown.length === 0 && <p className="hint">Aucun talent découvert ne correspond.</p>}
       </div>
     </div>
   );

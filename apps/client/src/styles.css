@@ -8510,7 +8510,7 @@ main:has(.world-page) {
   opacity: 0.45;
 }
 
-/* Passives list */
+/* Talents list */
 .talents-head {
   display: flex;
   justify-content: space-between;

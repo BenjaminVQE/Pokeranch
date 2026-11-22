@@ -20,7 +20,7 @@ const TABS: { id: Tab; label: string; icon: string; img?: string }[] = [
   { id: 'mine', label: 'Mine', icon: 'helix-fossil', img: 'mine.png' },
   { id: 'guild', label: 'Guilde', icon: 'amulet-coin', img: 'guild.png' },
   { id: 'pokedex', label: 'Pokédex', icon: 'star-piece', img: 'pokedex.png' },
-  { id: 'talents', label: 'Passifs', icon: 'everstone' },
+  { id: 'talents', label: 'Talents', icon: 'everstone' },
   { id: 'ranking', label: 'Classements', icon: 'nugget', img: 'ranking.png' },
 ];
 
