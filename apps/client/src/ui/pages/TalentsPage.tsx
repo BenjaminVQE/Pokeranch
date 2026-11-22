@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   RARITY_COLOR,
   RARITY_LABEL,
+  RARITY_ORDER,
   SPECIES,
   TALENT_BONUS,
   TYPES,
@@ -47,7 +48,9 @@ export function TalentsPage() {
     const by = new Map<string, number[]>();
     for (const s of SPECIES) by.set(s.ability, [...(by.get(s.ability) ?? []), s.id]);
     return [...by.entries()].map(([ability, ids]) => {
-      const mine = ids.filter((id) => caught.has(id));
+      // The Pokémon you have, the rarest first
+      const rank = (id: number) => RARITY_ORDER.indexOf(getSpecies(id).rarity);
+      const mine = ids.filter((id) => caught.has(id)).sort((a, b) => rank(b) - rank(a) || a - b);
       return { ability, ids, mine, info: talentOf(ids[0]!) };
     });
   }, [caught]);
