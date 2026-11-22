@@ -679,6 +679,9 @@ export const raidProgress = pgTable('raid_progress', {
   day: text('day').notNull().default(''),
   attempts: integer('attempts').notNull().default(0),
   bestDamage: integer('best_damage').notNull().default(0),
+  /** The run that made the best score of the day (the party's members share it) and who was in it */
+  bestRun: text('best_run').notNull().default(''),
+  bestParty: jsonb('best_party').$type<string[]>().notNull().default([]),
   /** Attempts with a drop chance since the last drop */
   pity: integer('pity').notNull().default(0),
   /** All-time */

@@ -63,7 +63,7 @@ async function ensureRow(tx: Tx | typeof db, userId: string, day: string) {
   // A new day: the daily counters start again
   await tx
     .update(raidProgress)
-    .set({ day, attempts: 0, bestDamage: 0 })
+    .set({ day, attempts: 0, bestDamage: 0, bestRun: '', bestParty: [] })
     .where(and(eq(raidProgress.userId, userId), sql`${raidProgress.day} <> ${day}`));
   const [p] = await tx.select().from(raidProgress).where(eq(raidProgress.userId, userId));
   return p!;
@@ -218,18 +218,27 @@ export async function pickMon(userId: string, instanceId: string) {
 export async function getRaidState(userId: string) {
   const day = parisDay(new Date());
   const p = await ensureRow(db, userId, day);
-  const board = await db
-    .select({ userId: raidProgress.userId, pseudo: users.pseudo, damage: raidProgress.bestDamage })
+  // One line per run: the members of a party share it
+  const rows = await db
+    .select({
+      userId: raidProgress.userId,
+      run: raidProgress.bestRun,
+      party: raidProgress.bestParty,
+      damage: raidProgress.bestDamage,
+    })
     .from(raidProgress)
-    .innerJoin(users, eq(users.id, raidProgress.userId))
     .where(and(eq(raidProgress.day, day), sql`${raidProgress.bestDamage} > 0`))
     .orderBy(desc(raidProgress.bestDamage))
-    .limit(10);
-  const [{ better } = { better: 0 }] = await db
-    .select({ better: sql<number>`count(*)::int` })
-    .from(raidProgress)
-    .where(and(eq(raidProgress.day, day), sql`${raidProgress.bestDamage} > ${p.bestDamage}`));
-
+    .limit(200);
+  const runs = new Map<string, { party: string[]; damage: number; me: boolean }>();
+  for (const r of rows) {
+    const k = r.run || r.userId;
+    const cur = runs.get(k);
+    if (cur) cur.me ||= r.userId === userId;
+    else runs.set(k, { party: r.party.length ? r.party : [], damage: r.damage, me: r.userId === userId });
+  }
+  const board = [...runs.values()].slice(0, 10);
+  const better = [...runs.values()].filter((r) => r.damage > p.bestDamage).length;
   const mineId = await myLobbyId(userId);
   const mine = mineId ? await getLobby(mineId) : null;
   // Open lobbies (the ones that are full, or mine, are not offered)
@@ -267,9 +276,9 @@ export async function getRaidState(userId: string) {
     })),
     board: board.map((b, i) => ({
       rank: i + 1,
-      pseudo: b.pseudo,
+      players: b.party,
       damage: b.damage,
-      me: b.userId === userId,
+      me: b.me,
     })),
     lobby: mine ? { id: mine.id, leader: mine.leader, members: mine.members } : null,
     open: open.slice(0, 20),
@@ -330,6 +339,8 @@ export async function launchLobby(userId: string) {
           instanceId: r.id,
         };
       });
+      const runId = randomUUID();
+      const party = order.map((m) => m.pseudo);
       const result: RaidResult = simulateRaid(mons, boss, seed);
       const pct = (result.damage / result.bossMax) * 100;
       const tier = raidTier(pct);
@@ -345,7 +356,9 @@ export async function launchLobby(userId: string) {
           .update(raidProgress)
           .set({
             attempts: p.attempts + 1,
-            bestDamage: Math.max(p.bestDamage, result.damage),
+            ...(result.damage > p.bestDamage
+              ? { bestDamage: result.damage, bestRun: runId, bestParty: party }
+              : {}),
             recordDamage: Math.max(p.recordDamage, result.damage),
             pity: drop.pity,
             totalAttempts: p.totalAttempts + 1,

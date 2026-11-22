@@ -214,7 +214,7 @@ export function RaidPage() {
         {data.board.map((b) => (
           <div key={b.rank} className={`raid-row ${b.me ? 'me' : ''}`}>
             <span>#{b.rank}</span>
-            <b>{b.pseudo}</b>
+            <b>{b.players.join(' · ')}</b>
             <span>{b.damage.toLocaleString('fr-FR')}</span>
           </div>
         ))}

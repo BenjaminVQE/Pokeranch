@@ -627,7 +627,7 @@ export interface RaidState {
     balls: Partial<Record<BallType, number>>;
     drop: number;
   }[];
-  board: { rank: number; pseudo: string; damage: number; me: boolean }[];
+  board: { rank: number; players: string[]; damage: number; me: boolean }[];
   lobby: { id: string; leader: string; members: RaidMember[] } | null;
   open: { id: string; leader: string; members: RaidMember[] }[];
   result: RaidResultView | null;
