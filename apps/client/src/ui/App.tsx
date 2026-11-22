@@ -20,6 +20,7 @@ import { TopBar } from './components/TopBar';
 import { CollectionPage } from './pages/CollectionPage';
 import { CombatPage } from './pages/CombatPage';
 import { GuildPage } from './pages/GuildPage';
+import { RaidPage } from './pages/RaidPage';
 import { WorldPage } from './pages/WorldPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { BattleOverlay } from './components/BattleOverlay';
@@ -165,6 +166,7 @@ export function App() {
         {tab === 'balls' && <GachaPage />}
         {tab === 'collection' && <CollectionPage />}
         {(tab === 'grass' || tab === 'gyms' || tab === 'tower') && <CombatPage sub={tab} />}
+        {tab === 'raid' && <RaidPage />}
         {tab === 'world' && <WorldPage />}
         {tab === 'guild' && <GuildPage />}
         {tab === 'settings' && <SettingsPage />}

@@ -232,6 +232,13 @@
       "when": 1795365213196,
       "tag": "0032_daily_sally_floyd",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1795366485941,
+      "tag": "0033_sour_mole_man",
+      "breakpoints": true
     }
   ]
 }

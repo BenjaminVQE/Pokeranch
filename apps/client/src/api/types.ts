@@ -191,7 +191,7 @@ export interface XpGain {
 }
 export interface BattleResponse {
   battleId: number;
-  mode: 'grass' | 'gym' | 'tower';
+  mode: 'grass' | 'gym' | 'tower' | 'raid';
   ref: string;
   player: BattleMonView[];
   enemy: BattleMonView[];
@@ -206,6 +206,16 @@ export interface BattleResponse {
     firstClear?: boolean;
     floor?: number;
     foundBall?: boolean;
+    raid?: {
+      damage: number;
+      maxHp: number;
+      pct: number;
+      tier: number;
+      tierLabel: string;
+      record: boolean;
+      attemptsLeft: number;
+      formItem: string | null;
+    };
   };
   pokedollars: number;
   balls: Record<BallType, number>;
@@ -562,4 +572,25 @@ export interface RealmsOverview {
   freeUntil: string | null;
   cooldownUntil: string | null;
   realms: { id: number; name: string; tagline: string; traits: string[]; color: string; players: number }[];
+}
+
+export interface RaidState {
+  day: string;
+  boss: { speciesId: number; level: number; stars: number };
+  attemptsLeft: number;
+  attemptsPerDay: number;
+  bestDamage: number;
+  recordDamage: number;
+  rank: number | null;
+  pity: number;
+  pityMax: number;
+  drops: number;
+  tiers: {
+    pct: number;
+    label: string;
+    pokedollars: number;
+    balls: Partial<Record<BallType, number>>;
+    drop: number;
+  }[];
+  board: { rank: number; pseudo: string; damage: number; me: boolean }[];
 }

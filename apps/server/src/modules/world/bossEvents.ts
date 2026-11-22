@@ -1,5 +1,5 @@
 import { and, desc, eq, gt, gte, inArray, lte, sql } from 'drizzle-orm';
-import { FORM_ITEMS, REALMS, WORLD, bossMaxHp, terrainAt, type BallType } from '@pokeranch/shared';
+import { REALMS, WORLD, bossMaxHp, terrainAt, type BallType } from '@pokeranch/shared';
 import { db, type Tx } from '../../db/client';
 import {
   bossDamage,
@@ -10,8 +10,7 @@ import {
   users,
   worldReports,
 } from '../../db/schema';
-import { addBalls, addBaies, addFormItem, addPokedollars } from '../../lib/economy';
-import { cryptoRandom } from '../../lib/rng';
+import { addBalls, addBaies, addPokedollars } from '../../lib/economy';
 import { getIo } from '../chat/service';
 
 const MIN = 60_000;
@@ -149,19 +148,6 @@ async function pay(tx: Tx, userId: string, p: Pay) {
   for (const [b, n] of Object.entries(p.balls)) if (n) await addBalls(tx, userId, b as BallType, n);
 }
 
-/** The form item a player finds when the boss falls, if they do: the better their rank, the better the chance */
-export function rollFormItem(rank: number, roll: () => number = cryptoRandom): string | null {
-  const { base, top } = WORLD.bosses.formItem;
-  if (roll() >= (top[rank] ?? base)) return null;
-  const total = FORM_ITEMS.reduce((s, i) => s + i.weight, 0);
-  let pick = roll() * total;
-  for (const i of FORM_ITEMS) {
-    pick -= i.weight;
-    if (pick < 0) return i.slug;
-  }
-  return FORM_ITEMS[FORM_ITEMS.length - 1]!.slug;
-}
-
 /** What one player can deal to a boss at most */
 export const bossCap = (maxHp: number) => Math.floor(maxHp * WORLD.bosses.maxShare);
 
@@ -228,9 +214,6 @@ export async function applyBossDamage(tx: Tx, eventId: string, perUser: Map<stri
   for (const c of list) {
     const g = gains.get(c.userId)!;
     await pay(tx, c.userId, g);
-    // A Plate, an Orb or a Mega Stone: they only come from here
-    const formItem = rollFormItem(list.indexOf(c));
-    if (formItem) await addFormItem(tx, c.userId, formItem, 1);
     await tx.insert(worldReports).values({
       userId: c.userId,
       kind: 'boss',
@@ -241,7 +224,6 @@ export async function applyBossDamage(tx: Tx, eventId: string, perUser: Map<stri
         rank: list.indexOf(c) + 1,
         of: list.length,
         ...g,
-        ...(formItem ? { formItem } : {}),
       },
     });
   }

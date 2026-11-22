@@ -5,7 +5,7 @@ import {
   FORMS,
   FORM_ITEMS,
   SPECIES,
-  WORLD,
+  RAID,
   baseSpeciesId,
   evolutionChoices,
   getSpecies,
@@ -23,7 +23,7 @@ import {
   getFormItems,
   release,
 } from '../src/modules/collection/service';
-import { rollFormItem } from '../src/modules/world/bossEvents';
+import { raidBeastOf, raidTier, rollRaidDrop } from '../src/modules/raid/service';
 
 afterAll(async () => {
   await sql.end();
@@ -142,21 +142,28 @@ describe('forms: items', () => {
 });
 
 describe('forms: Raid drops', () => {
-  it('the best of the Raid have the best chance, and the item is picked by weight', () => {
-    const { base, top } = WORLD.bosses.formItem;
-    expect(top[0]!).toBeGreaterThan(base);
-    expect(rollFormItem(0, () => 0.99)).toBeNull();
-    expect(rollFormItem(0, () => 0)).toBe(FORM_ITEMS[0]!.slug);
-    expect(rollFormItem(50, () => 0.5)).toBeNull(); // beyond the top three: the base chance, 0.5 misses
+  it('drops are rare, tied to the damage tier, and guaranteed by the pity counter', () => {
+    const tiers = RAID.tiers;
+    expect(tiers[0]!.drop).toBe(0);
+    expect(tiers.at(-1)!.drop).toBeLessThanOrEqual(0.05);
+    expect(rollRaidDrop(0, 0, () => 0)).toEqual({ item: null, pity: 0 });
+    expect(rollRaidDrop(2, 0, () => 0.99)).toEqual({ item: null, pity: 1 });
+    expect(rollRaidDrop(2, 0, () => 0).item).toBe(FORM_ITEMS[0]!.slug);
+    expect(rollRaidDrop(1, RAID.pity - 1, () => 0.99).item).not.toBeNull();
+    expect(raidTier(0)).toBe(0);
+    expect(raidTier(10)).toBe(2);
+    expect(raidTier(99)).toBe(tiers.length - 1);
     const drops = new Set<string>();
-    let i = 0;
     for (let k = 0; k < 3000; k++) {
+      let i = 0;
       const seq = [0, ((k * 0.6180339887) % 1) * 0.9999];
-      i = 0;
-      const d = rollFormItem(0, () => seq[i++ % 2]!);
-      if (d) drops.add(d);
+      drops.add(rollRaidDrop(4, 0, () => seq[i++ % 2]!).item!);
     }
-    expect(drops.size).toBeGreaterThan(50); // plates, orbs and stones all come up
+    expect(drops.size).toBeGreaterThan(50);
+  });
+  it('the boss of the day rotates and is an Ultra-Chimère', () => {
+    expect(RAID.beasts).toContain(raidBeastOf('2026-11-22'));
+    expect(raidBeastOf('2026-11-22')).not.toBe(raidBeastOf('2026-11-23'));
   });
 });
 

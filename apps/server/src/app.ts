@@ -16,6 +16,7 @@ import { worldRoutes } from './modules/world/routes';
 import { guildRoutes } from './modules/guild/routes';
 import { profileRoutes } from './modules/profile/routes';
 import { pveRoutes } from './modules/pve/routes';
+import { raidRoutes } from './modules/raid/routes';
 import { achievementRoutes } from './modules/achievements/routes';
 import { playerRoutes } from './modules/player/routes';
 import { pokedexRoutes } from './modules/pokedex/routes';
@@ -64,6 +65,7 @@ export async function buildApp() {
   await app.register(leaderboardRoutes);
   await app.register(profileRoutes);
   await app.register(pveRoutes);
+  await app.register(raidRoutes);
   await app.register(guildRoutes);
   await app.register(accountRoutes);
   await app.register(worldRoutes);

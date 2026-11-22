@@ -17,6 +17,8 @@ export interface BattleMon {
   shiny?: boolean;
   /** Optional extra stat multiplier (tower / late gyms scaling) */
   boost?: number;
+  /** Extra multiplier on the HP only (Raid bosses: they are not meant to fall) */
+  hpBoost?: number;
   /** Level used for the stats and the damage formula instead of `level` (World fights); `level` stays the displayed one */
   statLevel?: number;
   /** Optional reference to the owner's instance */
@@ -78,6 +80,7 @@ export function makeFighter(mon: BattleMon, mods: SideMods = emptyMods()): Fight
   const stats = computeStats(mon.speciesId, mon.stars, mon.statLevel ?? mon.level);
   if (mon.boost && mon.boost !== 1)
     for (const k of Object.keys(stats) as (keyof BaseStats)[]) stats[k] = Math.floor(stats[k] * mon.boost);
+  if (mon.hpBoost && mon.hpBoost !== 1) stats.hp = Math.floor(stats.hp * mon.hpBoost);
   for (const [k, v] of Object.entries(mods.stat) as [keyof BaseStats, number][])
     stats[k] = Math.max(1, Math.floor(stats[k] * (1 + v)));
   const moves = sp.moves.map((m) => MOVE_BY_SLUG[m]).filter((m): m is MoveData => !!m);

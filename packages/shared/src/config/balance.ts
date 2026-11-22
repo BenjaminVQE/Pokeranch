@@ -555,11 +555,6 @@ export const WORLD = {
         Record<'poke' | 'great' | 'ultra' | 'master', number>
       >,
     },
-    /**
-     * Form items (Plates, Orbs, Mega Stones) only drop here: when the boss falls, each player who hit it has a chance
-     * to find one (the best three have a bigger one)
-     */
-    formItem: { base: 0.06, top: [0.4, 0.25, 0.15] as number[] },
     /** When it leaves unbeaten, those who hit it still get this share of the participation reward */
     consolation: 0.4,
   },
@@ -851,3 +846,34 @@ export const GIFT_CODE = {
 /** Price of `quantity` Balls at `unitPrice` each (a discount from `GACHA.bulkDiscountFrom` Balls) */
 export const ballsPrice = (unitPrice: number, quantity: number) =>
   Math.round(unitPrice * quantity * (quantity >= GACHA.bulkDiscountFrom ? GACHA.bulkPriceFactor : 1));
+
+/**
+ * Raids: a rift opens on an Ultra-Chimère. It cannot be beaten: the whole point is to deal as much damage as possible
+ * with your team, a few times a day. The harder you hit, the bigger the reward. Form items (Plates, Orbs, Mega Stones,
+ * a big buff) only drop here, and rarely.
+ */
+export const RAID = {
+  /** One Ultra-Chimère per day, in turn */
+  beasts: [793, 794, 795, 796, 797, 798, 799, 803, 804, 805, 806] as number[],
+  attemptsPerDay: 3,
+  /** hpBoost: the boss is not meant to fall, its HP bar is only the scale of the damage */
+  boss: { level: 100, stars: 6, boost: 1.5, hpBoost: 3 },
+  /** Damage tiers, in % of the boss's HP: the reward is the one of the highest tier reached */
+  tiers: [
+    {
+      pct: 0,
+      label: 'Égratignure',
+      pokedollars: 1000,
+      balls: { great: 1 } as Partial<Record<BallType, number>>,
+      drop: 0,
+    },
+    { pct: 3, label: 'Impact', pokedollars: 3000, balls: { great: 2 }, drop: 0.002 },
+    { pct: 10, label: 'Choc', pokedollars: 8000, balls: { ultra: 1 }, drop: 0.005 },
+    { pct: 25, label: 'Fracas', pokedollars: 20000, balls: { ultra: 2 }, drop: 0.012 },
+    { pct: 50, label: 'Cataclysme', pokedollars: 50000, balls: { ultra: 4, master: 1 }, drop: 0.03 },
+  ],
+  /** Attempts that earned a drop chance without any drop: past this, the next one is a sure drop */
+  pity: 120,
+  /** Weekly points for an attempt, by tier index */
+  weeklyPoints: [2, 5, 10, 20, 40] as number[],
+};

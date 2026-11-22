@@ -371,7 +371,7 @@ export const battles = pgTable(
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    /** grass | gym | tower (raid later) */
+    /** grass | gym | tower | raid */
     mode: text('mode').notNull(),
     ref: text('ref').notNull(),
     seed: integer('seed').notNull(),
@@ -669,3 +669,20 @@ export const miningSessions = pgTable(
   },
   (t) => [index('mining_sessions_user_idx').on(t.userId, t.status)],
 );
+
+/** Raid: attempts and best damage of the day, plus the counter of the drop guarantee (pity) */
+export const raidProgress = pgTable('raid_progress', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  /** Paris day (YYYY-MM-DD) the two counters below belong to */
+  day: text('day').notNull().default(''),
+  attempts: integer('attempts').notNull().default(0),
+  bestDamage: integer('best_damage').notNull().default(0),
+  /** Attempts with a drop chance since the last drop */
+  pity: integer('pity').notNull().default(0),
+  /** All-time */
+  totalAttempts: integer('total_attempts').notNull().default(0),
+  drops: integer('drops').notNull().default(0),
+  recordDamage: integer('record_damage').notNull().default(0),
+});
