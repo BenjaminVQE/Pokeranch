@@ -330,3 +330,22 @@ describe('live settings: Tower money', () => {
     expect((await getTowerTuning()).multiplier).toBe(TOWER_TUNING_DEFAULT.multiplier);
   });
 });
+
+describe('admin: giving regional and alternate forms', () => {
+  it('a regional form has its own Pokédex entry, a Mega counts for its base species', async () => {
+    const { REGIONAL_FORMS, FORMS } = await import('@pokeranch/shared');
+    const { pokedexEntries } = await import('../src/db/schema');
+    const t = await meOf((await login('FormTarget')).cookie);
+    const regional = REGIONAL_FORMS.find((r) => r.regionalOf === 555 && r.region === 'galar')!;
+    const mega = FORMS.find((f) => f.formOf === 6)!;
+    for (const speciesId of [regional.id, mega.id]) {
+      const r = await call('POST', `/api/admin/players/${t.id}/pokemon`, admin, { speciesId, level: 20 });
+      expect(r.statusCode).toBe(200);
+    }
+    const dex = await db.select().from(pokedexEntries).where(eq(pokedexEntries.userId, t.id));
+    const ids = dex.map((e) => e.speciesId);
+    expect(ids).toContain(regional.id);
+    expect(ids).toContain(6); // the Mega counts as Charizard
+    expect(ids).not.toContain(mega.id);
+  });
+});

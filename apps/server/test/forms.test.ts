@@ -190,16 +190,18 @@ describe('forms: Fusion auto', () => {
 });
 
 describe('regional forms in the Pokédex', () => {
-  it('have their own entries and do not count in the 1025 species', async () => {
+  it('have their own entries and count like any other Pokémon', async () => {
     const { registerCaught, getPokedex } = await import('../src/modules/pokedex/service');
-    const { REGIONAL_FORMS } = await import('@pokeranch/shared');
+    const { REGIONAL_FORMS, DEX_TOTAL, SPECIES } = await import('@pokeranch/shared');
     const u = await newUser();
     const regional = REGIONAL_FORMS[0]!.id;
     await db.transaction((tx) => registerCaught(tx, u, regional, true));
     await db.transaction((tx) => registerCaught(tx, u, 25, false));
     const dex = await getPokedex(u);
-    expect(dex.caughtCount).toBe(1); // Pikachu only
-    expect(dex.shinyCount).toBe(0); // the shiny regional form is not counted either
+    expect(dex.total).toBe(DEX_TOTAL);
+    expect(DEX_TOTAL).toBe(SPECIES.length + REGIONAL_FORMS.length);
+    expect(dex.caughtCount).toBe(2); // Pikachu and the regional form: two Pokémon
+    expect(dex.shinyCount).toBe(1);
     expect(dex.regional).toEqual({ total: REGIONAL_FORMS.length, caught: 1 });
     expect(dex.entries.some((e) => e.speciesId === regional && e.caught)).toBe(true);
   });

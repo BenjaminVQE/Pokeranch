@@ -1,5 +1,13 @@
 import { and, asc, count, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
-import { BALL_TYPES, GYMS, REALMS, SPECIES, getSpecies, type BallType } from '@pokeranch/shared';
+import {
+  BALL_TYPES,
+  GYMS,
+  REALMS,
+  SPECIES,
+  baseSpeciesId,
+  getSpecies,
+  type BallType,
+} from '@pokeranch/shared';
 import { db } from '../../db/client';
 import {
   adminLog,
@@ -197,9 +205,10 @@ export async function givePokemon(
         xp: 0,
       })),
     );
-    await registerCaught(tx, id, p.speciesId, p.shiny);
+    // (a Mega or other alternate form counts as its base species in the Pokédex; a regional form has its own entry)
+    await registerCaught(tx, id, baseSpeciesId(p.speciesId), p.shiny);
   });
-  gameEvents.emit('progress', { userId: id, weeklyPoints: 0, newSpecies: [p.speciesId] });
+  gameEvents.emit('progress', { userId: id, weeklyPoints: 0, newSpecies: [baseSpeciesId(p.speciesId)] });
   await logAdmin(adminId, 'give_pokemon', t, { ...p, name });
 }
 

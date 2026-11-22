@@ -269,7 +269,7 @@ export const adminGrantSchema = z
     message: 'Indique au moins un montant.',
   });
 export const adminGivePokemonSchema = z.object({
-  speciesId: z.number().int().min(1).max(2000),
+  speciesId: z.number().int().min(1).max(30_000),
   level: z.number().int().min(1).max(100).default(5),
   stars: z.number().int().min(1).max(6).default(1),
   shiny: z.boolean().default(false),

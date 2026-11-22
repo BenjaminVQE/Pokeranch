@@ -3,7 +3,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   BALL_TYPES,
   BALLS,
+  FORMS,
   GYMS,
+  REGIONAL_FORMS,
   SPECIES,
   TYPE_BY_SLUG,
   getSpecies,
@@ -476,9 +478,12 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
 
   const matches =
     search.trim().length >= 2
-      ? SPECIES.filter(
-          (s) => s.name.toLowerCase().includes(search.trim().toLowerCase()) || String(s.id) === search.trim(),
-        ).slice(0, 8)
+      ? [...SPECIES, ...REGIONAL_FORMS, ...FORMS]
+          .filter(
+            (s) =>
+              s.name.toLowerCase().includes(search.trim().toLowerCase()) || String(s.id) === search.trim(),
+          )
+          .slice(0, 8)
       : [];
 
   return (

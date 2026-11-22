@@ -96,14 +96,25 @@ describe('gacha', () => {
 describe('Charme Chroma', () => {
   it('a full Pokédex triples the shiny chance on Ball openings', async () => {
     const { pokedexEntries } = await import('../src/db/schema');
-    const { SPECIES } = await import('@pokeranch/shared');
+    const { SPECIES, REGIONAL_FORMS } = await import('@pokeranch/shared');
     const { hasShinyCharm } = await import('../src/modules/pokedex/service');
     const withCharm = await newUser();
     const without = await newUser();
+    await db.insert(pokedexEntries).values(
+      [...SPECIES, ...REGIONAL_FORMS].map((s) => ({
+        userId: withCharm,
+        speciesId: s.id,
+        caught: true,
+        isNew: false,
+      })),
+    );
+    expect(await hasShinyCharm(db, withCharm)).toBe(true);
+    // The 1025 base species alone are not enough: the regional forms are Pokémon of the Pokédex too
+    const partial = await newUser();
     await db
       .insert(pokedexEntries)
-      .values(SPECIES.map((s) => ({ userId: withCharm, speciesId: s.id, caught: true, isNew: false })));
-    expect(await hasShinyCharm(db, withCharm)).toBe(true);
+      .values(SPECIES.map((s) => ({ userId: partial, speciesId: s.id, caught: true, isNew: false })));
+    expect(await hasShinyCharm(db, partial)).toBe(false);
     expect(await hasShinyCharm(db, without)).toBe(false);
     // 0.004 is a shiny roll only with the charm (3/512 ≈ 0.0059 vs 1/512 ≈ 0.0020)
     const a = await openBalls(withCharm, 'poke', 1, key(), () => 0.004);

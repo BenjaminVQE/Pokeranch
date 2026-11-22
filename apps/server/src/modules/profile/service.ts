@@ -1,11 +1,13 @@
-import { and, count, eq, inArray, lte } from 'drizzle-orm';
+import { and, count, eq, inArray } from 'drizzle-orm';
 import {
   ACHIEVEMENTS,
   GYMS,
   RARITIES,
   SOCIAL,
   SPECIES,
-  TOTAL_SPECIES,
+  DEX_TOTAL,
+  REGIONAL_FORMS,
+  regionalsOfGen,
   computePower,
   getSpecies,
   type Rarity,
@@ -60,15 +62,18 @@ export async function getProfile(userId: string) {
       caughtShiny: pokedexEntries.caughtShiny,
     })
     .from(pokedexEntries)
-    // (the regional forms have their own entries, outside the 1025 species)
-    .where(and(eq(pokedexEntries.userId, userId), lte(pokedexEntries.speciesId, TOTAL_SPECIES)));
+    .where(eq(pokedexEntries.userId, userId));
   const caught = new Set(dex.filter((e) => e.caught).map((e) => e.speciesId));
   const dexByRegion = GEN_REGION.slice(1).map((region, i) => {
-    const ids = SPECIES.filter((s) => s.generation === i + 1);
+    // (a region's Pokédex also holds its regional forms)
+    const ids = [...SPECIES.filter((s) => s.generation === i + 1), ...regionalsOfGen(i + 1)];
     return { region, caught: ids.filter((s) => caught.has(s.id)).length, total: ids.length };
   });
   const rarities = Object.fromEntries(
-    RARITIES.map((r) => [r, { caught: 0, total: SPECIES.filter((s) => s.rarity === r).length }]),
+    RARITIES.map((r) => [
+      r,
+      { caught: 0, total: [...SPECIES, ...REGIONAL_FORMS].filter((s) => s.rarity === r).length },
+    ]),
   ) as Record<Rarity, { caught: number; total: number }>;
   for (const id of caught) rarities[getSpecies(id).rarity].caught++;
 
@@ -110,14 +115,14 @@ export async function getProfile(userId: string) {
       legendaries: mons.filter((m) => ['legendary', 'mythical'].includes(getSpecies(m.speciesId).rarity))
         .length,
       pokedex: caught.size,
-      pokedexTotal: SPECIES.length,
+      pokedexTotal: DEX_TOTAL,
       shinyDex: dex.filter((e) => e.caughtShiny).length,
       totalOpened: pity?.totalOpened ?? 0,
       power: mons.reduce((s, m) => s + m.power, 0),
       maxStars: mons.reduce((s, m) => Math.max(s, m.stars), 0),
       maxLevel: mons.reduce((s, m) => Math.max(s, m.level), 0),
       strongest: strongest[0] ? view(strongest[0]) : null,
-      shinyCharm: caught.size >= SPECIES.length,
+      shinyCharm: caught.size >= DEX_TOTAL,
     },
     dexByRegion,
     rarities,

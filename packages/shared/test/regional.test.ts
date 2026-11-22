@@ -44,3 +44,13 @@ describe('regional forms', () => {
     expect(getSpecies(19).evolvesTo).toEqual([20]);
   });
 });
+
+describe('Pokédex totals', () => {
+  it('count every Pokémon, regional forms included (the achievements follow)', async () => {
+    const { ACHIEVEMENT_BY_ID } = await import('../src');
+    const { DEX_TOTAL } = await import('../src');
+    expect(DEX_TOTAL).toBe(SPECIES.length + REGIONAL_FORMS.length);
+    expect(ACHIEVEMENT_BY_ID['dex-all']!.target).toBe(DEX_TOTAL);
+    expect(ACHIEVEMENT_BY_ID['shiny-all']!.target).toBe(DEX_TOTAL);
+  });
+});

@@ -1,11 +1,5 @@
-import { and, count, eq, lte } from 'drizzle-orm';
-import {
-  BALL_TYPES,
-  POKEDEX_MILESTONES,
-  REGIONAL_FORMS,
-  TOTAL_SPECIES,
-  type BallType,
-} from '@pokeranch/shared';
+import { and, count, eq } from 'drizzle-orm';
+import { BALL_TYPES, POKEDEX_MILESTONES, DEX_TOTAL, REGIONAL_FORMS, type BallType } from '@pokeranch/shared';
 import { db, type Tx } from '../../db/client';
 import { claimedRewards, pokedexEntries } from '../../db/schema';
 import { addBalls, addPokedollars, lockWallet } from '../../lib/economy';
@@ -50,14 +44,8 @@ export async function hasShinyCharm(tx: Tx | typeof db, userId: string): Promise
   const [row] = await tx
     .select({ n: count() })
     .from(pokedexEntries)
-    .where(
-      and(
-        eq(pokedexEntries.userId, userId),
-        eq(pokedexEntries.caught, true),
-        lte(pokedexEntries.speciesId, TOTAL_SPECIES),
-      ),
-    );
-  return (row?.n ?? 0) >= TOTAL_SPECIES;
+    .where(and(eq(pokedexEntries.userId, userId), eq(pokedexEntries.caught, true)));
+  return (row?.n ?? 0) >= DEX_TOTAL;
 }
 
 export async function getPokedex(userId: string) {
@@ -75,22 +63,21 @@ export async function getPokedex(userId: string) {
     .select({ key: claimedRewards.rewardKey })
     .from(claimedRewards)
     .where(eq(claimedRewards.userId, userId));
-  // The 1025 species of the main Pokédex: the regional forms have their own entries and are not counted
-  const main = entries.filter((e) => e.speciesId <= TOTAL_SPECIES);
-  const caughtCount = main.filter((e) => e.caught).length;
+  // Every Pokémon counts the same: the species and the regional forms (each one has its own entry)
+  const caughtCount = entries.filter((e) => e.caught).length;
   return {
     entries,
     caughtCount,
-    shinyCount: main.filter((e) => e.caughtShiny).length,
+    shinyCount: entries.filter((e) => e.caughtShiny).length,
     regional: {
       total: REGIONAL_FORMS.length,
-      caught: entries.filter((e) => e.speciesId > TOTAL_SPECIES && e.caught).length,
+      caught: entries.filter((e) => REGIONAL_FORMS.some((r) => r.id === e.speciesId) && e.caught).length,
     },
-    shinyCharm: caughtCount >= TOTAL_SPECIES,
-    total: TOTAL_SPECIES,
+    shinyCharm: caughtCount >= DEX_TOTAL,
+    total: DEX_TOTAL,
     milestones: POKEDEX_MILESTONES.map((m) => ({
       ...m,
-      required: Math.ceil((m.pct / 100) * TOTAL_SPECIES),
+      required: Math.ceil((m.pct / 100) * DEX_TOTAL),
       claimed: claimed.some((c) => c.key === `dex:${m.pct}`),
     })),
   };
@@ -108,15 +95,8 @@ export async function claimMilestone(userId: string, pct: number, idempotencyKey
     const [row] = await tx
       .select({ n: count() })
       .from(pokedexEntries)
-      .where(
-        and(
-          eq(pokedexEntries.userId, userId),
-          eq(pokedexEntries.caught, true),
-          lte(pokedexEntries.speciesId, TOTAL_SPECIES),
-        ),
-      );
-    if ((row?.n ?? 0) < Math.ceil((pct / 100) * TOTAL_SPECIES))
-      throw new GameError(400, 'Palier non atteint.');
+      .where(and(eq(pokedexEntries.userId, userId), eq(pokedexEntries.caught, true)));
+    if ((row?.n ?? 0) < Math.ceil((pct / 100) * DEX_TOTAL)) throw new GameError(400, 'Palier non atteint.');
     const ins = await tx
       .insert(claimedRewards)
       .values({ userId, rewardKey: `dex:${pct}` })

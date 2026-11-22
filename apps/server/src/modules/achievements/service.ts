@@ -1,13 +1,14 @@
-import { and, count, eq, lte, max } from 'drizzle-orm';
+import { and, count, eq, max } from 'drizzle-orm';
 import {
   ACHIEVEMENTS,
   ACHIEVEMENT_BY_ID,
+  DEX_TOTAL,
   BALL_TYPES,
   LEGEND_GROUPS,
   SPECIES,
-  TOTAL_SPECIES,
   getSpecies,
   reachedAchievements,
+  regionalsOfGen,
   rewardOf,
   statValue,
   unlockedCosmetics,
@@ -36,12 +37,12 @@ export async function computeAchievementStats(userId: string): Promise<Achieveme
       shiny: pokedexEntries.caughtShiny,
     })
     .from(pokedexEntries)
-    // (the regional forms have their own entries, outside the 1025 species)
-    .where(and(eq(pokedexEntries.userId, userId), lte(pokedexEntries.speciesId, TOTAL_SPECIES)));
+    .where(eq(pokedexEntries.userId, userId));
   const caught = new Set(dex.filter((e) => e.caught).map((e) => e.speciesId));
   let regionsDone = 0;
   for (let g = 1; g <= 9; g++) {
-    const ids = SPECIES.filter((s) => s.generation === g);
+    // (a region's Pokédex also holds its regional forms)
+    const ids = [...SPECIES.filter((s) => s.generation === g), ...regionalsOfGen(g)];
     if (ids.length && ids.every((s) => caught.has(s.id))) regionsDone++;
   }
   const rarityCount = (r: string) => [...caught].filter((id) => getSpecies(id).rarity === r).length;
@@ -68,7 +69,7 @@ export async function computeAchievementStats(userId: string): Promise<Achieveme
     pokedex: caught.size,
     regionsDone,
     shinyDex: dex.filter((e) => e.shiny).length,
-    shinyCharm: caught.size >= SPECIES.length,
+    shinyCharm: caught.size >= DEX_TOTAL,
     totalOpened: pity?.totalOpened ?? 0,
     legendaryCaught: rarityCount('legendary'),
     mythicalCaught: rarityCount('mythical'),

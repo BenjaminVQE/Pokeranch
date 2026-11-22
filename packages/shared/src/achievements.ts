@@ -743,14 +743,14 @@ export const ACHIEVEMENTS: Achievement[] = [
   a({
     id: 'dex-all',
     name: 'Maître du Pokédex',
-    description: 'Capturer les 1025 espèces',
+    description: 'Capturer les 1082 Pokémon (espèces et formes régionales)',
     category: 'Pokédex',
     tier: 'legendary',
     elite: true,
     title: 'Maître du Pokédex',
     ornament: 'galaxy',
     stat: 'pokedex',
-    target: 1025,
+    target: 1082,
   }),
   a({
     id: 'charm',
@@ -863,14 +863,14 @@ export const ACHIEVEMENTS: Achievement[] = [
   a({
     id: 'shiny-all',
     name: 'Tous en chromatique',
-    description: 'Obtenir les 1025 espèces en chromatique',
+    description: 'Obtenir les 1082 Pokémon en chromatique',
     category: 'Chromatiques',
     tier: 'legendary',
     elite: true,
     title: 'Maître Chromatique',
     ornament: 'chroma-crown',
     stat: 'shinyDex',
-    target: 1025,
+    target: 1082,
   }),
   // Balls
   a({

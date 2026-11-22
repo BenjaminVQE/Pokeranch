@@ -125,7 +125,7 @@ export const DAILY = {
   balls: { poke: 3, great: 1, ultra: 0, master: 0 } as Record<BallType, number>,
 };
 
-/** Pokédex completion milestones (percent of 1025) and their rewards */
+/** Pokédex completion milestones (percent of every Pokémon of the Pokédex, regional forms included) and their rewards */
 export const POKEDEX_MILESTONES: {
   pct: number;
   pokedollars: number;

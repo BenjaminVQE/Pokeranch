@@ -5,6 +5,7 @@ import {
   GACHA,
   REGIONAL_FORMS,
   SPECIES,
+  regionalsOfGen,
   TYPE_BY_SLUG,
   TYPE_SLUGS,
   getSpecies,
@@ -33,9 +34,6 @@ const REGION_LABEL: Record<FormRegion, string> = {
   hisui: 'Hisui',
   paldea: 'Paldea',
 };
-/** The Pokédex tab a regional form is listed in: its own region (Hisui, the old Sinnoh, goes with Sinnoh) */
-const FORM_TAB: Record<FormRegion, number> = { alola: 7, galar: 8, hisui: 4, paldea: 9 };
-const formsOfTab = (g: number) => REGIONAL_FORMS.filter((s) => FORM_TAB[s.region!] === g);
 
 /** Lower case without accents: « Pikachu », « pikachü » and « PIKACHU » are the same search */
 const plain = (t: string) =>
@@ -65,7 +63,7 @@ export function PokedexPage() {
   const searching = needle !== '' || type !== '';
   const pool: SpeciesData[] = searching
     ? [...SPECIES, ...REGIONAL_FORMS]
-    : [...SPECIES.filter((s) => s.generation === gen), ...formsOfTab(gen)];
+    : [...SPECIES.filter((s) => s.generation === gen), ...regionalsOfGen(gen)];
   const list = pool
     .filter((s) => {
       const e = byId.get(s.id);
@@ -99,11 +97,11 @@ export function PokedexPage() {
     }
   };
 
-  // (a region's tab also lists its regional forms: they count in the tab, not in the 1025)
+  // (a region's tab also lists its regional forms)
   const genCaught = (g: number) =>
-    [...SPECIES.filter((s) => s.generation === g), ...formsOfTab(g)].filter((s) => byId.get(s.id)?.caught)
+    [...SPECIES.filter((s) => s.generation === g), ...regionalsOfGen(g)].filter((s) => byId.get(s.id)?.caught)
       .length;
-  const genTotal = (g: number) => SPECIES.filter((s) => s.generation === g).length + formsOfTab(g).length;
+  const genTotal = (g: number) => SPECIES.filter((s) => s.generation === g).length + regionalsOfGen(g).length;
 
   return (
     <div className="page pokedex-page">

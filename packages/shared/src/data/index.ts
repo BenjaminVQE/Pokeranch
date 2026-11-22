@@ -12,6 +12,7 @@ import { HAND_FORM_ITEMS, type FormItem } from '../config/forms';
 export const SPECIES = pokemonJson as SpeciesData[];
 export const TYPES = typesJson as TypeData[];
 export const MOVES = movesJson as MoveData[];
+/** The 1025 species of the base game (their ids are 1..1025) */
 export const TOTAL_SPECIES = SPECIES.length;
 /** Alternate forms (Arceus Feu, Méga-Dracaufeu, Lougaroc Nuit…): species of their own, kept out of `SPECIES` so that the Pokédex and every pool of the game ignore them */
 export const FORMS = formsJson as SpeciesData[];
@@ -20,6 +21,17 @@ export const REGIONAL_FORMS = regionalJson as SpeciesData[];
 export const REGIONAL_IDS = new Set(REGIONAL_FORMS.map((s) => s.id));
 /** Is this a species of the main Pokédex (the 1025 of the game), not a regional form? */
 export const isMainDex = (id: number) => id <= TOTAL_SPECIES;
+/** Every Pokémon of the Pokédex: the 1025 species and the regional forms (each one a Pokémon of its own) */
+export const DEX_TOTAL = SPECIES.length + REGIONAL_FORMS.length;
+/** The Pokédex region (generation) a regional form is listed in: its own (Hisui, the old Sinnoh, goes with Sinnoh) */
+export const REGIONAL_GEN: Record<'alola' | 'galar' | 'hisui' | 'paldea', number> = {
+  alola: 7,
+  galar: 8,
+  hisui: 4,
+  paldea: 9,
+};
+/** The regional forms listed in the Pokédex of a region (generation) */
+export const regionalsOfGen = (g: number) => REGIONAL_FORMS.filter((s) => REGIONAL_GEN[s.region!] === g);
 const speciesById = new Map([...SPECIES, ...FORMS, ...REGIONAL_FORMS].map((s) => [s.id, s]));
 // A regional form that evolves (Rattata d'Alola → Raticate d'Alola) points to its regional parent
 for (const r of REGIONAL_FORMS) if (r.evolvesFrom) speciesById.get(r.evolvesFrom)?.evolvesTo.push(r.id);

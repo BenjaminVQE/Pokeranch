@@ -34,7 +34,7 @@ export function AccountMenu() {
 
   const user = me?.user;
   const caught = dex?.caughtCount ?? 0;
-  const total = dex?.total ?? 1025;
+  const total = dex?.total ?? 1082;
   const tag = guild?.guild?.tag;
   const logout = async () => {
     await api.post('/api/auth/logout');
