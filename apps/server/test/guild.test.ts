@@ -6,6 +6,7 @@ import { db, sql } from '../src/db/client';
 import { cities, guildMembers, guilds, wallets } from '../src/db/schema';
 import { redis } from '../src/lib/redis';
 import { upsertUser } from '../src/modules/auth/service';
+import { setIo } from '../src/modules/chat/service';
 import {
   answerInvite,
   createGuild,
@@ -327,5 +328,48 @@ describe('Guilds: hall, gifts, help, Ranch bonus', () => {
     await db.update(guilds).set({ hallLevel: 3 }).where(eq(guilds.id, g));
     expect(await guildBonus(db, leader)).toBe(GUILD.bonusByHall[2]);
     expect(await guildBonus(db, await newUser())).toBe(0);
+  });
+});
+
+describe('Guilds: notices', () => {
+  it('a gift tells the receiver, a donation the others, a level of the hall everybody — once', async () => {
+    const sent: { room: string; event: string; payload: { kind: string; title: string; text?: string } }[] =
+      [];
+    setIo({
+      to: (room: string) => ({
+        emit: (event: string, payload: never) => sent.push({ room, event, payload }),
+      }),
+    } as never);
+    try {
+      const leader = await newUser(1_000_000, 100_000);
+      const g = await makeGuild(leader);
+      const friend = await newUser(0, 0);
+      await addMember(g, friend);
+      const k = key();
+      await gift(leader, friend, 1500, 50, k);
+      await gift(leader, friend, 1500, 50, k); // replayed: nothing more is sent
+      const gifts = sent.filter((m) => m.payload.kind === 'gift');
+      expect(gifts).toHaveLength(1);
+      expect(gifts[0]!.room).toBe(`user:${friend}`);
+      expect(gifts[0]!.event).toBe('guild:notice');
+      expect(gifts[0]!.payload.text).toContain('1\u202f500');
+      sent.length = 0;
+      await donate(leader, 5000, 0, key());
+      // the donor is not told about their own donation; the other member is
+      expect(sent.filter((m) => m.payload.kind === 'donation').map((m) => m.room)).toEqual([
+        `user:${friend}`,
+      ]);
+      sent.length = 0;
+      const cost = GUILD.hallUpgradeCost[0]!;
+      await donate(leader, cost.pokedollars, cost.baies, key());
+      expect(
+        sent
+          .filter((m) => m.payload.kind === 'hall')
+          .map((m) => m.room)
+          .sort(),
+      ).toEqual([`user:${leader}`, `user:${friend}`].sort());
+    } finally {
+      setIo(null as never);
+    }
   });
 });

@@ -7672,6 +7672,9 @@ main:has(.world-page) {
 .bell-item.k-world {
   border-left-color: #f97316;
 }
+.bell-item.k-guild {
+  border-left-color: #22c55e;
+}
 .bell-go {
   flex: 1;
   display: flex;
