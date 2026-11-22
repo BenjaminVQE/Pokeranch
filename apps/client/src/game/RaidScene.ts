@@ -305,6 +305,26 @@ export class RaidScene extends Phaser.Scene {
         }
         break;
       }
+      case 'heal': {
+        const a = this.allies[e.member]!;
+        burst(this, a.sprite.x, a.sprite.y, [0x4ade80, 0xffffff], 14, 180);
+        void this.tween({
+          targets: a.bar,
+          displayWidth: Math.max(0.001, ALLY_BAR * (e.hp / a.maxHp)),
+          duration: 350,
+        });
+        a.bar.setFillStyle(hpColor(e.hp / a.maxHp));
+        this.say(`${this.nameOf(e.member)} récupère des PV grâce à son talent !`);
+        await this.wait(650);
+        break;
+      }
+      case 'endure': {
+        const a = this.allies[e.member]!;
+        burst(this, a.sprite.x, a.sprite.y, [0xfde047, 0xffffff], 20, 220);
+        this.say(`${this.nameOf(e.member)} tient bon grâce à Fermeté !`);
+        await this.wait(800);
+        break;
+      }
       case 'ko': {
         const a = this.allies[e.member]!;
         playCry(r.members[e.member]!.speciesId, 0.3);

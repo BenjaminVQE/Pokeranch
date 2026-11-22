@@ -1,6 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { desc, eq, and, inArray, sql } from 'drizzle-orm';
-import { FORM_ITEMS, RAID, simulateRaid, type BattleMon, type RaidResult } from '@pokeranch/shared';
+import {
+  FORM_ITEMS,
+  RAID,
+  simulateRaid,
+  talentBattle,
+  type BattleMon,
+  type RaidResult,
+} from '@pokeranch/shared';
 import { db, type Tx } from '../../db/client';
 import { cities, pokemonInstances, raidProgress, users } from '../../db/schema';
 import { addBalls, addFormItem, addPokedollars, lockWallet } from '../../lib/economy';
@@ -388,7 +395,25 @@ export async function launchLobby(userId: string) {
       });
       const runId = randomUUID();
       const party = order.map((m) => m.pseudo);
-      const result: RaidResult = simulateRaid(mons, boss, seed);
+      // The partner talent of each trainer boosts their own Pokémon
+      const partners = await tx
+        .select({ id: users.id, speciesId: pokemonInstances.speciesId, stars: pokemonInstances.stars })
+        .from(users)
+        .innerJoin(
+          pokemonInstances,
+          and(eq(pokemonInstances.id, users.partnerInstanceId), eq(pokemonInstances.userId, users.id)),
+        )
+        .where(
+          inArray(
+            users.id,
+            l.members.map((m) => m.userId),
+          ),
+        );
+      const mods = l.members.map((m) => {
+        const pt = partners.find((x) => x.id === m.userId);
+        return talentBattle(pt?.speciesId ?? null, pt?.stars ?? 1).mods[0];
+      });
+      const result: RaidResult = simulateRaid(mons, boss, seed, RAID.turns, RAID.bossHp, mods);
       const pct = (result.damage / result.bossMax) * 100;
       const tier = raidTier(pct);
       const t = RAID.tiers[tier]!;

@@ -588,6 +588,8 @@ export type RaidEvent =
       eff: number;
       crit: boolean;
     }
+  | { t: 'endure'; member: number }
+  | { t: 'heal'; member: number; amount: number; hp: number }
   | { t: 'ko'; member: number };
 export interface RaidResultView {
   id: string;

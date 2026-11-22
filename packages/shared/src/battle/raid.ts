@@ -1,5 +1,6 @@
 import { mulberry32 } from '../rng';
 import { RAID } from '../config/balance';
+import { emptyMods, type SideMods } from '../game/talents';
 import { chooseMove, makeFighter, rollDamage, type BattleMon } from './engine';
 
 export type RaidEvent =
@@ -16,6 +17,10 @@ export type RaidEvent =
       eff: number;
       crit: boolean;
     }
+  /** A member holds on with 1 HP (Fermeté) */
+  | { t: 'endure'; member: number }
+  /** A member heals (Vampirisme, Régénération, Dernier souffle) */
+  | { t: 'heal'; member: number; amount: number; hp: number }
   | { t: 'ko'; member: number };
 
 export interface RaidResult {
@@ -39,10 +44,12 @@ export function simulateRaid(
   seed: number,
   turns: number = RAID.turns,
   bossHp: number = RAID.bossHp,
+  /** The partner talent of each member's trainer: it boosts that member's Pokémon */
+  mods: SideMods[] = [],
 ): RaidResult {
   if (!members.length) throw new Error('A Raid needs at least one Pokémon');
   const rng = mulberry32(seed);
-  const team = members.map((m) => makeFighter(m));
+  const team = members.map((m, i) => makeFighter(m, mods[i] ?? emptyMods()));
   const boss = makeFighter(bossMon);
   for (const f of team) f.team = team;
   boss.team = [boss];
@@ -71,8 +78,30 @@ export function simulateRaid(
           continue;
         }
         const { dmg, eff, crit } = rollDamage(boss, def, move, rng, null);
-        def.hp = Math.max(0, def.hp - dmg);
+        let left = Math.max(0, def.hp - dmg);
+        // Fermeté: a full-HP Pokémon survives a lethal hit with 1 HP (once)
+        const endure = left === 0 && def.mods.sturdy && def.hp === def.stats.hp && !def.endured;
+        if (endure) {
+          left = 1;
+          def.endured = true;
+        }
+        def.hp = left;
+        if (def.mods.shield) def.shieldUsed = true;
         events.push({ t: 'hit', from: 'boss', to, dmg, hp: def.hp, eff, crit });
+        if (endure) events.push({ t: 'endure', member: to });
+        // Épines: part of a physical hit is returned to the boss
+        if (def.mods.reflect && move.category === 'physical' && dmg > 0) {
+          const back = Math.min(boss.hp, Math.max(1, Math.floor(dmg * def.mods.reflect)));
+          boss.hp -= back;
+          byMember[to]! += back;
+        }
+        // Dernier souffle: once per Pokémon, heals when falling to 25 % HP or less
+        if (def.hp > 0 && def.mods.lastStand && !def.lastStandUsed && def.hp <= def.stats.hp * 0.25) {
+          def.lastStandUsed = true;
+          const amount = Math.min(def.stats.hp - def.hp, Math.floor(def.stats.hp * def.mods.lastStand));
+          def.hp += amount;
+          events.push({ t: 'heal', member: to, amount, hp: def.hp });
+        }
         if (def.hp === 0) events.push({ t: 'ko', member: to });
         continue;
       }
@@ -81,15 +110,31 @@ export function simulateRaid(
       const move = chooseMove(att, boss);
       events.push({ t: 'move', from: who, move: move.slug });
       if (rng() * 100 >= move.accuracy) {
+        att.acted = true;
         events.push({ t: 'miss', from: who });
         continue;
       }
       const { dmg, eff, crit } = rollDamage(att, boss, move, rng, null);
+      att.acted = true;
       const dealt = Math.min(dmg, boss.hp);
       boss.hp -= dealt;
       byMember[who]! += dealt;
       events.push({ t: 'hit', from: who, to: 'boss', dmg: dealt, hp: boss.hp, eff, crit });
+      // Vampirisme: the attacker heals part of the damage it dealt
+      if (att.mods.lifesteal && dealt > 0 && att.hp < att.stats.hp) {
+        const amount = Math.min(att.stats.hp - att.hp, Math.max(1, Math.floor(dealt * att.mods.lifesteal)));
+        att.hp += amount;
+        events.push({ t: 'heal', member: who, amount, hp: att.hp });
+      }
     }
+    // End of turn: regeneration
+    team.forEach((f, i) => {
+      if (f.hp > 0 && f.mods.regen && f.hp < f.stats.hp) {
+        const amount = Math.min(f.stats.hp - f.hp, Math.max(1, Math.floor(f.stats.hp * f.mods.regen)));
+        f.hp += amount;
+        events.push({ t: 'heal', member: i, amount, hp: f.hp });
+      }
+    });
   }
   return {
     events,
