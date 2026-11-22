@@ -9872,3 +9872,13 @@ body:has(.auto-lock) .toasts {
     max-width: 150px;
   }
 }
+
+.patch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+}
+.modal.patch-notes > .btn {
+  align-self: center;
+}

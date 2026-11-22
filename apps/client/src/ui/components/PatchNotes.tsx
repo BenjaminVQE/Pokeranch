@@ -44,7 +44,11 @@ export function PatchNotesHost() {
   };
   return (
     <Modal onClose={close} className="patch-notes">
-      <h3>{patchNotes === 'new' ? '✨ Nouveautés' : 'Notes de mise à jour'}</h3>
+      <h3>
+        {patchNotes === 'new'
+          ? '✨ Nouveautés'
+          : 'Toutes les notes de mise à jour (du plus récent au plus ancien)'}
+      </h3>
       <div className="patch-list">
         {notes.map((n) => (
           <section key={n.id}>
@@ -63,9 +67,16 @@ export function PatchNotesHost() {
           </section>
         ))}
       </div>
-      <button className="btn btn-red" onClick={close}>
-        C’est noté !
-      </button>
+      <div className="patch-actions">
+        {patchNotes === 'new' && PATCH_NOTES.length > notes.length && (
+          <button className="btn btn-ghost" onClick={() => setPatchNotes('all')}>
+            Voir toutes les anciennes notes ({PATCH_NOTES.length - notes.length})
+          </button>
+        )}
+        <button className="btn btn-red" onClick={close}>
+          C’est noté !
+        </button>
+      </div>
     </Modal>
   );
 }

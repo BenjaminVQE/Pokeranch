@@ -15,6 +15,33 @@ export interface PatchNote {
  */
 export const PATCH_NOTES: PatchNote[] = [
   {
+    id: '2026-11-23',
+    date: '23 novembre 2026',
+    title: 'Raids, formes et Pokédex élargi',
+    items: [
+      {
+        kind: 'new',
+        text: 'Les Raids : chaque jour une faille s’ouvre sur un Pokémon Dynamax géant. À 4 dresseurs (un Pokémon chacun), infligez-lui un maximum de dégâts en 10 tours : plus le score est haut, meilleures sont les récompenses. 3 tentatives par jour, un classement du jour, et des salons où chaque groupe se retrouve.',
+      },
+      {
+        kind: 'new',
+        text: 'Failles du Monde : des cristaux apparaissent sur la carte. Envoie une armée dessus, choisis un de ses Pokémon, et gagne des Baies et des Pokédollars selon les dégâts (et la solidité du Pokémon de la faille).',
+      },
+      {
+        kind: 'new',
+        text: 'Objets de forme (Plaques, Orbes, Méga-Gemmes…) : très rares, uniquement dans les Raids du jour. Ils donnent des Méga-Évolutions et des formes spéciales (Arceus, Kyurem, Necrozma, Ogerpon…) à tes Pokémon.',
+      },
+      {
+        kind: 'new',
+        text: '57 formes régionales (Alola, Galar, Hisui, Paldea), comme Darumacho de Galar : elles sortent des Balls et ont leur place dans le Pokédex, dans l’onglet de leur région. Le Pokédex compte maintenant 1082 Pokémon.',
+      },
+      {
+        kind: 'improved',
+        text: 'Pokédex : un bouton « Retour » dans la fiche d’un Pokémon ouvert depuis une évolution.',
+      },
+    ],
+  },
+  {
     id: '2026-11-22',
     date: '22 novembre 2026',
     title: 'Boss, guildes et mises à jour',
