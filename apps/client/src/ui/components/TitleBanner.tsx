@@ -77,7 +77,7 @@ export function TitleBanner({ title, size = 'md' }: { title?: TitleData | null; 
   );
   return (
     <span
-      className={`title-banner sz-${size} lv-${lv} tier-${title.tier} fx-${fx}`}
+      className={`title-banner sz-${size} lv-${lv} tier-${title.tier} fx-${fx}${orn && title.ornament ? ` orn-${title.ornament}` : ''}`}
       style={{ '--c1': look.c1, '--c2': look.c2 } as CSSProperties}
     >
       {lv >= 3 && orn ? (
