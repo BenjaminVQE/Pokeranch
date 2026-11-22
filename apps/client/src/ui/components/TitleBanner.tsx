@@ -1,6 +1,7 @@
-import { BALLS, ORNAMENT_STYLE, type BallType, type OrnamentId } from '@pokeranch/shared';
+import { BALLS, ORNAMENT_STYLE, type BallType, type EmblemId, type OrnamentId } from '@pokeranch/shared';
 import type { CSSProperties } from 'react';
 import { itemUrl } from '../../lib/assets';
+import { TitleEmblem } from './TitleEmblem';
 import { TitleFlourish } from './TitleFlourish';
 
 export interface TitleData {
@@ -42,6 +43,8 @@ function Media({ ballSlug, glyph }: { ballSlug: string | null; glyph: string | n
       </span>
     );
   }
+  // « emblem:<id> »: one of the drawn emblems (vector art) instead of a text symbol
+  if (glyph?.startsWith('emblem:')) return <TitleEmblem id={glyph.slice(7) as EmblemId} />;
   return glyph ? <span className="tb-sym">{glyph}</span> : null;
 }
 

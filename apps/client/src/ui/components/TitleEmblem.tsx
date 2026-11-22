@@ -8,6 +8,78 @@ import type { ReactNode } from 'react';
  *   e-sa / e-sb / e-sw = same colours as strokes
  */
 const EMBLEM: Record<EmblemId, ReactNode> = {
+  // Shooting star: a bright star with its streaks
+  shootingstar: (
+    <>
+      <path d="M6 54L30 30" className="e-sw" strokeWidth="4" strokeLinecap="round" opacity=".35" />
+      <path d="M12 58L32 38" className="e-sw" strokeWidth="3" strokeLinecap="round" opacity=".55" />
+      <path d="M4 44L26 24" className="e-sw" strokeWidth="2.5" strokeLinecap="round" opacity=".5" />
+      <polygon
+        points="42.0,5.0 46.2,16.2 58.2,16.7 48.8,24.2 52.0,35.8 42.0,29.2 32.0,35.8 35.2,24.2 25.8,16.7 37.8,16.2"
+        className="e-k"
+        strokeWidth="5"
+        strokeLinejoin="round"
+      />
+      <polygon
+        points="42.0,5.0 46.2,16.2 58.2,16.7 48.8,24.2 52.0,35.8 42.0,29.2 32.0,35.8 35.2,24.2 25.8,16.7 37.8,16.2"
+        className="e-a"
+      />
+      <polygon
+        points="42.0,13.0 44.2,18.9 50.6,19.2 45.6,23.2 47.3,29.3 42.0,25.8 36.7,29.3 38.4,23.2 33.4,19.2 39.8,18.9"
+        className="e-w"
+        opacity=".9"
+      />
+    </>
+  ),
+  // Constellation: stars joined by lines
+  constellation: (
+    <>
+      <path
+        d="M10 46L24 26L40 36L54 14M40 36L46 54"
+        className="e-sw"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        opacity=".8"
+      />
+      <circle cx="10" cy="46" r="4.6" className="e-k" />
+      <circle cx="10" cy="46" r="2.6" className="e-a" />
+      <circle cx="24" cy="26" r="5.4" className="e-k" />
+      <circle cx="24" cy="26" r="3.2" className="e-w" />
+      <circle cx="54" cy="14" r="5" className="e-k" />
+      <circle cx="54" cy="14" r="3" className="e-a" />
+      <circle cx="46" cy="54" r="4.6" className="e-k" />
+      <circle cx="46" cy="54" r="2.6" className="e-a" />
+      <polygon
+        points="40.0,24.0 42.9,32.0 51.4,32.3 44.8,37.5 47.1,45.7 40.0,41.0 32.9,45.7 35.2,37.5 28.6,32.3 37.1,32.0"
+        className="e-k"
+        strokeWidth="4"
+        strokeLinejoin="round"
+      />
+      <polygon
+        points="40.0,24.0 42.9,32.0 51.4,32.3 44.8,37.5 47.1,45.7 40.0,41.0 32.9,45.7 35.2,37.5 28.6,32.3 37.1,32.0"
+        className="e-a"
+      />
+      <polygon
+        points="40.0,30.0 41.5,33.9 45.7,34.1 42.5,36.8 43.5,40.9 40.0,38.6 36.5,40.9 37.5,36.8 34.3,34.1 38.5,33.9"
+        className="e-w"
+      />
+    </>
+  ),
+  // Prism: a glass prism splitting the light into a rainbow
+  prism: (
+    <>
+      <path d="M4 40L24 38" stroke="#fff" strokeWidth="3" strokeLinecap="round" opacity=".9" />
+      <path d="M40 34L60 22" stroke="#f87171" strokeWidth="3" strokeLinecap="round" />
+      <path d="M40 38L61 32" stroke="#fbbf24" strokeWidth="3" strokeLinecap="round" />
+      <path d="M40 42L61 42" stroke="#4ade80" strokeWidth="3" strokeLinecap="round" />
+      <path d="M39 45L60 52" stroke="#60a5fa" strokeWidth="3" strokeLinecap="round" />
+      <path d="M38 47L56 60" stroke="#c084fc" strokeWidth="3" strokeLinecap="round" />
+      <path d="M32 8L54 50H10z" className="e-k" strokeWidth="6" strokeLinejoin="round" />
+      <path d="M32 8L54 50H10z" className="e-a" />
+      <path d="M32 8L10 50H32z" className="e-w" opacity=".55" />
+      <path d="M32 8L54 50" className="e-sw" strokeWidth="2" opacity=".7" />
+    </>
+  ),
   // Wumpus, the Discord mascot: a round blue body, two small ears, big eyes and a wide smile
   wumpus: (
     <>

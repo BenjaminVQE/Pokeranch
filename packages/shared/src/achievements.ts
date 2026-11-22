@@ -129,6 +129,9 @@ export const EMBLEMS = [
   'wingcrown',
   'towerbolt',
   'wumpus',
+  'shootingstar',
+  'constellation',
+  'prism',
 ] as const;
 export type EmblemId = (typeof EMBLEMS)[number];
 
@@ -218,22 +221,29 @@ export const ORNAMENT_STYLE: Record<OrnamentId, OrnamentStyle> = {
   },
   rainbow: { glyph: '☀', emblem: 'burst', flourish: 'laurel', c1: '#f9a8d4', c2: '#3b82f6', fx: 'sparkle' },
   'shooting-star': {
-    glyph: '✧',
-    emblem: 'sparkle',
+    glyph: 'emblem:shootingstar',
+    emblem: 'shootingstar',
     flourish: 'arcs',
     c1: '#fef9c3',
     c2: '#eab308',
     fx: 'star',
   },
   constellation: {
-    glyph: '✦',
-    emblem: 'compass',
+    glyph: 'emblem:constellation',
+    emblem: 'constellation',
     flourish: 'feathers',
     c1: '#bfdbfe',
     c2: '#4f46e5',
     fx: 'star',
   },
-  prism: { glyph: '◆', emblem: 'crystal', flourish: 'laurel', c1: '#a5f3fc', c2: '#c026d3', fx: 'sparkle' },
+  prism: {
+    glyph: 'emblem:prism',
+    emblem: 'prism',
+    flourish: 'laurel',
+    c1: '#a5f3fc',
+    c2: '#c026d3',
+    fx: 'sparkle',
+  },
   'chroma-crown': {
     glyph: '♛',
     emblem: 'wingcrown',

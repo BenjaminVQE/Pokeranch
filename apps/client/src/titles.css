@@ -897,3 +897,45 @@
     animation: none;
   }
 }
+
+/* Drawn emblems in the medallion (vector art that takes the title's two colours) */
+.tb-medal .tb-emblem,
+.tb-glyph .tb-emblem {
+  width: 1.9em;
+  height: 1.9em;
+  filter: drop-shadow(0 0 0.25em var(--c1));
+}
+.tb-glyph .tb-emblem {
+  width: 1.15em;
+  height: 1.15em;
+}
+.tb-emblem .e-a {
+  fill: var(--c1);
+}
+.tb-emblem .e-b {
+  fill: var(--c2);
+}
+.tb-emblem .e-w {
+  fill: #fff;
+}
+.tb-emblem .e-k {
+  fill: #0b0820;
+}
+.tb-emblem .e-sa,
+.tb-emblem .e-sb,
+.tb-emblem .e-sw,
+.tb-emblem .e-sk {
+  fill: none;
+}
+.tb-emblem .e-sa {
+  stroke: var(--c1);
+}
+.tb-emblem .e-sb {
+  stroke: var(--c2);
+}
+.tb-emblem .e-sw {
+  stroke: #fff;
+}
+.tb-emblem .e-sk {
+  stroke: #0b0820;
+}
