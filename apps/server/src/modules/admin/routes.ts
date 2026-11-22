@@ -48,9 +48,13 @@ export async function adminRoutes(app: FastifyInstance) {
   });
   app.post('/api/admin/players/:id/badges', async (req) => {
     const b = z
-      .object({ badges: z.number().int().min(0).max(200), note: z.string().trim().max(200).default('') })
+      .object({
+        badges: z.number().int().min(0).max(200),
+        hard: z.boolean().optional(),
+        note: z.string().trim().max(200).default(''),
+      })
       .parse(req.body);
-    await setBadges(req.userId, id.parse(req.params).id, b.badges, b.note);
+    await setBadges(req.userId, id.parse(req.params).id, b.badges, b.note, b.hard);
     return { ok: true };
   });
   app.post('/api/admin/players/:id/pokemon', async (req) => {

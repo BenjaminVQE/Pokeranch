@@ -15,12 +15,20 @@ const when = (iso: string | null) =>
  * Every gym of the game by region, to tell which badge is which: the ones up to the chosen count are lit, a click picks
  * "everything up to this one". The name of the badge, its gym and its leader show when hovering (and below).
  */
-function BadgePicker({ count, onPick }: { count: number; onPick: (n: number) => void }) {
+function BadgePicker({
+  count,
+  onPick,
+  hard = false,
+}: {
+  count: number;
+  onPick: (n: number) => void;
+  hard?: boolean;
+}) {
   const [hover, setHover] = useState<number | null>(null);
   const regions = [...new Set(GYMS.map((g) => g.region))];
   const shown = hover !== null ? GYMS[hover] : count > 0 ? GYMS[count - 1] : null;
   return (
-    <div className="admin-badges">
+    <div className={`admin-badges ${hard ? 'hard' : ''}`}>
       {regions.map((r) => (
         <div key={r} className="admin-badge-region">
           <span className="region-name">{r}</span>
@@ -348,6 +356,8 @@ interface PlayerDetail {
   balls: Record<BallType, number>;
   guildRole: string | null;
   gymBadges: number;
+  /** Hard Arenas beaten */
+  hardBadges: number;
   maxBadges: number;
   pokemon: { id: string; speciesId: number; level: number; stars: number; shiny: boolean; locked: boolean }[];
   /** All the player's Pokémon / those matching the search (the list shows 400 at most) */
@@ -426,6 +436,7 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
     placeholderData: (prev) => prev,
   });
   const [badges, setBadges] = useState<number | null>(null);
+  const [hardBadges, setHardBadges] = useState<number | null>(null);
   const [money, setMoney] = useState({ pokedollars: 0, baies: 0, poke: 0, great: 0, ultra: 0, master: 0 });
   const [search, setSearch] = useState('');
   const [pick, setPick] = useState<number | null>(null);
@@ -535,6 +546,44 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
         </button>
       </div>
       <BadgePicker count={Math.min(p.maxBadges, badges ?? p.gymBadges)} onPick={setBadges} />
+
+      <h5>
+        🔥 Badges d'arène Hard ({p.hardBadges} / {p.maxBadges})
+      </h5>
+      <p className="hint">Le mode Hard s'ouvre quand les {p.maxBadges} badges normaux sont obtenus.</p>
+      <div className="admin-row">
+        <label>
+          Nombre de badges Hard
+          <input
+            type="number"
+            min={0}
+            max={p.maxBadges}
+            value={hardBadges ?? p.hardBadges}
+            onChange={(e) => setHardBadges(Number(e.target.value))}
+          />
+        </label>
+        <button
+          className="btn btn-red small"
+          onClick={() =>
+            void act(async () => {
+              await api.post(`/api/admin/players/${id}/badges`, {
+                badges: hardBadges ?? p.hardBadges,
+                hard: true,
+              });
+              setHardBadges(null);
+            }, 'Fait')
+          }
+        >
+          Appliquer
+        </button>
+        <button className="btn small" onClick={() => setHardBadges(p.maxBadges)}>
+          Tous
+        </button>
+        <button className="btn small" onClick={() => setHardBadges(0)}>
+          Aucun
+        </button>
+      </div>
+      <BadgePicker hard count={Math.min(p.maxBadges, hardBadges ?? p.hardBadges)} onPick={setHardBadges} />
 
       <h5>Donner des Pokémon</h5>
       <input

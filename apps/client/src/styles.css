@@ -8679,3 +8679,11 @@ main:has(.world-page) {
 .gym-card.hard .gym-badge:not(.won) {
   filter: grayscale(1) brightness(0.6);
 }
+
+/* Admin: the badges of the Hard Arenas */
+.admin-badges.hard .badge-img.won {
+  filter: sepia(1) saturate(4) hue-rotate(-30deg) drop-shadow(0 0 5px #ef4444);
+}
+.admin-badges.hard .admin-badge.on {
+  box-shadow: 0 0 0 2px #b91c1c;
+}
