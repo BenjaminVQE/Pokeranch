@@ -26,6 +26,7 @@ import { sfx } from '../../audio/sfx';
 import { useUi } from '../../stores/ui';
 import { useMarkSeenOnLeave } from '../../lib/useMarkSeenOnLeave';
 import { Modal, PokeSprite, Stars, TypeDots } from '../components/common';
+import { IconLock, IconMedal, IconStar } from '../components/ActionIcons';
 import { SpeciesDetail } from '../components/SpeciesDetail';
 
 interface Group {
@@ -545,15 +546,15 @@ function GroupDetail({
               </button>
             )}
             <button
-              className="icon-btn"
+              className="icon-btn act-btn"
               title="Mettre en vitrine"
               disabled={busy}
               onClick={() => showcase(i)}
             >
-              🏅
+              <IconMedal />
             </button>
             <button
-              className={`icon-btn fav-btn ${i.favorite ? 'on' : ''}`}
+              className={`icon-btn act-btn fav-btn ${i.favorite ? 'on' : ''}`}
               title={
                 i.favorite
                   ? 'Retirer des favoris'
@@ -562,15 +563,15 @@ function GroupDetail({
               disabled={busy}
               onClick={() => favorite(i)}
             >
-              {i.favorite ? '★' : '☆'}
+              <IconStar on={i.favorite} />
             </button>
             <button
-              className="icon-btn"
+              className={`icon-btn act-btn lock-btn ${i.locked ? 'on' : ''}`}
               title={i.locked ? 'Déverrouiller' : 'Verrouiller'}
               disabled={busy}
               onClick={() => lock(i)}
             >
-              {i.locked ? '🔒' : '🔓'}
+              <IconLock locked={i.locked} />
             </button>
             <button className="btn btn-ghost small" disabled={busy || i.locked} onClick={() => release(i)}>
               Relâcher
