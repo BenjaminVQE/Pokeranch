@@ -379,7 +379,7 @@ const TALENTS: Record<string, TalentDef> = {
   'sheer-force': fx(statUp('atk', S * 1.3), execute(half(T.executePct))),
   prankster: fx(opening(0.4), statUp('spe', sm)),
   stakeout: fx(opening(0.4), accuracy(0.05)),
-  truant: opening(0.5),
+  truant: opening(0.3),
   'speed-boost': fx(statUp('spe', S * 1.5), opening(half(T.opening))),
   dancer: fx(statUp('spe'), opening(half(T.opening))),
   'hunger-switch': fx(opening(half(T.opening)), statUp('spe', sm)),

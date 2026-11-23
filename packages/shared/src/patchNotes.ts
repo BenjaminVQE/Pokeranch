@@ -44,6 +44,10 @@ export const PATCH_NOTES: PatchNote[] = [
         text: 'Raids : paliers de score du haut relevés et nouveau palier « Apocalypse » pour les très gros scores (des équipes bien montées étaient trop vite au maximum).',
       },
       {
+        kind: 'balance',
+        text: 'Talent Absentéisme (Parecool, Monaflèmit) : le bonus de la première attaque passe de +35 % à +21 %.',
+      },
+      {
         kind: 'new',
         text: 'Pokédex chromatique (menu Pokémon) : la même liste avec les versions chromatiques, en couleur quand tu les as obtenues, en silhouette sinon.',
       },
