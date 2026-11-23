@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { BALLS } from '@pokeranch/shared';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import { ItemIcon } from './common';
 import { api } from '../../api/client';
 import { sfx } from '../../audio/sfx';
 import { useUi } from '../../stores/ui';
@@ -24,14 +25,33 @@ interface ReferralState {
   };
 }
 
-const giftText = (g: Gift) =>
-  [
-    g.pokedollars ? `${g.pokedollars.toLocaleString('fr-FR')} ₽` : '',
-    g.baies ? `${g.baies.toLocaleString('fr-FR')} Baies` : '',
-    ...Object.entries(g.balls).map(([b, n]) => `${n} ${BALLS[b as keyof typeof BALLS]?.label ?? b}`),
-  ]
-    .filter(Boolean)
-    .join(' + ');
+/** A gift as icons (the Balls and Baies of the game), like everywhere else */
+function GiftLine({ g }: { g: Gift }) {
+  const parts: ReactNode[] = [];
+  if (g.pokedollars) parts.push(<span key="p">{g.pokedollars.toLocaleString('fr-FR')} ₽</span>);
+  if (g.baies)
+    parts.push(
+      <span key="b" className="gift-part">
+        {g.baies.toLocaleString('fr-FR')} <ItemIcon slug="oran-berry" size={22} />
+      </span>,
+    );
+  for (const [b, n] of Object.entries(g.balls)) {
+    const ball = BALLS[b as keyof typeof BALLS];
+    if (!ball) continue;
+    parts.push(
+      <span key={b} className="gift-part" title={ball.label}>
+        {n} <ItemIcon slug={ball.itemSlug} size={24} />
+      </span>,
+    );
+  }
+  return (
+    <span className="gift-line">
+      {parts.map((p, i) => (
+        <span key={i}>{p}</span>
+      ))}
+    </span>
+  );
+}
 
 /** « Parrainage » : the link with the player's pseudo, the filleuls and their progress, the rewards */
 export function Referral() {
@@ -59,8 +79,8 @@ export function Referral() {
       <h4>Parrainage</h4>
       <p className="hint">
         Donne ton lien à tes amis. Dès qu’un ami inscrit avec ton lien a terminé Kanto et Johto (arènes et
-        Ligues battues), tu gagnes <b>{giftText(data.config.reward)}</b> (jusqu’à {data.config.maxPerSponsor}{' '}
-        filleuls). Lui reçoit <b>{giftText(data.config.welcome)}</b> dès son inscription.
+        Ligues battues), tu gagnes <GiftLine g={data.config.reward} /> (jusqu’à {data.config.maxPerSponsor}{' '}
+        filleuls). Lui reçoit <GiftLine g={data.config.welcome} /> dès son inscription.
       </p>
       <div className="referral-link">
         <input readOnly value={link} onFocus={(e) => e.currentTarget.select()} />
@@ -81,7 +101,8 @@ export function Referral() {
       <ul className="referral-miles">
         {data.config.milestones.map((m) => (
           <li key={m.at} className={data.validated >= m.at ? 'done' : ''}>
-            {data.validated >= m.at ? '✅' : '🎁'} {m.at} filleuls : {giftText(m)}
+            <span className="mile-mark">{data.validated >= m.at ? '✓' : m.at}</span>
+            <span>{m.at} filleuls</span> <GiftLine g={m} />
           </li>
         ))}
       </ul>
@@ -92,7 +113,7 @@ export function Referral() {
           <li key={k.pseudo}>
             <b>{k.pseudo}</b>
             <span>
-              {k.validated ? '✅ validé' : `${k.badges} / ${data.config.needed} combats d’arène et de Ligue`}
+              {k.validated ? 'Validé ✓' : `${k.badges} / ${data.config.needed} combats d’arène et de Ligue`}
             </span>
           </li>
         ))}

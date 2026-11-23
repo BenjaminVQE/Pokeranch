@@ -10435,3 +10435,39 @@ body:has(.auto-lock) .toasts {
   color: var(--muted);
   font-size: 12px;
 }
+.gift-line {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  font-weight: 800;
+}
+.gift-part {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.referral-miles li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.mile-mark {
+  min-width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--navy-2);
+  border: 2px solid var(--gold);
+  color: var(--gold);
+  font-family: var(--pixel);
+  font-size: 10px;
+}
+.referral-miles li.done .mile-mark {
+  background: #166534;
+  border-color: #86efac;
+  color: #dcfce7;
+}
