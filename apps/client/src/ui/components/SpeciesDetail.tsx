@@ -60,16 +60,35 @@ export function SpeciesDetail({
         <div className="moves">
           <TalentInfo speciesId={s.id} stars={stars ?? 1} hideScale={stars === undefined} />
           <h4>Attaques</h4>
-          {s.moves.map((m) => {
-            const mv = MOVE_BY_SLUG[m];
-            return mv ? (
-              <div key={m} className="move">
-                <TypeBadge type={mv.type} small /> <b>{mv.name}</b> <span>Puiss. {mv.power}</span>
-              </div>
-            ) : null;
-          })}
+          <MoveList moves={s.moves} />
         </div>
       </div>
+    </>
+  );
+}
+
+/** The moves of a Pokémon: type, physical or special, name and power */
+export function MoveList({ moves }: { moves: string[] }) {
+  return (
+    <>
+      {moves.map((m) => {
+        const mv = MOVE_BY_SLUG[m];
+        return mv ? (
+          <div key={m} className="move">
+            <TypeBadge type={mv.type} small />
+            <img
+              className="move-cat"
+              src={`/assets/ui/move-${mv.category}.png?v=1`}
+              width={41}
+              height={18}
+              alt={mv.category === 'physical' ? 'Physique' : 'Spéciale'}
+              title={mv.category === 'physical' ? 'Attaque physique' : 'Attaque spéciale'}
+              draggable={false}
+            />{' '}
+            <b>{mv.name}</b> <span>Puiss. {mv.power}</span>
+          </div>
+        ) : null;
+      })}
     </>
   );
 }

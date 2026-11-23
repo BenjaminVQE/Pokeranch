@@ -10147,3 +10147,9 @@ body:has(.auto-lock) .toasts {
   background: #7f1d1d;
   color: #fee2e2;
 }
+
+/* Physical / special category of a move on a Pokémon sheet */
+.move-cat {
+  vertical-align: middle;
+  image-rendering: auto;
+}

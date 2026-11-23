@@ -23,6 +23,7 @@ import { artworkUrl, dexNumber, typeIconUrl } from '../../lib/assets';
 import { useUi } from '../../stores/ui';
 import { useMarkSeenOnLeave } from '../../lib/useMarkSeenOnLeave';
 import { ItemIcon, Modal, PokeSprite, RarityTag, StatBar, TypeBadge } from '../components/common';
+import { MoveList } from '../components/SpeciesDetail';
 import { TalentInfo } from '../components/TalentInfo';
 
 const GENS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
@@ -370,6 +371,10 @@ function DexDetail({
                 <StatBar label="Atq. Spé." value={s.stats.spa} />
                 <StatBar label="Déf. Spé." value={s.stats.spd} />
                 <StatBar label="Vitesse" value={s.stats.spe} />
+              </div>
+              <div className="moves">
+                <h4>Attaques</h4>
+                <MoveList moves={s.moves} />
               </div>
             </>
           ) : (
