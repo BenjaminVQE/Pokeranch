@@ -75,13 +75,14 @@ function MilestoneBar({
   const pct = Math.min(100, ((seg + frac) / n) * 100);
   return (
     <div className="mile-bar">
-      <div className="mile-track">
+      <div className="mile-track" title={`${validated} / ${milestones[n - 1]?.at ?? 0} filleuls validés`}>
         <div className="mile-fill" style={{ width: `${pct}%` }} />
       </div>
       <div className="mile-steps">
         {milestones.map((m, i) => (
           <div
             key={m.at}
+            title={`${Math.min(validated, m.at)} / ${m.at} filleuls validés`}
             className={`mile-step ${validated >= m.at ? 'done' : ''}`}
             style={{ left: `${((i + 1) / n) * 100}%` }}
           >
