@@ -1,12 +1,13 @@
 import type { FastifyInstance } from 'fastify';
 import { chooseStarterSchema, claimSchema, shopBuySchema } from '@pokeranch/shared';
 import { requireAuth } from '../../lib/session';
-import { buyBalls, claimDaily, getPlayerState } from './service';
+import { buyBalls, claimDaily, getBag, getPlayerState } from './service';
 import { chooseStarter } from './starter';
 
 export async function playerRoutes(app: FastifyInstance) {
   app.addHook('preHandler', requireAuth);
   app.get('/api/player/state', async (req) => getPlayerState(req.userId));
+  app.get('/api/bag', async (req) => getBag(req.userId));
   app.post('/api/player/daily', async (req) =>
     claimDaily(req.userId, claimSchema.parse(req.body).idempotencyKey),
   );

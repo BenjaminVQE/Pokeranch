@@ -20,6 +20,7 @@ export const TRACKED_TABS = [
   'ranking',
   'profile',
   'settings',
+  'bag',
 ] as const;
 
 export async function usageRoutes(app: FastifyInstance) {

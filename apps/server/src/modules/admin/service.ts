@@ -4,6 +4,7 @@ import {
   GYMS,
   REALMS,
   SPECIES,
+  FORM_ITEM_BY_SLUG,
   baseSpeciesId,
   getSpecies,
   type BallType,
@@ -21,7 +22,7 @@ import {
   users,
   wallets,
 } from '../../db/schema';
-import { addBaies, addBalls, addPokedollars, lockWallet } from '../../lib/economy';
+import { addBaies, addBalls, addFormItem, addPokedollars, lockWallet } from '../../lib/economy';
 import { GameError } from '../../lib/errors';
 import { gameEvents } from '../../lib/events';
 import { destroyUserSessions } from '../../lib/session';
@@ -395,4 +396,26 @@ export async function usageStats(days: number) {
       }))
       .sort((a, b) => b.users - a.users || b.hits - a.hits),
   };
+}
+
+/** A player's bag, as the player sees it */
+export async function playerBag(id: string) {
+  await target(id);
+  const { getBag } = await import('../player/service');
+  return getBag(id);
+}
+
+/** Gives (or takes back, negative) form items: Plates, Orbs, Mega Stones… */
+export async function grantFormItem(
+  adminId: string,
+  id: string,
+  g: { item: string; quantity: number; note: string },
+) {
+  const t = await target(id);
+  if (!FORM_ITEM_BY_SLUG[g.item]) throw new GameError(400, 'Objet inconnu.');
+  await db.transaction(async (tx) => {
+    await lockWallet(tx, id);
+    await addFormItem(tx, id, g.item, g.quantity);
+  });
+  await logAdmin(adminId, 'grant_form_item', t, g);
 }

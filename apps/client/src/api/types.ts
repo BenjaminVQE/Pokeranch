@@ -570,6 +570,14 @@ export interface RealmsOverview {
   realms: { id: number; name: string; tagline: string; traits: string[]; color: string; players: number }[];
 }
 
+/** What a player owns besides Pokémon */
+export interface Bag {
+  pokedollars: number;
+  baies: number;
+  balls: Record<BallType, number>;
+  formItems: { slug: string; quantity: number }[];
+  shinyCharm: boolean;
+}
 export interface RaidMember {
   userId: string;
   pseudo: string;

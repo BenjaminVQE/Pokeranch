@@ -14,6 +14,7 @@ export type Tab =
   | 'settings'
   | 'pokedex'
   | 'talents'
+  | 'bag'
   | 'mine'
   | 'ranking'
   | 'profile'

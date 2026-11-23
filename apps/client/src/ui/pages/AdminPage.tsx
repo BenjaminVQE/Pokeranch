@@ -4,6 +4,8 @@ import {
   BALL_TYPES,
   BALLS,
   FORMS,
+  FORM_ITEMS,
+  FORM_ITEM_BY_SLUG,
   GAME_MODES,
   GYMS,
   REGIONAL_FORMS,
@@ -16,7 +18,9 @@ import {
 } from '@pokeranch/shared';
 import { useEffect, useState, type CSSProperties, type FormEvent } from 'react';
 import { api, ApiError } from '../../api/client';
+import type { Bag } from '../../api/types';
 import { useUi } from '../../stores/ui';
+import { BagView } from './BagPage';
 import { badgeUrl, typeIconUrl } from '../../lib/assets';
 import { ItemIcon, PokeSprite } from '../components/common';
 
@@ -459,11 +463,12 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
   const [pick, setPick] = useState<number | null>(null);
   const [mon, setMon] = useState({ level: 5, stars: 1, shiny: false, count: 1 });
   const [confirmName, setConfirmName] = useState('');
-  const [sec, setSec] = useState<'res' | 'prog' | 'mons' | 'mod'>('res');
+  const [sec, setSec] = useState<'res' | 'prog' | 'mons' | 'bag' | 'mod'>('res');
   const [sel, setSel] = useState<Set<string>>(new Set());
 
   const refresh = async () => {
     await qc.invalidateQueries({ queryKey: ['admin-player', id] });
+    await qc.invalidateQueries({ queryKey: ['admin-bag', id] });
     await qc.invalidateQueries({ queryKey: ['admin-players'] });
     // when the admin edits their own account, the rest of the game must follow too (top bar, collection…)
     for (const k of ['player', 'collection', 'pokedex', 'pve']) void qc.invalidateQueries({ queryKey: [k] });
@@ -511,6 +516,7 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
             ['res', 'Ressources'],
             ['prog', 'Progression'],
             ['mons', 'Pokémon'],
+            ['bag', 'Sac'],
             ...(p.isAdmin ? [] : [['mod', 'Modération']]),
           ] as [typeof sec, string][]
         ).map(([k, label]) => (
@@ -818,6 +824,8 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
         </>
       )}
 
+      {sec === 'bag' && <AdminBag id={id} act={act} />}
+
       {sec === 'mod' && !p.isAdmin && (
         <>
           <h5>Modération</h5>
@@ -853,6 +861,63 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
         </>
       )}
     </div>
+  );
+}
+
+/** A player's bag as they see it, and form items to give or take back (Raid items, to test or to make up for a bug) */
+function AdminBag({
+  id,
+  act,
+}: {
+  id: string;
+  act: (fn: () => Promise<unknown>, ok: string) => Promise<void>;
+}) {
+  const { data } = useQuery({
+    queryKey: ['admin-bag', id],
+    queryFn: () => api.get<Bag>(`/api/admin/players/${id}/bag`),
+  });
+  const [item, setItem] = useState(FORM_ITEMS[0]!.slug);
+  const [qty, setQty] = useState(1);
+  if (!data) return <p className="hint">Chargement…</p>;
+  return (
+    <>
+      <BagView bag={data} />
+      <h5>Donner / reprendre un objet de forme (négatif = reprendre)</h5>
+      <div className="admin-row">
+        <label>
+          Objet
+          <select value={item} onChange={(e) => setItem(e.target.value)}>
+            {FORM_ITEMS.map((i) => (
+              <option key={i.slug} value={i.slug}>
+                {i.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Quantité
+          <input
+            type="number"
+            min={-999}
+            max={999}
+            value={qty}
+            onChange={(e) => setQty(Number(e.target.value))}
+          />
+        </label>
+      </div>
+      <button
+        className="btn btn-red small"
+        disabled={!qty}
+        onClick={() =>
+          void act(
+            () => api.post(`/api/admin/players/${id}/form-item`, { item, quantity: qty }),
+            `${qty > 0 ? 'Donné' : 'Repris'} : ${FORM_ITEM_BY_SLUG[item]?.name}`,
+          )
+        }
+      >
+        Appliquer
+      </button>
+    </>
   );
 }
 
@@ -929,6 +994,7 @@ const FEATURE_LABEL: Record<string, string> = {
   'view:ranking': 'Page Classements',
   'view:profile': 'Page Profil',
   'view:settings': 'Page Réglages',
+  'view:bag': 'Page Sac',
   'act:gacha/open': 'Ouvrir des Balls',
   'act:shop/buy': 'Acheter des Balls',
   'act:pve/grass': 'Combats : Hautes herbes',
@@ -1229,6 +1295,7 @@ const ACTIONS: Record<string, string> = {
   end_boss: 'a retiré le boss',
   tower_settings: 'a réglé les gains de la Tour',
   mode_settings: 'a changé les modes de jeu',
+  grant_form_item: 'a donné / repris un objet de forme à',
 };
 function Log() {
   const { data } = useQuery({

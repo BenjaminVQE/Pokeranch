@@ -14,6 +14,8 @@ import { GAME_MODES, TOWER_TUNING_DEFAULT } from '@pokeranch/shared';
 import {
   adminBosses,
   adminEndBoss,
+  grantFormItem,
+  playerBag,
   adminSpawnBoss,
   givePokemon,
   grant,
@@ -94,6 +96,18 @@ export async function adminRoutes(app: FastifyInstance) {
   });
   app.post('/api/admin/players/:id/grant', async (req) => {
     await grant(req.userId, id.parse(req.params).id, adminGrantSchema.parse(req.body));
+    return { ok: true };
+  });
+  app.get('/api/admin/players/:id/bag', async (req) => playerBag(id.parse(req.params).id));
+  app.post('/api/admin/players/:id/form-item', async (req) => {
+    const b = z
+      .object({
+        item: z.string().min(1).max(40),
+        quantity: z.number().int().min(-999).max(999),
+        note: z.string().trim().max(200).default(''),
+      })
+      .parse(req.body);
+    await grantFormItem(req.userId, id.parse(req.params).id, b);
     return { ok: true };
   });
   app.post('/api/admin/players/:id/badges', async (req) => {

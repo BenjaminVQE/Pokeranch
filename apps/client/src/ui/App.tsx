@@ -13,6 +13,7 @@ import { BossEventPopup } from './components/BossEventPopup';
 import { Chat } from './components/Chat';
 import { OpeningOverlay } from './components/OpeningOverlay';
 import { api } from '../api/client';
+import { BagPage } from './pages/BagPage';
 import { ModeGate } from './components/ModeGate';
 import { RaidDock } from './components/RaidDock';
 import { PatchNotesHost, PatchNotesLink } from './components/PatchNotes';
@@ -199,6 +200,7 @@ export function App() {
         {tab === 'admin' && data.user.isAdmin && <AdminPage />}
         {tab === 'pokedex' && <PokedexPage />}
         {tab === 'talents' && <TalentsPage />}
+        {tab === 'bag' && <BagPage />}
         {tab === 'mine' && (
           <ModeGate tab="mine">
             <MiningPage />

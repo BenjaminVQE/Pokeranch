@@ -114,17 +114,10 @@ export function PokedexPage() {
         <div className="progress-bar">
           <div style={{ width: `${pct}%` }} />
         </div>
-        <div className={`charm-card ${dex.shinyCharm ? 'owned' : ''}`}>
-          <ItemIcon slug="shiny-charm" size={40} />
-          <div>
-            <b>Charme Chroma</b>
-            <p>
-              {dex.shinyCharm
-                ? `Obtenu ! Tes chances de Chromatique sont multipliées par ${GACHA.shinyCharmMultiplier}.`
-                : `Complète tout le Pokédex (${dex.caughtCount}/${dex.total}) pour l’obtenir : chances de Chromatique ×${GACHA.shinyCharmMultiplier} !`}
-            </p>
-          </div>
-        </div>
+        <p className="hint">
+          Complète tout le Pokédex pour obtenir le Charme Chroma (chances de Chromatique ×
+          {GACHA.shinyCharmMultiplier}){dex.shinyCharm ? ' : obtenu !' : '.'} Il se retrouve dans ton Sac.
+        </p>
         <div className="milestones">
           {dex.milestones.map((m) => {
             const reached = dex.caughtCount >= m.required;

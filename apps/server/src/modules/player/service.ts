@@ -61,3 +61,17 @@ export async function buyBalls(userId: string, ball: BallType, quantity: number,
     return { pokedollars, balls: await getBalls(tx, userId), spent: total };
   });
 }
+
+/** Everything a player owns that is not a Pokémon: money, Balls, form items, and the Charme Chroma */
+export async function getBag(userId: string) {
+  const [wallet] = await db.select().from(wallets).where(eq(wallets.userId, userId));
+  if (!wallet) throw new GameError(404, 'Joueur introuvable.');
+  const { getFormItems } = await import('../collection/service');
+  return {
+    pokedollars: wallet.pokedollars,
+    baies: wallet.baies,
+    balls: await getBalls(db, userId),
+    formItems: await getFormItems(userId),
+    shinyCharm: await hasShinyCharm(db, userId),
+  };
+}

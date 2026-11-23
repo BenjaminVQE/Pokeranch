@@ -422,3 +422,42 @@ describe('usage statistics', () => {
     expect(s.activePeriod).toBeGreaterThanOrEqual(2);
   });
 });
+
+describe('the bag', () => {
+  it('a player sees what they own, an admin sees it too and can give or take form items', async () => {
+    const player = await login('BagPlayer');
+    const me = await meOf(player.cookie);
+    const bag0 = (await call('GET', '/api/bag', player.cookie)).json();
+    expect(bag0).toMatchObject({ formItems: [], shinyCharm: false });
+    expect(bag0.balls.poke).toBeGreaterThanOrEqual(0);
+    // Only an admin can reach another player's bag
+    expect((await call('GET', `/api/admin/players/${me.id}/bag`, player.cookie)).statusCode).toBe(404);
+    expect(
+      (
+        await call('POST', `/api/admin/players/${me.id}/form-item`, admin, {
+          item: 'flame-plate',
+          quantity: 2,
+        })
+      ).statusCode,
+    ).toBe(200);
+    expect((await call('GET', '/api/bag', player.cookie)).json().formItems).toEqual([
+      { slug: 'flame-plate', quantity: 2 },
+    ]);
+    expect((await call('GET', `/api/admin/players/${me.id}/bag`, admin)).json().formItems).toHaveLength(1);
+    // Taking back more than they have is refused; an unknown item too
+    expect(
+      (
+        await call('POST', `/api/admin/players/${me.id}/form-item`, admin, {
+          item: 'flame-plate',
+          quantity: -5,
+        })
+      ).statusCode,
+    ).toBe(400);
+    expect(
+      (await call('POST', `/api/admin/players/${me.id}/form-item`, admin, { item: 'nope', quantity: 1 }))
+        .statusCode,
+    ).toBe(400);
+    await call('POST', `/api/admin/players/${me.id}/form-item`, admin, { item: 'flame-plate', quantity: -2 });
+    expect((await call('GET', '/api/bag', player.cookie)).json().formItems).toEqual([]);
+  });
+});
