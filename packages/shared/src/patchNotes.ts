@@ -15,6 +15,17 @@ export interface PatchNote {
  */
 export const PATCH_NOTES: PatchNote[] = [
   {
+    id: '2026-11-24',
+    date: '24 novembre 2026',
+    title: 'Raids un peu plus abordables',
+    items: [
+      {
+        kind: 'balance',
+        text: 'Raids : les paliers de dégâts les plus hauts sont un peu moins exigeants (Choc, Fracas, Cataclysme et Apocalypse), tout en restant plus difficiles qu’avant les derniers relèvements. Les récompenses ne changent pas.',
+      },
+    ],
+  },
+  {
     id: '2026-11-23',
     date: '23 novembre 2026',
     title: 'Raids, formes et Pokédex élargi',

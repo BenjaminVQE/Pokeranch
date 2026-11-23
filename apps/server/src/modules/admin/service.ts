@@ -494,7 +494,7 @@ export interface Suspect {
  * farm the tall grass, and whether they ever open a page of the game. The built-in Auto mode is regular too, so a
  * regular rhythm alone is only a hint.
  */
-export async function suspects(days: number): Promise<Suspect[]> {
+export async function suspects(days: number, limit = 60): Promise<Suspect[]> {
   await flushUsage();
   const dayList = Array.from({ length: days }, (_, i) => usageDay(new Date(Date.now() - i * 86_400_000)));
   const per = new Map<
@@ -633,5 +633,5 @@ export async function suspects(days: number): Promise<Suspect[]> {
       score,
     });
   }
-  return out.sort((a, b) => b.score - a.score || b.actions - a.actions).slice(0, 60);
+  return out.sort((a, b) => b.score - a.score || b.actions - a.actions).slice(0, limit);
 }

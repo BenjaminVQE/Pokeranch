@@ -551,7 +551,7 @@ describe('script detection and weekly caps', () => {
     const { upsertUser } = await import('../src/modules/auth/service');
     const bot = (await upsertUser(`test:${randomUUID()}`, 'BotLike', null)).id;
     const human = (await upsertUser(`test:${randomUUID()}`, 'Calm', null)).id;
-    const t0 = Date.now() - 3_600_000;
+    const t0 = Date.now() - 420_000; // (minutes ago, so the test does not cross midnight)
     // 300 actions exactly one per 250 ms: fast, regular, no page opened
     for (let i = 0; i < 300; i++) await trackPace(bot, t0 + i * 250);
     // a human: irregular gaps of a few seconds, and a page opened
@@ -562,7 +562,7 @@ describe('script detection and weekly caps', () => {
     }
     trackUsage(human, 'view:grass');
     await flushUsage();
-    const list = await suspects(1);
+    const list = await suspects(1, 5000);
     const b = list.find((s) => s.userId === bot);
     expect(b).toBeDefined();
     expect(b!.flags.join(' ')).toMatch(/0,4 s/);
@@ -590,9 +590,9 @@ describe('team swaps in the suspects', () => {
     const { suspects } = await import('../src/modules/admin/service');
     const { upsertUser } = await import('../src/modules/auth/service');
     const id = (await upsertUser(`test:${randomUUID()}`, 'Swapper', null)).id;
-    const t0 = Date.now() - 600_000;
+    const t0 = Date.now() - 60_000;
     for (let i = 0; i < 40; i++) await trackSwap(id, t0 + i * 1000);
-    const s = (await suspects(1)).find((x) => x.userId === id);
+    const s = (await suspects(1, 5000)).find((x) => x.userId === id);
     expect(s?.swaps).toBe(40);
     expect(s?.swapsFast).toBe(39);
     expect(s?.flags.join(' ')).toMatch(/Change de Pokémon/);
@@ -607,13 +607,15 @@ describe('user agents in the suspects', () => {
     const id = (await upsertUser(`test:${randomUUID()}`, 'Agent', null)).id;
     await trackPace(id);
     await trackAgent(id, 'python-requests/2.31');
-    const s = (await suspects(1)).find((x) => x.userId === id);
+    const s = (await suspects(1, 5000)).find((x) => x.userId === id);
     expect(s?.agents[0]?.ua).toBe('python-requests/2.31');
     expect(s?.flags.join(' ')).toMatch(/User-agent/);
     const ok = (await upsertUser(`test:${randomUUID()}`, 'Human', null)).id;
     await trackPace(ok);
     await trackAgent(ok, 'Mozilla/5.0 (X11; Linux x86_64) Chrome/120');
-    expect((await suspects(1)).find((x) => x.userId === ok)?.flags.join(' ') ?? '').not.toMatch(/User-agent/);
+    expect((await suspects(1, 5000)).find((x) => x.userId === ok)?.flags.join(' ') ?? '').not.toMatch(
+      /User-agent/,
+    );
   });
 });
 
