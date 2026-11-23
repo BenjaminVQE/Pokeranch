@@ -21,6 +21,9 @@ import { achievementRoutes } from './modules/achievements/routes';
 import { playerRoutes } from './modules/player/routes';
 import { pokedexRoutes } from './modules/pokedex/routes';
 import { miningRoutes } from './modules/mining/routes';
+import { usageRoutes } from './modules/usage/routes';
+import { isAdminCached } from './modules/admin/access';
+import { trackUsage } from './lib/usage';
 import { getDisabledModes } from './lib/settings';
 
 export async function buildApp() {
@@ -30,6 +33,22 @@ export async function buildApp() {
   });
 
   await app.register(cookie, { secret: env.SESSION_SECRET });
+  // Usage statistics: every successful action that changes the game counts under its route (« act:pve/grass »)
+  app.addHook('onResponse', async (req, reply) => {
+    if (reply.statusCode >= 400 || req.method === 'GET' || req.method === 'HEAD') return;
+    const userId = (req as { userId?: string }).userId;
+    if (!userId) return;
+    const parts = req.url
+      .split('?')[0]!
+      .split('/')
+      .filter(Boolean)
+      .slice(1) // "api"
+      .filter((p) => !/^[0-9a-f-]{8,}$/i.test(p) && !/^\d+$/.test(p))
+      .slice(0, 2);
+    if (!parts.length || ['usage', 'auth', 'admin'].includes(parts[0]!)) return;
+    if (await isAdminCached(userId)) return;
+    trackUsage(userId, `act:${parts.join('/')}`);
+  });
   // The modes switched off by an admin (the client shows « en maintenance » for them)
   app.get('/api/modes', async () => ({ disabled: await getDisabledModes() }));
   await app.register(rateLimit, {
@@ -68,6 +87,7 @@ export async function buildApp() {
   await app.register(leaderboardRoutes);
   await app.register(profileRoutes);
   await app.register(pveRoutes);
+  await app.register(usageRoutes);
   await app.register(raidRoutes);
   await app.register(guildRoutes);
   await app.register(accountRoutes);

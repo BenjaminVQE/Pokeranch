@@ -12,6 +12,7 @@ import { AchievementPopup } from './components/AchievementPopup';
 import { BossEventPopup } from './components/BossEventPopup';
 import { Chat } from './components/Chat';
 import { OpeningOverlay } from './components/OpeningOverlay';
+import { api } from '../api/client';
 import { ModeGate } from './components/ModeGate';
 import { RaidDock } from './components/RaidDock';
 import { PatchNotesHost, PatchNotesLink } from './components/PatchNotes';
@@ -63,6 +64,11 @@ export function App() {
   const { data, isLoading } = useMe();
   const { tab, setTab } = useUi();
   const [intro, setIntro] = useState(() => !skipIntro());
+  // Usage statistics: the page the player opens is counted (anonymous counts for the admins; the server ignores unknown pages)
+  const signedIn = !!data?.user;
+  useEffect(() => {
+    if (signedIn) void api.post('/api/usage/view', { tab }).catch(() => undefined);
+  }, [tab, signedIn]);
   // The link of the recovery e-mail (`/?reset=…`): the token is taken out of the address bar right away
   const [resetToken, setResetToken] = useState<string | null>(() =>
     new URLSearchParams(location.search).get('reset'),

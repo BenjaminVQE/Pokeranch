@@ -20,7 +20,7 @@ import { useUi } from '../../stores/ui';
 import { badgeUrl, typeIconUrl } from '../../lib/assets';
 import { ItemIcon, PokeSprite } from '../components/common';
 
-type View = 'codes' | 'players' | 'world' | 'settings' | 'log';
+type View = 'codes' | 'players' | 'world' | 'stats' | 'settings' | 'log';
 const nf = (n: number) => n.toLocaleString('fr-FR');
 const when = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '—';
@@ -96,6 +96,7 @@ export function AdminPage() {
               ['codes', 'Codes cadeaux'],
               ['players', 'Joueurs'],
               ['world', 'Monde'],
+              ['stats', 'Stats'],
               ['settings', 'Réglages'],
               ['log', 'Journal'],
             ] as [View, string][]
@@ -109,6 +110,7 @@ export function AdminPage() {
       {view === 'codes' && <Codes />}
       {view === 'players' && <Players />}
       {view === 'world' && <WorldAdmin />}
+      {view === 'stats' && <Stats />}
       {view === 'settings' && <Settings />}
       {view === 'log' && <Log />}
     </div>
@@ -911,6 +913,158 @@ function WorldAdmin() {
 }
 
 // ---- Log ----------------------------------------------------------------------------------------------------------
+// ---- Statistics: what players use ---------------------------------------------------------------------------------
+const FEATURE_LABEL: Record<string, string> = {
+  'view:balls': 'Page Balls',
+  'view:collection': 'Page Collection',
+  'view:grass': 'Page Hautes herbes',
+  'view:gyms': 'Page Arènes',
+  'view:tower': 'Page Tour de Combat',
+  'view:raid': 'Page Raid',
+  'view:world': 'Page Monde',
+  'view:guild': 'Page Guilde',
+  'view:pokedex': 'Page Pokédex',
+  'view:talents': 'Page Talents',
+  'view:mine': 'Page Mine',
+  'view:ranking': 'Page Classements',
+  'view:profile': 'Page Profil',
+  'view:settings': 'Page Réglages',
+  'act:gacha/open': 'Ouvrir des Balls',
+  'act:shop/buy': 'Acheter des Balls',
+  'act:pve/grass': 'Combats : Hautes herbes',
+  'act:pve/gym': 'Combats : Arènes',
+  'act:pve/tower': 'Combats : Tour',
+  'act:pve/team': 'Choisir l’équipe de combat',
+  'act:raid/lobby': 'Raid : salons (créer, rejoindre, lancer)',
+  'act:raid/result': 'Raid : résultats vus',
+  'act:world/march': 'Monde : envoyer une armée',
+  'act:world/rally': 'Monde : ralliements',
+  'act:world/build': 'Monde : constructions',
+  'act:mining/start': 'Mine : creuser',
+  'act:collection/fuse': 'Fusionner',
+  'act:collection/fuse-auto': 'Fusion automatique',
+  'act:collection/release': 'Relâcher des Pokémon',
+  'act:collection/form': 'Formes (objets de Raid)',
+  'act:collection/evolve': 'Évolutions au choix',
+  'act:guild/help': 'Guilde : aider un chantier',
+  'act:guild/gift': 'Guilde : dons',
+  'act:player/daily': 'Cadeau quotidien',
+  'act:pokedex/milestone': 'Pokédex : paliers',
+  'act:achievements/equip': 'Équiper un titre',
+};
+const featureLabel = (f: string) =>
+  FEATURE_LABEL[f] ?? f.replace(/^(view|act):/, (m) => (m === 'view:' ? 'Page ' : ''));
+
+function Spark({ values }: { values: number[] }) {
+  const max = Math.max(1, ...values);
+  return (
+    <span className="stat-spark" aria-hidden>
+      {values.map((v, i) => (
+        <i key={i} style={{ height: `${Math.max(6, (v / max) * 100)}%`, opacity: v ? 1 : 0.25 }} />
+      ))}
+    </span>
+  );
+}
+
+/** What players open and do: pages and actions, by number of different players, over a few days */
+function Stats() {
+  const [days, setDays] = useState(7);
+  const { data } = useQuery({
+    queryKey: ['admin-stats', days],
+    queryFn: () =>
+      api.get<{
+        days: number;
+        today: string;
+        registered: number;
+        activePeriod: number;
+        activeByDay: { day: string; users: number }[];
+        features: { feature: string; users: number; hits: number; byDay: number[] }[];
+      }>(`/api/admin/stats?days=${days}`),
+    refetchInterval: 30_000,
+  });
+  if (!data) return <div className="settings-card">Chargement…</div>;
+  const pages = data.features.filter((f) => f.feature.startsWith('view:'));
+  const actions = data.features.filter((f) => f.feature.startsWith('act:'));
+  const maxDay = Math.max(1, ...data.activeByDay.map((d) => d.users));
+  const todayUsers = data.activeByDay.find((d) => d.day === data.today)?.users ?? 0;
+  const table = (title: string, rows: typeof data.features) => (
+    <div className="settings-card admin-panel">
+      <h4>{title}</h4>
+      {!rows.length && <p className="hint">Pas encore de données.</p>}
+      <div className="stat-table">
+        {rows.map((f) => (
+          <div key={f.feature} className="stat-row">
+            <span className="stat-name">{featureLabel(f.feature)}</span>
+            <span className="stat-bar">
+              <i style={{ width: `${data.activePeriod ? (f.users / data.activePeriod) * 100 : 0}%` }} />
+            </span>
+            <span className="stat-users" title="Joueurs différents">
+              {f.users}{' '}
+              <small>({data.activePeriod ? Math.round((f.users / data.activePeriod) * 100) : 0} %)</small>
+            </span>
+            <span className="stat-hits" title="Nombre d’utilisations">
+              ×{f.hits.toLocaleString('fr-FR')}
+            </span>
+            <Spark values={f.byDay} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+  return (
+    <>
+      <div className="settings-card admin-panel">
+        <h4>📊 Ce qu’utilisent les joueurs</h4>
+        <div className="admin-actions">
+          {[1, 7, 30].map((d) => (
+            <button
+              key={d}
+              className={`btn small ${days === d ? 'btn-red' : 'btn-ghost'}`}
+              onClick={() => setDays(d)}
+            >
+              {d === 1 ? 'Aujourd’hui' : `${d} jours`}
+            </button>
+          ))}
+        </div>
+        <div className="admin-preview">
+          <div>
+            <small>Joueurs actifs ({days === 1 ? 'aujourd’hui' : `${days} j`})</small>
+            <b>{data.activePeriod}</b>
+          </div>
+          <div>
+            <small>Actifs aujourd’hui</small>
+            <b>{todayUsers}</b>
+          </div>
+          <div>
+            <small>Inscrits</small>
+            <b>{data.registered}</b>
+          </div>
+          <div>
+            <small>Moyenne par jour</small>
+            <b>{Math.round(data.activeByDay.reduce((s, d) => s + d.users, 0) / data.days)}</b>
+          </div>
+        </div>
+        <h5>Joueurs actifs par jour</h5>
+        <div className="stat-days">
+          {data.activeByDay.map((d) => (
+            <div key={d.day} title={`${d.day} : ${d.users}`}>
+              <i style={{ height: `${Math.max(4, (d.users / maxDay) * 100)}%` }} />
+              <small>{d.day.slice(5)}</small>
+            </div>
+          ))}
+        </div>
+        <p className="hint">
+          Seules les pages ouvertes et les actions qui changent le jeu sont comptées (pas de contenu, pas de
+          messages), et les comptes admin sont exclus. Un joueur compte une fois par fonctionnalité, quel que
+          soit le nombre de clics. Les données sont gardées 3 mois.
+        </p>
+      </div>
+      {table('Pages ouvertes', pages)}
+      {table('Actions', actions)}
+    </>
+  );
+}
+
 // ---- Settings (changed live, no release needed) -------------------------------------------------------------------
 const PREVIEW_FLOORS = [50, 100, 101, 110, 125, 150, 200, 300];
 

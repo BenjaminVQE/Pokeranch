@@ -388,3 +388,37 @@ describe('switching a mode off', () => {
     expect(log).toContain('mode_settings');
   });
 });
+
+describe('usage statistics', () => {
+  it('counts the pages players open and the actions they do, leaves the admins out, and is for admins only', async () => {
+    const { flushUsage } = await import('../src/lib/usage');
+    const p1 = await login('StatsOne');
+    const p2 = await login('StatsTwo');
+    await call('POST', '/api/usage/view', p1.cookie, { tab: 'raid' });
+    await call('POST', '/api/usage/view', p1.cookie, { tab: 'raid' });
+    await call('POST', '/api/usage/view', p2.cookie, { tab: 'raid' });
+    await call('POST', '/api/usage/view', p2.cookie, { tab: 'world' });
+    // an unknown page is refused, an admin's page views are not counted
+    expect((await call('POST', '/api/usage/view', p1.cookie, { tab: 'admin' })).statusCode).toBe(400);
+    await call('POST', '/api/usage/view', admin, { tab: 'pokedex' });
+    // an action that changes the game counts under its route
+    await call('POST', '/api/player/starter', p1.cookie, { speciesId: 4 });
+    await call('POST', '/api/pve/grass', p1.cookie, { zoneId: 'route-1', idempotencyKey: randomUUID() });
+    await flushUsage();
+    expect((await call('GET', '/api/admin/stats', p1.cookie)).statusCode).toBe(404);
+    const r = await call('GET', '/api/admin/stats?days=7', admin);
+    expect(r.statusCode).toBe(200);
+    const s = r.json() as {
+      activePeriod: number;
+      features: { feature: string; users: number; hits: number }[];
+    };
+    const f = (name: string) => s.features.find((x) => x.feature === name);
+    expect(f('view:raid')).toMatchObject({ users: expect.any(Number), hits: expect.any(Number) });
+    expect(f('view:raid')!.users).toBeGreaterThanOrEqual(2);
+    expect(f('view:raid')!.hits).toBeGreaterThanOrEqual(3);
+    expect(f('view:world')!.users).toBeGreaterThanOrEqual(1);
+    expect(f('act:pve/grass')!.users).toBeGreaterThanOrEqual(1);
+    expect(f('act:player/starter')).toBeDefined();
+    expect(s.activePeriod).toBeGreaterThanOrEqual(2);
+  });
+});

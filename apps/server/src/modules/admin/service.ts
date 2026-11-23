@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, ilike, inArray, or, sql } from 'drizzle-orm';
 import {
   BALL_TYPES,
   GYMS,
@@ -17,6 +17,7 @@ import {
   guildMembers,
   pokemonInstances,
   pveProgress,
+  usageDaily,
   users,
   wallets,
 } from '../../db/schema';
@@ -28,6 +29,7 @@ import { deleteAccount } from '../account/service';
 import { activeBoss, nextBossAt, spawnBoss, tickBossEvents } from '../world/bossEvents';
 import { registerCaught } from '../pokedex/service';
 import { isAdmin, logAdmin } from './access';
+import { flushUsage, usageDay } from '../../lib/usage';
 
 const loginKind = (id: string) =>
   id.startsWith('dev:')
@@ -335,4 +337,62 @@ export async function adminEndBoss(adminId: string, realm: number) {
   await db.update(bossEvents).set({ endsAt: new Date() }).where(eq(bossEvents.id, b.id));
   await tickBossEvents(new Date(), true);
   await logAdmin(adminId, 'end_boss', null, { realm, id: b.id });
+}
+
+// ---- Usage statistics ---------------------------------------------------------------------------------------------
+/** What players open and do over the last `days` days (admins are not counted) */
+export async function usageStats(days: number) {
+  await flushUsage();
+  const today = usageDay();
+  const since = usageDay(new Date(Date.now() - (days - 1) * 86_400_000));
+  const dayList = Array.from({ length: days }, (_, i) =>
+    usageDay(new Date(Date.now() - (days - 1 - i) * 86_400_000)),
+  );
+  const perDay = await db
+    .select({
+      feature: usageDaily.feature,
+      day: usageDaily.day,
+      users: sql<number>`count(*)::int`,
+      hits: sql<number>`sum(${usageDaily.hits})::int`,
+    })
+    .from(usageDaily)
+    .where(gte(usageDaily.day, since))
+    .groupBy(usageDaily.feature, usageDaily.day);
+  const totals = await db
+    .select({
+      feature: usageDaily.feature,
+      users: sql<number>`count(distinct ${usageDaily.userId})::int`,
+      hits: sql<number>`sum(${usageDaily.hits})::int`,
+    })
+    .from(usageDaily)
+    .where(gte(usageDaily.day, since))
+    .groupBy(usageDaily.feature);
+  const active = await db
+    .select({ day: usageDaily.day, users: sql<number>`count(distinct ${usageDaily.userId})::int` })
+    .from(usageDaily)
+    .where(gte(usageDaily.day, since))
+    .groupBy(usageDaily.day);
+  const [period] = await db
+    .select({ users: sql<number>`count(distinct ${usageDaily.userId})::int` })
+    .from(usageDaily)
+    .where(gte(usageDaily.day, since));
+  const [{ total: registered } = { total: 0 }] = await db
+    .select({ total: sql<number>`count(*)::int` })
+    .from(users);
+  const activeByDay = new Map(active.map((a) => [a.day, a.users]));
+  return {
+    days,
+    today,
+    registered,
+    activePeriod: period?.users ?? 0,
+    activeByDay: dayList.map((d) => ({ day: d, users: activeByDay.get(d) ?? 0 })),
+    features: totals
+      .map((t) => ({
+        feature: t.feature,
+        users: t.users,
+        hits: t.hits,
+        byDay: dayList.map((d) => perDay.find((p) => p.feature === t.feature && p.day === d)?.users ?? 0),
+      }))
+      .sort((a, b) => b.users - a.users || b.hits - a.hits),
+  };
 }

@@ -711,3 +711,21 @@ export const gameSettings = pgTable('game_settings', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   updatedBy: uuid('updated_by'),
 });
+
+/**
+ * What players use: one row per day, feature and player, with how many times (for the admin's statistics). Features
+ * are « view:<page> » for the pages opened and « act:<route> » for the actions that change the game.
+ */
+export const usageDaily = pgTable(
+  'usage_daily',
+  {
+    /** Paris day (YYYY-MM-DD) */
+    day: text('day').notNull(),
+    feature: text('feature').notNull(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    hits: integer('hits').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.feature, t.userId] }), index('usage_daily_day_idx').on(t.day)],
+);

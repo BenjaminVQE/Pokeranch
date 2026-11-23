@@ -9964,3 +9964,85 @@ body:has(.auto-lock) .toasts {
     bottom: 140px;
   }
 }
+
+/* Admin statistics */
+.stat-table {
+  display: grid;
+  gap: 4px;
+}
+.stat-row {
+  display: grid;
+  grid-template-columns: minmax(150px, 1.3fr) minmax(80px, 1.2fr) 90px 80px 70px;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 13px;
+}
+.stat-bar {
+  height: 8px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.stat-bar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #a855f7, #22d3ee);
+}
+.stat-users,
+.stat-hits {
+  text-align: right;
+  white-space: nowrap;
+}
+.stat-hits {
+  opacity: 0.75;
+}
+.stat-spark {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 22px;
+}
+.stat-spark i {
+  flex: 1;
+  min-width: 3px;
+  background: #22d3ee;
+  border-radius: 1px;
+}
+.stat-days {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 110px;
+}
+.stat-days > div {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.stat-days i {
+  width: 100%;
+  max-width: 34px;
+  background: linear-gradient(180deg, #a855f7, #6d28d9);
+  border-radius: 4px 4px 0 0;
+}
+.stat-days small {
+  font-size: 9px;
+  opacity: 0.7;
+}
+@media (max-width: 700px) {
+  .stat-row {
+    grid-template-columns: 1fr 70px 60px;
+  }
+  .stat-bar,
+  .stat-spark {
+    display: none;
+  }
+}

@@ -239,6 +239,13 @@
       "when": 1795377779956,
       "tag": "0033_complex_earthquake",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1795457390417,
+      "tag": "0034_silent_excalibur",
+      "breakpoints": true
     }
   ]
 }
