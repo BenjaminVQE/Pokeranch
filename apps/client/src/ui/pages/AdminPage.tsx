@@ -1260,7 +1260,10 @@ function Stats() {
       <div className="stat-table">
         {rows.map((f) => (
           <div key={f.feature} className="stat-row">
-            <span className="stat-name">{featureLabel(f.feature)}</span>
+            <span className="stat-name">
+              {f.feature.startsWith('mon:') && <PokeSprite id={Number(f.feature.slice(4))} size={28} />}{' '}
+              {featureLabel(f.feature)}
+            </span>
             <span className="stat-bar">
               <i style={{ width: `${data.activePeriod ? (f.users / data.activePeriod) * 100 : 0}%` }} />
             </span>
