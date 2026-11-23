@@ -15,6 +15,7 @@ import {
   evolutionChoices,
   FORMS,
   FORM_ITEM_BY_SLUG,
+  baseSpeciesId,
   type Rarity,
   type StatKey,
   type TypeSlug,
@@ -110,7 +111,7 @@ export function CollectionPage() {
   const [max, setMax] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
   const [autoBusy, setAutoBusy] = useState(false);
-  const { toast, setEvolution } = useUi();
+  const { toast, setEvolution, setTab, setPokedexTarget } = useUi();
 
   useMarkSeenOnLeave('/api/collection/seen', 'collection');
 
@@ -302,6 +303,29 @@ export function CollectionPage() {
                   </span>
                 )}
                 {g.isNew && <span className="new-badge">NEW</span>}
+                <span
+                  className="dex-link"
+                  role="button"
+                  tabIndex={0}
+                  title="Voir dans le Pokédex"
+                  aria-label={`Voir ${s.name} dans le Pokédex`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    sfx.click();
+                    setPokedexTarget(baseSpeciesId(g.speciesId));
+                    setTab('pokedex');
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setPokedexTarget(baseSpeciesId(g.speciesId));
+                      setTab('pokedex');
+                    }
+                  }}
+                >
+                  <img src="/assets/ui/pokedex.png" alt="" width={18} height={18} draggable={false} />
+                </span>
                 {g.canFuse && <span className="fuse-badge">FUSION</span>}
                 <PokeSprite id={g.speciesId} shiny={g.shinyCount > 0} size={84} />
                 <span className="name">{s.name}</span>

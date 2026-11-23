@@ -19,6 +19,14 @@ let io: Server | null = null;
 export const setIo = (server: Server) => (io = server);
 export const getIo = () => io;
 
+/** The players connected right now: those who have a live connection with the game (the chat socket of an open page) */
+export function onlineUserIds(): Set<string> {
+  const out = new Set<string>();
+  for (const [room, members] of io?.sockets.adapter.rooms ?? [])
+    if (room.startsWith('user:') && members.size > 0) out.add(room.slice(5));
+  return out;
+}
+
 export async function getHistory(): Promise<ChatMessage[]> {
   const rows = await db
     .select({

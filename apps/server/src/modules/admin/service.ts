@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, ilike, inArray, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, ilike, inArray, notInArray, or, sql } from 'drizzle-orm';
 import {
   BALL_TYPES,
   GYMS,
@@ -25,6 +25,7 @@ import {
 import { addBaies, addBalls, addFormItem, addPokedollars, lockWallet } from '../../lib/economy';
 import { GameError } from '../../lib/errors';
 import { gameEvents } from '../../lib/events';
+import { onlineUserIds } from '../chat/service';
 import { destroyUserSessions } from '../../lib/session';
 import { deleteAccount } from '../account/service';
 import { activeBoss, nextBossAt, spawnBoss, tickBossEvents } from '../world/bossEvents';
@@ -48,8 +49,10 @@ async function target(id: string) {
 }
 
 /** Search by pseudo or id; without a search, the newest players */
-export async function listPlayers(q: string) {
+export async function listPlayers(q: string, status: 'all' | 'on' | 'off' = 'all') {
   const term = q.trim();
+  const online = onlineUserIds();
+  const onlineList = [...online];
   const rows = await db
     .select({
       id: users.id,
@@ -64,21 +67,38 @@ export async function listPlayers(q: string) {
     .from(users)
     .leftJoin(wallets, eq(wallets.userId, users.id))
     .where(
-      term
-        ? or(
-            ilike(users.pseudo, `%${term.replace(/[%_\\]/g, '\\$&')}%`),
-            /^[0-9a-f-]{8,36}$/i.test(term)
-              ? sql`${users.id}::text like ${term.toLowerCase() + '%'}`
-              : undefined,
-          )
-        : undefined,
+      and(
+        term
+          ? or(
+              ilike(users.pseudo, `%${term.replace(/[%_\\]/g, '\\$&')}%`),
+              /^[0-9a-f-]{8,36}$/i.test(term)
+                ? sql`${users.id}::text like ${term.toLowerCase() + '%'}`
+                : undefined,
+            )
+          : undefined,
+        // Connected / not connected only
+        status === 'on'
+          ? onlineList.length
+            ? inArray(users.id, onlineList)
+            : sql`false`
+          : status === 'off' && onlineList.length
+            ? notInArray(users.id, onlineList)
+            : undefined,
+      ),
     )
     .orderBy(desc(users.createdAt))
     .limit(60);
   const [{ total }] = (await db.select({ total: count() }).from(users)) as [{ total: number }];
   return {
     total,
-    players: rows.map((r) => ({ ...r, kind: loginKind(r.login), login: undefined, banned: !!r.bannedAt })),
+    onlineCount: online.size,
+    players: rows.map((r) => ({
+      ...r,
+      kind: loginKind(r.login),
+      login: undefined,
+      banned: !!r.bannedAt,
+      online: online.has(r.id),
+    })),
   };
 }
 

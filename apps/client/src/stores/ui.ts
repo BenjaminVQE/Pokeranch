@@ -38,6 +38,9 @@ interface UiState {
   /** A World crystal whose window must open (asked from elsewhere, e.g. the Raid group window) */
   crystalToOpen: string | null;
   setCrystalToOpen: (id: string | null) => void;
+  /** A Pokémon whose Pokédex sheet must open (asked from elsewhere, e.g. a Collection card) */
+  pokedexTarget: number | null;
+  setPokedexTarget: (id: number | null) => void;
   patchNotes: 'new' | 'all' | null;
   setPatchNotes: (m: UiState['patchNotes']) => void;
   tab: Tab;
@@ -118,6 +121,8 @@ export const useUi = create<UiState>((set) => ({
   setAutoFarm: (autoFarm) => set({ autoFarm }),
   crystalToOpen: null,
   setCrystalToOpen: (crystalToOpen) => set({ crystalToOpen }),
+  pokedexTarget: null,
+  setPokedexTarget: (pokedexTarget) => set({ pokedexTarget }),
   patchNotes: null,
   setPatchNotes: (patchNotes) => set({ patchNotes }),
   applyUpdate: null,

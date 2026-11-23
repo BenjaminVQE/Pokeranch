@@ -4,6 +4,7 @@ import {
   EVOLUTION_LEVELS,
   GACHA,
   REGIONAL_FORMS,
+  REGIONAL_GEN,
   SPECIES,
   regionalsOfGen,
   TYPE_BY_SLUG,
@@ -64,6 +65,18 @@ function PokedexView({ shiny = false }: { shiny?: boolean }) {
   // The Pokémon opened, and the ones visited before it (the « Retour » button of the sheet goes back along it)
   const [trail, setTrail] = useState<number[]>([]);
   const selected = trail.length ? trail[trail.length - 1]! : null;
+  // Sent here from a Collection card: the region tab of that Pokémon, and its sheet open
+  const pokedexTarget = useUi((u) => u.pokedexTarget);
+  useEffect(() => {
+    if (pokedexTarget === null) return;
+    const sp = getSpecies(pokedexTarget);
+    setQ('');
+    setType('');
+    setFilter('all');
+    setGen(sp.region ? REGIONAL_GEN[sp.region] : sp.generation);
+    setTrail([pokedexTarget]);
+    useUi.getState().setPokedexTarget(null);
+  }, [pokedexTarget]);
   const [q, setQ] = useState('');
   const [type, setType] = useState<TypeSlug | ''>('');
 

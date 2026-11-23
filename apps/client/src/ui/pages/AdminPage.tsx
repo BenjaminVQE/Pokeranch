@@ -366,6 +366,8 @@ interface PlayerRow {
   pokedollars: number | null;
   baies: number | null;
   pokemon: number;
+  /** Connected right now (a page of the game is open) */
+  online: boolean;
 }
 interface PlayerDetail {
   id: string;
@@ -393,11 +395,19 @@ function Players() {
   const [q, setQ] = useState('');
   const [term, setTerm] = useState('');
   const [open, setOpen] = useState<string | null>(null);
+  // Show the connected players, the others, or both
+  const [showOn, setShowOn] = useState(true);
+  const [showOff, setShowOff] = useState(true);
+  const status = showOn && showOff ? 'all' : showOn ? 'on' : 'off';
   const { data } = useQuery({
-    queryKey: ['admin-players', term],
+    queryKey: ['admin-players', term, status],
     queryFn: () =>
-      api.get<{ total: number; players: PlayerRow[] }>(`/api/admin/players?q=${encodeURIComponent(term)}`),
+      api.get<{ total: number; onlineCount: number; players: PlayerRow[] }>(
+        `/api/admin/players?q=${encodeURIComponent(term)}&status=${status}`,
+      ),
+    refetchInterval: 15_000,
   });
+  const players = showOn || showOff ? (data?.players ?? []) : [];
   return (
     <div className="admin-grid">
       <div className="settings-card admin-list">
@@ -411,16 +421,33 @@ function Players() {
           <input placeholder="Pseudo ou identifiant" value={q} onChange={(e) => setQ(e.target.value)} />
           <button className="btn btn-red">Chercher</button>
         </form>
+        <div className="admin-actions">
+          <label className="admin-check">
+            <input type="checkbox" checked={showOn} onChange={(e) => setShowOn(e.target.checked)} />
+            <span className="online-dot" aria-hidden /> Connectés{data ? ` (${data.onlineCount})` : ''}
+          </label>
+          <label className="admin-check">
+            <input type="checkbox" checked={showOff} onChange={(e) => setShowOff(e.target.checked)} />{' '}
+            Déconnectés
+          </label>
+        </div>
         <small>
           {data ? `${nf(data.total)} joueurs au total · ${term ? 'résultats' : 'les plus récents'}` : '…'}
         </small>
-        {data?.players.map((p) => (
+        {!players.length && data && <p className="hint">Aucun joueur à afficher avec ces filtres.</p>}
+        {players.map((p) => (
           <button
             key={p.id}
             className={`admin-player ${open === p.id ? 'on' : ''}`}
             onClick={() => setOpen(p.id)}
           >
-            <b>{p.pseudo}</b>
+            <b>
+              <span
+                className={`online-dot ${p.online ? 'on' : ''}`}
+                title={p.online ? 'Connecté' : 'Déconnecté'}
+              />{' '}
+              {p.pseudo}
+            </b>
             <small>
               {p.kind} · {p.pokemon} Pokémon · {nf(p.pokedollars ?? 0)} ₽{p.banned && ' · SUSPENDU'}
             </small>
@@ -1122,7 +1149,7 @@ function Stats() {
           </div>
         </div>
         <h5>Joueurs actifs par jour</h5>
-        <div className="stat-days">
+        <div className={`stat-days ${data.activeByDay.length > 14 ? 'many' : ''}`}>
           {data.activeByDay.map((d) => (
             <div key={d.day} title={`${d.day} : ${d.users}`}>
               <i style={{ height: `${Math.max(4, (d.users / maxDay) * 100)}%` }} />

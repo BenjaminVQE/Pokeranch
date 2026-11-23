@@ -45,6 +45,10 @@ export const PATCH_NOTES: PatchNote[] = [
       },
       {
         kind: 'improved',
+        text: 'Collection : un bouton sur chaque carte ouvre la fiche du Pokémon dans le Pokédex, et les fenêtres de Pokémon (Collection et Pokédex) sont mieux mises en page.',
+      },
+      {
+        kind: 'improved',
         text: 'Fiches Pokémon : chaque attaque indique maintenant si elle est physique ou spéciale (et la fiche du Pokédex montre les attaques).',
       },
       {

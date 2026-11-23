@@ -123,9 +123,12 @@ export async function adminRoutes(app: FastifyInstance) {
     usageStats(z.object({ days: z.coerce.number().int().min(1).max(90).default(7) }).parse(req.query).days),
   );
   app.get('/api/admin/me', async () => ({ ok: true }));
-  app.get('/api/admin/players', async (req) =>
-    listPlayers(z.object({ q: z.string().max(60).default('') }).parse(req.query).q),
-  );
+  app.get('/api/admin/players', async (req) => {
+    const f = z
+      .object({ q: z.string().max(60).default(''), status: z.enum(['all', 'on', 'off']).default('all') })
+      .parse(req.query);
+    return listPlayers(f.q, f.status);
+  });
   app.get('/api/admin/players/:id', async (req) => {
     const f = z
       .object({

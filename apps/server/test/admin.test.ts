@@ -527,3 +527,19 @@ describe('live settings: Raid tiers and rewards', () => {
     expect((await getRaidTuning()).tiers).toHaveLength(RAID_TUNING_DEFAULT.tiers.length);
   });
 });
+
+describe('admin: connected players', () => {
+  it('lists who is connected, and can show the connected or the others only', async () => {
+    const p = await login('OnlineCheck');
+    const me = await meOf(p.cookie);
+    const all = (await call('GET', '/api/admin/players?q=OnlineCheck', admin)).json();
+    expect(all.players.find((x: { id: string }) => x.id === me.id)).toMatchObject({ online: false });
+    expect(typeof all.onlineCount).toBe('number');
+    // Nobody has a live connection in the tests: « connected only » is empty, « not connected » has the player
+    const on = (await call('GET', '/api/admin/players?q=OnlineCheck&status=on', admin)).json();
+    expect(on.players).toHaveLength(0);
+    const off = (await call('GET', '/api/admin/players?q=OnlineCheck&status=off', admin)).json();
+    expect(off.players.some((x: { id: string }) => x.id === me.id)).toBe(true);
+    expect((await call('GET', '/api/admin/players?status=nope', admin)).statusCode).toBe(400);
+  });
+});
