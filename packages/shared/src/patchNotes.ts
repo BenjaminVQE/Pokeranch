@@ -45,6 +45,10 @@ export const PATCH_NOTES: PatchNote[] = [
       },
       {
         kind: 'new',
+        text: 'Pokédex chromatique (menu Pokémon) : la même liste avec les versions chromatiques, en couleur quand tu les as obtenues, en silhouette sinon.',
+      },
+      {
+        kind: 'new',
         text: 'Le Sac (menu Pokémon) : tes objets au même endroit — objets de forme et Charme Chroma.',
       },
       {

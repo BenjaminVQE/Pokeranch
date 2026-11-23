@@ -13,6 +13,7 @@ export type Tab =
   | 'guild'
   | 'settings'
   | 'pokedex'
+  | 'shinydex'
   | 'talents'
   | 'bag'
   | 'mine'

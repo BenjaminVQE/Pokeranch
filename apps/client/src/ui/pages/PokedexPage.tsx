@@ -43,7 +43,18 @@ const plain = (t: string) =>
     .toLowerCase()
     .trim();
 
+/** The Pokédex */
 export function PokedexPage() {
+  useMarkSeenOnLeave('/api/pokedex/seen', 'pokedex');
+  return <PokedexView />;
+}
+
+/** The shiny Pokédex: the same list, with the shiny pictures, and what the player has caught in shiny */
+export function ShinyPokedexPage() {
+  return <PokedexView shiny />;
+}
+
+function PokedexView({ shiny = false }: { shiny?: boolean }) {
   const { data: dex } = usePokedex();
   const qc = useQueryClient();
   const { toast } = useUi();
@@ -55,8 +66,6 @@ export function PokedexPage() {
   const [q, setQ] = useState('');
   const [type, setType] = useState<TypeSlug | ''>('');
 
-  useMarkSeenOnLeave('/api/pokedex/seen', 'pokedex');
-
   const byId = useMemo(() => new Map((dex?.entries ?? []).map((e) => [e.speciesId, e])), [dex]);
   // A search looks in every region at once, among every Pokémon (seen or not): the player does not have to know in
   // which Pokédex it is. A Pokémon found this way shows its name (its picture stays a silhouette until it is caught).
@@ -66,11 +75,13 @@ export function PokedexPage() {
   const pool: SpeciesData[] = searching
     ? [...SPECIES, ...REGIONAL_FORMS]
     : [...SPECIES.filter((s) => s.generation === gen), ...regionalsOfGen(gen)];
+  // What counts as « owned » in this Pokédex: caught, or caught in shiny
+  const has = (id: number) => (shiny ? !!byId.get(id)?.caughtShiny : !!byId.get(id)?.caught);
   const list = pool
     .filter((s) => {
       const e = byId.get(s.id);
-      if (filter === 'caught') return e?.caught;
-      if (filter === 'missing') return !e?.caught;
+      if (filter === 'caught') return has(s.id);
+      if (filter === 'missing') return !has(s.id);
       if (filter === 'shiny') return e?.caughtShiny;
       return true;
     })
@@ -83,7 +94,7 @@ export function PokedexPage() {
     });
 
   if (!dex) return <div className="loading">Chargement…</div>;
-  const pct = (dex.caughtCount / dex.total) * 100;
+  const pct = ((shiny ? dex.shinyCount : dex.caughtCount) / dex.total) * 100;
 
   const claim = async (p: number) => {
     try {
@@ -100,51 +111,68 @@ export function PokedexPage() {
 
   // (a region's tab also lists its regional forms)
   const genCaught = (g: number) =>
-    [...SPECIES.filter((s) => s.generation === g), ...regionalsOfGen(g)].filter((s) => byId.get(s.id)?.caught)
-      .length;
+    [...SPECIES.filter((s) => s.generation === g), ...regionalsOfGen(g)].filter((s) => has(s.id)).length;
   const genTotal = (g: number) => SPECIES.filter((s) => s.generation === g).length + regionalsOfGen(g).length;
 
   return (
     <div className="page pokedex-page">
       <section className="dex-progress">
-        <div className="dex-count">
-          <span className="big">{dex.caughtCount}</span> / {dex.total} capturés ·{' '}
-          <span className="shiny-mark">✦ {dex.shinyCount}</span> Chromatiques
-        </div>
-        <div className="progress-bar">
-          <div style={{ width: `${pct}%` }} />
-        </div>
-        <p className="hint">
-          Complète tout le Pokédex pour obtenir le Charme Chroma (chances de Chromatique ×
-          {GACHA.shinyCharmMultiplier}){dex.shinyCharm ? ' : obtenu !' : '.'} Il se retrouve dans ton Sac.
-        </p>
-        <div className="milestones">
-          {dex.milestones.map((m) => {
-            const reached = dex.caughtCount >= m.required;
-            return (
-              <button
-                key={m.pct}
-                className={`milestone ${m.claimed ? 'claimed' : reached ? 'ready' : ''}`}
-                disabled={m.claimed || !reached}
-                onClick={() => claim(m.pct)}
-                title={`${m.required} Pokémon`}
-              >
-                <b>{m.pct}%</b>
-                <span>
-                  {m.pokedollars.toLocaleString('fr-FR')} ₽
-                  {Object.entries(m.balls).map(([b, q]) => (
-                    <span key={b}>
-                      {' '}
-                      + {q}
-                      <ItemIcon slug={BALLS[b as BallType].itemSlug} size={18} />
+        {shiny ? (
+          <>
+            <div className="dex-count">
+              <span className="big shiny-mark">✦ {dex.shinyCount}</span> / {dex.total} chromatiques
+            </div>
+            <div className="progress-bar">
+              <div style={{ width: `${pct}%` }} />
+            </div>
+            <p className="hint">
+              Chaque case montre la version chromatique du Pokémon : en couleur quand tu l’as obtenue, en
+              silhouette sinon. Le Charme Chroma (chances ×{GACHA.shinyCharmMultiplier}) s’obtient en
+              complétant le Pokédex normal.
+            </p>
+          </>
+        ) : (
+          <>
+            <div className="dex-count">
+              <span className="big">{dex.caughtCount}</span> / {dex.total} capturés ·{' '}
+              <span className="shiny-mark">✦ {dex.shinyCount}</span> Chromatiques
+            </div>
+            <div className="progress-bar">
+              <div style={{ width: `${pct}%` }} />
+            </div>
+            <p className="hint">
+              Complète tout le Pokédex pour obtenir le Charme Chroma (chances de Chromatique ×
+              {GACHA.shinyCharmMultiplier}){dex.shinyCharm ? ' : obtenu !' : '.'} Il se retrouve dans ton Sac.
+            </p>
+            <div className="milestones">
+              {dex.milestones.map((m) => {
+                const reached = dex.caughtCount >= m.required;
+                return (
+                  <button
+                    key={m.pct}
+                    className={`milestone ${m.claimed ? 'claimed' : reached ? 'ready' : ''}`}
+                    disabled={m.claimed || !reached}
+                    onClick={() => claim(m.pct)}
+                    title={`${m.required} Pokémon`}
+                  >
+                    <b>{m.pct}%</b>
+                    <span>
+                      {m.pokedollars.toLocaleString('fr-FR')} ₽
+                      {Object.entries(m.balls).map(([b, q]) => (
+                        <span key={b}>
+                          {' '}
+                          + {q}
+                          <ItemIcon slug={BALLS[b as BallType].itemSlug} size={18} />
+                        </span>
+                      ))}
                     </span>
-                  ))}
-                </span>
-                {m.claimed ? '✔' : reached ? 'Récupérer !' : `${m.required}`}
-              </button>
-            );
-          })}
-        </div>
+                    {m.claimed ? '✔' : reached ? 'Récupérer !' : `${m.required}`}
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        )}
       </section>
 
       <div className="gen-tabs">
@@ -205,9 +233,19 @@ export function PokedexPage() {
         </p>
       )}
       <div className="toolbar">
-        {(['all', 'caught', 'missing', 'shiny'] as Filter[]).map((f) => (
+        {(shiny
+          ? (['all', 'caught', 'missing'] as Filter[])
+          : (['all', 'caught', 'missing', 'shiny'] as Filter[])
+        ).map((f) => (
           <button key={f} className={`chip ${filter === f ? 'active' : ''}`} onClick={() => setFilter(f)}>
-            {{ all: 'Tous', caught: 'Capturés', missing: 'Manquants', shiny: '✦ Chromatiques' }[f]}
+            {
+              {
+                all: 'Tous',
+                caught: shiny ? '✦ Obtenus' : 'Capturés',
+                missing: 'Manquants',
+                shiny: '✦ Chromatiques',
+              }[f]
+            }
           </button>
         ))}
       </div>
@@ -218,15 +256,15 @@ export function PokedexPage() {
           return (
             <button
               key={s.id}
-              className={`dex-cell ${e?.caught ? 'caught' : ''}`}
+              className={`dex-cell ${has(s.id) ? 'caught' : ''} ${shiny ? 'shiny-cell' : ''}`}
               onClick={() => setTrail([s.id])}
             >
-              {e?.isNew && <span className="new-badge">NEW</span>}
+              {!shiny && e?.isNew && <span className="new-badge">NEW</span>}
               {e?.caughtShiny && <span className="shiny-mark corner">✦</span>}
               {s.region && <span className={`region-tag ${s.region}`}>{REGION_LABEL[s.region]}</span>}
-              <PokeSprite id={s.id} size={72} silhouette={!e?.caught} />
+              <PokeSprite id={s.id} shiny={shiny} size={72} silhouette={!has(s.id)} />
               <span className="num">{dexNumber(s.regionalOf ?? s.id)}</span>
-              <span className="name">{e?.seen || searching ? s.name : '???'}</span>
+              <span className="name">{(shiny ? e?.caughtShiny : e?.seen) || searching ? s.name : '???'}</span>
             </button>
           );
         })}
@@ -236,6 +274,7 @@ export function PokedexPage() {
           species={getSpecies(selected)}
           entry={byId.get(selected)}
           entries={byId}
+          startShiny={shiny}
           onClose={() => setTrail([])}
           onNavigate={(id) => setTrail((t) => (t[t.length - 1] === id ? t : [...t, id]))}
           onBack={trail.length > 1 ? () => setTrail((t) => t.slice(0, -1)) : undefined}
@@ -264,6 +303,7 @@ function DexDetail({
   onClose,
   onNavigate,
   onBack,
+  startShiny = false,
 }: {
   species: SpeciesData;
   entry?: PokedexEntry;
@@ -273,12 +313,14 @@ function DexDetail({
   onNavigate: (id: number) => void;
   /** Back to the Pokémon seen just before (when one was) */
   onBack?: () => void;
+  /** Opens on the shiny picture when the player has it (the shiny Pokédex) */
+  startShiny?: boolean;
 }) {
-  const [shiny, setShiny] = useState(false);
+  const [shiny, setShiny] = useState(startShiny && !!entry?.caughtShiny);
   const caught = !!entry?.caught;
   useEffect(() => {
-    setShiny(false);
-  }, [s.id]);
+    setShiny(startShiny && !!entry?.caughtShiny);
+  }, [s.id, startShiny, entry?.caughtShiny]);
   return (
     <Modal onClose={onClose} className="dex-modal">
       <div className="dex-detail">

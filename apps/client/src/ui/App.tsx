@@ -35,7 +35,7 @@ import { IntroPage } from './pages/IntroPage';
 import { LoginPage } from './pages/LoginPage';
 import { ResetPasswordPage } from './components/EmailAuth';
 import { MiningPage } from './pages/MiningPage';
-import { PokedexPage } from './pages/PokedexPage';
+import { PokedexPage, ShinyPokedexPage } from './pages/PokedexPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RankingPage } from './pages/RankingPage';
 import { StarterPage } from './pages/StarterPage';
@@ -199,6 +199,7 @@ export function App() {
         {tab === 'settings' && <SettingsPage />}
         {tab === 'admin' && data.user.isAdmin && <AdminPage />}
         {tab === 'pokedex' && <PokedexPage />}
+        {tab === 'shinydex' && <ShinyPokedexPage />}
         {tab === 'talents' && <TalentsPage />}
         {tab === 'bag' && <BagPage />}
         {tab === 'mine' && (
