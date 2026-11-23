@@ -51,6 +51,48 @@ export async function claimReferral(userId: string, sponsorPseudo: string) {
   });
 }
 
+/** The sponsor's reward for one validated referral, and the milestone bonus when the count is reached */
+async function payReferrer(tx: Tx, referrerId: string) {
+  await give(tx, referrerId, REFERRAL.reward);
+  const [{ total }] = (await tx
+    .select({ total: count() })
+    .from(referrals)
+    .where(and(eq(referrals.referrerId, referrerId), isNotNull(referrals.validatedAt)))) as [
+    { total: number },
+  ];
+  const bonus = REFERRAL.milestones[total];
+  if (bonus) await give(tx, referrerId, bonus);
+}
+
+/**
+ * Admin: links a player to their sponsor by hand (a friend brought before the update). No age limit and no welcome gift
+ * by default; `validate` pays the sponsor right away instead of waiting for Kanto and Johto.
+ */
+export async function adminLinkReferral(
+  referrerId: string,
+  refereePseudo: string,
+  opts: { validate: boolean; welcome: boolean },
+) {
+  return db.transaction(async (tx) => {
+    const [kid] = await tx
+      .select()
+      .from(users)
+      .where(sql`lower(${users.pseudo}) = ${refereePseudo.trim().toLowerCase()}`);
+    if (!kid) throw new GameError(404, 'Ce filleul n’existe pas.');
+    if (kid.id === referrerId) throw new GameError(400, 'Un joueur ne peut pas se parrainer lui-même.');
+    const [already] = await tx.select().from(referrals).where(eq(referrals.refereeId, kid.id));
+    if (already) throw new GameError(409, 'Ce joueur a déjà un parrain.');
+    await tx.insert(referrals).values({
+      refereeId: kid.id,
+      referrerId,
+      validatedAt: opts.validate ? new Date() : null,
+    });
+    if (opts.welcome) await give(tx, kid.id, REFERRAL.welcome);
+    if (opts.validate) await payReferrer(tx, referrerId);
+    return { kid };
+  });
+}
+
 /** Pays the sponsors whose referral has caught enough Pokémon (checked for one sponsor, or for one new player) */
 async function validate(who: { referrerId?: string; refereeId?: string }) {
   const cond = who.referrerId
@@ -70,15 +112,7 @@ async function validate(who: { referrerId?: string; refereeId?: string }) {
         .where(and(eq(referrals.refereeId, r.refereeId), isNull(referrals.validatedAt)))
         .returning({ id: referrals.refereeId });
       if (!done.length) return;
-      await give(tx, r.referrerId, REFERRAL.reward);
-      const [{ total }] = (await tx
-        .select({ total: count() })
-        .from(referrals)
-        .where(and(eq(referrals.referrerId, r.referrerId), isNotNull(referrals.validatedAt)))) as [
-        { total: number },
-      ];
-      const bonus = REFERRAL.milestones[total];
-      if (bonus) await give(tx, r.referrerId, bonus);
+      await payReferrer(tx, r.referrerId);
     });
   }
 }

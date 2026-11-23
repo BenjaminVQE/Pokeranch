@@ -58,3 +58,22 @@ describe('sponsorship', () => {
     await expect(claimReferral(old.id, sponsor.pseudo)).rejects.toThrow(/jours/);
   });
 });
+
+describe('admin link', () => {
+  it('links a friend from before the update, pays at once, and refuses a second sponsor', async () => {
+    const { adminLinkReferral } = await import('../src/modules/referral/service');
+    const sponsor = await mk('Parrain');
+    const kid = await mk('Ancien');
+    await db
+      .update(users)
+      .set({ createdAt: new Date(Date.now() - 90 * 86_400_000) })
+      .where(eq(users.id, kid.id));
+    const before = await money(sponsor.id);
+    await adminLinkReferral(sponsor.id, kid.pseudo, { validate: true, welcome: false });
+    expect(await money(sponsor.id)).toBe(before + REFERRAL.reward.pokedollars);
+    expect((await getReferral(sponsor.id)).validated).toBe(1);
+    await expect(
+      adminLinkReferral(sponsor.id, kid.pseudo, { validate: true, welcome: false }),
+    ).rejects.toThrow(/déjà un parrain/);
+  });
+});

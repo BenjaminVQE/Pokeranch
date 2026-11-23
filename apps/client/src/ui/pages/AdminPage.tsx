@@ -493,7 +493,7 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
   const [pick, setPick] = useState<number | null>(null);
   const [mon, setMon] = useState({ level: 5, stars: 1, shiny: false, count: 1 });
   const [confirmName, setConfirmName] = useState('');
-  const [sec, setSec] = useState<'res' | 'prog' | 'mons' | 'bag' | 'mod'>('res');
+  const [sec, setSec] = useState<'res' | 'prog' | 'mons' | 'bag' | 'ref' | 'mod'>('res');
   const [sel, setSel] = useState<Set<string>>(new Set());
 
   const refresh = async () => {
@@ -547,6 +547,7 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
             ['prog', 'Progression'],
             ['mons', 'Pokémon'],
             ['bag', 'Sac'],
+            ['ref', 'Parrainage'],
             ...(p.isAdmin ? [] : [['mod', 'Modération']]),
           ] as [typeof sec, string][]
         ).map(([k, label]) => (
@@ -855,6 +856,7 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
       )}
 
       {sec === 'bag' && <AdminBag id={id} act={act} />}
+      {sec === 'ref' && <AdminReferral id={id} pseudo={p.pseudo} act={act} />}
 
       {sec === 'mod' && !p.isAdmin && (
         <>
@@ -947,6 +949,77 @@ function AdminBag({
       >
         Appliquer
       </button>
+    </>
+  );
+}
+
+/** Gives a player a filleul by hand (a friend they brought before the sponsorship existed) */
+function AdminReferral({
+  id,
+  pseudo,
+  act,
+}: {
+  id: string;
+  pseudo: string;
+  act: (fn: () => Promise<unknown>, ok: string) => Promise<void>;
+}) {
+  const [kid, setKid] = useState('');
+  const [validate, setValidate] = useState(true);
+  const [welcome, setWelcome] = useState(false);
+  const { data } = useQuery({
+    queryKey: ['admin-referral', id],
+    queryFn: () =>
+      api.get<{
+        referrals: { pseudo: string; validated: boolean }[];
+        validated: number;
+        sponsor: string | null;
+      }>(`/api/admin/players/${id}/referral`),
+  });
+  const qc = useQueryClient();
+  return (
+    <>
+      <h5>Ajouter un filleul à {pseudo}</h5>
+      <p className="hint">
+        Pour un ami amené avant la mise à jour. « Valider tout de suite » paie le parrain (récompense + palier
+        éventuel) sans attendre Kanto et Johto ; le cadeau de bienvenue du filleul est à part.
+      </p>
+      <label>
+        Pseudo du filleul
+        <input value={kid} onChange={(e) => setKid(e.target.value)} maxLength={24} />
+      </label>
+      <label className="check">
+        <input type="checkbox" checked={validate} onChange={(e) => setValidate(e.target.checked)} /> Valider
+        tout de suite (payer le parrain)
+      </label>
+      <label className="check">
+        <input type="checkbox" checked={welcome} onChange={(e) => setWelcome(e.target.checked)} /> Donner
+        aussi le cadeau de bienvenue au filleul
+      </label>
+      <button
+        className="btn btn-red small"
+        disabled={kid.trim().length < 2}
+        onClick={() =>
+          void act(async () => {
+            await api.post(`/api/admin/players/${id}/referral`, { pseudo: kid, validate, welcome });
+            setKid('');
+            await qc.invalidateQueries({ queryKey: ['admin-referral', id] });
+          }, 'Filleul ajouté')
+        }
+      >
+        Ajouter le filleul
+      </button>
+      <h5>
+        Filleuls actuels ({data?.validated ?? 0} validé{(data?.validated ?? 0) > 1 ? 's' : ''})
+      </h5>
+      {data?.sponsor && <p className="hint">Parrainé par {data.sponsor}.</p>}
+      <ul className="referral-kids">
+        {(data?.referrals ?? []).map((r) => (
+          <li key={r.pseudo}>
+            <b>{r.pseudo}</b>
+            <span>{r.validated ? 'Validé ✓' : 'En cours'}</span>
+          </li>
+        ))}
+      </ul>
     </>
   );
 }

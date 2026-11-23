@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { adminGivePokemonSchema, adminGrantSchema, adminNoteSchema } from '@pokeranch/shared';
 import { requireAuth } from '../../lib/session';
 import { requireAdmin, logAdmin } from './access';
+import { adminLinkReferral } from '../referral/service';
 import {
   getDisabledModes,
   getRaidTuning,
@@ -150,6 +151,19 @@ export async function adminRoutes(app: FastifyInstance) {
   app.post('/api/admin/players/:id/grant', async (req) => {
     await grant(req.userId, id.parse(req.params).id, adminGrantSchema.parse(req.body));
     return { ok: true };
+  });
+  app.get('/api/admin/players/:id/referral', async (req) => {
+    const { getReferral } = await import('../referral/service');
+    return getReferral(id.parse(req.params).id);
+  });
+  app.post('/api/admin/players/:id/referral', async (req) => {
+    const b = z
+      .object({ pseudo: z.string().trim().min(2).max(24), validate: z.boolean(), welcome: z.boolean() })
+      .parse(req.body);
+    const sponsor = id.parse(req.params).id;
+    const { kid } = await adminLinkReferral(sponsor, b.pseudo, b);
+    await logAdmin(req.userId, 'link_referral', { id: sponsor, pseudo: '' }, { filleul: kid.pseudo, ...b });
+    return { ok: true, filleul: kid.pseudo };
   });
   app.get('/api/admin/players/:id/bag', async (req) => playerBag(id.parse(req.params).id));
   app.post('/api/admin/players/:id/form-item', async (req) => {
