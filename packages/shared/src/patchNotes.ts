@@ -21,7 +21,7 @@ export const PATCH_NOTES: PatchNote[] = [
     items: [
       {
         kind: 'balance',
-        text: 'Raids : les paliers de dégâts les plus hauts sont un peu moins exigeants (Choc, Fracas, Cataclysme et Apocalypse), tout en restant plus difficiles qu’avant les derniers relèvements. Les récompenses ne changent pas.',
+        text: 'Raids : les paliers de dégâts les plus hauts sont un peu moins exigeants (Choc, Fracas, Cataclysme et Apocalypse), tout en restant plus difficiles qu’avant les derniers relèvements. Le boss est aussi un peu moins solide (et frappe un peu moins fort), pour que les dégâts d’une équipe de 4 Pokémon montent davantage. Les récompenses ne changent pas.',
       },
     ],
   },

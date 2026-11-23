@@ -936,7 +936,8 @@ export const RAID = {
   attemptsPerDay: 3,
   /** The boss is not meant to fall: its HP bar (fixed) is only the scale of the score */
   bossHp: 30_000,
-  boss: { level: 100, stars: 6, boost: 1 },
+  /** `boost`: the boss's stats are multiplied by it (under 1 it is less sturdy and hits a little less hard) */
+  boss: { level: 100, stars: 6, boost: 0.85 },
   /** Damage tiers, in % of the boss's HP: the reward is the one of the highest tier reached */
   tiers: [
     {
