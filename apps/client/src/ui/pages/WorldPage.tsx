@@ -1471,7 +1471,10 @@ function TargetPanel({
   onOrder: (armyId: string) => void;
   act: Act;
 }) {
-  const home = state.armies.filter((a) => a.status === 'home' && a.pokemon.length > 0);
+  // At home, or camping freely on the map: it leaves from where it stands
+  const home = state.armies.filter(
+    (a) => (a.status === 'home' || a.status === 'standing') && a.pokemon.length > 0,
+  );
   const anyArmy = state.armies.some((a) => a.pokemon.length > 0);
   const [choice, setChoice] = useState<string | null>(null);
   const army = home.find((a) => a.id === choice) ?? home[0];
@@ -1508,7 +1511,7 @@ function TargetPanel({
     );
   }
 
-  const eta = marchSeconds(state.city, target);
+  const eta = marchSeconds(army?.status === 'standing' ? army.to : state.city, target);
   // In the mountains, only an army with a Flying Pokémon can reach a site, a camp or a city
   const mountain =
     target.kind !== 'army' &&
