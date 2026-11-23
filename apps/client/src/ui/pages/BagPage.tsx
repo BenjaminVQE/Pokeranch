@@ -1,10 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
-import { BALL_TYPES, BALLS, FORM_ITEMS, GACHA, formsOfItem, getSpecies } from '@pokeranch/shared';
-import type { BallType } from '@pokeranch/shared';
+import { FORM_ITEMS, GACHA, formsOfItem, getSpecies } from '@pokeranch/shared';
 import { api } from '../../api/client';
 import type { Bag } from '../../api/types';
 import { useUi } from '../../stores/ui';
-import { ItemIcon, Pokedollars } from '../components/common';
+import { ItemIcon } from '../components/common';
 
 /** The Bag: everything the player owns that is not a Pokémon, in one place */
 export function BagPage() {
@@ -15,41 +14,11 @@ export function BagPage() {
 }
 
 /** The content of a bag (the player's, or a player's seen by an admin) */
-export function BagView({ bag, onOpen }: { bag: Bag; onOpen?: (tab: 'balls' | 'collection') => void }) {
+export function BagView({ bag, onOpen }: { bag: Bag; onOpen?: (tab: 'collection') => void }) {
   const owned = new Map(bag.formItems.map((i) => [i.slug, i.quantity]));
   const items = FORM_ITEMS.filter((i) => owned.has(i.slug));
   return (
     <div className="page bag-page">
-      <section className="bag-section">
-        <h3>Monnaies</h3>
-        <div className="bag-money">
-          <span>
-            <b>Pokédollars</b> <Pokedollars value={bag.pokedollars} />
-          </span>
-          <span>
-            <b>Baies</b> {bag.baies.toLocaleString('fr-FR')} <ItemIcon slug="oran-berry" size={24} />
-          </span>
-        </div>
-      </section>
-
-      <section className="bag-section">
-        <h3>Balls</h3>
-        <div className="bag-grid">
-          {BALL_TYPES.map((b: BallType) => (
-            <div key={b} className={`bag-item ${bag.balls[b] ? '' : 'empty'}`}>
-              <ItemIcon slug={BALLS[b].itemSlug} size={40} />
-              <b>{BALLS[b].label}</b>
-              <span className="bag-qty">×{bag.balls[b].toLocaleString('fr-FR')}</span>
-            </div>
-          ))}
-        </div>
-        {onOpen && (
-          <button className="btn btn-ghost small" onClick={() => onOpen('balls')}>
-            Ouvrir des Balls
-          </button>
-        )}
-      </section>
-
       <section className="bag-section">
         <h3>
           Objets de forme <small>{items.length}</small>

@@ -169,7 +169,8 @@ describe('forms: Raid drops', () => {
     expect(raidTier(0)).toBe(0);
     expect(raidTier(10)).toBe(1);
     expect(raidTier(27)).toBe(2);
-    expect(raidTier(57)).toBe(4);
+    expect(raidTier(67)).toBe(4);
+    expect(raidTier(90)).toBe(5);
     expect(raidTier(99)).toBe(tiers.length - 1);
     const drops = new Set<string>();
     for (let k = 0; k < 3000; k++) {

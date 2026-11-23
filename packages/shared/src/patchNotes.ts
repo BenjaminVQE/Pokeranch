@@ -37,11 +37,11 @@ export const PATCH_NOTES: PatchNote[] = [
       },
       {
         kind: 'balance',
-        text: 'Raids : les paliers de score du haut sont relevés et un nouveau palier, « Apocalypse », récompense les très gros scores (des équipes bien montées étaient trop vite au maximum).',
+        text: 'Raids : paliers de score du haut relevés, nouveau palier « Apocalypse », et des récompenses bien plus généreuses (Hyper Balls dès le palier 2, Master Balls à partir du palier « Fracas » : jusqu’à 4 Master Balls et 500 000 ₽).',
       },
       {
         kind: 'new',
-        text: 'Le Sac (menu Pokémon) : tous tes objets au même endroit — Pokédollars, Baies, Balls, objets de forme et Charme Chroma.',
+        text: 'Le Sac (menu Pokémon) : tes objets au même endroit — objets de forme et Charme Chroma.',
       },
       {
         kind: 'improved',
