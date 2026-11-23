@@ -7,6 +7,8 @@ import {
   crystalReward,
   RAID_TUNING_DEFAULT,
   raidTierOf,
+  raidTierScale,
+  tiersFor,
   type RaidTier,
   type RaidTuning,
   simulateRaid,
@@ -74,6 +76,20 @@ async function ensureRow(tx: Tx | typeof db, userId: string, day: string) {
     .where(and(eq(raidProgress.userId, userId), sql`${raidProgress.day} <> ${day}`));
   const [p] = await tx.select().from(raidProgress).where(eq(raidProgress.userId, userId));
   return p!;
+}
+
+/** The attempts a player has used today and what a day allows (for the admin) */
+export async function raidAttemptsOf(userId: string) {
+  const p = await ensureRow(db, userId, parisDay(new Date()));
+  return { attempts: p.attempts, perDay: (await getRaidTuning()).attemptsPerDay };
+}
+
+/** Admin: gives attempts back to a player for today (`amount` null = all of them); never below zero used */
+export async function giveRaidAttempts(userId: string, amount: number | null) {
+  const p = await ensureRow(db, userId, parisDay(new Date()));
+  const attempts = amount === null ? 0 : Math.max(0, p.attempts - amount);
+  await db.update(raidProgress).set({ attempts }).where(eq(raidProgress.userId, userId));
+  return { attempts, perDay: (await getRaidTuning()).attemptsPerDay };
 }
 
 // ---- Lobbies (short-lived, in Redis) ----------------------------------------------------------------------------------
@@ -301,6 +317,7 @@ export async function getRaidState(userId: string) {
     if (l.id !== mineId && l.members.length < RAID.partySize)
       open.push({ id: l.id, leader: l.leader, crystalId: l.crystalId, members: l.members });
   }
+  const tuning = await getRaidTuning();
   const [myCity] = await db.select({ realm: cities.realm }).from(cities).where(eq(cities.userId, userId));
   const crystals = myCity
     ? await Promise.all(
@@ -311,6 +328,7 @@ export async function getRaidState(userId: string) {
           x: c.x,
           y: c.y,
           difficulty: crystalDifficulty(c.speciesId),
+          tierScale: raidTierScale(c.speciesId, tuning.scaleOverrides),
           done: !!(await redis.sismember(crystalDoneKey(c.id), userId)),
           /** The Pokémon of my armies that stand at the crystal (the only ones that can fight there) */
           mons: await monsAtCrystal(userId, c),
@@ -318,10 +336,11 @@ export async function getRaidState(userId: string) {
       )
     : [];
   const rawResult = await redis.get(resultKey(userId));
-  const tuning = await getRaidTuning();
   return {
     day,
     boss: raidBoss(day),
+    /** The tier thresholds are multiplied by this for the boss of the day (and by the `tierScale` of each crystal) */
+    tierScale: raidTierScale(raidBoss(day).speciesId, tuning.scaleOverrides),
     bossHp: RAID.bossHp,
     turns: RAID.turns,
     partySize: RAID.partySize,
@@ -441,7 +460,8 @@ export async function launchLobby(userId: string) {
       // Partner talents do not count in the Raids: the fight is Pokémon against boss, nothing else
       const result: RaidResult = simulateRaid(mons, boss, seed, RAID.turns, RAID.bossHp);
       const pct = (result.damage / result.bossMax) * 100;
-      const tier = raidTier(pct, tuning.tiers);
+      // (the thresholds are the ones of this boss: see `RAID.tierScale`)
+      const tier = raidTier(pct, tiersFor(boss.speciesId, tuning.tiers, tuning.scaleOverrides));
       const t = tuning.tiers[tier]!;
       const mine: Record<string, unknown> = {};
       for (const m of order) {

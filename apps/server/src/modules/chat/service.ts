@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull } from 'drizzle-orm';
+import { desc, eq, isNull } from 'drizzle-orm';
 import type { Server } from 'socket.io';
 import {
   ACHIEVEMENT_BY_ID,

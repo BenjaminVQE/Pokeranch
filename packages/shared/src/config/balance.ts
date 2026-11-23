@@ -938,6 +938,20 @@ export const RAID = {
   bossHp: 30_000,
   /** `boost`: the boss's stats are multiplied by it (under 1 it is less sturdy and hits a little less hard) */
   boss: { level: 100, stars: 6, boost: 0.7 },
+  /**
+   * Every boss has its own tiers: the thresholds are multiplied by the boss's `scale`, which is how well a typical team
+   * (the one below) does against it compared with the average boss. A boss that most teams scratch has lower thresholds,
+   * one that is easy for them has higher ones, so that the same tier means the same effort on any day.
+   */
+  tierScale: {
+    team: [376, 373, 248, 448] as number[], // Métalosse, Drattak, Tyranocif, Lucario
+    stars: 4,
+    level: 100,
+    runs: 30,
+    min: 0.5,
+    /** (the top tier, at 72 %, must stay reachable: 72 x 1.35 = 97 %) */
+    max: 1.35,
+  },
   /** Damage tiers, in % of the boss's HP: the reward is the one of the highest tier reached */
   tiers: [
     {

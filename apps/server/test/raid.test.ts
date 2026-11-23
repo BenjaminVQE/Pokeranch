@@ -222,3 +222,31 @@ describe('raid and partner talents', () => {
     expect(results).toHaveLength(2);
   });
 });
+
+describe('Raid: tiers of each boss, set by hand, and attempts given back', () => {
+  it('a factor set by an admin replaces the automatic one', async () => {
+    const { RAID, RAID_TUNING_DEFAULT, raidTierScale, tiersFor } = await import('@pokeranch/shared');
+    const b = RAID.beasts[0]!;
+    expect(raidTierScale(b, { [String(b)]: 0.8 })).toBe(0.8);
+    expect(raidTierScale(b, { [String(b + 1)]: 0.8 })).toBe(raidTierScale(b));
+    const tiers = tiersFor(b, RAID_TUNING_DEFAULT.tiers, { [String(b)]: 0.5 });
+    expect(tiers[1]!.pct).toBe(RAID_TUNING_DEFAULT.tiers[1]!.pct * 0.5);
+  });
+
+  it('an admin gives attempts back to one player, one at a time or all', async () => {
+    const { giveRaidAttempts, raidAttemptsOf } = await import('../src/modules/raid/service');
+    const { raidProgress } = await import('../src/db/schema');
+    const { db } = await import('../src/db/client');
+    const { eq } = await import('drizzle-orm');
+    const { upsertUser } = await import('../src/modules/auth/service');
+    const { randomUUID } = await import('node:crypto');
+    const u = (await upsertUser(`test:${randomUUID()}`, 'Raideur', null)).id;
+    await raidAttemptsOf(u);
+    await db.update(raidProgress).set({ attempts: 3 }).where(eq(raidProgress.userId, u));
+    expect((await giveRaidAttempts(u, 1)).attempts).toBe(2);
+    expect((await giveRaidAttempts(u, 10)).attempts).toBe(0); // never below zero
+    await db.update(raidProgress).set({ attempts: 3 }).where(eq(raidProgress.userId, u));
+    expect((await giveRaidAttempts(u, null)).attempts).toBe(0);
+    expect((await raidAttemptsOf(u)).attempts).toBe(0);
+  });
+});

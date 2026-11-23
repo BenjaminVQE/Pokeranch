@@ -1,4 +1,4 @@
-import { getSpecies } from '@pokeranch/shared';
+import { getSpecies, scaledPct } from '@pokeranch/shared';
 import { artworkUrl } from '../../lib/assets';
 import { Modal, TypeBadge } from './common';
 import { RaidDen } from './RaidDen';
@@ -57,7 +57,13 @@ export function RaidCrystalModal({ crystalId, onClose }: { crystalId: string; on
               {data.tiers.map((t, i) => (
                 <div key={t.label} className="raid-tier crystal">
                   <b>{t.label}</b>
-                  <span>≥ {Math.round((t.pct / 100) * data.bossHp).toLocaleString('fr-FR')} dégâts</span>
+                  <span>
+                    ≥{' '}
+                    {Math.round((scaledPct(t.pct, crystal.tierScale) / 100) * data.bossHp).toLocaleString(
+                      'fr-FR',
+                    )}{' '}
+                    dégâts
+                  </span>
                   <span className="pokedollars">
                     {(
                       Math.round((data.crystalRewards[i]!.pokedollars * crystal.difficulty) / 10) * 10

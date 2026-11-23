@@ -12,6 +12,7 @@ import {
   SPECIES,
   TYPE_BY_SLUG,
   getSpecies,
+  scaledPct,
   talentName,
   towerPokedollarsOf,
   type RaidTier,
@@ -592,6 +593,7 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
 
       {sec === 'prog' && (
         <>
+          <RaidAttempts id={id} act={act} />
           <h5>
             Badges d'arène ({p.gymBadges} / {p.maxBadges})
           </h5>
@@ -949,6 +951,49 @@ function AdminBag({
       >
         Appliquer
       </button>
+    </>
+  );
+}
+
+/** The Raid attempts of one player today, and a way to give them back (a number, or all of them) */
+function RaidAttempts({
+  id,
+  act,
+}: {
+  id: string;
+  act: (fn: () => Promise<unknown>, ok: string) => Promise<void>;
+}) {
+  const qc = useQueryClient();
+  const { data } = useQuery({
+    queryKey: ['admin-raid-attempts', id],
+    queryFn: () => api.get<{ attempts: number; perDay: number }>(`/api/admin/players/${id}/raid-attempts`),
+  });
+  const give = (amount: number | null, ok: string) =>
+    void act(async () => {
+      await api.post(`/api/admin/players/${id}/raid-attempts`, { amount });
+      await qc.invalidateQueries({ queryKey: ['admin-raid-attempts', id] });
+    }, ok);
+  return (
+    <>
+      <h5>
+        Raid : {data ? `${data.attempts} / ${data.perDay} tentatives utilisées aujourd’hui` : 'tentatives'}
+      </h5>
+      <div className="admin-actions">
+        <button
+          className="btn btn-ghost small"
+          disabled={!data?.attempts}
+          onClick={() => give(1, '1 tentative redonnée')}
+        >
+          Redonner 1 tentative
+        </button>
+        <button
+          className="btn btn-red small"
+          disabled={!data?.attempts}
+          onClick={() => give(null, 'Tentatives du jour remises à zéro')}
+        >
+          Tout redonner
+        </button>
+      </div>
     </>
   );
 }
@@ -1442,7 +1487,12 @@ function RaidCard() {
   const toast = useUi((s) => s.toast);
   const { data } = useQuery({
     queryKey: ['admin-settings-raid'],
-    queryFn: () => api.get<{ tuning: RaidTuning; defaults: RaidTuning }>('/api/admin/settings/raid'),
+    queryFn: () =>
+      api.get<{
+        tuning: RaidTuning;
+        defaults: RaidTuning;
+        autoScales: { speciesId: number; name: string; scale: number }[];
+      }>('/api/admin/settings/raid'),
   });
   const [draft, setDraft] = useState<RaidTuning | null>(null);
   useEffect(() => {
@@ -1476,6 +1526,12 @@ function RaidCard() {
         Raid du jour paie les Pokédollars et les Balls à chaque membre du groupe (avec la chance d’objet rare)
         ; une faille du Monde paie les montants « faille » (Pokédollars et Baies, ensuite adaptés à la
         solidité du Pokémon). Les changements s’appliquent aux prochains combats.
+      </p>
+      <p className="hint">
+        Ces % sont ceux d’un boss moyen : chaque boss (et chaque faille) a ses propres seuils, qui sont ces %
+        x un facteur calculé automatiquement (entre 0,5 et 1,35) d’après les dégâts d’une équipe type contre
+        lui. Un boss qui use les équipes a des seuils plus bas, un boss facile en a de plus hauts. Les
+        récompenses ne changent pas.
       </p>
       <div className="raid-admin">
         <div className="raid-admin-head">
@@ -1539,6 +1595,49 @@ function RaidCard() {
         >
           + Ajouter un palier
         </button>
+      </div>
+      <h5>Seuils de chaque boss</h5>
+      <p className="hint">
+        Facteur appliqué aux % de palier pour chaque boss du Raid du jour. Laisse vide pour garder le facteur
+        automatique ; entre une valeur (0,2 à 1,4) pour le fixer à la main. Au-dessus de 1, il faut plus de
+        dégâts pour chaque palier ; en dessous de 1, moins. Les failles du Monde utilisent toujours le facteur
+        automatique.
+      </p>
+      <div className="raid-scales">
+        {data.autoScales.map((b) => {
+          const set = draft.scaleOverrides?.[String(b.speciesId)];
+          const scale = set ?? b.scale;
+          return (
+            <div key={b.speciesId} className="raid-scale-row">
+              <span className="raid-scale-name">
+                <PokeSprite id={b.speciesId} size={28} /> {b.name}
+              </span>
+              <input
+                type="number"
+                min={0.2}
+                max={1.4}
+                step={0.05}
+                placeholder={`auto ${b.scale}`}
+                value={set ?? ''}
+                onChange={(e) => {
+                  const next = { ...(draft.scaleOverrides ?? {}) };
+                  if (e.target.value === '') delete next[String(b.speciesId)];
+                  else next[String(b.speciesId)] = Number(e.target.value);
+                  setDraft({ ...draft, scaleOverrides: next });
+                }}
+              />
+              <small>
+                ×{scale}
+                {draft.tiers.slice(1).map((t) => (
+                  <span key={t.label}>
+                    {' · '}
+                    {t.label} {Math.round((scaledPct(t.pct, scale) / 100) * bossHp).toLocaleString('fr-FR')}
+                  </span>
+                ))}
+              </small>
+            </div>
+          );
+        })}
       </div>
       <div className="admin-row">
         <label>

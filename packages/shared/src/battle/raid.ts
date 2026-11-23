@@ -176,6 +176,53 @@ export function crystalDifficulty(speciesId: number): number {
   return Math.round(Math.min(max, Math.max(min, raw)) * 100) / 100;
 }
 
+/** What a typical team does to a boss (average of `runs` fights with fixed seeds, so it is always the same number) */
+function referenceDamage(speciesId: number): number {
+  const c = RAID.tierScale;
+  const team: BattleMon[] = c.team.map((id) => ({ speciesId: id, level: c.level, stars: c.stars }));
+  const boss: BattleMon = {
+    speciesId,
+    level: RAID.boss.level,
+    stars: RAID.boss.stars,
+    boost: RAID.boss.boost,
+  };
+  let sum = 0;
+  for (let k = 1; k <= c.runs; k++) sum += simulateRaid(team, boss, k * 7919, RAID.turns, RAID.bossHp).damage;
+  return sum / c.runs;
+}
+const scaleCache = new Map<number, number>();
+let anchor = 0;
+
+/**
+ * The factor of the tier thresholds for a boss: what the reference team does to it, divided by what it does on average
+ * to the bosses of the daily rotation (kept between `min` and `max`). Computed once per boss, then remembered.
+ */
+export function raidTierScale(speciesId: number, overrides?: Record<string, number>): number {
+  // An admin can set the factor of a boss by hand
+  const set = overrides?.[String(speciesId)];
+  if (set !== undefined && Number.isFinite(set) && set > 0) return set;
+  const known = scaleCache.get(speciesId);
+  if (known !== undefined) return known;
+  if (!anchor) anchor = RAID.beasts.reduce((s, b) => s + referenceDamage(b), 0) / RAID.beasts.length;
+  const { min, max } = RAID.tierScale;
+  const scale = Math.round(Math.min(max, Math.max(min, referenceDamage(speciesId) / anchor)) * 100) / 100;
+  scaleCache.set(speciesId, scale);
+  return scale;
+}
+
+/** A threshold (% of the boss's HP) for a boss of the given scale; the first tier (0 %) always stays 0 */
+export const scaledPct = (pct: number, scale: number) => (pct <= 0 ? 0 : Math.round(pct * scale * 10) / 10);
+
+/** The tiers of the given boss */
+export function tiersFor(
+  speciesId: number,
+  tiers: RaidTier[],
+  overrides?: Record<string, number>,
+): RaidTier[] {
+  const scale = raidTierScale(speciesId, overrides);
+  return tiers.map((t) => ({ ...t, pct: scaledPct(t.pct, scale) }));
+}
+
 /** One damage tier of the Raid, with everything it gives (the admin can change all of it live) */
 export interface RaidTier {
   /** % of the boss's HP to reach it */
@@ -195,6 +242,8 @@ export interface RaidTier {
 export interface RaidTuning {
   tiers: RaidTier[];
   attemptsPerDay: number;
+  /** By hand, the factor of the tier thresholds of a boss (species id → factor); a boss that is not here uses the automatic one */
+  scaleOverrides?: Record<string, number>;
 }
 /** What the game starts with; the admin panel can override it without a release */
 export const RAID_TUNING_DEFAULT: RaidTuning = {

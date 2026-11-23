@@ -633,6 +633,8 @@ export interface RaidState {
   day: string;
   boss: { speciesId: number; level: number; stars: number };
   bossHp: number;
+  /** The thresholds of `tiers` are multiplied by this for today's boss */
+  tierScale: number;
   turns: number;
   partySize: number;
   attemptsLeft: number;
@@ -659,6 +661,8 @@ export interface RaidState {
     y: number;
     /** Multiplier of the rewards: a solid Pokémon pays more than a weak one */
     difficulty: number;
+    /** Its own factor of the tier thresholds */
+    tierScale: number;
     done: boolean;
     /** Pokémon of my armies standing at the crystal: the only ones that can fight there */
     mons: string[];

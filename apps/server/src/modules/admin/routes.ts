@@ -14,7 +14,14 @@ import {
   setDisabledModes,
   setTowerTuning,
 } from '../../lib/settings';
-import { GAME_MODES, RAID_TUNING_DEFAULT, TOWER_TUNING_DEFAULT } from '@pokeranch/shared';
+import {
+  GAME_MODES,
+  RAID,
+  RAID_TUNING_DEFAULT,
+  TOWER_TUNING_DEFAULT,
+  getSpecies,
+  raidTierScale,
+} from '@pokeranch/shared';
 import {
   adminBosses,
   adminEndBoss,
@@ -62,6 +69,12 @@ export async function adminRoutes(app: FastifyInstance) {
   app.get('/api/admin/settings/raid', async () => ({
     tuning: await getRaidTuning(),
     defaults: RAID_TUNING_DEFAULT,
+    // The automatic factor of each boss of the rotation (what is used when none is set by hand)
+    autoScales: RAID.beasts.map((id) => ({
+      speciesId: id,
+      name: getSpecies(id).name,
+      scale: raidTierScale(id),
+    })),
   }));
   app.post('/api/admin/settings/raid', async (req) => {
     const ball = z.number().int().min(0).max(99).optional();
@@ -79,6 +92,7 @@ export async function adminRoutes(app: FastifyInstance) {
       .object({
         tiers: z.array(tier).min(1).max(10),
         attemptsPerDay: z.number().int().min(1).max(20),
+        scaleOverrides: z.record(z.string().regex(/^\d+$/), z.number().min(0.2).max(1.4)).optional(),
       })
       .refine((v) => v.tiers[0]!.pct === 0, 'Le premier palier doit commencer à 0 %.')
       .refine(
@@ -164,6 +178,29 @@ export async function adminRoutes(app: FastifyInstance) {
     const { kid } = await adminLinkReferral(sponsor, b.pseudo, b);
     await logAdmin(req.userId, 'link_referral', { id: sponsor, pseudo: '' }, { filleul: kid.pseudo, ...b });
     return { ok: true, filleul: kid.pseudo };
+  });
+  // Gives Raid attempts back to one player for today (a number, or all of them)
+  app.post('/api/admin/players/:id/raid-attempts', async (req) => {
+    const b = z
+      .object({
+        amount: z.number().int().min(1).max(20).nullable(),
+        note: z.string().trim().max(200).default(''),
+      })
+      .parse(req.body);
+    const target = id.parse(req.params).id;
+    const { giveRaidAttempts } = await import('../raid/service');
+    const r = await giveRaidAttempts(target, b.amount);
+    await logAdmin(
+      req.userId,
+      'raid_attempts',
+      { id: target, pseudo: '' },
+      { amount: b.amount, note: b.note },
+    );
+    return r;
+  });
+  app.get('/api/admin/players/:id/raid-attempts', async (req) => {
+    const { raidAttemptsOf } = await import('../raid/service');
+    return raidAttemptsOf(id.parse(req.params).id);
   });
   app.get('/api/admin/players/:id/bag', async (req) => playerBag(id.parse(req.params).id));
   app.post('/api/admin/players/:id/form-item', async (req) => {

@@ -1,4 +1,4 @@
-import { BALLS, getSpecies, type BallType } from '@pokeranch/shared';
+import { BALLS, getSpecies, scaledPct, type BallType } from '@pokeranch/shared';
 import { artworkUrl } from '../../lib/assets';
 import { ItemIcon, TypeBadge } from '../components/common';
 import { RaidDen } from '../components/RaidDen';
@@ -43,7 +43,10 @@ export function RaidPage() {
         {data.tiers.map((t) => (
           <div key={t.label} className="raid-tier">
             <b>{t.label}</b>
-            <span>≥ {Math.round((t.pct / 100) * data.bossHp).toLocaleString('fr-FR')} dégâts</span>
+            <span>
+              ≥ {Math.round((scaledPct(t.pct, data.tierScale) / 100) * data.bossHp).toLocaleString('fr-FR')}{' '}
+              dégâts
+            </span>
             <span className="pokedollars">{t.pokedollars.toLocaleString('fr-FR')} ₽</span>
             <span>
               {(Object.entries(t.balls) as [BallType, number][]).map(([b, q]) => (
