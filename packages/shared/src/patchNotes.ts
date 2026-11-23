@@ -36,6 +36,10 @@ export const PATCH_NOTES: PatchNote[] = [
         text: '57 formes régionales (Alola, Galar, Hisui, Paldea), comme Darumacho de Galar : elles sortent des Balls et ont leur place dans le Pokédex, dans l’onglet de leur région. Le Pokédex compte maintenant 1082 Pokémon.',
       },
       {
+        kind: 'balance',
+        text: 'Raids : les paliers de score du haut sont relevés et un nouveau palier, « Apocalypse », récompense les très gros scores (des équipes bien montées étaient trop vite au maximum).',
+      },
+      {
         kind: 'new',
         text: 'Le Sac (menu Pokémon) : tous tes objets au même endroit — Pokédollars, Baies, Balls, objets de forme et Charme Chroma.',
       },

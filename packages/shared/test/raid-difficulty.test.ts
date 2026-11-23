@@ -20,3 +20,17 @@ describe('crystal difficulty', () => {
     expect(weak.baies).toBeLessThan(strong.baies);
   });
 });
+
+describe('raid tiers', () => {
+  it('have a reward, a crystal reward and weekly points each, in rising order', () => {
+    expect(RAID.crystals.rewards).toHaveLength(RAID.tiers.length);
+    expect(RAID.weeklyPoints).toHaveLength(RAID.tiers.length);
+    for (let i = 1; i < RAID.tiers.length; i++) {
+      expect(RAID.tiers[i]!.pct).toBeGreaterThan(RAID.tiers[i - 1]!.pct);
+      expect(RAID.tiers[i]!.pokedollars).toBeGreaterThan(RAID.tiers[i - 1]!.pokedollars);
+      expect(RAID.crystals.rewards[i]!.pokedollars).toBeGreaterThan(
+        RAID.crystals.rewards[i - 1]!.pokedollars,
+      );
+    }
+  });
+});

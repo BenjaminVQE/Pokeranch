@@ -896,6 +896,7 @@ export const RAID = {
       { pokedollars: 20_000, baies: 1000 },
       { pokedollars: 45_000, baies: 2200 },
       { pokedollars: 100_000, baies: 5000 },
+      { pokedollars: 200_000, baies: 10_000 },
     ] as { pokedollars: number; baies: number }[],
   },
   /** Players in a Raid (one Pokémon each) and turns fought */
@@ -915,12 +916,13 @@ export const RAID = {
       drop: 0,
     },
     { pct: 8, label: 'Impact', pokedollars: 3000, balls: { great: 2 }, drop: 0.002 },
-    { pct: 17, label: 'Choc', pokedollars: 8000, balls: { ultra: 1 }, drop: 0.005 },
-    { pct: 27, label: 'Fracas', pokedollars: 20000, balls: { ultra: 2 }, drop: 0.012 },
-    { pct: 38, label: 'Cataclysme', pokedollars: 50000, balls: { ultra: 4, master: 1 }, drop: 0.03 },
+    { pct: 20, label: 'Choc', pokedollars: 8000, balls: { ultra: 1 }, drop: 0.005 },
+    { pct: 37, label: 'Fracas', pokedollars: 20000, balls: { ultra: 2 }, drop: 0.012 },
+    { pct: 57, label: 'Cataclysme', pokedollars: 50000, balls: { ultra: 4, master: 1 }, drop: 0.03 },
+    { pct: 80, label: 'Apocalypse', pokedollars: 120000, balls: { ultra: 6, master: 2 }, drop: 0.05 },
   ],
   /** Attempts that earned a drop chance without any drop: past this, the next one is a sure drop */
   pity: 120,
   /** Weekly points for an attempt, by tier index */
-  weeklyPoints: [2, 5, 10, 20, 40] as number[],
+  weeklyPoints: [2, 5, 10, 20, 40, 70] as number[],
 };

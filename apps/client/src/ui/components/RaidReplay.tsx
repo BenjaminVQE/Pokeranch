@@ -60,9 +60,6 @@ function RaidReplayInner({ r, me, onClose }: { r: RaidResultView; me?: string; o
                   ×{s}
                 </button>
               ))}
-              <button className="btn btn-ghost small" onClick={() => setPhase('summary')}>
-                Passer
-              </button>
             </div>
           </>
         ) : (
