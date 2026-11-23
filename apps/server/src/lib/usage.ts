@@ -115,3 +115,18 @@ export async function trackSwap(userId: string, now = Date.now()) {
   pipe.expire(k, 40 * 24 * 3600);
   await pipe.exec();
 }
+
+/** The browsers (user agents) each player uses, with when each was last seen: a script rarely looks like a browser */
+export const agentKey = (userId: string) => `ua:${userId}`;
+const agentSeen = new Map<string, number>();
+export async function trackAgent(userId: string, ua: string | undefined, now = Date.now()) {
+  const agent = (ua ?? '(aucun)').slice(0, 300);
+  const memo = `${userId}|${agent}`;
+  // Written at most every ten minutes per player and browser
+  if (now - (agentSeen.get(memo) ?? 0) < 600_000) return;
+  if (agentSeen.size > 20_000) agentSeen.clear();
+  agentSeen.set(memo, now);
+  const k = agentKey(userId);
+  await redis.hset(k, agent, String(now));
+  await redis.expire(k, 40 * 24 * 3600);
+}

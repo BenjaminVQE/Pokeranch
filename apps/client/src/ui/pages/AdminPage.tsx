@@ -1086,6 +1086,7 @@ function Suspects() {
           minMs: number;
           fast: number;
           views: number;
+          agents: { ua: string; at: string }[];
           swaps: number;
           swapsFast: number;
           swapMeanMs: number;
@@ -1134,6 +1135,11 @@ function Suspects() {
               {p.swaps > 1
                 ? ` (${p.swapsFast} en moins de 3 s, écart moyen ${(p.swapMeanMs / 1000).toFixed(1)} s)`
                 : ''}
+            </small>
+            <small className="suspect-ua">
+              {p.agents.length
+                ? p.agents.map((a) => <div key={a.ua}>🖥 {a.ua}</div>)
+                : 'User-agent : pas encore vu'}
             </small>
             <div className="suspect-flags">
               {p.flags.length ? (

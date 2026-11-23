@@ -598,3 +598,21 @@ describe('team swaps in the suspects', () => {
     expect(s?.flags.join(' ')).toMatch(/Change de Pokémon/);
   });
 });
+
+describe('user agents in the suspects', () => {
+  it('records the browsers and flags a tool that is not one', async () => {
+    const { trackAgent, trackPace } = await import('../src/lib/usage');
+    const { suspects } = await import('../src/modules/admin/service');
+    const { upsertUser } = await import('../src/modules/auth/service');
+    const id = (await upsertUser(`test:${randomUUID()}`, 'Agent', null)).id;
+    await trackPace(id);
+    await trackAgent(id, 'python-requests/2.31');
+    const s = (await suspects(1)).find((x) => x.userId === id);
+    expect(s?.agents[0]?.ua).toBe('python-requests/2.31');
+    expect(s?.flags.join(' ')).toMatch(/User-agent/);
+    const ok = (await upsertUser(`test:${randomUUID()}`, 'Human', null)).id;
+    await trackPace(ok);
+    await trackAgent(ok, 'Mozilla/5.0 (X11; Linux x86_64) Chrome/120');
+    expect((await suspects(1)).find((x) => x.userId === ok)?.flags.join(' ') ?? '').not.toMatch(/User-agent/);
+  });
+});

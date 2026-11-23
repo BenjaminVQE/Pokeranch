@@ -31,7 +31,7 @@ import { deleteAccount } from '../account/service';
 import { activeBoss, nextBossAt, spawnBoss, tickBossEvents } from '../world/bossEvents';
 import { registerCaught } from '../pokedex/service';
 import { isAdmin, logAdmin } from './access';
-import { flushUsage, usageDay } from '../../lib/usage';
+import { agentKey, flushUsage, usageDay } from '../../lib/usage';
 import { redis } from '../../lib/redis';
 
 const loginKind = (id: string) =>
@@ -442,6 +442,9 @@ export async function grantFormItem(
 }
 
 // ---- Script detection ---------------------------------------------------------------------------------------------
+const NOT_A_BROWSER =
+  /curl|wget|python|requests|aiohttp|httpx|node|axios|undici|got\b|go-http|okhttp|java|ruby|php|postman|insomnia|headless|puppeteer|playwright|selenium|phantom|bot\b|spider|crawler/i;
+
 export interface Suspect {
   userId: string;
   pseudo: string;
@@ -459,6 +462,8 @@ export interface Suspect {
   /** Pages of the game opened (the real client sends them; a script that calls the API directly does not) */
   views: number;
   /** Changes of the team Pokémon, how many follow the previous one in under 3 s, and the average gap (ms) */
+  /** User agents seen (most recent first) */
+  agents: { ua: string; at: string }[];
   swaps: number;
   swapsFast: number;
   swapMeanMs: number;
@@ -558,7 +563,13 @@ export async function suspects(days: number): Promise<Suspect[]> {
   const nameOf = new Map(names.map((n) => [n.id, n.pseudo]));
   const hit = (u: string, f: string) => hits.find((h) => h.userId === u && h.feature === f)?.hits ?? 0;
   const out: Suspect[] = [];
+  const agentsOf = async (userId: string) =>
+    Object.entries(await redis.hgetall(agentKey(userId)))
+      .map(([ua, at]) => ({ ua, at: new Date(Number(at)).toISOString() }))
+      .sort((a, b) => b.at.localeCompare(a.at))
+      .slice(0, 5);
   for (const [userId, p] of per) {
+    const agents = await agentsOf(userId);
     const mean = p.m ? p.sdt / p.m : 0;
     const variance = p.m ? Math.max(0, p.sdt2 / p.m - mean * mean) : 0;
     const cv = mean ? Math.sqrt(variance) / mean : 0;
@@ -577,6 +588,9 @@ export async function suspects(days: number): Promise<Suspect[]> {
     if (p.hours >= 18) flag(`Actif ${p.hours} h différentes dans une journée`, 3);
     if (grass >= 1500) flag(`${grass} combats de Hautes herbes`, 2);
     if (p.n >= 150 && p.m && p.m / p.n > 0.9 && p.hours >= 12) flag('Enchaîne sans pause longue', 1);
+    if (agents.some((a) => NOT_A_BROWSER.test(a.ua) || !/^Mozilla\//.test(a.ua)))
+      flag('User-agent qui n’est pas un navigateur (outil / script)', 4);
+    if (agents.length >= 4) flag(`${agents.length} navigateurs différents`, 1);
     const sw = swaps.get(userId) ?? { n: 0, m: 0, sdt: 0, fast: 0 };
     if (sw.n >= 30 && sw.fast / Math.max(1, sw.m) >= 0.5)
       flag(`Change de Pokémon très vite (${sw.fast} fois en moins de 3 s)`, 3);
@@ -593,6 +607,7 @@ export async function suspects(days: number): Promise<Suspect[]> {
       minMs: Number.isFinite(p.min) ? Math.round(p.min) : 0,
       fast: p.fast,
       views,
+      agents,
       swaps: sw.n,
       swapsFast: sw.fast,
       swapMeanMs: sw.m ? Math.round(sw.sdt / sw.m) : 0,
