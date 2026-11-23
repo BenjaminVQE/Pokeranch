@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { BALLS, getSpecies, xpToNext, type BallType } from '@pokeranch/shared';
+import { BALLS, evolutionChoices, getSpecies, xpToNext, type BallType } from '@pokeranch/shared';
 import { useEffect, useRef, useState } from 'react';
 import type { BattleResponse } from '../../api/types';
 import { sfx } from '../../audio/sfx';
@@ -115,6 +115,9 @@ function XpRow({ g }: { g: BattleResponse['rewards']['xp'][number] }) {
       <div className="xp-info">
         <b>{s.name}</b> <span>Niv. {g.levelAfter}</span>
         {up && <span className="level-up">Niveau {g.levelAfter} !</span>}
+        {!g.evolvedTo && evolutionChoices(g.speciesId, g.levelAfter).length > 0 && (
+          <span className="level-up">✨ Peut évoluer : choisis sa forme dans la Collection</span>
+        )}
         {g.evolvedTo && <span className="level-up">✨ Évolue en {getSpecies(g.evolvedTo).name} !</span>}
         <div className="xp-bar">
           <div style={{ width: `${pct}%` }} />

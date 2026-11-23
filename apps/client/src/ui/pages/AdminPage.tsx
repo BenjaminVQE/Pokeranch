@@ -1086,6 +1086,9 @@ function Suspects() {
           minMs: number;
           fast: number;
           views: number;
+          swaps: number;
+          swapsFast: number;
+          swapMeanMs: number;
           flags: string[];
           score: number;
         }[];
@@ -1126,7 +1129,11 @@ function Suspects() {
             <small>
               {p.actions.toLocaleString('fr-FR')} actions · {p.grass.toLocaleString('fr-FR')} combats herbes ·{' '}
               {p.hours} h actives · écart moyen {p.meanMs ? `${(p.meanMs / 1000).toFixed(1)} s` : '—'}{' '}
-              (régularité {p.cv}) · plus court {p.minMs} ms · {p.views} pages ouvertes
+              (régularité {p.cv}) · plus court {p.minMs} ms · {p.views} pages ouvertes · {p.swaps} changements
+              de Pokémon
+              {p.swaps > 1
+                ? ` (${p.swapsFast} en moins de 3 s, écart moyen ${(p.swapMeanMs / 1000).toFixed(1)} s)`
+                : ''}
             </small>
             <div className="suspect-flags">
               {p.flags.length ? (

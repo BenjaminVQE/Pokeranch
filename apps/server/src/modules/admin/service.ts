@@ -458,6 +458,10 @@ export interface Suspect {
   fast: number;
   /** Pages of the game opened (the real client sends them; a script that calls the API directly does not) */
   views: number;
+  /** Changes of the team Pokémon, how many follow the previous one in under 3 s, and the average gap (ms) */
+  swaps: number;
+  swapsFast: number;
+  swapMeanMs: number;
   flags: string[];
   score: number;
 }
@@ -513,6 +517,28 @@ export async function suspects(days: number): Promise<Suspect[]> {
       }
     } while (cursor !== '0');
   }
+  // Team changes (swaps) of the same days
+  const swaps = new Map<string, { n: number; m: number; sdt: number; fast: number }>();
+  for (const day of dayList) {
+    let cursor = '0';
+    do {
+      const [next, keys] = await redis.scan(cursor, 'MATCH', `swap:${day}:*`, 'COUNT', 500);
+      cursor = next;
+      for (const k of keys) {
+        const userId = k.split(':')[2]!;
+        const h = await redis.hgetall(k);
+        const cur = swaps.get(userId) ?? { n: 0, m: 0, sdt: 0, fast: 0 };
+        cur.n += Number(h.n ?? 0);
+        cur.m += Number(h.m ?? 0);
+        cur.sdt += Number(h.sdt ?? 0);
+        cur.fast += Number(h.fast ?? 0);
+        swaps.set(userId, cur);
+        // A player who only swaps still shows up
+        if (!per.has(userId))
+          per.set(userId, { days: 1, n: 0, m: 0, sdt: 0, sdt2: 0, fast: 0, min: Infinity, hours: 0 });
+      }
+    } while (cursor !== '0');
+  }
   if (!per.size) return [];
   const ids = [...per.keys()];
   const since = dayList[dayList.length - 1]!;
@@ -551,6 +577,10 @@ export async function suspects(days: number): Promise<Suspect[]> {
     if (p.hours >= 18) flag(`Actif ${p.hours} h différentes dans une journée`, 3);
     if (grass >= 1500) flag(`${grass} combats de Hautes herbes`, 2);
     if (p.n >= 150 && p.m && p.m / p.n > 0.9 && p.hours >= 12) flag('Enchaîne sans pause longue', 1);
+    const sw = swaps.get(userId) ?? { n: 0, m: 0, sdt: 0, fast: 0 };
+    if (sw.n >= 30 && sw.fast / Math.max(1, sw.m) >= 0.5)
+      flag(`Change de Pokémon très vite (${sw.fast} fois en moins de 3 s)`, 3);
+    else if (sw.n >= 200) flag(`${sw.n} changements de Pokémon`, 1);
     out.push({
       userId,
       pseudo: nameOf.get(userId) ?? '?',
@@ -563,6 +593,9 @@ export async function suspects(days: number): Promise<Suspect[]> {
       minMs: Number.isFinite(p.min) ? Math.round(p.min) : 0,
       fast: p.fast,
       views,
+      swaps: sw.n,
+      swapsFast: sw.fast,
+      swapMeanMs: sw.m ? Math.round(sw.sdt / sw.m) : 0,
       flags,
       score,
     });

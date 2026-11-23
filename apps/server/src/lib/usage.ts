@@ -98,3 +98,20 @@ export async function trackPace(userId: string, now = Date.now()) {
   pipe.expire(k, 40 * 24 * 3600);
   await pipe.exec();
 }
+
+/** Switching the Pokémon of the team (to level up the next one): how many times, and how fast one follows another */
+export const swapKey = (day: string, userId: string) => `swap:${day}:${userId}`;
+export async function trackSwap(userId: string, now = Date.now()) {
+  const k = swapKey(usageDay(new Date(now)), userId);
+  const last = Number((await redis.hget(k, 'last')) ?? 0);
+  const dt = last ? now - last : 0;
+  const pipe = redis.pipeline().hincrby(k, 'n', 1).hset(k, 'last', String(now));
+  if (dt > 0 && dt < 600_000) {
+    pipe.hincrby(k, 'm', 1).hincrbyfloat(k, 'sdt', dt);
+    if (dt < 3000) pipe.hincrby(k, 'fast', 1);
+    const min = Number((await redis.hget(k, 'min')) ?? Infinity);
+    if (dt < min) pipe.hset(k, 'min', String(dt));
+  }
+  pipe.expire(k, 40 * 24 * 3600);
+  await pipe.exec();
+}

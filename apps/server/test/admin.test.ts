@@ -583,3 +583,18 @@ describe('script detection and weekly caps', () => {
     expect(await capWeeklyPoints(me.id, 'pulls', 50)).toBe(50); // each source has its own ceiling
   });
 });
+
+describe('team swaps in the suspects', () => {
+  it('flags someone who switches the team Pokémon again and again within seconds', async () => {
+    const { trackSwap } = await import('../src/lib/usage');
+    const { suspects } = await import('../src/modules/admin/service');
+    const { upsertUser } = await import('../src/modules/auth/service');
+    const id = (await upsertUser(`test:${randomUUID()}`, 'Swapper', null)).id;
+    const t0 = Date.now() - 600_000;
+    for (let i = 0; i < 40; i++) await trackSwap(id, t0 + i * 1000);
+    const s = (await suspects(1)).find((x) => x.userId === id);
+    expect(s?.swaps).toBe(40);
+    expect(s?.swapsFast).toBe(39);
+    expect(s?.flags.join(' ')).toMatch(/Change de Pokémon/);
+  });
+});
