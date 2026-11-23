@@ -1,5 +1,12 @@
 import { eq } from 'drizzle-orm';
-import { GAME_MODES, TOWER_TUNING_DEFAULT, type GameModeId, type TowerTuning } from '@pokeranch/shared';
+import {
+  GAME_MODES,
+  RAID_TUNING_DEFAULT,
+  TOWER_TUNING_DEFAULT,
+  type GameModeId,
+  type RaidTuning,
+  type TowerTuning,
+} from '@pokeranch/shared';
 import { db } from '../db/client';
 import { gameSettings } from '../db/schema';
 
@@ -39,3 +46,11 @@ export async function getDisabledModes(): Promise<GameModeId[]> {
   return v.disabled.filter((m): m is GameModeId => known.has(m));
 }
 export const setDisabledModes = (disabled: GameModeId[], by: string) => write('modes', { disabled }, by);
+
+/** The Raid's tiers and rewards (the defaults of the game, or what an admin set) */
+export const getRaidTuning = () => read<RaidTuning>('raid', RAID_TUNING_DEFAULT);
+export const setRaidTuning = (t: RaidTuning, by: string) => write('raid', t, by);
+export async function resetRaidTuning() {
+  await db.delete(gameSettings).where(eq(gameSettings.key, 'raid'));
+  cache.delete('raid');
+}

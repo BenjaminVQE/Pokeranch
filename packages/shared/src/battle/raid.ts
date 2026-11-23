@@ -156,10 +156,61 @@ export function crystalDifficulty(speciesId: number): number {
   return Math.round(Math.min(max, Math.max(min, raw)) * 100) / 100;
 }
 
+/** One damage tier of the Raid, with everything it gives (the admin can change all of it live) */
+export interface RaidTier {
+  /** % of the boss's HP to reach it */
+  pct: number;
+  label: string;
+  /** The daily Raid pays these to every member of the party… */
+  pokedollars: number;
+  balls: { great?: number; ultra?: number; master?: number };
+  /** …with this chance (0..1) of a form item */
+  drop: number;
+  /** A World crystal pays these (before the adaptation to its Pokémon) */
+  crystalPokedollars: number;
+  crystalBaies: number;
+  /** Weekly ranking points */
+  points: number;
+}
+export interface RaidTuning {
+  tiers: RaidTier[];
+  /** Attempts with a drop chance without a drop, after which the next one is a sure drop */
+  pity: number;
+  attemptsPerDay: number;
+}
+/** What the game starts with; the admin panel can override it without a release */
+export const RAID_TUNING_DEFAULT: RaidTuning = {
+  tiers: RAID.tiers.map((t, i) => ({
+    pct: t.pct,
+    label: t.label,
+    pokedollars: t.pokedollars,
+    balls: { ...t.balls },
+    drop: t.drop,
+    crystalPokedollars: RAID.crystals.rewards[i]?.pokedollars ?? 0,
+    crystalBaies: RAID.crystals.rewards[i]?.baies ?? 0,
+    points: RAID.weeklyPoints[i] ?? 0,
+  })),
+  pity: RAID.pity,
+  attemptsPerDay: RAID.attemptsPerDay,
+};
+
+/** Highest tier reached by `pct` % of the boss's HP removed */
+export function raidTierOf(pct: number, tiers: RaidTier[] = RAID_TUNING_DEFAULT.tiers): number {
+  let t = 0;
+  tiers.forEach((x, i) => {
+    if (pct >= x.pct) t = i;
+  });
+  return t;
+}
+
 /** A crystal's reward for a damage tier, adapted to its Pokémon (rounded to the nearest 10) */
-export function crystalReward(speciesId: number, tier: number): { pokedollars: number; baies: number } {
-  const base = RAID.crystals.rewards[tier]!;
+export function crystalReward(
+  speciesId: number,
+  tier: number,
+  tiers: RaidTier[] = RAID_TUNING_DEFAULT.tiers,
+): { pokedollars: number; baies: number } {
+  const base = tiers[tier]!;
   const k = crystalDifficulty(speciesId);
   const round = (n: number) => Math.round((n * k) / 10) * 10;
-  return { pokedollars: round(base.pokedollars), baies: round(base.baies) };
+  return { pokedollars: round(base.crystalPokedollars), baies: round(base.crystalBaies) };
 }

@@ -10105,3 +10105,32 @@ body:has(.auto-lock) .toasts {
 .bag-section > .btn {
   justify-self: start;
 }
+
+/* Admin: the Raid tiers table */
+.raid-admin {
+  display: grid;
+  gap: 4px;
+  overflow-x: auto;
+}
+.raid-admin-head,
+.raid-admin-row {
+  display: grid;
+  grid-template-columns: 1.3fr 1.1fr 1.1fr 0.7fr 0.7fr 0.7fr 0.9fr 1.1fr 1fr 0.9fr 34px;
+  gap: 6px;
+  align-items: center;
+  min-width: 920px;
+}
+.raid-admin-head {
+  font-size: 11px;
+  font-weight: 800;
+  opacity: 0.8;
+}
+.raid-admin-row input {
+  min-width: 0;
+  width: 100%;
+}
+.raid-admin-row small {
+  display: block;
+  font-size: 10px;
+  opacity: 0.7;
+}

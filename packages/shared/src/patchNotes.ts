@@ -41,7 +41,7 @@ export const PATCH_NOTES: PatchNote[] = [
       },
       {
         kind: 'balance',
-        text: 'Raids : paliers de score du haut relevés, nouveau palier « Apocalypse », et des récompenses bien plus généreuses (Hyper Balls dès le palier 2, Master Balls à partir du palier « Fracas » : jusqu’à 4 Master Balls et 500 000 ₽).',
+        text: 'Raids : paliers de score du haut relevés et nouveau palier « Apocalypse » pour les très gros scores (des équipes bien montées étaient trop vite au maximum).',
       },
       {
         kind: 'new',

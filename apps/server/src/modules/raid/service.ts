@@ -5,6 +5,10 @@ import {
   RAID,
   crystalDifficulty,
   crystalReward,
+  RAID_TUNING_DEFAULT,
+  raidTierOf,
+  type RaidTier,
+  type RaidTuning,
   simulateRaid,
   talentBattle,
   talentOf,
@@ -18,6 +22,7 @@ import { GameError } from '../../lib/errors';
 import { gameEvents } from '../../lib/events';
 import { redis } from '../../lib/redis';
 import { cryptoRandom } from '../../lib/rng';
+import { getRaidTuning } from '../../lib/settings';
 import { trackFight } from '../../lib/usage';
 import { parisDay } from '../mining/service';
 import { activeCrystals, crystalDoneKey, getCrystal, monsAtCrystal } from './crystals';
@@ -38,13 +43,7 @@ export const raidBoss = (day: string): BattleMon => ({
 });
 
 /** Highest tier reached by `pct` % of the boss's HP removed */
-export function raidTier(pct: number): number {
-  let t = 0;
-  RAID.tiers.forEach((x, i) => {
-    if (pct >= x.pct) t = i;
-  });
-  return t;
-}
+export const raidTier = (pct: number, tiers?: RaidTier[]): number => raidTierOf(pct, tiers);
 
 /** The form item of a drop: picked by weight */
 export function pickFormItem(roll: () => number = cryptoRandom): string {
@@ -62,11 +61,12 @@ export function rollRaidDrop(
   tier: number,
   pity: number,
   roll: () => number = cryptoRandom,
+  tuning: RaidTuning = RAID_TUNING_DEFAULT,
 ): { item: string | null; pity: number } {
-  const chance = RAID.tiers[tier]!.drop;
+  const chance = tuning.tiers[tier]!.drop;
   if (!chance) return { item: null, pity };
   const next = pity + 1;
-  if (next >= RAID.pity || roll() < chance) return { item: pickFormItem(roll), pity: 0 };
+  if (next >= tuning.pity || roll() < chance) return { item: pickFormItem(roll), pity: 0 };
   return { item: null, pity: next };
 }
 
@@ -165,7 +165,7 @@ async function memberOf(userId: string, instanceId: string): Promise<LobbyMember
 
 async function assertAttempts(userId: string) {
   const p = await ensureRow(db, userId, parisDay(new Date()));
-  if (p.attempts >= RAID.attemptsPerDay)
+  if (p.attempts >= (await getRaidTuning()).attemptsPerDay)
     throw new GameError(429, 'Plus de tentative de Raid aujourd’hui : la faille se rouvre demain !');
 }
 
@@ -323,22 +323,23 @@ export async function getRaidState(userId: string) {
       )
     : [];
   const rawResult = await redis.get(resultKey(userId));
+  const tuning = await getRaidTuning();
   return {
     day,
     boss: raidBoss(day),
     bossHp: RAID.bossHp,
     turns: RAID.turns,
     partySize: RAID.partySize,
-    attemptsLeft: Math.max(0, RAID.attemptsPerDay - p.attempts),
-    attemptsPerDay: RAID.attemptsPerDay,
+    attemptsLeft: Math.max(0, tuning.attemptsPerDay - p.attempts),
+    attemptsPerDay: tuning.attemptsPerDay,
     bestDamage: p.bestDamage,
     recordDamage: p.recordDamage,
     rank: p.bestDamage > 0 ? better + 1 : null,
     pity: p.pity,
-    pityMax: RAID.pity,
+    pityMax: tuning.pity,
     drops: p.drops,
-    crystalRewards: RAID.crystals.rewards,
-    tiers: RAID.tiers.map((t) => ({
+    crystalRewards: tuning.tiers.map((t) => ({ pokedollars: t.crystalPokedollars, baies: t.crystalBaies })),
+    tiers: tuning.tiers.map((t) => ({
       pct: t.pct,
       label: t.label,
       pokedollars: t.pokedollars,
@@ -403,6 +404,8 @@ export async function launchLobby(userId: string) {
             409,
             `Le Pokémon de ${m.pseudo} n’est plus à la faille : il doit en choisir un autre.`,
           );
+    // The tiers and rewards as the admins set them now (a fight is paid with the values it started with)
+    const tuning = await getRaidTuning();
     const out = await db.transaction(async (tx) => {
       // Fresh data of every Pokémon (the level or the owner may have changed while waiting)
       const rows = await tx
@@ -418,7 +421,7 @@ export async function launchLobby(userId: string) {
       for (const m of order) {
         await lockWallet(tx, m.userId);
         const p = await ensureRow(tx, m.userId, day);
-        if (p.attempts >= RAID.attemptsPerDay)
+        if (p.attempts >= tuning.attemptsPerDay)
           throw new GameError(
             409,
             `${m.pseudo} n’a plus de tentative aujourd’hui : il doit quitter le salon.`,
@@ -458,13 +461,13 @@ export async function launchLobby(userId: string) {
       });
       const result: RaidResult = simulateRaid(mons, boss, seed, RAID.turns, RAID.bossHp, mods);
       const pct = (result.damage / result.bossMax) * 100;
-      const tier = raidTier(pct);
-      const t = RAID.tiers[tier]!;
+      const tier = raidTier(pct, tuning.tiers);
+      const t = tuning.tiers[tier]!;
       const mine: Record<string, unknown> = {};
       for (const m of order) {
         const p = progress.get(m.userId)!;
         // A crystal pays Pokédollars and Baies by tier; the daily Raid pays Balls and may drop a form item
-        const cr = crystalReward(boss.speciesId, tier);
+        const cr = crystalReward(boss.speciesId, tier, tuning.tiers);
         if (crystal) {
           await addPokedollars(tx, m.userId, cr.pokedollars);
           await addBaies(tx, m.userId, cr.baies);
@@ -472,7 +475,9 @@ export async function launchLobby(userId: string) {
           await addPokedollars(tx, m.userId, t.pokedollars);
           for (const [b, n] of Object.entries(t.balls)) if (n) await addBalls(tx, m.userId, b as never, n);
         }
-        const drop = crystal ? { item: null as string | null, pity: p.pity } : rollRaidDrop(tier, p.pity);
+        const drop = crystal
+          ? { item: null as string | null, pity: p.pity }
+          : rollRaidDrop(tier, p.pity, undefined, tuning);
         if (drop.item) await addFormItem(tx, m.userId, drop.item, 1);
         await tx
           .update(raidProgress)
@@ -495,7 +500,7 @@ export async function launchLobby(userId: string) {
         mine[m.userId] = {
           formItem: drop.item,
           record: !crystal && result.damage > p.recordDamage,
-          attemptsLeft: RAID.attemptsPerDay - p.attempts - (crystal ? 0 : 1),
+          attemptsLeft: tuning.attemptsPerDay - p.attempts - (crystal ? 0 : 1),
         };
       }
       return { mons, result, pct, tier, t, mine, partners };
@@ -518,8 +523,10 @@ export async function launchLobby(userId: string) {
       pct: Math.round(out.pct * 10) / 10,
       tier: out.tier,
       tierLabel: out.t.label,
-      pokedollars: crystal ? crystalReward(boss.speciesId, out.tier).pokedollars : out.t.pokedollars,
-      baies: crystal ? crystalReward(boss.speciesId, out.tier).baies : 0,
+      pokedollars: crystal
+        ? crystalReward(boss.speciesId, out.tier, tuning.tiers).pokedollars
+        : out.t.pokedollars,
+      baies: crystal ? crystalReward(boss.speciesId, out.tier, tuning.tiers).baies : 0,
       difficulty: crystal ? crystalDifficulty(boss.speciesId) : 1,
       balls: crystal ? {} : out.t.balls,
     };
@@ -531,7 +538,7 @@ export async function launchLobby(userId: string) {
       const pt = out.partners.find((x) => x.id === m.userId);
       void trackFight(m.userId, [out.mons[i]!.speciesId], pt ? talentOf(pt.speciesId, pt.stars).slug : null);
     }
-    const points = RAID.weeklyPoints[out.tier] ?? 0;
+    const points = tuning.tiers[out.tier]?.points ?? 0;
     for (const m of l.members)
       gameEvents.emit('progress', { userId: m.userId, weeklyPoints: points, newSpecies: [] });
     return { ok: true };

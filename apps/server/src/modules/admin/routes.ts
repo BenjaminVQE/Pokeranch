@@ -5,12 +5,15 @@ import { requireAuth } from '../../lib/session';
 import { requireAdmin, logAdmin } from './access';
 import {
   getDisabledModes,
+  getRaidTuning,
+  resetRaidTuning,
+  setRaidTuning,
   getTowerTuning,
   resetTowerTuning,
   setDisabledModes,
   setTowerTuning,
 } from '../../lib/settings';
-import { GAME_MODES, TOWER_TUNING_DEFAULT } from '@pokeranch/shared';
+import { GAME_MODES, RAID_TUNING_DEFAULT, TOWER_TUNING_DEFAULT } from '@pokeranch/shared';
 import {
   adminBosses,
   adminEndBoss,
@@ -52,6 +55,48 @@ export async function adminRoutes(app: FastifyInstance) {
       switchedOn: before.filter((m) => !disabled.includes(m)),
     });
     return { disabled };
+  });
+  // Live settings: the Raid's tiers and rewards
+  app.get('/api/admin/settings/raid', async () => ({
+    tuning: await getRaidTuning(),
+    defaults: RAID_TUNING_DEFAULT,
+  }));
+  app.post('/api/admin/settings/raid', async (req) => {
+    const ball = z.number().int().min(0).max(99).optional();
+    const tier = z.object({
+      pct: z.number().min(0).max(100),
+      label: z.string().trim().min(1).max(24),
+      pokedollars: z.number().int().min(0).max(100_000_000),
+      balls: z.object({ great: ball, ultra: ball, master: ball }),
+      drop: z.number().min(0).max(1),
+      crystalPokedollars: z.number().int().min(0).max(100_000_000),
+      crystalBaies: z.number().int().min(0).max(10_000_000),
+      points: z.number().int().min(0).max(100_000),
+    });
+    const b = z
+      .object({
+        tiers: z.array(tier).min(1).max(10),
+        pity: z.number().int().min(1).max(10_000),
+        attemptsPerDay: z.number().int().min(1).max(20),
+      })
+      .refine((v) => v.tiers[0]!.pct === 0, 'Le premier palier doit commencer à 0 %.')
+      .refine(
+        (v) => v.tiers.every((t, i) => i === 0 || t.pct > v.tiers[i - 1]!.pct),
+        'Les paliers doivent monter (chaque seuil au-dessus du précédent).',
+      )
+      .parse(req.body);
+    await setRaidTuning(b, req.userId);
+    await logAdmin(req.userId, 'raid_settings', null, {
+      tiers: b.tiers.length,
+      pity: b.pity,
+      attemptsPerDay: b.attemptsPerDay,
+    });
+    return { tuning: b, defaults: RAID_TUNING_DEFAULT };
+  });
+  app.post('/api/admin/settings/raid/reset', async (req) => {
+    await resetRaidTuning();
+    await logAdmin(req.userId, 'raid_settings', null, { reset: true });
+    return { tuning: RAID_TUNING_DEFAULT, defaults: RAID_TUNING_DEFAULT };
   });
   // Live settings: the Tower's money beyond the first floors
   app.get('/api/admin/settings/tower', async () => ({

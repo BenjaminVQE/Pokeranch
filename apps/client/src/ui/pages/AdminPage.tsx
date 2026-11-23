@@ -14,6 +14,8 @@ import {
   getSpecies,
   talentName,
   towerPokedollarsOf,
+  type RaidTier,
+  type RaidTuning,
   type BallType,
   type TowerTuning,
 } from '@pokeranch/shared';
@@ -1148,6 +1150,7 @@ function Settings() {
   return (
     <>
       <ModesCard />
+      <RaidCard />
       <TowerCard />
     </>
   );
@@ -1206,6 +1209,150 @@ function ModesCard() {
             </button>
           );
         })}
+      </div>
+    </div>
+  );
+}
+
+/** The Raid's tiers and everything they give, editable live (no release) */
+function RaidCard() {
+  const qc = useQueryClient();
+  const toast = useUi((s) => s.toast);
+  const { data } = useQuery({
+    queryKey: ['admin-settings-raid'],
+    queryFn: () => api.get<{ tuning: RaidTuning; defaults: RaidTuning }>('/api/admin/settings/raid'),
+  });
+  const [draft, setDraft] = useState<RaidTuning | null>(null);
+  useEffect(() => {
+    if (data && !draft) setDraft(data.tuning);
+  }, [data, draft]);
+  if (!data || !draft) return <div className="settings-card">Chargement…</div>;
+  const dirty = JSON.stringify(draft) !== JSON.stringify(data.tuning);
+  const setTier = (i: number, patch: Partial<RaidTier>) =>
+    setDraft({ ...draft, tiers: draft.tiers.map((t, k) => (k === i ? { ...t, ...patch } : t)) });
+  const send = async (path: string, body?: object) => {
+    try {
+      const r = await api.post<{ tuning: RaidTuning }>(path, body ?? {});
+      setDraft(r.tuning);
+      toast('Raid enregistré : actif tout de suite.', 'success');
+      await qc.invalidateQueries({ queryKey: ['admin-settings-raid'] });
+      await qc.invalidateQueries({ queryKey: ['raid'] });
+      await qc.invalidateQueries({ queryKey: ['admin-log'] });
+    } catch (e) {
+      toast(err(e), 'error');
+    }
+  };
+  const bossHp = 30_000;
+  const num = (v: number, set: (n: number) => void, step = 1) => (
+    <input type="number" min={0} step={step} value={v} onChange={(e) => set(Number(e.target.value))} />
+  );
+  return (
+    <div className="settings-card admin-panel">
+      <h4>🌀 Raid : paliers et récompenses</h4>
+      <p className="hint">
+        Chaque palier se déclenche à partir d’un % des PV du boss ({bossHp.toLocaleString('fr-FR')} PV). Le
+        Raid du jour paie les Pokédollars et les Balls à chaque membre du groupe (avec la chance d’objet rare)
+        ; une faille du Monde paie les montants « faille » (Pokédollars et Baies, ensuite adaptés à la
+        solidité du Pokémon). Les changements s’appliquent aux prochains combats.
+      </p>
+      <div className="raid-admin">
+        <div className="raid-admin-head">
+          <span>Palier</span>
+          <span>Dès % PV</span>
+          <span>₽ (Raid)</span>
+          <span>Super</span>
+          <span>Hyper</span>
+          <span>Master</span>
+          <span>Objet rare %</span>
+          <span>₽ (faille)</span>
+          <span>Baies (faille)</span>
+          <span>Points hebdo</span>
+          <span />
+        </div>
+        {draft.tiers.map((t, i) => (
+          <div key={i} className="raid-admin-row">
+            <input value={t.label} maxLength={24} onChange={(e) => setTier(i, { label: e.target.value })} />
+            <span title={`${Math.round((t.pct / 100) * bossHp).toLocaleString('fr-FR')} dégâts`}>
+              {num(t.pct, (n) => setTier(i, { pct: n }), 1)}
+              <small>≈ {Math.round((t.pct / 100) * bossHp).toLocaleString('fr-FR')}</small>
+            </span>
+            {num(t.pokedollars, (n) => setTier(i, { pokedollars: n }), 100)}
+            {num(t.balls.great ?? 0, (n) => setTier(i, { balls: { ...t.balls, great: n } }))}
+            {num(t.balls.ultra ?? 0, (n) => setTier(i, { balls: { ...t.balls, ultra: n } }))}
+            {num(t.balls.master ?? 0, (n) => setTier(i, { balls: { ...t.balls, master: n } }))}
+            {num(Math.round(t.drop * 1000) / 10, (n) => setTier(i, { drop: n / 100 }), 0.1)}
+            {num(t.crystalPokedollars, (n) => setTier(i, { crystalPokedollars: n }), 100)}
+            {num(t.crystalBaies, (n) => setTier(i, { crystalBaies: n }), 10)}
+            {num(t.points, (n) => setTier(i, { points: n }))}
+            <button
+              className="btn btn-ghost small"
+              disabled={draft.tiers.length <= 1 || i === 0}
+              title="Supprimer ce palier"
+              onClick={() => setDraft({ ...draft, tiers: draft.tiers.filter((_, k) => k !== i) })}
+            >
+              ✕
+            </button>
+          </div>
+        ))}
+      </div>
+      <div className="admin-actions">
+        <button
+          className="btn btn-ghost small"
+          disabled={draft.tiers.length >= 10}
+          onClick={() => {
+            const last = draft.tiers[draft.tiers.length - 1]!;
+            setDraft({
+              ...draft,
+              tiers: [
+                ...draft.tiers,
+                {
+                  ...last,
+                  label: 'Nouveau palier',
+                  pct: Math.min(100, Math.round(last.pct) + 5),
+                  balls: { ...last.balls },
+                },
+              ],
+            });
+          }}
+        >
+          + Ajouter un palier
+        </button>
+      </div>
+      <div className="admin-row">
+        <label>
+          Tentatives par jour
+          <input
+            type="number"
+            min={1}
+            max={20}
+            value={draft.attemptsPerDay}
+            onChange={(e) => setDraft({ ...draft, attemptsPerDay: Number(e.target.value) })}
+          />
+        </label>
+        <label>
+          Garantie d’objet rare (tentatives)
+          <input
+            type="number"
+            min={1}
+            value={draft.pity}
+            onChange={(e) => setDraft({ ...draft, pity: Number(e.target.value) })}
+          />
+        </label>
+      </div>
+      <div className="admin-actions">
+        <button
+          className="btn btn-red small"
+          disabled={!dirty}
+          onClick={() => void send('/api/admin/settings/raid', draft)}
+        >
+          Enregistrer
+        </button>
+        <button className="btn btn-ghost small" disabled={!dirty} onClick={() => setDraft(data.tuning)}>
+          Annuler
+        </button>
+        <button className="btn btn-ghost small" onClick={() => void send('/api/admin/settings/raid/reset')}>
+          Valeurs par défaut
+        </button>
       </div>
     </div>
   );
@@ -1305,6 +1452,7 @@ const ACTIONS: Record<string, string> = {
   end_boss: 'a retiré le boss',
   tower_settings: 'a réglé les gains de la Tour',
   mode_settings: 'a changé les modes de jeu',
+  raid_settings: 'a réglé les récompenses du Raid',
   grant_form_item: 'a donné / repris un objet de forme à',
 };
 function Log() {
