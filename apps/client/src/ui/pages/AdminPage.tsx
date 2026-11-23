@@ -1238,6 +1238,8 @@ function Stats() {
         days: number;
         today: string;
         registered: number;
+        partners: { speciesId: number; players: number; shiny: number }[];
+        withPartner: number;
         activePeriod: number;
         activeByDay: { day: string; users: number }[];
         features: { feature: string; users: number; hits: number; byDay: number[] }[];
@@ -1327,6 +1329,34 @@ function Stats() {
       {table('Pages ouvertes', pages)}
       {table('Actions', actions)}
       {table('Pokémon les plus utilisés en combat (top 25)', mons)}
+      <div className="settings-card admin-panel">
+        <h4>🤝 Pokémon choisis comme Partenaire (top 30)</h4>
+        <p className="hint">
+          Le Partenaire est le Pokémon affiché sur le profil du joueur. C’est l’état actuel de tous les
+          comptes (pas une période) : {data.withPartner} joueur{data.withPartner > 1 ? 's' : ''} sur{' '}
+          {data.registered} en ont un.
+        </p>
+        {!data.partners.length && <p className="hint">Personne n’a encore choisi de partenaire.</p>}
+        <div className="stat-table">
+          {data.partners.map((p) => (
+            <div key={p.speciesId} className="stat-row">
+              <span className="stat-name">
+                <PokeSprite id={p.speciesId} size={28} /> {getSpecies(p.speciesId).name}
+              </span>
+              <span className="stat-bar">
+                <i style={{ width: `${data.withPartner ? (p.players / data.withPartner) * 100 : 0}%` }} />
+              </span>
+              <span className="stat-users" title="Joueurs qui l’ont comme partenaire">
+                {p.players}{' '}
+                <small>({data.withPartner ? Math.round((p.players / data.withPartner) * 100) : 0} %)</small>
+              </span>
+              <span className="stat-hits" title="Dont chromatiques">
+                {p.shiny ? `✦ ${p.shiny}` : ''}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
       {table('Talents de partenaire les plus utilisés (top 20)', talents)}
     </>
   );

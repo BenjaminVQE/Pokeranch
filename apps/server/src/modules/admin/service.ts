@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, ilike, inArray, notInArray, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, ilike, inArray, isNotNull, notInArray, or, sql } from 'drizzle-orm';
 import {
   BALL_TYPES,
   GYMS,
@@ -401,8 +401,26 @@ export async function usageStats(days: number) {
   const [{ total: registered } = { total: 0 }] = await db
     .select({ total: sql<number>`count(*)::int` })
     .from(users);
+  // The Pokémon players chose as their Partner (the one shown on their profile): who they are right now
+  const partners = await db
+    .select({
+      speciesId: pokemonInstances.speciesId,
+      players: sql<number>`count(*)::int`,
+      shiny: sql<number>`count(*) filter (where ${pokemonInstances.isShiny})::int`,
+    })
+    .from(users)
+    .innerJoin(pokemonInstances, eq(pokemonInstances.id, users.partnerInstanceId))
+    .groupBy(pokemonInstances.speciesId)
+    .orderBy(desc(sql`count(*)`))
+    .limit(30);
+  const [{ withPartner } = { withPartner: 0 }] = await db
+    .select({ withPartner: sql<number>`count(*)::int` })
+    .from(users)
+    .where(isNotNull(users.partnerInstanceId));
   const activeByDay = new Map(active.map((a) => [a.day, a.users]));
   return {
+    partners,
+    withPartner,
     days,
     today,
     registered,

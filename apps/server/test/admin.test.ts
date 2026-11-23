@@ -616,3 +616,22 @@ describe('user agents in the suspects', () => {
     expect((await suspects(1)).find((x) => x.userId === ok)?.flags.join(' ') ?? '').not.toMatch(/User-agent/);
   });
 });
+
+describe('partner stats', () => {
+  it('counts the Pokémon players chose as their Partner', async () => {
+    const { usageStats } = await import('../src/modules/admin/service');
+    const { db } = await import('../src/db/client');
+    const { pokemonInstances, users } = await import('../src/db/schema');
+    const { upsertUser } = await import('../src/modules/auth/service');
+    const { eq } = await import('drizzle-orm');
+    const u = (await upsertUser(`test:${randomUUID()}`, 'Duo', null)).id;
+    const [mon] = await db
+      .insert(pokemonInstances)
+      .values({ userId: u, speciesId: 151, level: 10 })
+      .returning();
+    await db.update(users).set({ partnerInstanceId: mon!.id }).where(eq(users.id, u));
+    const s = await usageStats(1);
+    expect(s.partners.find((p) => p.speciesId === 151)?.players).toBeGreaterThanOrEqual(1);
+    expect(s.withPartner).toBeGreaterThanOrEqual(1);
+  });
+});
