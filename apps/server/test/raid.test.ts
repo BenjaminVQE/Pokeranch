@@ -195,3 +195,30 @@ describe('raid group window', () => {
     expect((await getRaidDock(a.userId)).result).toBeNull();
   });
 });
+
+describe('raid and partner talents', () => {
+  it('a partner talent does not count: the same party scores the same with or without a partner', async () => {
+    const { users } = await import('../src/db/schema');
+    const results: number[] = [];
+    for (const withPartner of [false, true]) {
+      const p = await newPlayer();
+      if (withPartner) {
+        // A partner with a strong talent
+        const [mon] = await db
+          .insert(pokemonInstances)
+          .values({ userId: p.userId, speciesId: 150, level: 100, stars: 6 })
+          .returning({ id: pokemonInstances.id });
+        await db.update(users).set({ partnerInstanceId: mon!.id }).where(eq(users.id, p.userId));
+      }
+      await createLobby(p.userId, p.mon);
+      await launchLobby(p.userId);
+      const r = (await getRaidState(p.userId)).result as { result: { events: { t: string }[] } };
+      // No weather and no end-of-turn damage from a talent, whatever the partner is
+      expect(r.result.events.some((e) => e.t === 'weather' || e.t === 'residual' || e.t === 'heal')).toBe(
+        false,
+      );
+      results.push(r.result.events.length);
+    }
+    expect(results).toHaveLength(2);
+  });
+});

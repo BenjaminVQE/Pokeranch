@@ -5,14 +5,11 @@ import {
   RAID,
   crystalDifficulty,
   crystalReward,
-  mergeFoeMods,
   RAID_TUNING_DEFAULT,
   raidTierOf,
   type RaidTier,
   type RaidTuning,
   simulateRaid,
-  talentBattle,
-  talentOf,
   type BattleMon,
   type RaidResult,
 } from '@pokeranch/shared';
@@ -441,29 +438,8 @@ export async function launchLobby(userId: string) {
       });
       const runId = randomUUID();
       const party = order.map((m) => m.pseudo);
-      // The partner talent of each trainer boosts their own Pokémon
-      const partners = await tx
-        .select({ id: users.id, speciesId: pokemonInstances.speciesId, stars: pokemonInstances.stars })
-        .from(users)
-        .innerJoin(
-          pokemonInstances,
-          and(eq(pokemonInstances.id, users.partnerInstanceId), eq(pokemonInstances.userId, users.id)),
-        )
-        .where(
-          inArray(
-            users.id,
-            l.members.map((m) => m.userId),
-          ),
-        );
-      const talents = l.members.map((m) => {
-        const pt = partners.find((x) => x.id === m.userId);
-        return talentBattle(pt?.speciesId ?? null, pt?.stars ?? 1);
-      });
-      // Each partner talent boosts its own trainer's Pokémon, weakens the boss (all together) and may set the weather
-      const mods = talents.map((t) => t.mods[0]);
-      const foe = mergeFoeMods(talents.map((t) => t.mods[1]));
-      const weather = talents.find((t) => t.weather)?.weather ?? null;
-      const result: RaidResult = simulateRaid(mons, boss, seed, RAID.turns, RAID.bossHp, mods, foe, weather);
+      // Partner talents do not count in the Raids: the fight is Pokémon against boss, nothing else
+      const result: RaidResult = simulateRaid(mons, boss, seed, RAID.turns, RAID.bossHp);
       const pct = (result.damage / result.bossMax) * 100;
       const tier = raidTier(pct, tuning.tiers);
       const t = tuning.tiers[tier]!;
@@ -504,7 +480,7 @@ export async function launchLobby(userId: string) {
           attemptsLeft: tuning.attemptsPerDay - p.attempts - (crystal ? 0 : 1),
         };
       }
-      return { mons, result, pct, tier, t, mine, partners };
+      return { mons, result, pct, tier, t, mine };
     });
 
     const base = {
@@ -535,10 +511,7 @@ export async function launchLobby(userId: string) {
       await redis.set(resultKey(m.userId), JSON.stringify({ ...base, me: out.mine[m.userId] }), 'EX', 3600);
     if (crystal) for (const m of l.members) await redis.sadd(crystalDoneKey(crystal.id), m.userId);
     await dropLobby(l);
-    for (const [i, m] of l.members.entries()) {
-      const pt = out.partners.find((x) => x.id === m.userId);
-      void trackFight(m.userId, [out.mons[i]!.speciesId], pt ? talentOf(pt.speciesId, pt.stars).slug : null);
-    }
+    for (const [i, m] of l.members.entries()) void trackFight(m.userId, [out.mons[i]!.speciesId]);
     const points = tuning.tiers[out.tier]?.points ?? 0;
     for (const m of l.members)
       gameEvents.emit('progress', { userId: m.userId, weeklyPoints: points, newSpecies: [] });

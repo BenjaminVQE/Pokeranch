@@ -59,7 +59,8 @@ export function RaidPage() {
         ))}
         <p className="hint">
           Chaque joueur du groupe reçoit la récompense du palier atteint. Les Plaques, Orbes et Méga-Gemmes
-          (formes spéciales) ne se trouvent que dans les Raids, et très rarement.
+          (formes spéciales) ne se trouvent que dans les Raids, et très rarement. Les talents des partenaires
+          ne comptent pas dans les Raids.
         </p>
       </section>
 
