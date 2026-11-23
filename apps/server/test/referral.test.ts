@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { REFERRAL } from '@pokeranch/shared';
+import { REFERRAL, REGION_END } from '@pokeranch/shared';
 import { db, sql } from '../src/db/client';
-import { pokedexEntries, users, wallets } from '../src/db/schema';
+import { pveProgress, users, wallets } from '../src/db/schema';
 import { redis } from '../src/lib/redis';
 import { upsertUser } from '../src/modules/auth/service';
 import { claimReferral, getReferral } from '../src/modules/referral/service';
@@ -16,10 +16,11 @@ const mk = async (pseudo: string) =>
   await upsertUser(`test:${randomUUID()}`, `${pseudo}${randomUUID().slice(0, 4)}`, null);
 const money = async (id: string) =>
   (await db.select().from(wallets).where(eq(wallets.userId, id)))[0]!.pokedollars;
-const catchSome = (id: string, n: number) =>
+const setBadges = (id: string, n: number) =>
   db
-    .insert(pokedexEntries)
-    .values(Array.from({ length: n }, (_, i) => ({ userId: id, speciesId: i + 1, caught: true })));
+    .insert(pveProgress)
+    .values({ userId: id, gymBadges: n })
+    .onConflictDoUpdate({ target: pveProgress.userId, set: { gymBadges: n } });
 
 describe('sponsorship', () => {
   it('welcomes the new player, pays the sponsor only once the filleul really plays, once', async () => {
@@ -34,10 +35,10 @@ describe('sponsorship', () => {
     await expect(claimReferral(kid.id, sponsor.pseudo)).rejects.toThrow(/déjà un parrain/);
 
     const sBefore = await money(sponsor.id);
-    await catchSome(kid.id, REFERRAL.validateCaught - 1);
+    await setBadges(kid.id, REGION_END[1]! - 1);
     expect((await getReferral(sponsor.id)).validated).toBe(0);
     expect(await money(sponsor.id)).toBe(sBefore);
-    await db.insert(pokedexEntries).values({ userId: kid.id, speciesId: 500, caught: true });
+    await setBadges(kid.id, REGION_END[1]!);
     const s = await getReferral(sponsor.id);
     expect(s.validated).toBe(1);
     expect(s.referrals[0]).toMatchObject({ pseudo: kid.pseudo, validated: true });

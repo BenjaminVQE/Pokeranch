@@ -12,11 +12,11 @@ interface Gift {
 }
 interface ReferralState {
   pseudo: string;
-  referrals: { pseudo: string; validated: boolean; caught: number }[];
+  referrals: { pseudo: string; validated: boolean; badges: number }[];
   validated: number;
   sponsor: string | null;
   config: {
-    validateCaught: number;
+    needed: number;
     maxPerSponsor: number;
     reward: Gift;
     welcome: Gift;
@@ -58,10 +58,9 @@ export function Referral() {
     <section className="settings-card referral">
       <h4>Parrainage</h4>
       <p className="hint">
-        Donne ton lien à tes amis. Dès qu’un ami inscrit avec ton lien a attrapé {data.config.validateCaught}{' '}
-        Pokémon différents, tu gagnes <b>{giftText(data.config.reward)}</b> (jusqu’à{' '}
-        {data.config.maxPerSponsor} filleuls). Lui reçoit <b>{giftText(data.config.welcome)}</b> dès son
-        inscription.
+        Donne ton lien à tes amis. Dès qu’un ami inscrit avec ton lien a terminé Kanto et Johto (arènes et
+        Ligues battues), tu gagnes <b>{giftText(data.config.reward)}</b> (jusqu’à {data.config.maxPerSponsor}{' '}
+        filleuls). Lui reçoit <b>{giftText(data.config.welcome)}</b> dès son inscription.
       </p>
       <div className="referral-link">
         <input readOnly value={link} onFocus={(e) => e.currentTarget.select()} />
@@ -93,7 +92,7 @@ export function Referral() {
           <li key={k.pseudo}>
             <b>{k.pseudo}</b>
             <span>
-              {k.validated ? '✅ validé' : `${k.caught} / ${data.config.validateCaught} Pokémon attrapés`}
+              {k.validated ? '✅ validé' : `${k.badges} / ${data.config.needed} combats d’arène et de Ligue`}
             </span>
           </li>
         ))}

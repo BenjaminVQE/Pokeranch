@@ -870,8 +870,8 @@ export const PASSWORD_RESET = {
 export const REFERRAL = {
   /** The new player must claim the link within this many days of creating the account */
   claimDays: 7,
-  /** A referral counts (and pays) once the new player has caught this many different Pokémon */
-  validateCaught: 15,
+  /** A referral counts (and pays) once the new player has done Kanto and Johto: all their badges and both Leagues (the 2nd region's Ligue is the last of REGION_END[1]) */
+  validateRegions: 2,
   /** At most this many referrals per sponsor (against farming with fake accounts) */
   maxPerSponsor: 50,
   /** The new player gets this once, when claiming */

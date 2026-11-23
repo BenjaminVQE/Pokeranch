@@ -1,11 +1,17 @@
 import { and, count, eq, isNotNull, isNull, sql } from 'drizzle-orm';
-import { BALL_TYPES, REFERRAL, type BallType } from '@pokeranch/shared';
+import { BALL_TYPES, REFERRAL, REGION_END, type BallType } from '@pokeranch/shared';
 import { db } from '../../db/client';
-import { pokedexEntries, referrals, users } from '../../db/schema';
+import { pveProgress, referrals, users } from '../../db/schema';
 import { addBaies, addBalls, addPokedollars, lockWallet } from '../../lib/economy';
 import { GameError } from '../../lib/errors';
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+/** Gym badges counted region after region (Kanto's 8 + its League, then Johto's…): Kanto and Johto are done at this number */
+const NEEDED = REGION_END[REFERRAL.validateRegions - 1]!;
+const badgesOf = async (userId: string) =>
+  (await db.select({ b: pveProgress.gymBadges }).from(pveProgress).where(eq(pveProgress.userId, userId)))[0]
+    ?.b ?? 0;
+
 type Gift = { pokedollars: number; baies: number; balls: Record<string, number> };
 
 async function give(tx: Tx, userId: string, g: Gift) {
@@ -55,13 +61,7 @@ async function validate(who: { referrerId?: string; refereeId?: string }) {
     .from(referrals)
     .where(and(cond, isNull(referrals.validatedAt)));
   for (const r of pending) {
-    const [{ n }] = (await db
-      .select({ n: count() })
-      .from(pokedexEntries)
-      .where(and(eq(pokedexEntries.userId, r.refereeId), eq(pokedexEntries.caught, true)))) as [
-      { n: number },
-    ];
-    if (n < REFERRAL.validateCaught) continue;
+    if ((await badgesOf(r.refereeId)) < NEEDED) continue;
     await db.transaction(async (tx) => {
       // Only the first one to flip validated_at pays
       const done = await tx
@@ -99,14 +99,7 @@ export async function getReferral(userId: string) {
     .innerJoin(users, eq(users.id, referrals.refereeId))
     .where(eq(referrals.referrerId, userId));
   const caught = new Map<string, number>();
-  for (const k of kids) {
-    if (k.validatedAt) continue;
-    const [{ n }] = (await db
-      .select({ n: count() })
-      .from(pokedexEntries)
-      .where(and(eq(pokedexEntries.userId, k.id), eq(pokedexEntries.caught, true)))) as [{ n: number }];
-    caught.set(k.id, n);
-  }
+  for (const k of kids) if (!k.validatedAt) caught.set(k.id, await badgesOf(k.id));
   const [mine] = await db
     .select({ sponsor: users.pseudo, validatedAt: referrals.validatedAt })
     .from(referrals)
@@ -118,12 +111,12 @@ export async function getReferral(userId: string) {
     referrals: kids.map((k) => ({
       pseudo: k.pseudo,
       validated: !!k.validatedAt,
-      caught: k.validatedAt ? REFERRAL.validateCaught : (caught.get(k.id) ?? 0),
+      badges: k.validatedAt ? NEEDED : Math.min(NEEDED, caught.get(k.id) ?? 0),
     })),
     validated,
     sponsor: mine?.sponsor ?? null,
     config: {
-      validateCaught: REFERRAL.validateCaught,
+      needed: NEEDED,
       reward: REFERRAL.reward,
       welcome: REFERRAL.welcome,
       maxPerSponsor: REFERRAL.maxPerSponsor,

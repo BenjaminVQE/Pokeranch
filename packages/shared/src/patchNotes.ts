@@ -21,7 +21,7 @@ export const PATCH_NOTES: PatchNote[] = [
     items: [
       {
         kind: 'new',
-        text: 'Parrainage : dans les Paramètres, copie ton lien (il contient ton pseudo) et donne-le à tes amis. Quand un filleul a attrapé 15 Pokémon, tu gagnes des Baies, des Pokédollars et des Balls, avec des bonus à 3, 10 et 25 filleuls. Lui reçoit un cadeau de bienvenue.',
+        text: 'Parrainage : dans les Paramètres, copie ton lien (il contient ton pseudo) et donne-le à tes amis. Quand un filleul a terminé Kanto et Johto (arènes et Ligues), tu gagnes des Baies, des Pokédollars et des Balls, avec des bonus à 3, 10 et 25 filleuls. Lui reçoit un cadeau de bienvenue.',
       },
       {
         kind: 'balance',
