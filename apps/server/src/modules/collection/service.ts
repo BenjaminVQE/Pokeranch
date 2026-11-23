@@ -204,7 +204,8 @@ export async function fuseAuto(userId: string, idempotencyKey: string) {
       ).map((r) => r.id),
     );
     type Row = (typeof rows)[number];
-    const pool = rows.filter((r) => !r.locked && !r.isShiny && !busy.has(r.id));
+    // (a shiny takes part in a fusion only with ordinary copies, so that the result is a shiny with one more star: never two shinies melted into one)
+    const pool = rows.filter((r) => !r.locked && !busy.has(r.id));
     const consumed: string[] = [];
     const changed = new Map<string, Row>(); // the copies that stay, with their new stars and level
     const fusedByStars: Record<number, number> = {};
@@ -216,11 +217,26 @@ export async function fuseAuto(userId: string, idempotencyKey: string) {
     for (let stars = 1; stars < FUSION.maxStars; stars++) {
       for (const [k, list] of [...groups.entries()]) {
         if (!k.endsWith(`:${stars}`)) continue;
-        while (list.length >= FUSION.copiesRequired) {
-          const three = list.splice(0, FUSION.copiesRequired);
-          const keep = three.find((r) => inArmy.has(r.id)) ?? three[0]!;
+        for (;;) {
+          const shinies = list.filter((r) => r.isShiny);
+          const plain = list.filter((r) => !r.isShiny);
+          // One shiny and two ordinary copies, or three ordinary copies; never two shinies together
+          const three =
+            shinies.length && plain.length >= FUSION.copiesRequired - 1
+              ? [shinies[0]!, ...plain.slice(0, FUSION.copiesRequired - 1)]
+              : plain.length >= FUSION.copiesRequired
+                ? plain.slice(0, FUSION.copiesRequired)
+                : null;
+          if (!three) break;
+          for (const r of three) list.splice(list.indexOf(r), 1);
+          const keep = three.find((r) => inArmy.has(r.id)) ?? three.find((r) => r.isShiny) ?? three[0]!;
           for (const r of three) if (r.id !== keep.id) consumed.push(r.id);
-          const made: Row = { ...keep, stars: keep.stars + 1, level: Math.max(...three.map((r) => r.level)) };
+          const made: Row = {
+            ...keep,
+            stars: keep.stars + 1,
+            level: Math.max(...three.map((r) => r.level)),
+            isShiny: three.some((r) => r.isShiny),
+          };
           changed.set(keep.id, made);
           const next = `${made.speciesId}:${made.stars}`;
           groups.set(next, [...(groups.get(next) ?? []), made]);
@@ -243,7 +259,7 @@ export async function fuseAuto(userId: string, idempotencyKey: string) {
     for (const r of updates)
       await tx
         .update(pokemonInstances)
-        .set({ stars: r.stars, level: r.level, isNew: true })
+        .set({ stars: r.stars, level: r.level, isShiny: r.isShiny, isNew: true })
         .where(eq(pokemonInstances.id, r.id));
     return {
       fusions,

@@ -45,6 +45,10 @@ export const PATCH_NOTES: PatchNote[] = [
       },
       {
         kind: 'improved',
+        text: 'Fusion : un chromatique est maintenant pris dans la fusion avec deux exemplaires normaux (le résultat est chromatique avec une étoile de plus), au lieu d’être toujours laissé de côté. Jamais deux chromatiques ensemble.',
+      },
+      {
+        kind: 'improved',
         text: 'Collection : un bouton « Voir dans le Pokédex » dans la fenêtre d’un Pokémon ouvre sa fiche dans le Pokédex, et les fenêtres de Pokémon (Collection et Pokédex) sont mieux mises en page.',
       },
       {

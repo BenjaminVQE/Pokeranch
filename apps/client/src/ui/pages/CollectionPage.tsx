@@ -89,11 +89,15 @@ function buildGroups(list: Instance[]): Group[] {
   });
 }
 
-/** Choose 3 to fuse: non-shiny first so shinies are never wasted. */
+/**
+ * Choose 3 to fuse: one shiny when there is one (the result is a shiny with one more star), completed with ordinary
+ * copies; a second shiny only when there are not enough ordinary copies.
+ */
 function pickForFusion(g: Group): Instance[] {
-  return [...g.unlocked]
-    .sort((a, b) => Number(a.isShiny) - Number(b.isShiny))
-    .slice(0, FUSION.copiesRequired);
+  const shinies = g.unlocked.filter((i) => i.isShiny);
+  const plain = g.unlocked.filter((i) => !i.isShiny);
+  const picked = [...shinies.slice(0, 1), ...plain, ...shinies.slice(1)];
+  return picked.slice(0, FUSION.copiesRequired);
 }
 
 export function CollectionPage() {

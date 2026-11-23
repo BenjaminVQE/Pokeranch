@@ -42,7 +42,23 @@ describe('Fusion auto: every fusion in one request', () => {
     expect((await fuseAuto(u, key())).fusions).toBe(0);
   });
 
-  it('never fuses a shiny, a locked Pokémon, or what is in a Pension; keeps the highest level', async () => {
+  it('takes a shiny along with ordinary copies (the result is a shiny with one more star), never two shinies together', async () => {
+    const u = await newUser();
+    const [shiny] = await give(u, 25, 1, { isShiny: true });
+    await give(u, 25, 3); // 4 copies with one shiny
+    await give(u, 4, 2, { isShiny: true }); // two shinies alone: not touched
+    await give(u, 4, 1);
+    const r = await fuseAuto(u, key());
+    expect(r.fusions).toBe(1);
+    const rows = await mine(u);
+    const pika = rows.filter((x) => x.speciesId === 25);
+    expect(pika).toHaveLength(2); // the shiny ★2 and one ordinary ★1 left
+    expect(pika.find((x) => x.stars === 2)).toMatchObject({ id: shiny, isShiny: true });
+    expect(pika.find((x) => x.stars === 1)!.isShiny).toBe(false);
+    expect(rows.filter((x) => x.speciesId === 4)).toHaveLength(3);
+  });
+
+  it('never fuses only shinies, a locked Pokémon, or what is in a Pension; keeps the highest level', async () => {
     const u = await newUser();
     await give(u, 1, 3, { isShiny: true }); // shiny: left alone
     await give(u, 4, 3, { locked: true }); // locked: left alone
