@@ -111,7 +111,7 @@ export function CollectionPage() {
   const [max, setMax] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
   const [autoBusy, setAutoBusy] = useState(false);
-  const { toast, setEvolution, setTab, setPokedexTarget } = useUi();
+  const { toast, setEvolution } = useUi();
 
   useMarkSeenOnLeave('/api/collection/seen', 'collection');
 
@@ -303,29 +303,6 @@ export function CollectionPage() {
                   </span>
                 )}
                 {g.isNew && <span className="new-badge">NEW</span>}
-                <span
-                  className="dex-link"
-                  role="button"
-                  tabIndex={0}
-                  title="Voir dans le Pokédex"
-                  aria-label={`Voir ${s.name} dans le Pokédex`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    sfx.click();
-                    setPokedexTarget(baseSpeciesId(g.speciesId));
-                    setTab('pokedex');
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      setPokedexTarget(baseSpeciesId(g.speciesId));
-                      setTab('pokedex');
-                    }
-                  }}
-                >
-                  <img src="/assets/ui/pokedex.png" alt="" width={18} height={18} draggable={false} />
-                </span>
                 {g.canFuse && <span className="fuse-badge">FUSION</span>}
                 <PokeSprite id={g.speciesId} shiny={g.shinyCount > 0} size={84} />
                 <span className="name">{s.name}</span>
@@ -377,7 +354,7 @@ function GroupDetail({
   const s = getSpecies(group.speciesId);
   const qc = useQueryClient();
   const patch = usePatchPlayer();
-  const { toast } = useUi();
+  const { toast, setTab, setPokedexTarget } = useUi();
   const [busy, setBusy] = useState(false);
   /** The Pokémon being evolved and the evolutions it can take */
   const [evolving, setEvolving] = useState<{ id: string; options: number[] } | null>(null);
@@ -520,6 +497,20 @@ function GroupDetail({
   return (
     <Modal onClose={onClose} className="detail-modal">
       <SpeciesDetail speciesId={s.id} shiny={shiny} stars={group.stars} power={group.power} />
+      <div className="dex-link-row">
+        <button
+          className="btn btn-ghost small"
+          onClick={() => {
+            sfx.click();
+            setPokedexTarget(baseSpeciesId(s.id));
+            setTab('pokedex');
+            onClose();
+          }}
+        >
+          <img src="/assets/ui/pokedex.png" alt="" width={18} height={18} draggable={false} /> Voir dans le
+          Pokédex
+        </button>
+      </div>
 
       <div className="fusion-box">
         <h4>Fusion</h4>

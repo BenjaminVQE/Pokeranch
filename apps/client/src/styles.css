@@ -10157,33 +10157,16 @@ body:has(.auto-lock) .toasts {
   image-rendering: auto;
 }
 
-/* Collection card: a shortcut to the Pokémon's Pokédex sheet */
-.poke-card {
-  position: relative;
+/* The « Voir dans le Pokédex » button of the Pokémon window */
+.dex-link-row {
+  display: flex;
+  justify-content: center;
+  margin: 14px 0 4px;
 }
-.dex-link {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  z-index: 3;
-  width: 26px;
-  height: 26px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: rgba(13, 20, 48, 0.82);
-  border: 2px solid rgba(255, 255, 255, 0.35);
-  cursor: pointer;
-  opacity: 0.85;
-  transition:
-    transform 0.12s,
-    opacity 0.12s;
-}
-.dex-link:hover,
-.dex-link:focus-visible {
-  opacity: 1;
-  transform: scale(1.12);
-  border-color: var(--gold);
+.dex-link-row .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
 /* ---- The Pokémon window of the Collection (and every sheet that uses SpeciesDetail): laid out in clean blocks ---- */
@@ -10333,4 +10316,29 @@ body:has(.auto-lock) .toasts {
   .dex-detail {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* The shiny switch of the Pokédex, next to the region tabs */
+.shiny-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  border: 2px solid #a16207;
+  background: rgba(250, 204, 21, 0.1);
+  color: #fde68a;
+  font-weight: 800;
+  cursor: pointer;
+  user-select: none;
+}
+.shiny-toggle.on {
+  background: #facc15;
+  color: #3b2500;
+  border-color: #fde047;
+}
+.shiny-toggle input {
+  accent-color: #a16207;
+  width: 16px;
+  height: 16px;
 }

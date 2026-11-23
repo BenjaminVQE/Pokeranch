@@ -1019,7 +1019,6 @@ const FEATURE_LABEL: Record<string, string> = {
   'view:world': 'Page Monde',
   'view:guild': 'Page Guilde',
   'view:pokedex': 'Page Pokédex',
-  'view:shinydex': 'Page Pokédex chromatique',
   'view:talents': 'Page Talents',
   'view:mine': 'Page Mine',
   'view:ranking': 'Page Classements',

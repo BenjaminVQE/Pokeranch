@@ -22,7 +22,6 @@ const TABS: { id: Tab; label: string; icon: string; img?: string }[] = [
   { id: 'mine', label: 'Mine', icon: 'helix-fossil', img: 'mine.png' },
   { id: 'guild', label: 'Guilde', icon: 'amulet-coin', img: 'guild.png' },
   { id: 'pokedex', label: 'Pokédex', icon: 'star-piece', img: 'pokedex.png' },
-  { id: 'shinydex', label: 'Pokédex ✦', icon: 'shiny-stone' },
   { id: 'talents', label: 'Talents', icon: 'everstone' },
   { id: 'bag', label: 'Sac', icon: 'poke-ball', img: 'bag.png' },
   { id: 'ranking', label: 'Classements', icon: 'nugget', img: 'ranking.png' },
@@ -31,7 +30,7 @@ const TABS: { id: Tab; label: string; icon: string; img?: string }[] = [
 /** Sidebar sections, grouped */
 const GROUPS: { label: string; ids: Tab[] }[] = [
   { label: 'Jouer', ids: ['balls', 'grass', 'gyms', 'tower', 'raid', 'world', 'mine'] },
-  { label: 'Pokémon', ids: ['collection', 'bag', 'pokedex', 'shinydex', 'talents'] },
+  { label: 'Pokémon', ids: ['collection', 'bag', 'pokedex', 'talents'] },
   { label: 'Communauté', ids: ['guild', 'ranking'] },
 ];
 

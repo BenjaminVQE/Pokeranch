@@ -51,12 +51,9 @@ export function PokedexPage() {
   return <PokedexView />;
 }
 
-/** The shiny Pokédex: the same list, with the shiny pictures, and what the player has caught in shiny */
-export function ShinyPokedexPage() {
-  return <PokedexView shiny />;
-}
-
-function PokedexView({ shiny = false }: { shiny?: boolean }) {
+function PokedexView() {
+  // The shiny Pokédex is this same page switched to the shiny pictures (a tick next to the region tabs)
+  const [shiny, setShiny] = useState(false);
   const { data: dex } = usePokedex();
   const qc = useQueryClient();
   const { toast } = useUi();
@@ -190,6 +187,10 @@ function PokedexView({ shiny = false }: { shiny?: boolean }) {
       </section>
 
       <div className="gen-tabs">
+        <label className={`shiny-toggle ${shiny ? 'on' : ''}`} title="Voir les versions chromatiques">
+          <input type="checkbox" checked={shiny} onChange={(e) => setShiny(e.target.checked)} />✦ Pokédex
+          Shiny
+        </label>
         {GENS.map((g) => (
           <button
             key={g}

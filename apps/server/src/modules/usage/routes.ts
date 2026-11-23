@@ -15,7 +15,6 @@ export const TRACKED_TABS = [
   'world',
   'guild',
   'pokedex',
-  'shinydex',
   'talents',
   'mine',
   'ranking',
