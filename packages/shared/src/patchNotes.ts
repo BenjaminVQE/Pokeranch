@@ -20,6 +20,10 @@ export const PATCH_NOTES: PatchNote[] = [
     title: 'Raids, formes et Pokédex élargi',
     items: [
       {
+        kind: 'new',
+        text: 'Parrainage : dans les Paramètres, copie ton lien (il contient ton pseudo) et donne-le à tes amis. Quand un filleul a attrapé 15 Pokémon, tu gagnes des Baies, des Pokédollars et des Balls, avec des bonus à 3, 10 et 25 filleuls. Lui reçoit un cadeau de bienvenue.',
+      },
+      {
         kind: 'balance',
         text: 'Points hebdo : une victoire à la Tour rapporte maintenant 25 points (au lieu de 8). En revanche, l’ouverture de Balls et les Hautes herbes sont plafonnées chaque semaine (25 000 et 2 000 points), pour que le classement récompense aussi le reste du jeu.',
       },

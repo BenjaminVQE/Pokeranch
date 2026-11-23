@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { OtherWindowLock } from './components/OtherWindowLock';
 import { AutoSync } from './components/AutoSync';
@@ -78,6 +79,37 @@ export function App() {
     if (new URLSearchParams(location.search).has('reset'))
       history.replaceState(null, '', location.pathname + location.hash);
   }, []);
+  // A sponsorship link (`/?ref=Pseudo`): kept until the player is signed in, then claimed once
+  useEffect(() => {
+    const ref = new URLSearchParams(location.search).get('ref');
+    if (ref) {
+      try {
+        localStorage.setItem('pokeranch:ref', ref.slice(0, 24));
+      } catch {
+        /* storage blocked: the link is lost, nothing else */
+      }
+      history.replaceState(null, '', location.pathname + location.hash);
+    }
+  }, []);
+  const qc = useQueryClient();
+  useEffect(() => {
+    if (!signedIn) return;
+    let ref: string | null = null;
+    try {
+      ref = localStorage.getItem('pokeranch:ref');
+      if (ref) localStorage.removeItem('pokeranch:ref');
+    } catch {
+      /* ignore */
+    }
+    if (!ref) return;
+    void api
+      .post<{ sponsor: string }>('/api/referral/claim', { pseudo: ref })
+      .then((r) => {
+        useUi.getState().toast(`Parrainé par ${r.sponsor} : cadeau de bienvenue reçu !`, 'success');
+        void qc.invalidateQueries({ queryKey: ['player'] });
+      })
+      .catch(() => undefined);
+  }, [signedIn, qc]);
   const endIntro = () => setIntro(false);
 
   // The pages that fit the window (the World) need the real height of what sits above them: top bar + news ticker

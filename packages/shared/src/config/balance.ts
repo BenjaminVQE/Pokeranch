@@ -866,6 +866,26 @@ export const PASSWORD_RESET = {
   ttlMinutes: 60,
 } as const;
 
+/** Sponsorship: a link with the pseudo of the sponsor; both sides are rewarded once the new player is really playing */
+export const REFERRAL = {
+  /** The new player must claim the link within this many days of creating the account */
+  claimDays: 7,
+  /** A referral counts (and pays) once the new player has caught this many different Pokémon */
+  validateCaught: 15,
+  /** At most this many referrals per sponsor (against farming with fake accounts) */
+  maxPerSponsor: 50,
+  /** The new player gets this once, when claiming */
+  welcome: { pokedollars: 5000, baies: 0, balls: { great: 2 } as Record<string, number> },
+  /** The sponsor gets this for each validated referral */
+  reward: { pokedollars: 20_000, baies: 500, balls: { ultra: 1 } as Record<string, number> },
+  /** Bonus when the number of validated referrals reaches the key */
+  milestones: {
+    3: { pokedollars: 0, baies: 0, balls: { ultra: 3 } as Record<string, number> },
+    10: { pokedollars: 50_000, baies: 2000, balls: { master: 1 } as Record<string, number> },
+    25: { pokedollars: 150_000, baies: 5000, balls: { master: 2 } as Record<string, number> },
+  } as Record<number, { pokedollars: number; baies: number; balls: Record<string, number> }>,
+} as const;
+
 /** Gift codes created by the admin and typed in by players */
 export const GIFT_CODE = {
   /** Largest reward an admin can put in one code (a typo guard, not a game rule) */

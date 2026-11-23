@@ -8,6 +8,7 @@ import { useUi } from '../../stores/ui';
 import { RewardLine } from '../components/Cosmetics';
 import { ChangePassword } from '../components/EmailAuth';
 import { OpeningSkipSelect } from '../components/OpeningSkipSelect';
+import { Referral } from '../components/Referral';
 import { RedeemCode } from '../components/RedeemCode';
 import { SoundSettings } from '../components/SoundControl';
 import { TitleBanner } from '../components/TitleBanner';
@@ -57,6 +58,9 @@ export function SettingsPage() {
           <ChangePassword />
         </>
       )}
+
+      <h3 className="settings-section">Parrainage</h3>
+      <Referral />
 
       <h3 className="settings-section">Code</h3>
       <RedeemCode />

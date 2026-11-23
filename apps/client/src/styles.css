@@ -10402,3 +10402,36 @@ body:has(.auto-lock) .toasts {
   word-break: break-all;
   font-size: 11px;
 }
+
+/* Settings: sponsorship */
+.referral-link {
+  display: flex;
+  gap: 8px;
+}
+.referral-link input {
+  flex: 1;
+  min-width: 0;
+}
+.referral-miles,
+.referral-kids {
+  list-style: none;
+  padding: 0;
+  margin: 4px 0 8px;
+  display: grid;
+  gap: 4px;
+}
+.referral-miles li.done {
+  color: #86efac;
+}
+.referral-kids li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+}
+.referral-kids li span {
+  color: var(--muted);
+  font-size: 12px;
+}

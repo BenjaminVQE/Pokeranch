@@ -23,6 +23,7 @@ import { pokedexRoutes } from './modules/pokedex/routes';
 import { miningRoutes } from './modules/mining/routes';
 import { usageRoutes } from './modules/usage/routes';
 import { isAdminCached } from './modules/admin/access';
+import { referralRoutes } from './modules/referral/routes';
 import { trackAgent, trackPace, trackUsage } from './lib/usage';
 import { getDisabledModes } from './lib/settings';
 
@@ -81,6 +82,7 @@ export async function buildApp() {
   app.get('/api/health', async () => ({ ok: true }));
   await app.register(authRoutes);
   await app.register(codeRoutes);
+  await app.register(referralRoutes);
   await app.register(adminRoutes);
   await app.register(playerRoutes);
   await app.register(gachaRoutes);

@@ -229,6 +229,22 @@ export const giftCodeRedemptions = pgTable(
   (t) => [primaryKey({ columns: [t.codeId, t.userId] })],
 );
 
+/** Sponsorship: who brought whom (one sponsor per new player); `validatedAt` is when both were paid */
+export const referrals = pgTable(
+  'referrals',
+  {
+    refereeId: uuid('referee_id')
+      .primaryKey()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    referrerId: uuid('referrer_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    validatedAt: timestamp('validated_at', { withTimezone: true }),
+  },
+  (t) => [index('referrals_referrer_idx').on(t.referrerId)],
+);
+
 export const wallets = pgTable('wallets', {
   userId: uuid('user_id')
     .primaryKey()
