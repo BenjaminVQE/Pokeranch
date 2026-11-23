@@ -5,6 +5,7 @@ import {
   RAID,
   crystalDifficulty,
   crystalReward,
+  mergeFoeMods,
   RAID_TUNING_DEFAULT,
   raidTierOf,
   type RaidTier,
@@ -454,11 +455,15 @@ export async function launchLobby(userId: string) {
             l.members.map((m) => m.userId),
           ),
         );
-      const mods = l.members.map((m) => {
+      const talents = l.members.map((m) => {
         const pt = partners.find((x) => x.id === m.userId);
-        return talentBattle(pt?.speciesId ?? null, pt?.stars ?? 1).mods[0];
+        return talentBattle(pt?.speciesId ?? null, pt?.stars ?? 1);
       });
-      const result: RaidResult = simulateRaid(mons, boss, seed, RAID.turns, RAID.bossHp, mods);
+      // Each partner talent boosts its own trainer's Pokémon, weakens the boss (all together) and may set the weather
+      const mods = talents.map((t) => t.mods[0]);
+      const foe = mergeFoeMods(talents.map((t) => t.mods[1]));
+      const weather = talents.find((t) => t.weather)?.weather ?? null;
+      const result: RaidResult = simulateRaid(mons, boss, seed, RAID.turns, RAID.bossHp, mods, foe, weather);
       const pct = (result.damage / result.bossMax) * 100;
       const tier = raidTier(pct, tuning.tiers);
       const t = tuning.tiers[tier]!;

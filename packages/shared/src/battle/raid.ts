@@ -1,11 +1,16 @@
 import { mulberry32 } from '../rng';
 import { RAID } from '../config/balance';
-import { emptyMods, type SideMods } from '../game/talents';
+import { emptyMods, type SideMods, type Weather } from '../game/talents';
+import type { StatKey, TypeSlug } from '../types/pokemon';
 import { getSpecies } from '../data';
 import { chooseMove, makeFighter, rollDamage, type BattleMon } from './engine';
 
 export type RaidEvent =
   | { t: 'turn'; n: number }
+  /** A talent of the party sets the weather for the whole fight */
+  | { t: 'weather'; weather: Weather }
+  /** Sandstorm / hail hurts a member at the end of a turn */
+  | { t: 'residual'; member: number; dmg: number; hp: number }
   /** `from` / `to`: index of the member, or 'boss' */
   | { t: 'move'; from: number | 'boss'; move: string }
   | { t: 'miss'; from: number | 'boss' }
@@ -47,17 +52,21 @@ export function simulateRaid(
   bossHp: number = RAID.bossHp,
   /** The partner talent of each member's trainer: it boosts that member's Pokémon */
   mods: SideMods[] = [],
+  /** What the talents of the party do to the boss (its stats and accuracy go down), see `mergeFoeMods` */
+  foeMods: SideMods = emptyMods(),
+  weather: Weather | null = null,
 ): RaidResult {
   if (!members.length) throw new Error('A Raid needs at least one Pokémon');
   const rng = mulberry32(seed);
   const team = members.map((m, i) => makeFighter(m, mods[i] ?? emptyMods()));
-  const boss = makeFighter(bossMon);
+  const boss = makeFighter(bossMon, foeMods);
   for (const f of team) f.team = team;
   boss.team = [boss];
   // The boss has a fixed, huge HP bar: it is the scale of the score, not something to empty
   boss.hp = bossHp;
   const bossMax = bossHp;
   const events: RaidEvent[] = [];
+  if (weather) events.push({ t: 'weather', weather });
   const byMember = team.map(() => 0);
 
   for (let n = 1; n <= turns; n++) {
@@ -72,13 +81,13 @@ export function simulateRaid(
         if (!alive.length) continue;
         const to = alive[Math.floor(rng() * alive.length)]!;
         const def = team[to]!;
-        const move = chooseMove(boss, def);
+        const move = chooseMove(boss, def, weather);
         events.push({ t: 'move', from: 'boss', move: move.slug });
         if (rng() * 100 >= move.accuracy) {
           events.push({ t: 'miss', from: 'boss' });
           continue;
         }
-        const { dmg, eff, crit } = rollDamage(boss, def, move, rng, null);
+        const { dmg, eff, crit } = rollDamage(boss, def, move, rng, weather);
         let left = Math.max(0, def.hp - dmg);
         // Fermeté: a full-HP Pokémon survives a lethal hit with 1 HP (once)
         const endure = left === 0 && def.mods.sturdy && def.hp === def.stats.hp && !def.endured;
@@ -108,14 +117,14 @@ export function simulateRaid(
       }
       const att = team[who]!;
       if (att.hp <= 0 || boss.hp <= 0) continue;
-      const move = chooseMove(att, boss);
+      const move = chooseMove(att, boss, weather);
       events.push({ t: 'move', from: who, move: move.slug });
       if (rng() * 100 >= move.accuracy) {
         att.acted = true;
         events.push({ t: 'miss', from: who });
         continue;
       }
-      const { dmg, eff, crit } = rollDamage(att, boss, move, rng, null);
+      const { dmg, eff, crit } = rollDamage(att, boss, move, rng, weather);
       att.acted = true;
       const dealt = Math.min(dmg, boss.hp);
       boss.hp -= dealt;
@@ -127,6 +136,17 @@ export function simulateRaid(
         att.hp += amount;
         events.push({ t: 'heal', member: who, amount, hp: att.hp });
       }
+    }
+    // End of turn: sandstorm / hail hurt the members that are not immune
+    if (weather === 'sand' || weather === 'hail') {
+      const immune: TypeSlug[] = weather === 'sand' ? ['rock', 'ground', 'steel'] : ['ice'];
+      team.forEach((f, i) => {
+        if (f.hp <= 0 || f.mods.weatherImmune || f.types.some((t) => immune.includes(t))) return;
+        const dmg = Math.max(1, Math.floor(f.stats.hp / 16));
+        f.hp = Math.max(0, f.hp - dmg);
+        events.push({ t: 'residual', member: i, dmg, hp: f.hp });
+        if (f.hp === 0) events.push({ t: 'ko', member: i });
+      });
     }
     // End of turn: regeneration
     team.forEach((f, i) => {
@@ -210,4 +230,19 @@ export function crystalReward(
   const k = crystalDifficulty(speciesId);
   const round = (n: number) => Math.round((n * k) / 10) * 10;
   return { pokedollars: round(base.crystalPokedollars), baies: round(base.crystalBaies) };
+}
+
+/**
+ * What the partner talents of the whole party do to the boss, together: their stat drops and accuracy drops add up (with a
+ * limit, so that four Intimidations do not make it harmless).
+ */
+export function mergeFoeMods(list: SideMods[]): SideMods {
+  const out = emptyMods();
+  for (const m of list) {
+    for (const k of Object.keys(m.stat) as StatKey[]) out.stat[k] = (out.stat[k] ?? 0) + (m.stat[k] ?? 0);
+    out.accuracyBonus += m.accuracyBonus;
+  }
+  for (const k of Object.keys(out.stat) as StatKey[]) out.stat[k] = Math.max(-0.5, out.stat[k] ?? 0);
+  out.accuracyBonus = Math.max(-0.4, out.accuracyBonus);
+  return out;
 }

@@ -241,6 +241,33 @@ export class RaidScene extends Phaser.Scene {
         this.say(`Tour ${e.n} / ${r.result.events.filter((x) => x.t === 'turn').length}`);
         await this.wait(450);
         break;
+      case 'weather':
+        this.say(
+          {
+            sun: 'Le soleil brille intensément !',
+            rain: 'Il commence à pleuvoir !',
+            sand: 'Une tempête de sable se lève !',
+            hail: 'Il commence à grêler !',
+          }[e.weather],
+        );
+        sfx.reveal(1);
+        await this.wait(1000);
+        break;
+      case 'residual': {
+        const a = this.allies[e.member]!;
+        const pct = Math.max(0, e.hp / a.maxHp);
+        void this.tween({ targets: a.bar, displayWidth: Math.max(0.001, ALLY_BAR * pct), duration: 300 });
+        a.bar.setFillStyle(hpColor(pct));
+        this.tweens.add({
+          targets: a.sprite,
+          alpha: 0.3,
+          duration: 80 / this.d.speed.value,
+          yoyo: true,
+          repeat: 1,
+        });
+        await this.wait(350);
+        break;
+      }
       case 'move': {
         this.say(`${this.nameOf(e.from)} utilise ${MOVE_BY_SLUG[e.move]?.name ?? e.move} !`);
         sfx.click();

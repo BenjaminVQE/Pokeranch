@@ -45,6 +45,10 @@ export const PATCH_NOTES: PatchNote[] = [
       },
       {
         kind: 'improved',
+        text: 'Raids : les talents des partenaires agissent mieux — ils affaiblissent aussi le boss (Intimidation, Pression…, cumulés avec une limite) et ceux qui changent la météo (Crachin, Sécheresse, Tempête de sable…) comptent.',
+      },
+      {
+        kind: 'improved',
         text: 'Collection : un bouton « Voir dans le Pokédex » dans la fenêtre d’un Pokémon ouvre sa fiche dans le Pokédex, et les fenêtres de Pokémon (Collection et Pokédex) sont mieux mises en page.',
       },
       {

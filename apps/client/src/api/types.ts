@@ -591,6 +591,8 @@ export interface RaidMember {
 }
 export type RaidEvent =
   | { t: 'turn'; n: number }
+  | { t: 'weather'; weather: 'sun' | 'rain' | 'sand' | 'hail' }
+  | { t: 'residual'; member: number; dmg: number; hp: number }
   | { t: 'move'; from: number | 'boss'; move: string }
   | { t: 'miss'; from: number | 'boss' }
   | {
