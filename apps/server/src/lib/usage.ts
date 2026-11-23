@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { db } from '../db/client';
+import { isAdminCached } from '../modules/admin/access';
 import { usageDaily } from '../db/schema';
 
 /**
@@ -49,4 +50,18 @@ export async function flushUsage() {
 export async function pruneUsage(keepDays = 92) {
   const cutoff = usageDay(new Date(Date.now() - keepDays * 86_400_000));
   await db.delete(usageDaily).where(sql`${usageDaily.day} < ${cutoff}`);
+}
+
+/**
+ * A fight: the Pokémon that took part (`mon:<species>`) and the talent of the partner that boosted the team
+ * (`talent:<slug>`) are counted, for the statistics of what players use. Admins are left out.
+ */
+export async function trackFight(userId: string, speciesIds: number[], talentSlug?: string | null) {
+  try {
+    if (await isAdminCached(userId)) return;
+    for (const id of new Set(speciesIds)) trackUsage(userId, `mon:${id}`);
+    if (talentSlug) trackUsage(userId, `talent:${talentSlug}`);
+  } catch {
+    /* statistics never get in the way of a fight */
+  }
 }

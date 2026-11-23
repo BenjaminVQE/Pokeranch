@@ -1771,3 +1771,23 @@ describe('World: fusing Pokémon that are in an army', () => {
     await expect(fuse(u, [d!.id, e!.id, f!.id], key())).rejects.toThrow(/en mission/);
   });
 });
+
+describe('World: camp fatigue', () => {
+  it('grows with every fight, is paid for by the fight before it, and goes away with time', async () => {
+    const { readCampFatigue, takeCampFatigue } = await import('../src/lib/campFatigue');
+    const u = await newUser();
+    const t0 = new Date('2030-01-01T10:00:00Z');
+    expect((await readCampFatigue(u, t0)).factor).toBe(1);
+    // The first fights are paid in full (the fatigue read is the one BEFORE the fight)
+    for (let i = 0; i < WORLD.camps.fatigue.free + 1; i++)
+      expect((await takeCampFatigue(u, t0)).factor).toBe(1);
+    // …then the camps pay less and less
+    const tired = await takeCampFatigue(u, t0);
+    expect(tired.factor).toBeLessThan(1);
+    for (let i = 0; i < 20; i++) await takeCampFatigue(u, t0);
+    expect((await readCampFatigue(u, t0)).factor).toBe(WORLD.camps.fatigue.minFactor);
+    // Rest: after enough hours the armies are fresh again
+    const later = new Date(t0.getTime() + 10 * 3_600_000);
+    expect((await readCampFatigue(u, later)).factor).toBe(1);
+  });
+});

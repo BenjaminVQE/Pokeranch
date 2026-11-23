@@ -45,6 +45,8 @@ import {
 } from '../../db/schema';
 import { evolveByLevel } from '../../lib/evolve';
 import { applyBossDamage, tickBossEvents } from './bossEvents';
+import { takeCampFatigue } from '../../lib/campFatigue';
+import { trackFight } from '../../lib/usage';
 import { tickCrystals } from '../raid/crystals';
 import { isAdminCached } from '../admin/access';
 import { redis } from '../../lib/redis';
@@ -363,11 +365,17 @@ async function onArriveCamp(tx: Tx, a: ArmyRow, mons: ArmyMon[], home: Point, t:
   const enemy = worldTeam(campTeam(camp.level, camp.slot, camp.respawns));
   const seed = randomInt(0, 2 ** 31 - 1);
   const result = simulateBattle(player, enemy, seed);
+  void trackFight(
+    a.userId,
+    mons.map((m) => m.speciesId),
+  );
   const won = result.winner === 0;
   const defeated = result.kos[0]!.reduce((s, i) => s + enemy[i]!.level, 0);
   await awardKills(tx, a.userId, defeated, 'camp');
+  // Fatigue: the more the armies of this player fought camps lately, the less the camps give
+  const { factor: tired } = await takeCampFatigue(a.userId, t);
   const gained = Math.round(
-    defeated * BATTLE.xpPerEnemyLevel * WORLD.camps.xpBonus * (won ? 1 : BATTLE.defeatXpFactor),
+    defeated * BATTLE.xpPerEnemyLevel * WORLD.camps.xpBonus * (won ? 1 : BATTLE.defeatXpFactor) * tired,
   );
   const xp = await grantXp(tx, mons, gained);
   const rewards: { pokedollars: number; balls: Partial<Record<BallType, number>> } = {
@@ -377,11 +385,13 @@ async function onArriveCamp(tx: Tx, a: ArmyRow, mons: ArmyMon[], home: Point, t:
   if (won) {
     const bonus = await guildBonus(tx, a.userId);
     rewards.pokedollars = Math.round(
-      enemy.reduce((s, e) => s + grassPokedollars(e.level) * WORLD.camps.moneyFactor, 0) * (1 + bonus),
+      enemy.reduce((s, e) => s + grassPokedollars(e.level) * WORLD.camps.moneyFactor, 0) *
+        (1 + bonus) *
+        tired,
     );
     if (rewards.pokedollars) await addPokedollars(tx, a.userId, rewards.pokedollars);
     for (let i = 0; i < enemy.length; i++) {
-      if (randomInt(0, 1000) / 1000 < WORLD.camps.ballChance) {
+      if (randomInt(0, 1000) / 1000 < WORLD.camps.ballChance * tired) {
         const ball: BallType =
           camp.level >= WORLD.camps.ultraFromLevel && randomInt(0, 1000) / 1000 < WORLD.camps.ultraShare
             ? 'ultra'
@@ -410,7 +420,15 @@ async function onArriveCamp(tx: Tx, a: ArmyRow, mons: ArmyMon[], home: Point, t:
     tx,
     a.userId,
     'camp',
-    { ok: true, won, campLevel: camp.level, armySlot: a.slot, xp, ...rewards },
+    {
+      ok: true,
+      won,
+      campLevel: camp.level,
+      armySlot: a.slot,
+      xp,
+      ...rewards,
+      ...(tired < 1 ? { tired } : {}),
+    },
     battleId,
   );
   await goHome(tx, a, home, here, t);
@@ -422,7 +440,7 @@ async function onArriveCamp(tx: Tx, a: ArmyRow, mons: ArmyMon[], home: Point, t:
       points: won
         ? {
             userId: a.userId,
-            amount: WEEKLY.world.camp.base + WEEKLY.world.camp.perLevel * camp.level,
+            amount: Math.round((WEEKLY.world.camp.base + WEEKLY.world.camp.perLevel * camp.level) * tired),
             farm: true,
           }
         : undefined,
@@ -450,6 +468,10 @@ async function onArriveCity(tx: Tx, a: ArmyRow, mons: ArmyMon[], home: Point, t:
   const player = worldTeam(mons.map(toBattleMon));
   const seed = randomInt(0, 2 ** 31 - 1);
   const result = simulateBattle(player, enemy, seed);
+  void trackFight(
+    a.userId,
+    mons.map((m) => m.speciesId),
+  );
   const won = result.winner === 0;
   const defeated = result.kos[0]!.reduce((s, i) => s + enemy[i]!.level, 0);
   await awardKills(tx, a.userId, defeated, 'pvp');

@@ -674,6 +674,12 @@ export const WORLD = {
     greatFromLevel: 5,
     ultraFromLevel: 9,
     ultraShare: 0.4,
+    /**
+     * Fatigue: every fight against a camp tires the player's armies, whatever the result. Up to `free` points there is
+     * no penalty; above, what the camps give (money, Balls, XP, points) falls down to `minFactor` at `free + span`.
+     * Fatigue goes away by `recoverPerHour`: about that many camp fights an hour are paid in full.
+     */
+    fatigue: { perFight: 1, free: 6, span: 8, minFactor: 0.1, recoverPerHour: 4 },
   },
   /**
    * Attacks on cities: share of the wallet above the protected amount that is stolen, and share of what is waiting

@@ -29,6 +29,7 @@ import { gameEvents } from '../../lib/events';
 import { withIdempotency } from '../../lib/idempotency';
 import { cryptoRandom } from '../../lib/rng';
 import { getTowerTuning } from '../../lib/settings';
+import { trackFight } from '../../lib/usage';
 import { redis } from '../../lib/redis';
 import { getBalls } from '../player/service';
 import { nextDigReset, parisDay } from '../mining/service';
@@ -292,6 +293,11 @@ export async function fight(
 
 function afterBattle(userId: string, r: Awaited<ReturnType<typeof fight>>) {
   if (r.replayed) return;
+  void trackFight(
+    userId,
+    r.player.map((m) => m.speciesId),
+    r.partner?.talent.slug,
+  );
   const won = r.result.winner === 0;
   gameEvents.emit('progress', {
     userId,

@@ -646,6 +646,9 @@ export function scaleDescription(text: string, k: number) {
 }
 
 /** Talent of a species, with its team effect description (`stars` = the partner's stars). */
+/** The displayed name of a talent from its slug (the ability slug of the Pokémon) */
+export const talentName = (slug: string): string => abilityName.get(slug) ?? slug;
+
 export function talentOf(speciesId: number, stars = 1): Talent {
   const sp = getSpecies(speciesId);
   const def = definition(speciesId);

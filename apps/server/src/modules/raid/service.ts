@@ -7,6 +7,7 @@ import {
   crystalReward,
   simulateRaid,
   talentBattle,
+  talentOf,
   type BattleMon,
   type RaidResult,
 } from '@pokeranch/shared';
@@ -17,6 +18,7 @@ import { GameError } from '../../lib/errors';
 import { gameEvents } from '../../lib/events';
 import { redis } from '../../lib/redis';
 import { cryptoRandom } from '../../lib/rng';
+import { trackFight } from '../../lib/usage';
 import { parisDay } from '../mining/service';
 import { activeCrystals, crystalDoneKey, getCrystal, monsAtCrystal } from './crystals';
 
@@ -496,7 +498,7 @@ export async function launchLobby(userId: string) {
           attemptsLeft: RAID.attemptsPerDay - p.attempts - (crystal ? 0 : 1),
         };
       }
-      return { mons, result, pct, tier, t, mine };
+      return { mons, result, pct, tier, t, mine, partners };
     });
 
     const base = {
@@ -525,6 +527,10 @@ export async function launchLobby(userId: string) {
       await redis.set(resultKey(m.userId), JSON.stringify({ ...base, me: out.mine[m.userId] }), 'EX', 3600);
     if (crystal) for (const m of l.members) await redis.sadd(crystalDoneKey(crystal.id), m.userId);
     await dropLobby(l);
+    for (const [i, m] of l.members.entries()) {
+      const pt = out.partners.find((x) => x.id === m.userId);
+      void trackFight(m.userId, [out.mons[i]!.speciesId], pt ? talentOf(pt.speciesId, pt.stars).slug : null);
+    }
     const points = RAID.weeklyPoints[out.tier] ?? 0;
     for (const m of l.members)
       gameEvents.emit('progress', { userId: m.userId, weeklyPoints: points, newSpecies: [] });

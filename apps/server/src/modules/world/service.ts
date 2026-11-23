@@ -91,6 +91,7 @@ import { withIdempotency } from '../../lib/idempotency';
 import { evolveByLevel } from '../../lib/evolve';
 import { activeBoss, bossCap } from './bossEvents';
 import { activeCrystals } from '../raid/crystals';
+import { readCampFatigue } from '../../lib/campFatigue';
 import { redis } from '../../lib/redis';
 import { isAdminCached } from '../admin/access';
 import { guildBonus } from '../guild/bonus';
@@ -772,6 +773,7 @@ async function stateOf(tx: Tx, userId: string, now: Date, persist: boolean) {
   const types = Object.keys(CITY.buildings) as CityBuildingType[];
   return {
     serverNow: now.toISOString(),
+    campFatigue: await readCampFatigue(userId, now),
     size: WORLD.size,
     armyCapacity: WORLD.armySize,
     cityTiles: WORLD.cityTiles,

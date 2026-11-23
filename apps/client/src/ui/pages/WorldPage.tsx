@@ -524,7 +524,7 @@ function WorldView() {
         title: c.boss ? '👑 Camp de boss' : 'Camp sauvage',
         subtitle: c.boss
           ? `Repart dans ${fmt(Math.max(0, Math.ceil(((c.endsAt ? Date.parse(c.endsAt) : serverNow) - serverNow) / 1000)))}`
-          : `Niveau ${c.level}`,
+          : `Niveau ${c.level}${state.campFatigue && state.campFatigue.factor < 1 ? ` · fatigue : gains ×${state.campFatigue.factor}` : ''}`,
         items: c.boss
           ? [
               info,
@@ -1893,6 +1893,8 @@ function reportText(r: WorldReport): { title: string; detail: string; tone: 'goo
     pokedollars?: number;
     baies?: number;
     campLevel?: number;
+    /** Camp fatigue at the time of the fight (what the camp paid, 1 = in full) */
+    tired?: number;
     type?: WorldNodeType;
     balls?: { poke?: number; great?: number; ultra?: number; master?: number };
   };
@@ -1910,7 +1912,11 @@ function reportText(r: WorldReport): { title: string; detail: string; tone: 'goo
     return d.ok === false
       ? { title: 'Camp déjà vaincu', detail: d.why ?? '', tone: 'info' }
       : d.won
-        ? { title: `Camp niveau ${d.campLevel} vaincu`, detail: gains || 'Aucune récompense.', tone: 'good' }
+        ? {
+            title: `Camp niveau ${d.campLevel} vaincu`,
+            detail: `${gains || 'Aucune récompense.'}${d.tired ? ` (armées fatiguées : gains ×${d.tired})` : ''}`,
+            tone: 'good',
+          }
         : {
             title: `Défaite contre un camp niveau ${d.campLevel}`,
             detail: 'Ton armée est rentrée.',

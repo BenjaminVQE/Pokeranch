@@ -461,3 +461,28 @@ describe('the bag', () => {
     expect((await call('GET', '/api/bag', player.cookie)).json().formItems).toEqual([]);
   });
 });
+
+describe('usage statistics: Pokémon and talents', () => {
+  it('counts the Pokémon that fight and the talent of their partner', async () => {
+    const { flushUsage } = await import('../src/lib/usage');
+    const { fightGrass, setTeam } = await import('../src/modules/pve/service');
+    const { upsertUser } = await import('../src/modules/auth/service');
+    const { talentOf } = await import('@pokeranch/shared');
+    const { users } = await import('../src/db/schema');
+    const uid = (await upsertUser(`test:${randomUUID()}`, 'Fighter', null)).id;
+    const [mon] = await db
+      .insert(pokemonInstances)
+      .values({ userId: uid, speciesId: 150, level: 90, stars: 3 })
+      .returning({ id: pokemonInstances.id });
+    await db.update(users).set({ partnerInstanceId: mon!.id }).where(eq(users.id, uid));
+    await setTeam(uid, [mon!.id]);
+    await fightGrass(uid, 'route-1', randomUUID());
+    await new Promise((r) => setTimeout(r, 300)); // (the count is made right after the fight, not waited for)
+    await flushUsage();
+    const s = (await call('GET', '/api/admin/stats?days=7', admin)).json() as {
+      features: { feature: string; users: number }[];
+    };
+    expect(s.features.find((f) => f.feature === 'mon:150')!.users).toBeGreaterThanOrEqual(1);
+    expect(s.features.some((f) => f.feature === `talent:${talentOf(150, 3).slug}`)).toBe(true);
+  });
+});

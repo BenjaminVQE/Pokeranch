@@ -314,6 +314,8 @@ export interface CityBuildingView {
 }
 export interface WorldState {
   serverNow: string;
+  /** Camp fatigue: what the camps pay (1 = in full) while the armies are tired */
+  campFatigue?: { value: number; factor: number };
   size: number;
   armyCapacity: number;
   /** The city is cityTiles × cityTiles tiles, cut into cityCells × cityCells cells; the hall covers hall.from..to */

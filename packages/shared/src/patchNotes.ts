@@ -37,6 +37,10 @@ export const PATCH_NOTES: PatchNote[] = [
       },
       {
         kind: 'balance',
+        text: 'Monde : les camps sauvages fatiguent les armées. Les premiers combats rapportent normalement, puis les gains (argent, Balls, XP) baissent si on enchaîne trop de camps ; la fatigue disparaît avec le temps (environ 4 combats par heure sont payés en entier).',
+      },
+      {
+        kind: 'balance',
         text: 'Raids : paliers de score du haut relevés, nouveau palier « Apocalypse », et des récompenses bien plus généreuses (Hyper Balls dès le palier 2, Master Balls à partir du palier « Fracas » : jusqu’à 4 Master Balls et 500 000 ₽).',
       },
       {

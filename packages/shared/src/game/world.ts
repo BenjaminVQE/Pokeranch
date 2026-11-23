@@ -636,3 +636,10 @@ export function findRoute(from: Point, to: Point, reach: Reach, _exemptEnd = tru
     }
   return best;
 }
+
+/** What the camps pay a player whose armies carry this much fatigue (1 = in full) */
+export function campFatigueFactor(fatigue: number): number {
+  const { free, span, minFactor } = WORLD.camps.fatigue;
+  if (fatigue <= free) return 1;
+  return Math.round(Math.max(minFactor, 1 - (fatigue - free) / span) * 100) / 100;
+}

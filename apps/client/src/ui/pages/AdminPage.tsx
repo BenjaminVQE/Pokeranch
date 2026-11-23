@@ -12,6 +12,7 @@ import {
   SPECIES,
   TYPE_BY_SLUG,
   getSpecies,
+  talentName,
   towerPokedollarsOf,
   type BallType,
   type TowerTuning,
@@ -1018,7 +1019,12 @@ const FEATURE_LABEL: Record<string, string> = {
   'act:pokedex/milestone': 'Pokédex : paliers',
   'act:achievements/equip': 'Équiper un titre',
 };
-const featureLabel = (f: string) =>
+const featureLabel = (f: string) => {
+  if (f.startsWith('mon:')) return getSpecies(Number(f.slice(4))).name;
+  if (f.startsWith('talent:')) return talentName(f.slice(7));
+  return featureLabelOf(f);
+};
+const featureLabelOf = (f: string) =>
   FEATURE_LABEL[f] ?? f.replace(/^(view|act):/, (m) => (m === 'view:' ? 'Page ' : ''));
 
 function Spark({ values }: { values: number[] }) {
@@ -1051,6 +1057,8 @@ function Stats() {
   if (!data) return <div className="settings-card">Chargement…</div>;
   const pages = data.features.filter((f) => f.feature.startsWith('view:'));
   const actions = data.features.filter((f) => f.feature.startsWith('act:'));
+  const mons = data.features.filter((f) => f.feature.startsWith('mon:')).slice(0, 25);
+  const talents = data.features.filter((f) => f.feature.startsWith('talent:')).slice(0, 20);
   const maxDay = Math.max(1, ...data.activeByDay.map((d) => d.users));
   const todayUsers = data.activeByDay.find((d) => d.day === data.today)?.users ?? 0;
   const table = (title: string, rows: typeof data.features) => (
@@ -1127,6 +1135,8 @@ function Stats() {
       </div>
       {table('Pages ouvertes', pages)}
       {table('Actions', actions)}
+      {table('Pokémon les plus utilisés en combat (top 25)', mons)}
+      {table('Talents de partenaire les plus utilisés (top 20)', talents)}
     </>
   );
 }
