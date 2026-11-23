@@ -59,9 +59,7 @@ export function RaidPage() {
         ))}
         <p className="hint">
           Chaque joueur du groupe reçoit la récompense du palier atteint. Les Plaques, Orbes et Méga-Gemmes
-          (formes spéciales) ne se trouvent que dans les Raids, et très rarement. Garantie : après{' '}
-          {data.pityMax} tentatives avec une chance d’objet sans en trouver, la suivante en donne un (compteur
-          : {data.pity}/{data.pityMax}).
+          (formes spéciales) ne se trouvent que dans les Raids, et très rarement.
         </p>
       </section>
 

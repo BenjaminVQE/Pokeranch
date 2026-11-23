@@ -500,23 +500,20 @@ describe('live settings: Raid tiers and rewards', () => {
         { ...base.tiers[0]!, pct: 0 },
         { ...base.tiers[1]!, pct: 5, pokedollars: 123_456, balls: { master: 7 }, drop: 1 },
       ],
-      pity: 33,
       attemptsPerDay: 5,
     };
     expect((await call('POST', '/api/admin/settings/raid', admin, custom)).statusCode).toBe(200);
     const t = await getRaidTuning();
     expect(t.tiers).toHaveLength(2);
-    expect(t.pity).toBe(33);
     // The functions follow the values the admin set
     expect(raidTier(4, t.tiers)).toBe(0);
     expect(raidTier(6, t.tiers)).toBe(1);
-    expect(rollRaidDrop(1, 0, () => 0, t).item).not.toBeNull(); // drop chance 100 %
+    expect(rollRaidDrop(1, () => 0, t).item).not.toBeNull(); // drop chance 100 %
     // The player's Raid page shows them
     const state = (await call('GET', '/api/raid/state', player)).json();
     expect(state.tiers).toHaveLength(2);
     expect(state.tiers[1].pokedollars).toBe(123_456);
     expect(state.attemptsPerDay).toBe(5);
-    expect(state.pityMax).toBe(33);
     // Refused: a first tier above 0 %, tiers that do not rise, crazy values
     const bad = (b: object) => call('POST', '/api/admin/settings/raid', admin, b);
     expect((await bad({ ...custom, tiers: [{ ...base.tiers[0]!, pct: 5 }] })).statusCode).toBe(400);

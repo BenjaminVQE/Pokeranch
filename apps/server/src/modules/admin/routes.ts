@@ -76,7 +76,6 @@ export async function adminRoutes(app: FastifyInstance) {
     const b = z
       .object({
         tiers: z.array(tier).min(1).max(10),
-        pity: z.number().int().min(1).max(10_000),
         attemptsPerDay: z.number().int().min(1).max(20),
       })
       .refine((v) => v.tiers[0]!.pct === 0, 'Le premier palier doit commencer à 0 %.')
@@ -88,7 +87,6 @@ export async function adminRoutes(app: FastifyInstance) {
     await setRaidTuning(b, req.userId);
     await logAdmin(req.userId, 'raid_settings', null, {
       tiers: b.tiers.length,
-      pity: b.pity,
       attemptsPerDay: b.attemptsPerDay,
     });
     return { tuning: b, defaults: RAID_TUNING_DEFAULT };

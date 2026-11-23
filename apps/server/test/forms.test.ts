@@ -158,14 +158,13 @@ describe('forms: items', () => {
 });
 
 describe('forms: Raid drops', () => {
-  it('drops are rare, tied to the damage tier, and guaranteed by the pity counter', () => {
+  it('drops are rare and tied to the damage tier (no guarantee)', () => {
     const tiers = RAID.tiers;
     expect(tiers[0]!.drop).toBe(0);
     expect(tiers.at(-1)!.drop).toBeLessThanOrEqual(0.05);
-    expect(rollRaidDrop(0, 0, () => 0)).toEqual({ item: null, pity: 0 });
-    expect(rollRaidDrop(2, 0, () => 0.99)).toEqual({ item: null, pity: 1 });
-    expect(rollRaidDrop(2, 0, () => 0).item).toBe(FORM_ITEMS[0]!.slug);
-    expect(rollRaidDrop(1, RAID.pity - 1, () => 0.99).item).not.toBeNull();
+    expect(rollRaidDrop(0, () => 0)).toEqual({ item: null }); // no chance at the lowest tier
+    expect(rollRaidDrop(2, () => 0.99)).toEqual({ item: null }); // a miss stays a miss, however long it has been
+    expect(rollRaidDrop(2, () => 0).item).toBe(FORM_ITEMS[0]!.slug);
     expect(raidTier(0)).toBe(0);
     expect(raidTier(10)).toBe(1);
     expect(raidTier(27)).toBe(2);
@@ -176,7 +175,7 @@ describe('forms: Raid drops', () => {
     for (let k = 0; k < 3000; k++) {
       let i = 0;
       const seq = [0, ((k * 0.6180339887) % 1) * 0.9999];
-      drops.add(rollRaidDrop(4, 0, () => seq[i++ % 2]!).item!);
+      drops.add(rollRaidDrop(4, () => seq[i++ % 2]!).item!);
     }
     expect(drops.size).toBeGreaterThan(50);
   });

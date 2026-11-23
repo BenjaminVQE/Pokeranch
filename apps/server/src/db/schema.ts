@@ -670,7 +670,7 @@ export const miningSessions = pgTable(
   (t) => [index('mining_sessions_user_idx').on(t.userId, t.status)],
 );
 
-/** Raid: attempts and best damage of the day, plus the counter of the drop guarantee (pity) */
+/** Raid: attempts and best damage of the day (`pity` is not used any more: there is no drop guarantee) */
 export const raidProgress = pgTable('raid_progress', {
   userId: uuid('user_id')
     .primaryKey()

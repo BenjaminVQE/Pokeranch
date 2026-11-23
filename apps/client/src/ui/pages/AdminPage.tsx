@@ -1330,15 +1330,6 @@ function RaidCard() {
             onChange={(e) => setDraft({ ...draft, attemptsPerDay: Number(e.target.value) })}
           />
         </label>
-        <label>
-          Garantie d’objet rare (tentatives)
-          <input
-            type="number"
-            min={1}
-            value={draft.pity}
-            onChange={(e) => setDraft({ ...draft, pity: Number(e.target.value) })}
-          />
-        </label>
       </div>
       <div className="admin-actions">
         <button

@@ -638,8 +638,6 @@ export interface RaidState {
   bestDamage: number;
   recordDamage: number;
   rank: number | null;
-  pity: number;
-  pityMax: number;
   drops: number;
   /** What a World crystal pays by tier (same order as `tiers`) */
   crystalRewards: { pokedollars: number; baies: number }[];

@@ -56,18 +56,15 @@ export function pickFormItem(roll: () => number = cryptoRandom): string {
   return FORM_ITEMS[FORM_ITEMS.length - 1]!.slug;
 }
 
-/** Does this attempt drop a form item? Sure drop once the guarantee counter is full. Returns the new counter too. */
+/** Does this attempt drop a form item? Only by chance (the chance of its tier). */
 export function rollRaidDrop(
   tier: number,
-  pity: number,
   roll: () => number = cryptoRandom,
   tuning: RaidTuning = RAID_TUNING_DEFAULT,
-): { item: string | null; pity: number } {
+): { item: string | null } {
   const chance = tuning.tiers[tier]!.drop;
-  if (!chance) return { item: null, pity };
-  const next = pity + 1;
-  if (next >= tuning.pity || roll() < chance) return { item: pickFormItem(roll), pity: 0 };
-  return { item: null, pity: next };
+  if (!chance || roll() >= chance) return { item: null };
+  return { item: pickFormItem(roll) };
 }
 
 async function ensureRow(tx: Tx | typeof db, userId: string, day: string) {
@@ -335,8 +332,6 @@ export async function getRaidState(userId: string) {
     bestDamage: p.bestDamage,
     recordDamage: p.recordDamage,
     rank: p.bestDamage > 0 ? better + 1 : null,
-    pity: p.pity,
-    pityMax: tuning.pity,
     drops: p.drops,
     crystalRewards: tuning.tiers.map((t) => ({ pokedollars: t.crystalPokedollars, baies: t.crystalBaies })),
     tiers: tuning.tiers.map((t) => ({
@@ -475,9 +470,7 @@ export async function launchLobby(userId: string) {
           await addPokedollars(tx, m.userId, t.pokedollars);
           for (const [b, n] of Object.entries(t.balls)) if (n) await addBalls(tx, m.userId, b as never, n);
         }
-        const drop = crystal
-          ? { item: null as string | null, pity: p.pity }
-          : rollRaidDrop(tier, p.pity, undefined, tuning);
+        const drop = crystal ? { item: null as string | null } : rollRaidDrop(tier, undefined, tuning);
         if (drop.item) await addFormItem(tx, m.userId, drop.item, 1);
         await tx
           .update(raidProgress)
@@ -492,7 +485,6 @@ export async function launchLobby(userId: string) {
                     : {}),
                   recordDamage: Math.max(p.recordDamage, result.damage),
                 }),
-            pity: drop.pity,
             totalAttempts: p.totalAttempts + (crystal ? 0 : 1),
             drops: p.drops + (drop.item ? 1 : 0),
           })

@@ -927,8 +927,6 @@ export const RAID = {
     { pct: 57, label: 'Cataclysme', pokedollars: 50000, balls: { ultra: 4, master: 1 }, drop: 0.03 },
     { pct: 80, label: 'Apocalypse', pokedollars: 120000, balls: { ultra: 6, master: 2 }, drop: 0.05 },
   ],
-  /** Attempts that earned a drop chance without any drop: past this, the next one is a sure drop */
-  pity: 120,
   /** Weekly points for an attempt, by tier index */
   weeklyPoints: [2, 5, 10, 20, 40, 70] as number[],
 };

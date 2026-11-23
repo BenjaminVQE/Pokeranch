@@ -174,8 +174,6 @@ export interface RaidTier {
 }
 export interface RaidTuning {
   tiers: RaidTier[];
-  /** Attempts with a drop chance without a drop, after which the next one is a sure drop */
-  pity: number;
   attemptsPerDay: number;
 }
 /** What the game starts with; the admin panel can override it without a release */
@@ -190,7 +188,6 @@ export const RAID_TUNING_DEFAULT: RaidTuning = {
     crystalBaies: RAID.crystals.rewards[i]?.baies ?? 0,
     points: RAID.weeklyPoints[i] ?? 0,
   })),
-  pity: RAID.pity,
   attemptsPerDay: RAID.attemptsPerDay,
 };
 
