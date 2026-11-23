@@ -11,3 +11,4 @@ music.mp3 : "Pokémon Red/Blue - Pallet Town" theme, provided by the project own
 world/water.png : water reflections tile from "Nintendo Switch - Animal Crossing: New Horizons - Miscellaneous - Water" (mWater_Alb.png), user-provided zip; converted to a light-on-transparent tileable overlay (256x256), animated on the World map water.
 guild.png, ranking.png : 3D icons (banner and trophy) modelled and rendered for this project with three.js, in the same flat-lit style as the other menu icons; 128px.
 balls.png, world.png, mine.png : 3D icons (Poké Ball, globe, pickaxe on rocks) modelled and rendered for this project with three.js, in the same flat-lit style as the other menu icons; 128px.
+bag.png : "Sprite Sac ♂ RS" (Pokémon Rubis / Saphir bag sprite, 64x64), from https://www.pokepedia.fr/Fichier:Sprite_Sac_%E2%99%82_RS.png (Poképédia, CC BY-NC-SA); untouched, shown upscaled without smoothing for the Bag menu.

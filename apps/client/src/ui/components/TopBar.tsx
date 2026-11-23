@@ -5,7 +5,6 @@ import { api } from '../../api/client';
 import { usePlayer, useMe, useCollection, useModes, usePokedex } from '../../api/hooks';
 import { sfx } from '../../audio/sfx';
 import { AccountMenu } from './AccountMenu';
-import { BagIcon } from './BagIcon';
 import { RaidDen } from './RaidDen';
 import { NotificationBell } from './NotificationBell';
 import { useUi, type Tab } from '../../stores/ui';
@@ -24,7 +23,7 @@ const TABS: { id: Tab; label: string; icon: string; img?: string }[] = [
   { id: 'guild', label: 'Guilde', icon: 'amulet-coin', img: 'guild.png' },
   { id: 'pokedex', label: 'Pokédex', icon: 'star-piece', img: 'pokedex.png' },
   { id: 'talents', label: 'Talents', icon: 'everstone' },
-  { id: 'bag', label: 'Sac', icon: 'poke-ball' },
+  { id: 'bag', label: 'Sac', icon: 'poke-ball', img: 'bag.png' },
   { id: 'ranking', label: 'Classements', icon: 'nugget', img: 'ranking.png' },
 ];
 
@@ -72,15 +71,14 @@ function ChartIcon() {
 /** A menu icon: an item sprite, or one of the game's own pictures */
 function TabIcon({ t, size }: { t: (typeof TABS)[number]; size: number }) {
   if (t.id === 'raid') return <RaidDen size={size} />;
-  if (t.id === 'bag') return <BagIcon size={size} />;
   return t.img ? (
     <img
-      src={`/assets/ui/${t.img}?v=10`}
+      src={`/assets/ui/${t.img}?v=11`}
       alt=""
       width={size}
       height={size}
       draggable={false}
-      style={{ objectFit: 'contain' }}
+      style={{ objectFit: 'contain', imageRendering: t.id === 'bag' ? 'pixelated' : undefined }}
     />
   ) : (
     <ItemIcon slug={t.icon} size={size} />
