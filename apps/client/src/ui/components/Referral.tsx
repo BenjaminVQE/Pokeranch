@@ -53,6 +53,47 @@ function GiftLine({ g }: { g: Gift }) {
   );
 }
 
+/** The steps are evenly spaced; the fill goes through them in order, so each step is reached exactly on its mark */
+function MilestoneBar({
+  validated,
+  milestones,
+}: {
+  validated: number;
+  milestones: ({ at: number } & Gift)[];
+}) {
+  const n = milestones.length;
+  let seg = 0;
+  let from = 0;
+  for (let i = 0; i < n; i++) {
+    if (validated >= milestones[i]!.at) {
+      seg = i + 1;
+      from = milestones[i]!.at;
+    }
+  }
+  const next = milestones[seg];
+  const frac = next ? (validated - from) / (next.at - from) : 0;
+  const pct = Math.min(100, ((seg + frac) / n) * 100);
+  return (
+    <div className="mile-bar">
+      <div className="mile-track">
+        <div className="mile-fill" style={{ width: `${pct}%` }} />
+      </div>
+      <div className="mile-steps">
+        {milestones.map((m, i) => (
+          <div
+            key={m.at}
+            className={`mile-step ${validated >= m.at ? 'done' : ''}`}
+            style={{ left: `${((i + 1) / n) * 100}%` }}
+          >
+            <span className="mile-mark">{validated >= m.at ? '✓' : m.at}</span>
+            <GiftLine g={m} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** « Parrainage » : the link with the player's pseudo, the filleuls and their progress, the rewards */
 export function Referral() {
   const toast = useUi((s) => s.toast);
@@ -98,14 +139,7 @@ export function Referral() {
         Paliers ({data.validated} filleul{data.validated > 1 ? 's' : ''} validé{data.validated > 1 ? 's' : ''}
         )
       </h5>
-      <ul className="referral-miles">
-        {data.config.milestones.map((m) => (
-          <li key={m.at} className={data.validated >= m.at ? 'done' : ''}>
-            <span className="mile-mark">{data.validated >= m.at ? '✓' : m.at}</span>
-            <span>{m.at} filleuls</span> <GiftLine g={m} />
-          </li>
-        ))}
-      </ul>
+      <MilestoneBar validated={data.validated} milestones={data.config.milestones} />
       <h5>Mes filleuls</h5>
       {!data.referrals.length && <p className="hint">Personne pour l’instant.</p>}
       <ul className="referral-kids">
