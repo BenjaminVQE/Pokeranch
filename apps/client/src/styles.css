@@ -10134,3 +10134,16 @@ body:has(.auto-lock) .toasts {
   font-size: 10px;
   opacity: 0.7;
 }
+
+.crystal-try {
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  background: #166534;
+  color: #dcfce7;
+}
+.crystal-try.used {
+  background: #7f1d1d;
+  color: #fee2e2;
+}

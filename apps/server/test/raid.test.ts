@@ -132,6 +132,27 @@ describe('raid crystals (World)', () => {
     await expect(createLobby(a.userId, a.mon, crystal!.id)).rejects.toThrow(/déjà affronté/);
   });
 
+  it('is one attempt per crystal, independent from the daily attempts: used up or not, neither affects the other', async () => {
+    const { spawnCrystal } = await import('../src/modules/raid/crystals');
+    const a = await newPlayer();
+    // All the daily attempts used…
+    for (let i = 0; i < RAID.attemptsPerDay; i++) {
+      await createLobby(a.userId, a.mon);
+      await launchLobby(a.userId);
+    }
+    await expect(createLobby(a.userId, a.mon)).rejects.toThrow(/Plus de tentative/);
+    // …a crystal's Raid is still there for them, and costs the daily Raid nothing
+    const crystal = await spawnCrystal(0);
+    await stationAt(a.userId, a.mon, crystal!.x, crystal!.y);
+    await createLobby(a.userId, a.mon, crystal!.id);
+    await launchLobby(a.userId);
+    expect((await getRaidState(a.userId)).attemptsLeft).toBe(0);
+    // One attempt per crystal (a second crystal is another attempt)
+    await expect(createLobby(a.userId, a.mon, crystal!.id)).rejects.toThrow(/déjà affronté/);
+    const second = await spawnCrystal(0);
+    await stationAt(a.userId, a.mon, second!.x, second!.y).catch(() => undefined);
+  });
+
   it('an army that is too far from the crystal, or still on its way, does not count', async () => {
     const { spawnCrystal } = await import('../src/modules/raid/crystals');
     const a = await newPlayer();

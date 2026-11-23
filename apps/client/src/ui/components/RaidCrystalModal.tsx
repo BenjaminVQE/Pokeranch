@@ -28,14 +28,17 @@ export function RaidCrystalModal({ crystalId, onClose }: { crystalId: string; on
                 <RaidDen size={36} /> Faille Dynamax · {getSpecies(crystal.speciesId).name}
               </h2>
               <div className="raid-types">
+                <span className={`crystal-try ${crystal.done ? 'used' : ''}`}>
+                  Ta tentative : {crystal.done ? 'utilisée' : 'disponible'}
+                </span>
                 {getSpecies(crystal.speciesId).types.map((t) => (
                   <TypeBadge key={t} type={t} />
                 ))}
               </div>
               <p>
-                Un Raid en plus, une seule fois par faille : il n’utilise pas tes tentatives du jour et paie
-                des Baies et des Pokédollars selon les dégâts. Envoie une armée sur la faille, puis choisis un
-                de ses Pokémon. Elle se referme à{' '}
+                1 tentative par faille, que tu gagnes ou que tu perdes : elle n’a aucun lien avec les
+                tentatives du Raid du jour. La faille paie des Baies et des Pokédollars selon les dégâts.
+                Envoie une armée dessus, puis choisis un de ses Pokémon. Elle se referme à{' '}
                 {new Date(crystal.endsAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
                 .
               </p>

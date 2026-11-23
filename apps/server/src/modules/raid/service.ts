@@ -416,7 +416,11 @@ export async function launchLobby(userId: string) {
       for (const m of order) {
         await lockWallet(tx, m.userId);
         const p = await ensureRow(tx, m.userId, day);
-        if (p.attempts >= tuning.attemptsPerDay)
+        if (crystal) {
+          // A crystal's Raid has its own single attempt, whatever happened to the daily ones
+          if (await redis.sismember(crystalDoneKey(crystal.id), m.userId))
+            throw new GameError(409, `${m.pseudo} a déjà affronté cette faille : il doit quitter le salon.`);
+        } else if (p.attempts >= tuning.attemptsPerDay)
           throw new GameError(
             409,
             `${m.pseudo} n’a plus de tentative aujourd’hui : il doit quitter le salon.`,
