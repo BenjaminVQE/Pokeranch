@@ -29,6 +29,17 @@ describe('PvE', () => {
     await expect(fightGrass(u, 'route-1', key())).rejects.toThrow(/Pokémon/);
   });
 
+  it('a Pokémon at level 100 gains no more XP, the others of the team still do', async () => {
+    const u = await newUser();
+    const [maxed] = await give(u, 149, 100);
+    const [young] = await give(u, 150, 60);
+    await setTeam(u, [maxed!, young!]);
+    const r = await fightGrass(u, 'route-1', key());
+    const xp = r.rewards.xp as { instanceId: string; gained: number; levelAfter: number }[];
+    expect(xp.find((x) => x.instanceId === maxed)).toMatchObject({ gained: 0, levelAfter: 100 });
+    expect(xp.find((x) => x.instanceId === young)!.gained).toBeGreaterThan(0);
+  });
+
   it('grass battle: strong team wins, gains XP, earns Pokédollars', async () => {
     const u = await newUser();
     const [id] = await give(u, 149, 60);

@@ -151,20 +151,22 @@ async function grantXp(tx: Tx, mons: ArmyMon[], gained: number) {
     evolvedTo?: number;
   }[] = [];
   for (const m of mons) {
-    const next = applyXp(m.level, m.xp, gained);
-    if (gained > 0)
+    // A Pokémon at the maximum level gains nothing more
+    const mine = m.level >= BATTLE.maxLevel ? 0 : gained;
+    const next = applyXp(m.level, m.xp, mine);
+    if (mine > 0)
       await tx
         .update(pokemonInstances)
         .set({ level: next.level, xp: next.xp })
         .where(eq(pokemonInstances.id, m.instanceId));
     const evolvedTo =
-      gained > 0 && next.level > m.level
+      mine > 0 && next.level > m.level
         ? await evolveByLevel(tx, m.instanceId, m.speciesId, next.level)
         : null;
     out.push({
       instanceId: m.instanceId,
       speciesId: m.speciesId,
-      gained,
+      gained: mine,
       levelBefore: m.level,
       levelAfter: next.level,
       ...(evolvedTo ? { evolvedTo } : {}),

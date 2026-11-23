@@ -192,6 +192,23 @@ export class BattleScene extends Phaser.Scene {
     return { sprite: null, box, name, level, bar, hpText, balls, slot: 0, maxHp: 1, hp: 1 };
   }
 
+  /** A long name (Méga-Rayquaza, Sylveroy Cavalier du Froid…) shrinks to stay clear of the level */
+  private fitName(v: SideView) {
+    const room = BAR_W + 30 - v.level.width - 14;
+    let size = 11;
+    v.name.setFontSize(size);
+    while (v.name.width > room && size > 6) {
+      size -= 1;
+      v.name.setFontSize(size);
+    }
+    // (the smallest size is still too long: the end is cut)
+    let txt = v.name.text;
+    while (v.name.width > room && txt.length > 3) {
+      txt = txt.slice(0, -1);
+      v.name.setText(`${txt}…`);
+    }
+  }
+
   private mon(side: number, slot: number) {
     return (side === 0 ? this.d.battle.player : this.d.battle.enemy)[slot]!;
   }
@@ -305,6 +322,7 @@ export class BattleScene extends Phaser.Scene {
         v.maxHp = r.hp[e.side]!.max[e.slot]!;
         v.name.setText(sp.name + (m.shiny ? ' ✦' : ''));
         v.level.setText(`Niv. ${m.level}`);
+        this.fitName(v);
         this.setHp(v, v.maxHp, false);
         v.box.setAlpha(1);
         const p = this.pos(e.side);
@@ -454,6 +472,7 @@ export class BattleScene extends Phaser.Scene {
           this.time.delayedCall(350 / this.d.speed.value, () => v.sprite?.clearTint());
         }
         v.name.setText(`${v.name.text.replace(/ \[.*\]$/, '')} [${STATUS_TAG[e.status]}]`);
+        this.fitName(v);
         this.say(`${name} est ${STATUS_TEXT[e.status]} !`);
         await this.wait(800);
         break;

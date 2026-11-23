@@ -120,7 +120,7 @@ function XpRow({ g }: { g: BattleResponse['rewards']['xp'][number] }) {
           <div style={{ width: `${pct}%` }} />
         </div>
       </div>
-      <span className="xp-gain">+{g.gained} XP</span>
+      <span className="xp-gain">{g.levelBefore >= 100 ? 'Niv. max' : `+${g.gained} XP`}</span>
     </div>
   );
 }

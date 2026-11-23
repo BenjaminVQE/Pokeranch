@@ -6,6 +6,7 @@ import {
   WORLD_NODE_TYPES,
   worldPower,
   applyXp,
+  BATTLE,
   armyLoad,
   armySlots,
   barracksLevel,
@@ -1077,17 +1078,20 @@ async function collectOne(
     out.xp = [];
     if (each > 0)
       for (const r of mine) {
-        const after = applyXp(r.level, r.xp, each);
-        await tx
-          .update(pokemonInstances)
-          .set({ level: after.level, xp: after.xp })
-          .where(eq(pokemonInstances.id, r.instanceId));
+        // A Pokémon at the maximum level gains nothing more
+        const got = r.level >= BATTLE.maxLevel ? 0 : each;
+        const after = applyXp(r.level, r.xp, got);
+        if (got > 0)
+          await tx
+            .update(pokemonInstances)
+            .set({ level: after.level, xp: after.xp })
+            .where(eq(pokemonInstances.id, r.instanceId));
         const evolvedTo =
           after.level > r.level ? await evolveByLevel(tx, r.instanceId, r.speciesId, after.level) : null;
         out.xp.push({
           instanceId: r.instanceId,
           speciesId: r.speciesId,
-          gained: each,
+          gained: got,
           levelBefore: r.level,
           levelAfter: after.level,
           ...(evolvedTo ? { evolvedTo } : {}),

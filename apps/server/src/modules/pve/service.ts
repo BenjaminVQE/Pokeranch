@@ -206,8 +206,10 @@ export async function fight(
     );
     const xp = [];
     for (const m of team) {
-      const next = applyXp(m.level, m.xp, gained);
-      if (gained > 0)
+      // A Pokémon at the maximum level gains nothing more
+      const mine = m.level >= BATTLE.maxLevel ? 0 : gained;
+      const next = applyXp(m.level, m.xp, mine);
+      if (mine > 0)
         await tx
           .update(pokemonInstances)
           .set({ level: next.level, xp: next.xp })
@@ -217,7 +219,7 @@ export async function fight(
       xp.push({
         instanceId: m.id,
         speciesId: m.speciesId,
-        gained,
+        gained: mine,
         levelBefore: m.level,
         levelAfter: next.level,
         xp: next.xp,
