@@ -1,6 +1,7 @@
 import { CloseButton } from './common';
 import { SOCIAL } from '@pokeranch/shared';
 import { useEffect, useRef, useState } from 'react';
+import { useGuild } from '../../api/hooks';
 import { useChat } from '../../stores/chat';
 import { useUi } from '../../stores/ui';
 import { TitleBanner } from './TitleBanner';
@@ -9,7 +10,16 @@ const time = (iso: string) =>
   new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 
 export function Chat() {
-  const { messages, open, setOpen, unread, online, send, connect, disconnect } = useChat();
+  const chat = useChat();
+  const { open, setOpen, online, send, connect, disconnect, channel, setChannel, guildId, loadGuild } = chat;
+  const { data: guildState } = useGuild();
+  const messages = channel === 'guild' ? chat.guildMessages : chat.messages;
+  const unread = chat.unread + chat.unreadGuild;
+  // The guild channel follows the player's guild (joined, left, kicked…)
+  const myGuild = guildState?.guild?.id ?? null;
+  useEffect(() => {
+    if (guildState && myGuild !== guildId) loadGuild();
+  }, [guildState, myGuild, guildId, loadGuild]);
   const openProfile = useUi((s) => s.setProfile);
   const [text, setText] = useState('');
   const [error, setError] = useState('');
@@ -50,6 +60,16 @@ export function Chat() {
           <span className="online">● {online} en ligne</span>
           <CloseButton onClick={() => setOpen(false)} label="Fermer le chat" />
         </header>
+        {guildId && (
+          <nav className="chat-tabs">
+            <button className={channel === 'global' ? 'on' : ''} onClick={() => setChannel('global')}>
+              Général{chat.unread > 0 && <span className="new-dot">{chat.unread}</span>}
+            </button>
+            <button className={channel === 'guild' ? 'on' : ''} onClick={() => setChannel('guild')}>
+              Guilde{chat.unreadGuild > 0 && <span className="new-dot">{chat.unreadGuild}</span>}
+            </button>
+          </nav>
+        )}
         <div className="chat-list" ref={listRef}>
           {messages
             .filter((m) => m.type !== 'announce')
@@ -77,7 +97,7 @@ export function Chat() {
           <input
             value={text}
             maxLength={SOCIAL.chatMaxLength}
-            placeholder="Écris un message…"
+            placeholder={channel === 'guild' ? 'Message à ta guilde…' : 'Écris un message…'}
             onChange={(e) => setText(e.target.value)}
           />
           <button className="btn btn-red" disabled={!text.trim()}>

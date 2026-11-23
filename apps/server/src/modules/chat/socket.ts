@@ -4,7 +4,7 @@ import { RATE_LIMITS, chatSendSchema } from '@pokeranch/shared';
 import { env } from '../../env';
 import { redis } from '../../lib/redis';
 import { SESSION_COOKIE } from '../../lib/session';
-import { getHistory, postMessage, setIo } from './service';
+import { getGuildHistory, getHistory, guildOf, postMessage, setIo } from './service';
 import { notifyAchievements } from '../achievements/notify';
 
 function parseCookies(header = ''): Record<string, string> {
@@ -45,10 +45,25 @@ export function attachSocket(app: FastifyInstance) {
       const n = await redis.incr(k);
       await redis.expire(k, 70);
       if (n > RATE_LIMITS.chatPerMinute) return ack?.({ ok: false, error: 'Tu parles trop vite !' });
+      if (parsed.data.channel === 'guild') {
+        const guildId = await guildOf(userId);
+        if (!guildId) return ack?.({ ok: false, error: 'Tu n’as pas de guilde.' });
+        await postMessage(userId, parsed.data.content, 'message', null, guildId);
+        return ack?.({ ok: true });
+      }
       await postMessage(userId, parsed.data.content);
       void notifyAchievements(userId);
       ack?.({ ok: true });
     });
+
+    // The guild channel: the history of the player's guild (empty when they have none, e.g. they just left it)
+    socket.on(
+      'chat:guild',
+      async (_: unknown, ack?: (r: { guildId: string | null; messages: unknown[] }) => void) => {
+        const guildId = await guildOf(userId);
+        ack?.({ guildId, messages: guildId ? await getGuildHistory(guildId) : [] });
+      },
+    );
 
     socket.on('disconnect', async () => {
       const sockets = await io.in(`user:${userId}`).fetchSockets();

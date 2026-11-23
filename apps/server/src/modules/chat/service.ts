@@ -1,4 +1,4 @@
-import { desc, eq } from 'drizzle-orm';
+import { and, desc, eq, isNull } from 'drizzle-orm';
 import type { Server } from 'socket.io';
 import {
   ACHIEVEMENT_BY_ID,
@@ -9,7 +9,7 @@ import {
   type ChatMessage,
 } from '@pokeranch/shared';
 import { db } from '../../db/client';
-import { chatMessages, users } from '../../db/schema';
+import { chatMessages, guildMembers, users } from '../../db/schema';
 import { env } from '../../env';
 import { postToDiscord } from '../../lib/discord';
 import { cosmeticsOf } from '../achievements/service';
@@ -27,7 +27,20 @@ export function onlineUserIds(): Set<string> {
   return out;
 }
 
-export async function getHistory(): Promise<ChatMessage[]> {
+/** The guild of a player (null when they have none) */
+export async function guildOf(userId: string): Promise<string | null> {
+  const [m] = await db
+    .select({ guildId: guildMembers.guildId })
+    .from(guildMembers)
+    .where(eq(guildMembers.userId, userId));
+  return m?.guildId ?? null;
+}
+
+export async function getGuildHistory(guildId: string): Promise<ChatMessage[]> {
+  return getHistory(guildId);
+}
+
+export async function getHistory(guildId: string | null = null): Promise<ChatMessage[]> {
   const rows = await db
     .select({
       id: chatMessages.id,
@@ -42,6 +55,7 @@ export async function getHistory(): Promise<ChatMessage[]> {
     })
     .from(chatMessages)
     .leftJoin(users, eq(users.id, chatMessages.userId))
+    .where(guildId ? eq(chatMessages.guildId, guildId) : isNull(chatMessages.guildId))
     .orderBy(desc(chatMessages.id))
     .limit(SOCIAL.chatHistory);
   return rows.reverse().map(toMessage);
@@ -57,8 +71,10 @@ function toMessage(r: {
   pseudo: string | null;
   avatar: string | null;
   titleAchievement?: string | null;
+  guildId?: string | null;
 }): ChatMessage {
   return {
+    guildId: r.guildId ?? null,
     id: r.id,
     type: r.type as ChatMessage['type'],
     content: r.content,
@@ -80,8 +96,9 @@ export async function postMessage(
   content: string,
   type: ChatMessage['type'] = 'message',
   payload: ChatMessage['payload'] = null,
+  guildId: string | null = null,
 ) {
-  const [row] = await db.insert(chatMessages).values({ userId, content, type, payload }).returning();
+  const [row] = await db.insert(chatMessages).values({ userId, content, type, payload, guildId }).returning();
   const [u] = userId ? await db.select().from(users).where(eq(users.id, userId)) : [];
   const msg = toMessage({
     ...row!,
@@ -90,7 +107,14 @@ export async function postMessage(
     avatar: u?.avatar ?? null,
     titleAchievement: u?.titleAchievement ?? null,
   });
-  io?.to('global').emit('chat:message', msg);
+  if (guildId) {
+    // The guild's channel: only its members receive it (to their own room, so a new member needs no re-join)
+    const members = await db
+      .select({ id: guildMembers.userId })
+      .from(guildMembers)
+      .where(eq(guildMembers.guildId, guildId));
+    for (const m of members) io?.to(`user:${m.id}`).emit('chat:message', msg);
+  } else io?.to('global').emit('chat:message', msg);
   return msg;
 }
 

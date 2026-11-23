@@ -79,6 +79,8 @@ export type LeaderboardId = keyof typeof LEADERBOARDS;
 export interface ChatMessage {
   id: number;
   type: 'message' | 'announce' | 'system';
+  /** The guild whose channel this message belongs to (null: the global chat) */
+  guildId?: string | null;
   content: string;
   createdAt: string;
   user: {

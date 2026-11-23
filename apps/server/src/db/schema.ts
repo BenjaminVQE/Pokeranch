@@ -363,6 +363,8 @@ export const chatMessages = pgTable(
     content: text('content').notNull(),
     type: text('type').notNull().default('message'),
     payload: jsonb('payload'),
+    /** Set for a message of a guild's own channel (only its members see it) */
+    guildId: uuid('guild_id').references(() => guilds.id, { onDelete: 'cascade' }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('chat_messages_created_idx').on(t.createdAt)],

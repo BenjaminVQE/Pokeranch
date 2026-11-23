@@ -9,9 +9,16 @@ import { sfx } from '../audio/sfx';
 interface ChatState {
   socket: Socket | null;
   messages: ChatMessage[];
+  /** The guild channel (empty without a guild) */
+  guildMessages: ChatMessage[];
+  guildId: string | null;
+  channel: 'global' | 'guild';
   online: number;
   open: boolean;
   unread: number;
+  unreadGuild: number;
+  loadGuild: () => void;
+  setChannel: (c: 'global' | 'guild') => void;
   connect: () => void;
   disconnect: () => void;
   setOpen: (o: boolean) => void;
@@ -21,18 +28,50 @@ interface ChatState {
 export const useChat = create<ChatState>((set, get) => ({
   socket: null,
   messages: [],
+  guildMessages: [],
+  guildId: null,
+  channel: 'global',
   online: 0,
   open: false,
   unread: 0,
+  unreadGuild: 0,
+  loadGuild: () => {
+    const socket = get().socket;
+    if (!socket) return;
+    socket.emit('chat:guild', null, (r: { guildId: string | null; messages: ChatMessage[] }) =>
+      set((s) => ({
+        guildId: r.guildId,
+        guildMessages: r.messages,
+        // Without a guild there is no channel to be on
+        channel: r.guildId ? s.channel : 'global',
+        unreadGuild: r.guildId === s.guildId ? s.unreadGuild : 0,
+      })),
+    );
+  },
+  setChannel: (channel) =>
+    set((s) => ({
+      channel,
+      unread: s.open && channel === 'global' ? 0 : s.unread,
+      unreadGuild: s.open && channel === 'guild' ? 0 : s.unreadGuild,
+    })),
   connect: () => {
     if (get().socket) return;
     const socket = io({ withCredentials: true });
     socket.on('chat:history', (messages: ChatMessage[]) => set({ messages }));
+    socket.on('connect', () => get().loadGuild());
     socket.on('chat:message', (m: ChatMessage) => {
+      // A message of the guild's channel: the badge is the one of that tab, and goes away when it is looked at
+      if (m.guildId) {
+        set((s) => ({
+          guildMessages: [...s.guildMessages.slice(-199), m],
+          unreadGuild: s.open && s.channel === 'guild' ? s.unreadGuild : s.unreadGuild + 1,
+        }));
+        return;
+      }
       const isAnnounce = m.type === 'announce';
       set((s) => ({
         messages: [...s.messages.slice(-199), m],
-        unread: s.open || isAnnounce ? s.unread : s.unread + 1,
+        unread: (s.open && s.channel === 'global') || isAnnounce ? s.unread : s.unread + 1,
       }));
       // Announcements go to the ticker at the top of the page
       if (isAnnounce) sfx.reveal(2);
@@ -107,12 +146,18 @@ export const useChat = create<ChatState>((set, get) => ({
     get().socket?.disconnect();
     set({ socket: null });
   },
-  setOpen: (open) => set({ open, unread: open ? 0 : get().unread }),
+  setOpen: (open) =>
+    set((s) => ({
+      open,
+      // What is on screen is read: the other channel keeps its badge until its tab is opened
+      unread: open && s.channel === 'global' ? 0 : s.unread,
+      unreadGuild: open && s.channel === 'guild' ? 0 : s.unreadGuild,
+    })),
   send: (content) =>
     new Promise((resolve) => {
       const s = get().socket;
       if (!s) return resolve('Non connecté au chat.');
-      s.emit('chat:send', { content }, (r: { ok: boolean; error?: string }) =>
+      s.emit('chat:send', { content, channel: get().channel }, (r: { ok: boolean; error?: string }) =>
         resolve(r.ok ? null : (r.error ?? 'Erreur')),
       );
     }),

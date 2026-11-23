@@ -55,7 +55,10 @@ export const devLoginSchema = z.object({
     .regex(/^[\w\- ]+$/),
 });
 
-export const chatSendSchema = z.object({ content: z.string().trim().min(1).max(300) });
+export const chatSendSchema = z.object({
+  content: z.string().trim().min(1).max(300),
+  channel: z.enum(['global', 'guild']).default('global'),
+});
 
 export const chooseStarterSchema = z.object({ speciesId: z.number().int().positive() });
 
