@@ -32,6 +32,7 @@ import { activeBoss, nextBossAt, spawnBoss, tickBossEvents } from '../world/boss
 import { registerCaught } from '../pokedex/service';
 import { isAdmin, logAdmin } from './access';
 import { flushUsage, usageDay } from '../../lib/usage';
+import { redis } from '../../lib/redis';
 
 const loginKind = (id: string) =>
   id.startsWith('dev:')
@@ -438,4 +439,133 @@ export async function grantFormItem(
     await addFormItem(tx, id, g.item, g.quantity);
   });
   await logAdmin(adminId, 'grant_form_item', t, g);
+}
+
+// ---- Script detection ---------------------------------------------------------------------------------------------
+export interface Suspect {
+  userId: string;
+  pseudo: string;
+  /** Days with some activity, in the period */
+  days: number;
+  actions: number;
+  grass: number;
+  /** Different hours of the day with activity (best day) */
+  hours: number;
+  /** Average gap between two actions (ms) and how regular it is (0 = metronome) */
+  meanMs: number;
+  cv: number;
+  minMs: number;
+  fast: number;
+  /** Pages of the game opened (the real client sends them; a script that calls the API directly does not) */
+  views: number;
+  flags: string[];
+  score: number;
+}
+
+/**
+ * Who might be playing with a script: the pace of their actions (regularity, speed, hours without rest), how much they
+ * farm the tall grass, and whether they ever open a page of the game. The built-in Auto mode is regular too, so a
+ * regular rhythm alone is only a hint.
+ */
+export async function suspects(days: number): Promise<Suspect[]> {
+  await flushUsage();
+  const dayList = Array.from({ length: days }, (_, i) => usageDay(new Date(Date.now() - i * 86_400_000)));
+  const per = new Map<
+    string,
+    {
+      days: number;
+      n: number;
+      m: number;
+      sdt: number;
+      sdt2: number;
+      fast: number;
+      min: number;
+      hours: number;
+    }
+  >();
+  for (const day of dayList) {
+    let cursor = '0';
+    do {
+      const [next, keys] = await redis.scan(cursor, 'MATCH', `pace:${day}:*`, 'COUNT', 500);
+      cursor = next;
+      for (const k of keys) {
+        const userId = k.split(':')[2]!;
+        const h = await redis.hgetall(k);
+        const cur = per.get(userId) ?? {
+          days: 0,
+          n: 0,
+          m: 0,
+          sdt: 0,
+          sdt2: 0,
+          fast: 0,
+          min: Infinity,
+          hours: 0,
+        };
+        cur.days++;
+        cur.n += Number(h.n ?? 0);
+        cur.m += Number(h.m ?? 0);
+        cur.sdt += Number(h.sdt ?? 0);
+        cur.sdt2 += Number(h.sdt2 ?? 0);
+        cur.fast += Number(h.fast ?? 0);
+        cur.min = Math.min(cur.min, Number(h.min ?? Infinity));
+        cur.hours = Math.max(cur.hours, Object.keys(h).filter((f) => /^h\d+$/.test(f)).length);
+        per.set(userId, cur);
+      }
+    } while (cursor !== '0');
+  }
+  if (!per.size) return [];
+  const ids = [...per.keys()];
+  const since = dayList[dayList.length - 1]!;
+  const hits = await db
+    .select({
+      userId: usageDaily.userId,
+      feature: usageDaily.feature,
+      hits: sql<number>`sum(${usageDaily.hits})::int`,
+    })
+    .from(usageDaily)
+    .where(and(inArray(usageDaily.userId, ids), gte(usageDaily.day, since)))
+    .groupBy(usageDaily.userId, usageDaily.feature);
+  const names = await db
+    .select({ id: users.id, pseudo: users.pseudo })
+    .from(users)
+    .where(inArray(users.id, ids));
+  const nameOf = new Map(names.map((n) => [n.id, n.pseudo]));
+  const hit = (u: string, f: string) => hits.find((h) => h.userId === u && h.feature === f)?.hits ?? 0;
+  const out: Suspect[] = [];
+  for (const [userId, p] of per) {
+    const mean = p.m ? p.sdt / p.m : 0;
+    const variance = p.m ? Math.max(0, p.sdt2 / p.m - mean * mean) : 0;
+    const cv = mean ? Math.sqrt(variance) / mean : 0;
+    const grass = hit(userId, 'act:pve/grass');
+    const views = ids.length
+      ? hits
+          .filter((h) => h.userId === userId && h.feature.startsWith('view:'))
+          .reduce((s, h) => s + h.hits, 0)
+      : 0;
+    const flags: string[] = [];
+    let score = 0;
+    const flag = (f: string, s: number) => (flags.push(f), (score += s));
+    if (p.n >= 150 && views === 0) flag('Aucune page ouverte (appels directs à l’API ?)', 4);
+    if (p.fast >= 20) flag('Actions plus rapides que 0,4 s', 3);
+    if (p.m >= 150 && cv < 0.12) flag('Rythme trop régulier (ou mode Auto)', 2);
+    if (p.hours >= 18) flag(`Actif ${p.hours} h différentes dans une journée`, 3);
+    if (grass >= 1500) flag(`${grass} combats de Hautes herbes`, 2);
+    if (p.n >= 150 && p.m && p.m / p.n > 0.9 && p.hours >= 12) flag('Enchaîne sans pause longue', 1);
+    out.push({
+      userId,
+      pseudo: nameOf.get(userId) ?? '?',
+      days: p.days,
+      actions: p.n,
+      grass,
+      hours: p.hours,
+      meanMs: Math.round(mean),
+      cv: Math.round(cv * 100) / 100,
+      minMs: Number.isFinite(p.min) ? Math.round(p.min) : 0,
+      fast: p.fast,
+      views,
+      flags,
+      score,
+    });
+  }
+  return out.sort((a, b) => b.score - a.score || b.actions - a.actions).slice(0, 60);
 }

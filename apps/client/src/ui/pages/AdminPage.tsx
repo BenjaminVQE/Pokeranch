@@ -1067,6 +1067,81 @@ function Spark({ values }: { values: number[] }) {
   );
 }
 
+/** Who might be playing with a script: pace of the actions, farming of the tall grass, no page ever opened */
+function Suspects() {
+  const [days, setDays] = useState(1);
+  const { data } = useQuery({
+    queryKey: ['admin-suspects', days],
+    queryFn: () =>
+      api.get<{
+        suspects: {
+          userId: string;
+          pseudo: string;
+          days: number;
+          actions: number;
+          grass: number;
+          hours: number;
+          meanMs: number;
+          cv: number;
+          minMs: number;
+          fast: number;
+          views: number;
+          flags: string[];
+          score: number;
+        }[];
+      }>(`/api/admin/stats/suspects?days=${days}`),
+    refetchInterval: 60_000,
+  });
+  const list = data?.suspects ?? [];
+  return (
+    <div className="settings-card admin-panel">
+      <h4>🕵️ Activité suspecte (scripts)</h4>
+      <p className="hint">
+        Repère les comptes dont le rythme ressemble à un script : actions plus rapides que 0,4 s, rythme trop
+        régulier, activité presque 24 h sur 24, beaucoup de combats de Hautes herbes, ou jamais une page du
+        jeu ouverte. Le mode Auto du jeu est lui-même très régulier : un rythme régulier seul n’est qu’un
+        indice. Les comptes admin sont exclus.
+      </p>
+      <div className="admin-actions">
+        {[1, 3, 7].map((d) => (
+          <button
+            key={d}
+            className={`btn small ${days === d ? 'btn-red' : 'btn-ghost'}`}
+            onClick={() => setDays(d)}
+          >
+            {d === 1 ? 'Aujourd’hui' : `${d} jours`}
+          </button>
+        ))}
+      </div>
+      {!list.length && <p className="hint">Rien à signaler pour l’instant.</p>}
+      <div className="suspect-list">
+        {list.map((p) => (
+          <div key={p.userId} className={`suspect-row ${p.score >= 4 ? 'high' : p.score >= 2 ? 'mid' : ''}`}>
+            <div className="suspect-head">
+              <b>{p.pseudo}</b>
+              <span className="suspect-score" title="Score de suspicion">
+                {p.score}
+              </span>
+            </div>
+            <small>
+              {p.actions.toLocaleString('fr-FR')} actions · {p.grass.toLocaleString('fr-FR')} combats herbes ·{' '}
+              {p.hours} h actives · écart moyen {p.meanMs ? `${(p.meanMs / 1000).toFixed(1)} s` : '—'}{' '}
+              (régularité {p.cv}) · plus court {p.minMs} ms · {p.views} pages ouvertes
+            </small>
+            <div className="suspect-flags">
+              {p.flags.length ? (
+                p.flags.map((f) => <span key={f}>{f}</span>)
+              ) : (
+                <span className="ok">RAS</span>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** What players open and do: pages and actions, by number of different players, over a few days */
 function Stats() {
   const [days, setDays] = useState(7);
@@ -1162,6 +1237,7 @@ function Stats() {
           soit le nombre de clics. Les données sont gardées 3 mois.
         </p>
       </div>
+      <Suspects />
       {table('Pages ouvertes', pages)}
       {table('Actions', actions)}
       {table('Pokémon les plus utilisés en combat (top 25)', mons)}

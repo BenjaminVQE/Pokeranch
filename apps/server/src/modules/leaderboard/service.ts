@@ -106,6 +106,22 @@ export async function addWeeklyPoints(userId: string, points: number) {
 }
 
 /**
+ * What can still be counted this week for a farmable source (`pulls`, `grass`): the points given are cut at the weekly
+ * ceiling. Returns the points that count (to be added by the caller).
+ */
+export async function capWeeklyPoints(userId: string, bucket: 'pulls' | 'grass', points: number) {
+  if (points <= 0) return 0;
+  const cap = WEEKLY.caps[bucket];
+  const k = `lb:cap:${bucket}:${weekKey()}`;
+  const used = Number((await redis.zscore(k, userId)) ?? 0);
+  const given = Math.max(0, Math.min(points, cap - used));
+  if (!given) return 0;
+  await redis.zincrby(k, given, userId);
+  await redis.expire(k, 60 * 60 * 24 * 21);
+  return given;
+}
+
+/**
  * Points from the World. `farm` points (gathering, camps) are capped per week so that idle armies cannot take over the
  * board; the rest (fights against players) is not. Returns the points actually given.
  */

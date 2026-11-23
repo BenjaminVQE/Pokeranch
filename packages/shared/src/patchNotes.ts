@@ -20,6 +20,10 @@ export const PATCH_NOTES: PatchNote[] = [
     title: 'Raids, formes et Pokédex élargi',
     items: [
       {
+        kind: 'balance',
+        text: 'Points hebdo : une victoire à la Tour rapporte maintenant 25 points (au lieu de 8). En revanche, l’ouverture de Balls et les Hautes herbes sont plafonnées chaque semaine (25 000 et 2 000 points), pour que le classement récompense aussi le reste du jeu.',
+      },
+      {
         kind: 'new',
         text: 'Les Raids : chaque jour une faille s’ouvre sur un Pokémon Dynamax géant. À 4 dresseurs (un Pokémon chacun), infligez-lui un maximum de dégâts en 10 tours : plus le score est haut, meilleures sont les récompenses. 3 tentatives par jour, un classement du jour, et des salons où chaque groupe se retrouve.',
       },

@@ -10342,3 +10342,55 @@ body:has(.auto-lock) .toasts {
   width: 16px;
   height: 16px;
 }
+
+/* Admin: suspected scripts */
+.suspect-list {
+  display: grid;
+  gap: 6px;
+}
+.suspect-row {
+  display: grid;
+  gap: 4px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border-left: 4px solid transparent;
+}
+.suspect-row.mid {
+  border-left-color: #f59e0b;
+}
+.suspect-row.high {
+  border-left-color: #ef4444;
+  background: rgba(239, 68, 68, 0.1);
+}
+.suspect-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.suspect-score {
+  min-width: 26px;
+  text-align: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #334155;
+  font-weight: 800;
+  font-size: 12px;
+}
+.suspect-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.suspect-flags span {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #7c2d12;
+  color: #ffedd5;
+  font-size: 11px;
+  font-weight: 700;
+}
+.suspect-flags span.ok {
+  background: #14532d;
+  color: #dcfce7;
+}

@@ -169,7 +169,12 @@ export const WEEKLY = {
   pointsPerShiny: 200,
   pointsPerNewSpecies: 10,
   pointsPerFusion: 3,
-  pointsPerWin: { grass: 2, gym: 40, tower: 8 } as Record<'grass' | 'gym' | 'tower', number>,
+  pointsPerWin: { grass: 2, gym: 40, tower: 25 } as Record<'grass' | 'gym' | 'tower', number>,
+  /**
+   * Weekly ceilings of the points that can be farmed: opening Balls (captures) and the tall grass stop counting after
+   * these many points a week, so that they cannot take over the board. Fights that are harder to repeat are not capped.
+   */
+  caps: { pulls: 25_000, grass: 2000 },
   /**
    * The World counts too, so that its hour of play weighs about as much as an hour of fights. Gathering and camps
    * are partly idle income: together they stop counting after `farmCap` points a week. Fights between players

@@ -4,6 +4,7 @@ import { gachaLogs, gachaPity, pokemonInstances } from '../../db/schema';
 import { addBalls, lockWallet } from '../../lib/economy';
 import { GameError } from '../../lib/errors';
 import { gameEvents } from '../../lib/events';
+import { capWeeklyPoints } from '../leaderboard/service';
 import { withIdempotency } from '../../lib/idempotency';
 import { cryptoRandom } from '../../lib/rng';
 import { getBalls } from '../player/service';
@@ -71,16 +72,18 @@ export async function openBalls(
   });
 
   if (!result.replayed) {
+    const pullPoints = result.pulls.reduce(
+      (s, p) =>
+        s +
+        WEEKLY.pointsPerPull[p.rarity as Rarity] +
+        (p.shiny ? WEEKLY.pointsPerShiny : 0) +
+        (p.isNewSpecies ? WEEKLY.pointsPerNewSpecies : 0),
+      0,
+    );
     gameEvents.emit('progress', {
       userId,
-      weeklyPoints: result.pulls.reduce(
-        (s, p) =>
-          s +
-          WEEKLY.pointsPerPull[p.rarity as Rarity] +
-          (p.shiny ? WEEKLY.pointsPerShiny : 0) +
-          (p.isNewSpecies ? WEEKLY.pointsPerNewSpecies : 0),
-        0,
-      ),
+      // (capped per week: opening Balls cannot take over the ranking)
+      weeklyPoints: await capWeeklyPoints(userId, 'pulls', pullPoints),
       newSpecies: result.pulls.filter((p) => p.isNewSpecies).map((p) => p.speciesId),
     });
     for (const p of result.pulls) {

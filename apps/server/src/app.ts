@@ -23,7 +23,7 @@ import { pokedexRoutes } from './modules/pokedex/routes';
 import { miningRoutes } from './modules/mining/routes';
 import { usageRoutes } from './modules/usage/routes';
 import { isAdminCached } from './modules/admin/access';
-import { trackUsage } from './lib/usage';
+import { trackPace, trackUsage } from './lib/usage';
 import { getDisabledModes } from './lib/settings';
 
 export async function buildApp() {
@@ -48,6 +48,7 @@ export async function buildApp() {
     if (!parts.length || ['usage', 'auth', 'admin'].includes(parts[0]!)) return;
     if (await isAdminCached(userId)) return;
     trackUsage(userId, `act:${parts.join('/')}`);
+    void trackPace(userId).catch(() => undefined);
   });
   // The modes switched off by an admin (the client shows « en maintenance » for them)
   app.get('/api/modes', async () => ({ disabled: await getDisabledModes() }));

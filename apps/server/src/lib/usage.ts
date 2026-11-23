@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { db } from '../db/client';
+import { redis } from './redis';
 import { isAdminCached } from '../modules/admin/access';
 import { usageDaily } from '../db/schema';
 
@@ -64,4 +65,36 @@ export async function trackFight(userId: string, speciesIds: number[], talentSlu
   } catch {
     /* statistics never get in the way of a fight */
   }
+}
+
+/**
+ * Pace of a player's actions (to spot scripts): for every action that changes the game, the time since the previous one.
+ * Kept per day in Redis: how many actions, the hours of the day they happened in, and the statistics of the gaps
+ * (sum, sum of squares, shortest, how many under 0.4 s).
+ */
+export const paceKey = (day: string, userId: string) => `pace:${day}:${userId}`;
+export async function trackPace(userId: string, now = Date.now()) {
+  const k = paceKey(usageDay(new Date(now)), userId);
+  const last = Number((await redis.hget(k, 'last')) ?? 0);
+  const dt = last ? now - last : 0;
+  const hour = Number(
+    new Date(now).toLocaleString('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Europe/Paris' }),
+  );
+  const pipe = redis
+    .pipeline()
+    .hincrby(k, 'n', 1)
+    .hset(k, `h${hour % 24}`, 1)
+    .hset(k, 'last', String(now));
+  // Gaps longer than ten minutes are pauses, not rhythm
+  if (dt > 0 && dt < 600_000) {
+    pipe
+      .hincrby(k, 'm', 1)
+      .hincrbyfloat(k, 'sdt', dt)
+      .hincrbyfloat(k, 'sdt2', dt * dt);
+    if (dt < 400) pipe.hincrby(k, 'fast', 1);
+    const min = Number((await redis.hget(k, 'min')) ?? Infinity);
+    if (dt < min) pipe.hset(k, 'min', String(dt));
+  }
+  pipe.expire(k, 40 * 24 * 3600);
+  await pipe.exec();
 }

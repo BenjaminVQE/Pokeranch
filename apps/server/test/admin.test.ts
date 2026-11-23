@@ -543,3 +543,43 @@ describe('admin: connected players', () => {
     expect((await call('GET', '/api/admin/players?status=nope', admin)).statusCode).toBe(400);
   });
 });
+
+describe('script detection and weekly caps', () => {
+  it('flags a metronome that never opens a page, and leaves a calm human alone', async () => {
+    const { trackPace, trackUsage, flushUsage } = await import('../src/lib/usage');
+    const { suspects } = await import('../src/modules/admin/service');
+    const { upsertUser } = await import('../src/modules/auth/service');
+    const bot = (await upsertUser(`test:${randomUUID()}`, 'BotLike', null)).id;
+    const human = (await upsertUser(`test:${randomUUID()}`, 'Calm', null)).id;
+    const t0 = Date.now() - 3_600_000;
+    // 300 actions exactly one per 250 ms: fast, regular, no page opened
+    for (let i = 0; i < 300; i++) await trackPace(bot, t0 + i * 250);
+    // a human: irregular gaps of a few seconds, and a page opened
+    let t = t0;
+    for (let i = 0; i < 60; i++) {
+      t += 2000 + ((i * 7919) % 5000);
+      await trackPace(human, t);
+    }
+    trackUsage(human, 'view:grass');
+    await flushUsage();
+    const list = await suspects(1);
+    const b = list.find((s) => s.userId === bot);
+    expect(b).toBeDefined();
+    expect(b!.flags.join(' ')).toMatch(/0,4 s/);
+    expect(b!.flags.join(' ')).toMatch(/Aucune page/);
+    expect(b!.score).toBeGreaterThanOrEqual(4);
+    expect(list.find((s) => s.userId === human)?.score ?? 0).toBeLessThan(2);
+  });
+
+  it('caps the weekly points of the farmable sources', async () => {
+    const { capWeeklyPoints } = await import('../src/modules/leaderboard/service');
+    const { WEEKLY } = await import('@pokeranch/shared');
+    const u = (await login('CapCheck')).cookie;
+    const me = await meOf(u);
+    const cap = WEEKLY.caps.grass;
+    expect(await capWeeklyPoints(me.id, 'grass', cap - 10)).toBe(cap - 10);
+    expect(await capWeeklyPoints(me.id, 'grass', 50)).toBe(10); // only what is left under the ceiling
+    expect(await capWeeklyPoints(me.id, 'grass', 50)).toBe(0);
+    expect(await capWeeklyPoints(me.id, 'pulls', 50)).toBe(50); // each source has its own ceiling
+  });
+});

@@ -30,6 +30,7 @@ import {
   removePokemonMany,
   setBadges,
   setBanned,
+  suspects,
   usageStats,
 } from './service';
 
@@ -122,6 +123,12 @@ export async function adminRoutes(app: FastifyInstance) {
   app.get('/api/admin/stats', async (req) =>
     usageStats(z.object({ days: z.coerce.number().int().min(1).max(90).default(7) }).parse(req.query).days),
   );
+  // Who might be using a script (pace of actions, farming, no page opened)
+  app.get('/api/admin/stats/suspects', async (req) => ({
+    suspects: await suspects(
+      z.object({ days: z.coerce.number().int().min(1).max(14).default(1) }).parse(req.query).days,
+    ),
+  }));
   app.get('/api/admin/me', async () => ({ ok: true }));
   app.get('/api/admin/players', async (req) => {
     const f = z

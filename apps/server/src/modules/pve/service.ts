@@ -30,6 +30,7 @@ import { withIdempotency } from '../../lib/idempotency';
 import { cryptoRandom } from '../../lib/rng';
 import { getTowerTuning } from '../../lib/settings';
 import { trackFight } from '../../lib/usage';
+import { capWeeklyPoints } from '../leaderboard/service';
 import { redis } from '../../lib/redis';
 import { getBalls } from '../player/service';
 import { nextDigReset, parisDay } from '../mining/service';
@@ -299,11 +300,11 @@ function afterBattle(userId: string, r: Awaited<ReturnType<typeof fight>>) {
     r.partner?.talent.slug,
   );
   const won = r.result.winner === 0;
-  gameEvents.emit('progress', {
-    userId,
-    weeklyPoints: won ? ((WEEKLY.pointsPerWin as Record<string, number>)[r.mode] ?? 0) : 0,
-    newSpecies: [],
-  });
+  const points = won ? ((WEEKLY.pointsPerWin as Record<string, number>)[r.mode] ?? 0) : 0;
+  // The tall grass is farmed: its points stop counting at a weekly ceiling
+  void (r.mode === 'grass' ? capWeeklyPoints(userId, 'grass', points) : Promise.resolve(points)).then(
+    (weeklyPoints) => gameEvents.emit('progress', { userId, weeklyPoints, newSpecies: [] }),
+  );
 }
 
 export async function fightGrass(userId: string, zoneId: string, key: string) {
