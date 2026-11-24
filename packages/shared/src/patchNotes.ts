@@ -15,6 +15,17 @@ export interface PatchNote {
  */
 export const PATCH_NOTES: PatchNote[] = [
   {
+    id: '2026-11-24f',
+    date: '24 novembre 2026',
+    title: 'Statistiques du profil plus claires',
+    items: [
+      {
+        kind: 'improved',
+        text: 'Profil : les statistiques sont maintenant rangées par mode de jeu (Collection, Pokédex, Balls, Hautes herbes, Arènes, Tour de Combat, Combats), avec l’icône de chaque mode. Chaque chiffre a une petite explication (exemplaires ou espèces, record d’un seul Pokémon…), et ceux qui ont un total l’affichent avec une barre : espèces capturées, chromatiques, Légendaires, Fabuleux, badges Normal et Hard.',
+      },
+    ],
+  },
+  {
     id: '2026-11-24e',
     date: '24 novembre 2026',
     title: 'Panthéon : 19 nouveaux groupes de Légendaires',
