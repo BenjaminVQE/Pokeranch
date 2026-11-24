@@ -10,7 +10,8 @@ export async function notifyAchievements(userId: string) {
     const a = ACHIEVEMENT_BY_ID[id];
     if (!a) continue;
     getIo()?.to(`user:${userId}`).emit('achievement', a);
-    if (a.tier === 'legendary' || a.elite)
+    // (the Legendary group titles are many and often unlocked all at once for old players: no chat announcement)
+    if ((a.tier === 'legendary' && !a.stat.startsWith('group:')) || a.elite)
       gameEvents.emit('announce', { kind: 'achievement', userId, achievementId: id });
   }
 }

@@ -1488,7 +1488,7 @@ export const ACHIEVEMENTS: Achievement[] = [
       name: g.title,
       description: g.description,
       category: 'Légendes',
-      tier: 'gold',
+      tier: 'legendary',
       title: g.title,
       ornament: `legend-${g.id}` as OrnamentId,
       stat: `group:${g.id}`,
