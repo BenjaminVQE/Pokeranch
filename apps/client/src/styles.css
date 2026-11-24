@@ -10791,3 +10791,32 @@ body:has(.auto-lock) .toasts {
   border: 2px solid #1e293b;
   border-radius: 8px;
 }
+.announce-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.announce-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 6px;
+  font: inherit;
+  font-weight: 800;
+  color: inherit;
+  cursor: pointer;
+  background: rgba(8, 12, 40, 0.9);
+  border: 2px solid rgba(80, 100, 200, 0.35);
+  border-radius: 12px;
+}
+.announce-kind.on {
+  border-color: #facc15;
+  background: rgba(250, 204, 21, 0.14);
+}
+.announce-kind:focus-visible {
+  outline: 2px solid #facc15;
+  outline-offset: 2px;
+}
+.announce-kind .announce-icon {
+  vertical-align: middle;
+}

@@ -1492,13 +1492,21 @@ function AnnouncementsCard() {
           onChange={(e) => setBody(e.target.value)}
         />
         <div className="row">
-          <select value={kind} onChange={(e) => setKind(e.target.value as AnnouncementKind)}>
-            {Object.entries(ANNOUNCEMENT_KINDS).map(([k, v]) => (
-              <option key={k} value={k}>
+          <div className="announce-kinds" role="radiogroup" aria-label="Catégorie">
+            {(Object.entries(ANNOUNCEMENT_KINDS) as [AnnouncementKind, { label: string }][]).map(([k, v]) => (
+              <button
+                key={k}
+                type="button"
+                role="radio"
+                aria-checked={kind === k}
+                className={`announce-kind ${kind === k ? 'on' : ''}`}
+                onClick={() => setKind(k)}
+              >
+                <AnnouncementIcon kind={k} size={18} />
                 {v.label}
-              </option>
+              </button>
             ))}
-          </select>
+          </div>
           <label>
             Expire le (facultatif){' '}
             <input type="datetime-local" value={expires} onChange={(e) => setExpires(e.target.value)} />
