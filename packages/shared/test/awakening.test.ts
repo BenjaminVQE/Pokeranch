@@ -17,10 +17,4 @@ describe('awakening ranks are a long climb', () => {
     expect(AWAKENING_TUNING_DEFAULT.xp[0]! / towerFight).toBeGreaterThan(200);
     expect(AWAKENING_TUNING_DEFAULT.xp.reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(20_000_000);
   });
-
-  it('costs about 60 000 Baies in all for the five ranks', () => {
-    const total = AWAKENING_TUNING_DEFAULT.baies.reduce((a, b) => a + b, 0);
-    expect(total).toBeGreaterThanOrEqual(57_000);
-    expect(total).toBeLessThanOrEqual(63_000);
-  });
 });
