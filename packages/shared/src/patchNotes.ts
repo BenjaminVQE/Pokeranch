@@ -15,6 +15,17 @@ export interface PatchNote {
  */
 export const PATCH_NOTES: PatchNote[] = [
   {
+    id: '2026-11-24d',
+    date: '24 novembre 2026',
+    title: 'Évolutions régionales corrigées',
+    items: [
+      {
+        kind: 'fix',
+        text: 'Évolutions : ce sont maintenant les formes régionales qui évoluent en leur évolution régionale, comme dans les jeux. Linéon de Galar évolue en Ixon (et plus Linéon d’Hoenn), M. Mime de Galar en M. Glaquette (et plus M. Mime), et de même Miaouss de Galar en Berserkatt, Corayon de Galar en Corayôme, Canarticho de Galar en Palarticho, Tutafeh de Galar en Tutétékri, Farfuret de Hisui en Farfurex, Qwilfish de Hisui en Qwilpik et Axoloto de Paldea en Terraiste. Roigada de Galar évolue lui aussi de Ramoloss de Galar. Les Pokémon déjà évolués ne changent pas.',
+      },
+    ],
+  },
+  {
     id: '2026-11-24c',
     date: '24 novembre 2026',
     title: 'Un jeu plus fluide',
