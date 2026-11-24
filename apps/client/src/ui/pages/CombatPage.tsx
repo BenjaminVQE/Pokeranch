@@ -44,6 +44,7 @@ export function CombatPage({ sub }: { sub: Sub }) {
     autoPresenceAsk,
   } = useUi();
   const patch = usePatchPlayer();
+  const autoFails = useRef(0);
   const startRef = useRef<
     ((path: string, body: object, intro: string, enemy: string) => Promise<void>) | null
   >(null);
@@ -109,10 +110,19 @@ export function CombatPage({ sub }: { sub: Sub }) {
       // Warm the HTTP cache so the scene's own loader finds the sprites already downloaded
       for (const m of [...data.player, ...data.enemy]) new Image().src = spriteUrl(m.speciesId, !!m.shiny);
       setBattle({ data, intro, enemyName });
+      autoFails.current = 0;
     } catch (e) {
-      sfx.error();
-      stopAutoFarm('Un combat n’a pas pu se lancer.'); // whatever went wrong, the auto mode stops
-      toast(e instanceof ApiError ? e.message : 'Erreur réseau', 'error');
+      // The auto mode rides out a passing problem (network hiccup, rate limit, server restart — frequent when the tab is
+      // in the background): it waits a little and tries again, and only stops after several failures in a row
+      const passing = !(e instanceof ApiError) || e.status === 429 || e.status >= 500;
+      if (useUi.getState().autoFarm && passing && autoFails.current < 5) {
+        autoFails.current += 1;
+        await new Promise<void>((r) => setBgTimeout(r, 2000 * autoFails.current));
+      } else {
+        sfx.error();
+        stopAutoFarm('Un combat n’a pas pu se lancer.');
+        toast(e instanceof ApiError ? e.message : 'Erreur réseau', 'error');
+      }
     } finally {
       setBusy(false);
     }
