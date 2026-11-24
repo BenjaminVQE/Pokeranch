@@ -109,6 +109,7 @@ export function CollectionPage() {
   const [sort, setSort] = useState<Sort>('recent');
   const [onlyFusable, setOnlyFusable] = useState(false);
   const [onlyFavorites, setOnlyFavorites] = useState(false);
+  const [onlyShiny, setOnlyShiny] = useState(false);
   // Filter on a stat: at least / at most this value
   const [metric, setMetric] = useState<Metric>('power');
   const [min, setMin] = useState('');
@@ -130,6 +131,7 @@ export function CollectionPage() {
         (!type || s.types.includes(type)) &&
         (!onlyFusable || g.canFuse) &&
         (!onlyFavorites || g.hasFavorite) &&
+        (!onlyShiny || g.shinyCount > 0) &&
         (min === '' || valueOf(g, metric) >= Number(min)) &&
         (max === '' || valueOf(g, metric) <= Number(max))
       );
@@ -151,7 +153,7 @@ export function CollectionPage() {
       spe: (a, b) => b.stats.spe - a.stats.spe,
     };
     return out.sort(cmp[sort]);
-  }, [groups, search, rarity, type, sort, onlyFusable, onlyFavorites, metric, min, max]);
+  }, [groups, search, rarity, type, sort, onlyFusable, onlyFavorites, onlyShiny, metric, min, max]);
 
   const fusable = groups.filter((g) => g.canFuse);
   const current = groups.find((g) => g.key === selected) ?? null;
@@ -226,6 +228,10 @@ export function CollectionPage() {
             onChange={(e) => setOnlyFavorites(e.target.checked)}
           />{' '}
           ★ Favoris
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={onlyShiny} onChange={(e) => setOnlyShiny(e.target.checked)} /> ✦
+          Shiny
         </label>
         <label className="check">
           <input type="checkbox" checked={onlyFusable} onChange={(e) => setOnlyFusable(e.target.checked)} />{' '}
