@@ -959,10 +959,10 @@ const EMBLEM: Record<EmblemId, ReactNode> = {
   skyrainbow: (
     <>
       <path d="M14 46a18 18 0 0 1 36 0" className="e-sk" strokeWidth="20" />
-      <path d="M7 46a25 25 0 0 1 50 0" stroke="#f87171" strokeWidth="4.4" fill="none" />
-      <path d="M12 46a20 20 0 0 1 40 0" stroke="#fbbf24" strokeWidth="4.4" fill="none" />
-      <path d="M16.5 46a15.5 15.5 0 0 1 31 0" stroke="#4ade80" strokeWidth="4.4" fill="none" />
-      <path d="M21 46a11 11 0 0 1 22 0" stroke="#60a5fa" strokeWidth="4.4" fill="none" />
+      <path d="M7 46a25 25 0 0 1 50 0" className="e-sb" strokeWidth="4.4" />
+      <path d="M12 46a20 20 0 0 1 40 0" className="e-sw" strokeWidth="4.4" />
+      <path d="M16.5 46a15.5 15.5 0 0 1 31 0" className="e-sa" strokeWidth="4.4" />
+      <path d="M21 46a11 11 0 0 1 22 0" className="e-sb" strokeWidth="4.4" opacity=".75" />
       {(
         [
           [15, 51, 9],
@@ -1042,7 +1042,7 @@ const EMBLEM: Record<EmblemId, ReactNode> = {
         <path
           key={r}
           d="M15 3v5"
-          className="e-sa"
+          className="e-sw"
           strokeWidth="2.6"
           strokeLinecap="round"
           style={ROT}
@@ -1050,7 +1050,7 @@ const EMBLEM: Record<EmblemId, ReactNode> = {
         />
       ))}
       <circle cx="15" cy="15" r="7.4" className="e-k" />
-      <circle cx="15" cy="15" r="5.4" className="e-a" />
+      <circle cx="15" cy="15" r="5.4" className="e-w" />
       {(
         [
           [22, 34, 10],
@@ -1068,10 +1068,10 @@ const EMBLEM: Record<EmblemId, ReactNode> = {
           [49, 35, 9],
         ] as const
       ).map(([cx, cy, r]) => (
-        <circle key={cx} cx={cx} cy={cy} r={r} fill="#cbd5e1" />
+        <circle key={cx} cx={cx} cy={cy} r={r} className="e-a" />
       ))}
-      <rect x="20" y="34" width="38" height="10" fill="#cbd5e1" />
-      <path d="M12 44h46" stroke="#94a3b8" strokeWidth="2" opacity=".6" />
+      <rect x="20" y="34" width="38" height="10" className="e-a" />
+      <path d="M12 44h46" className="e-sb" strokeWidth="2.4" opacity=".7" />
       <path
         d="M38 34l-9 14h7l-5 13 14-17h-8l5-10z"
         className="e-k"
@@ -1079,10 +1079,10 @@ const EMBLEM: Record<EmblemId, ReactNode> = {
         strokeWidth="2.4"
         strokeLinejoin="round"
       />
-      <path d="M38 35l-7 11h7l-3.4 9.6L45 43h-8l4-8z" fill="#fde047" />
+      <path d="M38 35l-7 11h7l-3.4 9.6L45 43h-8l4-8z" className="e-w" />
       <path
         d="M17 48l-2 6M25 49l-2 6M49 48l-2 6M57 47l-2 6"
-        stroke="#60a5fa"
+        className="e-sw"
         strokeWidth="2.4"
         strokeLinecap="round"
       />
