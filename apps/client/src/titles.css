@@ -89,13 +89,14 @@
   background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.35), transparent);
   animation: tb-sheen 4.5s ease-in-out infinite;
 }
+/* (transform, not "left": no layout at every frame) */
 @keyframes tb-sheen {
   0%,
   60% {
-    left: -60%;
+    transform: translateX(0);
   }
   100% {
-    left: 130%;
+    transform: translateX(475%);
   }
 }
 .tb-glyph {
@@ -1344,4 +1345,19 @@
 .orn-globe .tb-medal .tb-emblem {
   width: 2.5em;
   height: 2.5em;
+}
+
+/* In the chat (up to 100+ plaques, on every page) the title animations only play under the pointer / when focused:
+   otherwise dozens of looping animations keep the whole interface repainting */
+.chat-panel .title-banner,
+.chat-panel .title-banner *,
+.chat-panel .title-banner *::before,
+.chat-panel .title-banner *::after {
+  animation-play-state: paused;
+}
+.chat-panel .chat-msg:hover .title-banner,
+.chat-panel .chat-msg:hover .title-banner *,
+.chat-panel .chat-msg:hover .title-banner *::before,
+.chat-panel .chat-msg:hover .title-banner *::after {
+  animation-play-state: running;
 }

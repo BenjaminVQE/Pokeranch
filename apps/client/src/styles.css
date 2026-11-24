@@ -31,11 +31,20 @@ body {
 body {
   font-family: var(--text);
   color: #e2e8f0;
+  background: var(--navy);
+  -webkit-tap-highlight-color: transparent;
+}
+/* The glows live on their own fixed layer: a "fixed" body background is repainted at every scroll step (lag) */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background:
     radial-gradient(circle at 20% 0%, rgba(227, 53, 13, 0.18), transparent 40%),
-    radial-gradient(circle at 90% 30%, rgba(52, 102, 175, 0.25), transparent 45%), var(--navy);
-  background-attachment: fixed;
-  -webkit-tap-highlight-color: transparent;
+    radial-gradient(circle at 90% 30%, rgba(52, 102, 175, 0.25), transparent 45%);
+  transform: translateZ(0);
 }
 button {
   font-family: inherit;
@@ -581,8 +590,8 @@ main:has(.world-page) {
   padding: 4px 5px;
   border-radius: 6px;
   z-index: 2;
-  animation: pulse 0.8s infinite alternate;
 }
+/* (no looping pulse: with dozens of NEW cards each one becomes its own compositing layer, which makes scrolling heavy) */
 .fuse-badge {
   position: absolute;
   bottom: 6px;
@@ -695,8 +704,23 @@ main:has(.world-page) {
   white-space: nowrap;
 }
 .poke-card.fusable {
-  animation: glow 1.2s infinite alternate;
-  --glow: var(--gold);
+  box-shadow: 0 0 10px var(--gold);
+}
+/* The pulse animates an opacity (composited) instead of a box-shadow (repainted every frame, for every card) */
+.poke-card.fusable::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 18px;
+  box-shadow: 0 0 22px var(--gold);
+  pointer-events: none;
+  opacity: 0;
+  animation: fuse-pulse 1.2s infinite alternate;
+}
+@keyframes fuse-pulse {
+  to {
+    opacity: 1;
+  }
 }
 .poke-card.has-shiny {
   background: radial-gradient(circle at 50% 30%, #4a3d0a, var(--navy-2) 70%);
@@ -4720,9 +4744,8 @@ main:has(.world-page) {
   display: none;
 }
 .topbar {
-  background: rgba(10, 15, 34, 0.74);
-  backdrop-filter: blur(16px) saturate(1.4);
-  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  /* (no backdrop blur: a sticky blurred bar is recomputed at every scroll step) */
+  background: rgba(10, 15, 34, 0.94);
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
 }
@@ -4983,9 +5006,7 @@ main:has(.world-page) {
     grid-template-columns: repeat(6, 1fr);
     gap: 2px;
     padding: 6px;
-    background: rgba(15, 23, 50, 0.82);
-    backdrop-filter: blur(18px) saturate(1.4);
-    -webkit-backdrop-filter: blur(18px) saturate(1.4);
+    background: rgba(15, 23, 50, 0.95);
     border: 1px solid rgba(255, 255, 255, 0.12);
     border-radius: 24px;
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
@@ -6077,6 +6098,12 @@ main:has(.world-page) {
 @media (max-width: 1280px) {
   .world-layout {
     grid-template-columns: 250px minmax(0, 1fr);
+  }
+  /* The selection panel sits under the map here: a sticky map would slide over it (cutting the text, the boss life bar
+     then spilled over the map) */
+  .world-map-wrap {
+    position: relative;
+    top: auto;
   }
   .world-focus {
     grid-column: 1 / -1;
