@@ -185,6 +185,9 @@ export const EMBLEMS = [
   'mask',
   'nebula',
   'skyrainbow',
+  'chosen',
+  'justice',
+  'storm',
 ] as const;
 export type EmblemId = (typeof EMBLEMS)[number];
 
@@ -240,7 +243,14 @@ export const ORNAMENT_STYLE: Record<OrnamentId, OrnamentStyle> = {
     c2: '#92400e',
     fx: 'sparkle',
   },
-  halo: { glyph: '☼', emblem: 'feather', flourish: 'laurel', c1: '#fef9c3', c2: '#eab308', fx: 'star' },
+  halo: {
+    glyph: 'emblem:chosen',
+    emblem: 'chosen',
+    flourish: 'laurel',
+    c1: '#fef9c3',
+    c2: '#eab308',
+    fx: 'star',
+  },
   psywaves: { glyph: '☯', emblem: 'eye', flourish: 'scroll', c1: '#f0abfc', c2: '#a21caf', fx: 'wave' },
   'fusion-core': {
     glyph: '⚛',
@@ -496,8 +506,8 @@ export const ORNAMENT_STYLE: Record<OrnamentId, OrnamentStyle> = {
   },
   'legend-eon': { glyph: '♡', emblem: 'heart', flourish: 'arcs', c1: '#fca5a5', c2: '#1d4ed8', fx: 'heart' },
   'legend-weather': {
-    glyph: '☁',
-    emblem: 'globe',
+    glyph: 'emblem:storm',
+    emblem: 'storm',
     flourish: 'bolts',
     c1: '#34d399',
     c2: '#991b1b',
@@ -520,8 +530,8 @@ export const ORNAMENT_STYLE: Record<OrnamentId, OrnamentStyle> = {
     fx: 'orbit',
   },
   'legend-justice': {
-    glyph: '⚔',
-    emblem: 'swords',
+    glyph: 'emblem:justice',
+    emblem: 'justice',
     flourish: 'blades',
     c1: '#93c5fd',
     c2: '#166534',

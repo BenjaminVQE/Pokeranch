@@ -987,6 +987,107 @@ const EMBLEM: Record<EmblemId, ReactNode> = {
       <path d="M21 41a8 8 0 0 1 8-5" className="e-sa" strokeWidth="2" strokeLinecap="round" opacity=".6" />
     </>
   ),
+  // Chosen of the Legends: a radiant star under a halo
+  chosen: (
+    <>
+      {[-72, -48, -24, 0, 24, 48, 72].map((r) => (
+        <path
+          key={r}
+          d="M32 44V6"
+          className="e-sa"
+          strokeWidth={r % 48 === 0 ? 2.4 : 3.4}
+          strokeLinecap="round"
+          opacity={r % 48 === 0 ? 0.6 : 0.9}
+          style={ROT}
+          transform={`rotate(${r} 32 44)`}
+        />
+      ))}
+      <path
+        d="M32 18l5.4 18.6L56 42l-18.6 5.4L32 66l-5.4-18.6L8 42l18.6-5.4z"
+        className="e-k"
+        stroke="#0b0820"
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+      <path d="M32 20l4.6 17.4L54 42l-17.4 4.6L32 64l-4.6-17.4L10 42l17.4-4.6z" className="e-a" />
+      <path d="M32 20l4.6 17.4L32 42zM32 64l-4.6-17.4L32 42z" className="e-w" opacity=".7" />
+      <circle cx="32" cy="42" r="4" className="e-w" />
+      <ellipse cx="32" cy="9" rx="15" ry="5.6" className="e-sk" strokeWidth="6.6" />
+      <ellipse cx="32" cy="9" rx="15" ry="5.6" className="e-sa" strokeWidth="3.4" />
+      <path d="M22 7.6c4-2 10-2 14-1" className="e-sw" strokeWidth="1.2" strokeLinecap="round" opacity=".8" />
+    </>
+  ),
+  // Knight of Justice: three swords fanned out
+  justice: (
+    <>
+      {[-30, 30, 0].map((r) => (
+        <g key={r} style={ROT} transform={`rotate(${r} 32 60)`}>
+          <Out d={r === 0 ? 'M32 1l5 38h-10z' : 'M32 8l4 31h-8z'} />
+          <path d={r === 0 ? 'M32 1l5 38h-10z' : 'M32 8l4 31h-8z'} className="e-w" />
+          <path d={r === 0 ? 'M32 1l2.5 38H32z' : 'M32 8l2 31H32z'} className="e-a" opacity=".5" />
+          <rect x="23" y="39" width="18" height="4.4" rx="2" className="e-k" />
+          <rect x="24.4" y="40" width="15.2" height="2.4" className="e-a" />
+          <rect x="30" y="43" width="4" height="12" className="e-k" />
+          <rect x="31" y="44" width="2" height="10" className="e-b" />
+        </g>
+      ))}
+      <circle cx="32" cy="60" r="4.6" className="e-k" />
+      <circle cx="32" cy="60" r="2.8" className="e-a" />
+    </>
+  ),
+  // Master of the Climate: sun, storm cloud, lightning and rain
+  storm: (
+    <>
+      {[0, 60, 120, 180, 240, 300].map((r) => (
+        <path
+          key={r}
+          d="M15 3v5"
+          className="e-sa"
+          strokeWidth="2.6"
+          strokeLinecap="round"
+          style={ROT}
+          transform={`rotate(${r} 15 15)`}
+        />
+      ))}
+      <circle cx="15" cy="15" r="7.4" className="e-k" />
+      <circle cx="15" cy="15" r="5.4" className="e-a" />
+      {(
+        [
+          [22, 34, 10],
+          [35, 29, 13],
+          [49, 35, 9],
+        ] as const
+      ).map(([cx, cy, r]) => (
+        <circle key={cx} cx={cx} cy={cy} r={r + 2.4} className="e-k" />
+      ))}
+      <rect x="20" y="34" width="38" height="12.4" className="e-k" />
+      {(
+        [
+          [22, 34, 10],
+          [35, 29, 13],
+          [49, 35, 9],
+        ] as const
+      ).map(([cx, cy, r]) => (
+        <circle key={cx} cx={cx} cy={cy} r={r} fill="#cbd5e1" />
+      ))}
+      <rect x="20" y="34" width="38" height="10" fill="#cbd5e1" />
+      <path d="M12 44h46" stroke="#94a3b8" strokeWidth="2" opacity=".6" />
+      <path
+        d="M38 34l-9 14h7l-5 13 14-17h-8l5-10z"
+        className="e-k"
+        stroke="#0b0820"
+        strokeWidth="2.4"
+        strokeLinejoin="round"
+      />
+      <path d="M38 35l-7 11h7l-3.4 9.6L45 43h-8l4-8z" fill="#fde047" />
+      <path
+        d="M17 48l-2 6M25 49l-2 6M49 48l-2 6M57 47l-2 6"
+        stroke="#60a5fa"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+      />
+    </>
+  ),
 };
 
 export function TitleEmblem({ id }: { id: EmblemId }) {
