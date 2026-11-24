@@ -630,6 +630,13 @@ main:has(.world-page) {
   align-items: center;
   font-weight: 700;
 }
+.settings-card .check {
+  flex-wrap: wrap;
+}
+.settings-card .check small {
+  flex-basis: 100%;
+  font-weight: 500;
+}
 .count {
   color: var(--muted);
   font-size: 13px;
