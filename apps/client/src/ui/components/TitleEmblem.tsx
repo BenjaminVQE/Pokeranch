@@ -1229,6 +1229,32 @@ const EMBLEM: Record<EmblemId, ReactNode> = {
       </g>
     </>
   ),
+  // Pokédex master: a handheld Pokédex with its lens and scanning screen
+  pokedex: (
+    <>
+      <Out d="M16 4h32a10 10 0 0 1 10 10v36a10 10 0 0 1-10 10H16A10 10 0 0 1 6 50V14A10 10 0 0 1 16 4z" />
+      <path
+        d="M16 4h32a10 10 0 0 1 10 10v36a10 10 0 0 1-10 10H16A10 10 0 0 1 6 50V14A10 10 0 0 1 16 4z"
+        className="e-a"
+      />
+      <path d="M32 4h16a10 10 0 0 1 10 10v36a10 10 0 0 1-10 10H32z" className="e-b" opacity=".3" />
+      <circle cx="22" cy="19" r="10.5" className="e-k" />
+      <circle cx="22" cy="19" r="8" className="e-w" />
+      <circle cx="22" cy="19" r="5" className="e-b" />
+      <circle cx="19.6" cy="16.6" r="1.8" className="e-w" />
+      <circle cx="39" cy="12" r="2.4" className="e-k" />
+      <circle cx="39" cy="12" r="1.5" className="e-w" />
+      <circle cx="46" cy="12" r="2.4" className="e-k" />
+      <circle cx="46" cy="12" r="1.5" className="e-w" opacity=".7" />
+      <circle cx="53" cy="12" r="2.4" className="e-k" />
+      <circle cx="53" cy="12" r="1.5" className="e-w" opacity=".5" />
+      <rect x="12" y="34" width="40" height="16" rx="3" className="e-k" />
+      <rect x="14" y="36" width="36" height="12" rx="2" className="e-b" />
+      <path d="M17 40h14M17 44h22" className="e-sw" strokeWidth="1.8" strokeLinecap="round" opacity=".8" />
+      <circle cx="44" cy="42" r="3.4" className="e-w" opacity=".9" />
+      <rect x="12" y="53" width="12" height="3.4" rx="1.7" className="e-k" />
+    </>
+  ),
 };
 
 export function TitleEmblem({ id }: { id: EmblemId }) {

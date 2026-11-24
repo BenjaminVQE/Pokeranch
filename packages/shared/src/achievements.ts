@@ -192,6 +192,7 @@ export const EMBLEMS = [
   'paradox',
   'dna',
   'beasts',
+  'pokedex',
 ] as const;
 export type EmblemId = (typeof EMBLEMS)[number];
 
@@ -277,7 +278,14 @@ export const ORNAMENT_STYLE: Record<OrnamentId, OrnamentStyle> = {
   crown: { glyph: '♛', emblem: 'crown', flourish: 'laurel', c1: '#fde047', c2: '#b45309', fx: 'sparkle' },
   laurels: { glyph: '❧', emblem: 'trophy', flourish: 'scroll', c1: '#fde68a', c2: '#ca8a04', fx: 'leaf' },
   vortex: { glyph: '֍', emblem: 'tower', flourish: 'waves', c1: '#c4b5fd', c2: '#6d28d9', fx: 'orbit' },
-  galaxy: { glyph: '✧', emblem: 'dex', flourish: 'feathers', c1: '#a5b4fc', c2: '#7c3aed', fx: 'star' },
+  galaxy: {
+    glyph: 'emblem:pokedex',
+    emblem: 'pokedex',
+    flourish: 'feathers',
+    c1: '#a5b4fc',
+    c2: '#7c3aed',
+    fx: 'star',
+  },
   'shiny-aura': {
     glyph: '✦',
     emblem: 'gem',
