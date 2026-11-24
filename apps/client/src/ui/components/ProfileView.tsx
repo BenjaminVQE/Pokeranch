@@ -426,7 +426,6 @@ export function ProfileView({ data, editable }: { data: Profile; editable: boole
                 label: 'Gagnés depuis le début',
                 value: p.pokedollarsEarned,
                 suffix: ' ₽',
-                hint: 'ne baisse jamais quand tu dépenses',
               },
             ]}
           />
