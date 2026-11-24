@@ -2,12 +2,22 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { GAME_MODE_BY_TAB, ballPricesOf, type Announcement, type BallType } from '@pokeranch/shared';
 import { api } from './client';
+import { useUi } from '../stores/ui';
 import type { Instance, Me, PlayerState, Pokedex } from './types';
 
 export const useMe = () =>
   useQuery({ queryKey: ['me'], queryFn: () => api.get<{ user: Me | null }>('/api/auth/me') });
+/** True while a fight is on screen (animation, then recap): its winnings must not show before it is over */
+const fightOnScreen = () => useUi.getState().battle !== null;
 export const usePlayer = () =>
-  useQuery({ queryKey: ['player'], queryFn: () => api.get<PlayerState>('/api/player/state') });
+  useQuery({
+    queryKey: ['player'],
+    queryFn: () => api.get<PlayerState>('/api/player/state'),
+    // Coming back to the window (or the network) during a fight must not reload the balance: the server already holds the
+    // winnings, they appear with the recap
+    refetchOnWindowFocus: () => !fightOnScreen(),
+    refetchOnReconnect: () => !fightOnScreen(),
+  });
 /** The modes an admin switched off (refreshed now and then: a mode comes back without a reload) */
 export const useModes = () =>
   useQuery({
