@@ -72,6 +72,8 @@ function buildGroups(list: Instance[]): Group[] {
   return [...map.entries()].map(([key, items]) => {
     const unlocked = items.filter((i) => !i.locked);
     const first = items[0]!;
+    // The card shows the best copy of the group: its level gives the power and the stats (not the first one in the list)
+    const maxLevel = Math.max(...items.map((i) => i.level));
     return {
       key,
       items,
@@ -82,9 +84,9 @@ function buildGroups(list: Instance[]): Group[] {
       isNew: items.some((i) => i.isNew),
       hasFavorite: items.some((i) => i.favorite),
       canFuse: unlocked.length >= FUSION.copiesRequired && first.stars < FUSION.maxStars,
-      power: computePower(first.speciesId, first.stars, first.level),
-      maxLevel: Math.max(...items.map((i) => i.level)),
-      stats: computeStats(first.speciesId, first.stars, Math.max(...items.map((i) => i.level))),
+      power: computePower(first.speciesId, first.stars, maxLevel),
+      maxLevel,
+      stats: computeStats(first.speciesId, first.stars, maxLevel),
     };
   });
 }
