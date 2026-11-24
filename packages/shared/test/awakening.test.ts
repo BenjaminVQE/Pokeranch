@@ -17,4 +17,10 @@ describe('awakening ranks are a long climb', () => {
     expect(AWAKENING_TUNING_DEFAULT.xp[0]! / towerFight).toBeGreaterThan(200);
     expect(AWAKENING_TUNING_DEFAULT.xp.reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(20_000_000);
   });
+
+  it('costs a real pile of Baies too: the whole climb is several times what a realm change costs', () => {
+    const total = AWAKENING_TUNING_DEFAULT.baies.reduce((a, b) => a + b, 0);
+    expect(AWAKENING_TUNING_DEFAULT.baies[0]!).toBeGreaterThanOrEqual(10_000);
+    expect(total).toBeGreaterThanOrEqual(300_000);
+  });
 });
