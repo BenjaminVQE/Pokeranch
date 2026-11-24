@@ -18,9 +18,9 @@ describe('awakening ranks are a long climb', () => {
     expect(AWAKENING_TUNING_DEFAULT.xp.reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(20_000_000);
   });
 
-  it('costs a real pile of Baies too: the whole climb is several times what a realm change costs', () => {
+  it('costs about 100 000 Baies in all for the five ranks', () => {
     const total = AWAKENING_TUNING_DEFAULT.baies.reduce((a, b) => a + b, 0);
-    expect(AWAKENING_TUNING_DEFAULT.baies[0]!).toBeGreaterThanOrEqual(10_000);
-    expect(total).toBeGreaterThanOrEqual(300_000);
+    expect(total).toBeGreaterThanOrEqual(95_000);
+    expect(total).toBeLessThanOrEqual(105_000);
   });
 });

@@ -269,7 +269,7 @@ export interface AwakeningTuning {
 }
 export const AWAKENING_TUNING_DEFAULT: AwakeningTuning = {
   xp: [1_000_000, 2_000_000, 4_000_000, 7_000_000, 12_000_000],
-  baies: [10_000, 25_000, 50_000, 90_000, 150_000],
+  baies: [3_000, 8_000, 15_000, 28_000, 46_000],
 };
 /** Can this Pokémon still fill its awakening gauge (6 stars, maximum level, not at the last rank)? */
 export const canAwaken = (level: number, stars: number, rank = 0) =>
