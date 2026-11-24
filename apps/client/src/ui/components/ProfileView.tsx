@@ -425,6 +425,12 @@ export function ProfileView({ data, editable }: { data: Profile; editable: boole
               { label: 'Victoires', value: p.battlesWon },
               { label: 'Défaites', value: p.battlesLost },
               { label: 'Taux de victoire', value: winRate, suffix: ' %' },
+              {
+                label: 'Pokédollars gagnés',
+                value: p.fightPokedollars,
+                suffix: ' ₽',
+                hint: 'en combat, depuis ton premier combat',
+              },
             ]}
           />
         </div>

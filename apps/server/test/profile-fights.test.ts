@@ -65,4 +65,28 @@ describe('profile: fights dispatched by mode', () => {
     const { stats } = await getProfile(u);
     expect(stats.ballsOpened).toEqual({ poke: 3, master: 1 });
   });
+
+  it('adds up the Pokédollars won in fights since the beginning', async () => {
+    const u = (await upsertUser(`test:${randomUUID()}`, 'Rich', null)).id;
+    const row = (mode: string, rewards: Record<string, unknown>) => ({
+      userId: u,
+      mode,
+      ref: 'x',
+      seed: 1,
+      playerTeam: [],
+      enemyTeam: [],
+      winner: 0,
+      rewards,
+    });
+    await db.insert(battles).values([
+      row('grass', { pokedollars: 120 }),
+      row('gym', { pokedollars: 5000, badge: 1 }),
+      row('tower', { pokedollars: 0 }),
+      row('boss', { xp: 10 }), // no Pokédollars in this one
+    ]);
+    expect((await getProfile(u)).pve.fightPokedollars).toBe(5120);
+    expect(
+      (await getProfile((await upsertUser(`test:${randomUUID()}`, 'Poor', null)).id)).pve.fightPokedollars,
+    ).toBe(0);
+  });
 });

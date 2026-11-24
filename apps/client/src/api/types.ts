@@ -171,6 +171,7 @@ export interface Profile {
     battlesWon: number;
     battlesLost: number;
     byMode: Record<string, { won: number; lost: number }>;
+    fightPokedollars: number;
   };
   ranks: Record<string, { rank: number; score: number } | null>;
 }
