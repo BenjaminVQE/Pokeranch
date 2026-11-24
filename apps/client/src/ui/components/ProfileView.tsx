@@ -383,12 +383,10 @@ export function ProfileView({ data, editable }: { data: Profile; editable: boole
               ...BALL_TYPES.filter((b) => (data.stats.ballsOpened[b] ?? 0) > 0).map((b) => ({
                 label: BALLS[b].label,
                 value: data.stats.ballsOpened[b] ?? 0,
-                total: data.stats.totalOpened,
               })),
               {
                 label: 'Sortes de Balls ouvertes',
                 value: BALL_TYPES.filter((b) => (data.stats.ballsOpened[b] ?? 0) > 0).length,
-                total: BALL_TYPES.length,
               },
             ]}
           />
