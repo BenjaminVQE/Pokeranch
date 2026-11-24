@@ -15,6 +15,37 @@ export interface PatchNote {
  */
 export const PATCH_NOTES: PatchNote[] = [
   {
+    id: '2026-11-24c',
+    date: '24 novembre 2026',
+    title: 'Un jeu plus fluide',
+    items: [
+      {
+        kind: 'improved',
+        text: 'Performances : la liste de ton équipe, les sélecteurs de Pokémon et la Collection n’affichent plus tout d’un coup : les Pokémon se chargent au fil du défilement, ce qui évite les ralentissements (et les blocages du PC) avec une grosse collection. Le défilement de la Collection, les barres du haut et du bas et le chat consomment aussi beaucoup moins.',
+      },
+      {
+        kind: 'improved',
+        text: 'Combats : l’affichage est plus léger (les animations sont limitées à 45 images par seconde). Les Pokémon ont maintenant une taille qui suit leur taille réelle : Rayquaza ou Wailord dominent le terrain, Pikachu reste petit.',
+      },
+      {
+        kind: 'new',
+        text: 'Paramètres : une option « Lissage des sprites (antialiasing) » permet de choisir entre des sprites lissés ou nets et pixelisés (et un rendu un peu plus léger), à ton goût.',
+      },
+      {
+        kind: 'fix',
+        text: 'Hautes herbes en mode auto : les combats ne laissent plus de mémoire derrière eux quand la fenêtre est en arrière-plan (fini les écrans noirs), et le mode auto réessaie après un raté réseau passager au lieu de s’arrêter tout de suite.',
+      },
+      {
+        kind: 'fix',
+        text: 'Monde : sur un écran de largeur moyenne, la carte ne recouvre plus le panneau de sélection, et la barre de vie du Boss du Monde s’affiche correctement.',
+      },
+      {
+        kind: 'new',
+        text: 'Balls : un bouton 100 pour ouvrir ou acheter 100 Balls d’un coup.',
+      },
+    ],
+  },
+  {
     id: '2026-11-24',
     date: '24 novembre 2026',
     title: 'Raids un peu plus abordables',
