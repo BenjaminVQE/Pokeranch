@@ -1195,6 +1195,40 @@ const EMBLEM: Record<EmblemId, ReactNode> = {
       <circle cx="25.7" cy="57" r="2.6" className="e-w" />
     </>
   ),
+  // Guardian of the beasts: thunder, fire and water, one coin each (Raikou, Entei, Suicune)
+  beasts: (
+    <>
+      <path d="M32 17L17 45H47z" className="e-sk" strokeWidth="9" strokeLinejoin="round" />
+      <path d="M32 17L17 45H47z" className="e-sa" strokeWidth="3.4" strokeLinejoin="round" opacity=".7" />
+      {(
+        [
+          [32, 17],
+          [17, 45],
+          [47, 45],
+        ] as const
+      ).map(([x, y]) => (
+        <g key={`${x}-${y}`}>
+          <circle cx={x} cy={y} r="14.5" className="e-k" />
+          <circle cx={x} cy={y} r="12" className="e-a" />
+          <circle cx={x} cy={y} r="12" className="e-sw" strokeWidth="1.2" opacity=".6" />
+        </g>
+      ))}
+      <g transform="translate(32 17)">
+        <path d="M3 -9L-5 1H0L-3 9L6 -2H1z" className="e-k" />
+      </g>
+      <g transform="translate(17 45)">
+        <path
+          d="M-1 -10C0 -6 6 -3 6 3A6.5 6.5 0 0 1 -7 3C-7 0 -5 -2 -4 -4C-3 -2 -2 -1 -1 -1C-2 -5 0 -7 -1 -10z"
+          className="e-k"
+        />
+        <path d="M-0.5 8C-3.6 8 -4 4.4 -2 2.4C-1 4 1 4 1.4 2C3.4 4.4 3 8 -0.5 8z" className="e-a" />
+      </g>
+      <g transform="translate(47 45)">
+        <path d="M0 -10C5 -3 8 0 8 4A8 8 0 0 1 -8 4C-8 0 -5 -3 0 -10z" className="e-k" />
+        <path d="M-4 4a4.6 4.6 0 0 0 3.6 4.4" className="e-sa" strokeWidth="2" strokeLinecap="round" />
+      </g>
+    </>
+  ),
 };
 
 export function TitleEmblem({ id }: { id: EmblemId }) {

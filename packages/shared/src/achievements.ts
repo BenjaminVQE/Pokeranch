@@ -191,6 +191,7 @@ export const EMBLEMS = [
   'eternamax',
   'paradox',
   'dna',
+  'beasts',
 ] as const;
 export type EmblemId = (typeof EMBLEMS)[number];
 
@@ -492,8 +493,8 @@ export const ORNAMENT_STYLE: Record<OrnamentId, OrnamentStyle> = {
     fx: 'wind',
   },
   'legend-beasts': {
-    glyph: '♨',
-    emblem: 'burst',
+    glyph: 'emblem:beasts',
+    emblem: 'beasts',
     flourish: 'horns',
     c1: '#fcd34d',
     c2: '#7f1d1d',
