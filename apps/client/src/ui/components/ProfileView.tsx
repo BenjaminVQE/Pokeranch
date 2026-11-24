@@ -24,6 +24,7 @@ import { CloseButton, ItemIcon, PokeSprite, Stars } from './common';
 import { PokemonPicker } from './PokemonPicker';
 import { AchievementsPanel, AchievementsSummary } from './AchievementsPanel';
 import { TitleBanner } from './TitleBanner';
+import { HardIcon } from './TitleEmblem';
 
 const fmt = (n: number) => n.toLocaleString('fr-FR');
 
@@ -448,7 +449,7 @@ export function ProfileView({ data, editable }: { data: Profile; editable: boole
             className={`hard ${badgeMode === 'hard' ? 'active' : ''}`}
             onClick={() => setBadgeMode('hard')}
           >
-            🔥 Hard{' '}
+            <HardIcon /> Hard{' '}
             <small>
               {p.hardBadges}/{p.gyms.length}
             </small>

@@ -23,6 +23,7 @@ import { artworkUrl, backgroundUrl, badgeUrl, spriteUrl, typeIconUrl } from '../
 import { useUi } from '../../stores/ui';
 import { ItemIcon, Modal, PokeSprite, Stars, TypeBadge, TypeDots } from '../components/common';
 import { GrassMap } from '../components/GrassMap';
+import { HardIcon } from '../components/TitleEmblem';
 import { PokemonPicker, usePokemonFilters, useProgressive } from '../components/PokemonPicker';
 import { PowerTag } from '../components/PowerTag';
 
@@ -169,7 +170,7 @@ export function CombatPage({ sub }: { sub: Sub }) {
             start(
               '/api/pve/gym',
               { gymIndex: g.index, hard },
-              `${hard ? '🔥 HARD · ' : ''}${g.title} ${g.leader} veut se battre !`,
+              `${hard ? 'HARD · ' : ''}${g.title} ${g.leader} veut se battre !`,
               g.leader,
             )
           }
@@ -296,7 +297,7 @@ function GymsView({
           title={pve.hard.unlocked ? undefined : 'Termine toutes les Arènes pour débloquer le mode Hard'}
           onClick={() => switchMode(true)}
         >
-          {pve.hard.unlocked ? '🔥' : '🔒'} Hard
+          {pve.hard.unlocked ? <HardIcon /> : '🔒'} Hard
           <small>
             {pve.hard.unlocked ? `${pve.hard.badges}/${pve.gyms.length}` : 'après toutes les Arènes'}
           </small>
