@@ -23,7 +23,7 @@ import { artworkUrl, backgroundUrl, badgeUrl, spriteUrl, typeIconUrl } from '../
 import { useUi } from '../../stores/ui';
 import { ItemIcon, Modal, PokeSprite, Stars, TypeBadge, TypeDots } from '../components/common';
 import { GrassMap } from '../components/GrassMap';
-import { PokemonPicker, usePokemonFilters } from '../components/PokemonPicker';
+import { PokemonPicker, usePokemonFilters, useProgressive } from '../components/PokemonPicker';
 import { PowerTag } from '../components/PowerTag';
 
 type Sub = 'grass' | 'gyms' | 'tower';
@@ -454,6 +454,7 @@ export function TeamPicker({ current, onClose }: { current: string[]; onClose: (
   const { toast } = useUi();
   const [sel, setSel] = useState<string[]>(current);
   const { sorted, bar } = usePokemonFilters(list);
+  const { visible, sentinel } = useProgressive(sorted);
   const toggle = (id: string) => {
     sfx.click();
     setSel((s) =>
@@ -567,7 +568,7 @@ export function TeamPicker({ current, onClose }: { current: string[]; onClose: (
       </div>
       {bar}
       <div className="picker-grid">
-        {sorted.map((m) => {
+        {visible.map((m) => {
           const s = getSpecies(m.speciesId);
           const idx = sel.indexOf(m.id);
           return (
@@ -591,6 +592,7 @@ export function TeamPicker({ current, onClose }: { current: string[]; onClose: (
             </button>
           );
         })}
+        {sentinel}
       </div>
       <button className="btn btn-red big" disabled={!sel.length} onClick={save}>
         Valider l’équipe

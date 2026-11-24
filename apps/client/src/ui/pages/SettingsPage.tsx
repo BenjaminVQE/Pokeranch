@@ -4,6 +4,7 @@ import { api, ApiError } from '../../api/client';
 import { useGuild, useMe } from '../../api/hooks';
 import type { AchievementsResponse, Profile } from '../../api/types';
 import { sfx } from '../../audio/sfx';
+import { getAntialias, setAntialias } from '../../lib/graphics';
 import { useUi } from '../../stores/ui';
 import { RewardLine } from '../components/Cosmetics';
 import { ChangePassword } from '../components/EmailAuth';
@@ -84,12 +85,39 @@ export function SettingsPage() {
         </div>
       </section>
 
+      <h3 className="settings-section">Affichage</h3>
+      <section className="settings-card">
+        <h4>Combats</h4>
+        <AntialiasToggle />
+      </section>
+
       <h3 className="settings-section">Zone dangereuse</h3>
       <DeleteAccount
         hasGuild={!!guild?.guild}
         leaderWithMembers={guild?.guild?.role === 'leader' && guild.guild.members.length > 1}
       />
     </div>
+  );
+}
+
+function AntialiasToggle() {
+  const [on, setOn] = useState(getAntialias);
+  return (
+    <label className="check">
+      <input
+        type="checkbox"
+        checked={on}
+        onChange={(e) => {
+          setAntialias(e.target.checked);
+          setOn(e.target.checked);
+        }}
+      />{' '}
+      Lissage des sprites (antialiasing)
+      <small className="hint dark">
+        Désactivé : sprites nets mais pixelisés, et un affichage un peu plus léger. Pris en compte au prochain
+        combat.
+      </small>
+    </label>
   );
 }
 
