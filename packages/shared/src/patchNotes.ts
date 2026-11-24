@@ -21,7 +21,7 @@ export const PATCH_NOTES: PatchNote[] = [
     items: [
       {
         kind: 'new',
-        text: 'Succès : 19 nouveaux groupes de Pokémon Légendaires et Fabuleux à compléter, chacun avec son titre et son ornement animé : Forces de la Nature (Boréas, Fulguris, Démétéros, Amovénus), Gardiens de Sinnoh, Rêves et Cauchemars (Darkrai, Cresselia), Prince des Mers (Phione, Manaphy), Messagers des Étoiles (Celebi, Jirachi, Deoxys), Élu d’Arceus (Arceus, Dialga, Palkia, Giratina), les Mousquetaires (avec Keldeo), les Mythes d’Unys, de Kalos et d’Alola, la Lignée Cosmique (Cosmog à Necrozma), la Chimère de Synthèse, Meltan et Melmetal, les Sauveurs de Galar, les Régis (avec Regieleki et Regidrago), les Cavaliers de la Couronne, les Fléaux de Ruine, le trio Fidèle et les Secrets de Paldea. Ils sont dans la catégorie Légendes des succès.',
+        text: 'Succès : 19 nouveaux groupes de Pokémon Légendaires et Fabuleux à compléter, chacun avec son titre et son ornement animé : Forces de la Nature (Boréas, Fulguris, Démétéros, Amovénus), Gardiens de Sinnoh, Rêves et Cauchemars (Darkrai, Cresselia), Prince des Mers (Phione, Manaphy), Messagers des Étoiles (Celebi, Jirachi, Deoxys), Élu d’Arceus (Arceus, Dialga, Palkia, Giratina), les Mousquetaires (avec Keldeo), les Mythes d’Unys, de Kalos et d’Alola, la Lignée Cosmique (Cosmog à Necrozma), la Chimère de Synthèse, Meltan et Melmetal, les Sauveurs de Galar, les Régis (avec Regieleki et Regidrago), les Cavaliers de la Couronne, les Fléaux de Ruine, le trio Fidèle et les Secrets de Paldea. Chacun a sa propre icône dessinée. Ils sont dans la catégorie Légendes des succès.',
       },
     ],
   },
