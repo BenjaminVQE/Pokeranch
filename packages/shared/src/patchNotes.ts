@@ -25,7 +25,7 @@ export const PATCH_NOTES: PatchNote[] = [
       },
       {
         kind: 'improved',
-        text: 'Succès : les succès débloqués pendant un combat s’affichent maintenant une fois le combat terminé, au lieu de recouvrir l’animation et d’en dévoiler le résultat.',
+        text: 'Combats : les succès débloqués, et les Pokédollars et Balls gagnés (en haut de l’écran), n’apparaissent plus qu’une fois le combat terminé, au lieu de dévoiler le résultat pendant l’animation.',
       },
     ],
   },

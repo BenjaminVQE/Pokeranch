@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback } from 'react';
 import { GAME_MODE_BY_TAB, ballPricesOf, type Announcement, type BallType } from '@pokeranch/shared';
 import { api } from './client';
 import type { Instance, Me, PlayerState, Pokedex } from './types';
@@ -55,8 +56,12 @@ export const usePokedex = () =>
 
 export function usePatchPlayer() {
   const qc = useQueryClient();
-  return (patch: Partial<PlayerState>) =>
-    qc.setQueryData<PlayerState>(['player'], (old) => (old ? { ...old, ...patch } : old));
+  // (a stable function: it can sit in the dependencies of an effect without running it again at every render)
+  return useCallback(
+    (patch: Partial<PlayerState>) =>
+      qc.setQueryData<PlayerState>(['player'], (old) => (old ? { ...old, ...patch } : old)),
+    [qc],
+  );
 }
 
 export const useWorld = () =>

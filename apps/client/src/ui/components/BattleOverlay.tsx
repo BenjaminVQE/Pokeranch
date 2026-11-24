@@ -6,6 +6,7 @@ import { sfx } from '../../audio/sfx';
 import { BattleScene } from '../../game/BattleScene';
 import { SCENE_OVERHEAD_MS, battleDurationMs } from '../../game/battleTiming';
 import { PhaserOverlay } from '../../game/PhaserOverlay';
+import { usePatchPlayer } from '../../api/hooks';
 import { useUi } from '../../stores/ui';
 import { badgeUrl } from '../../lib/assets';
 import { setBgTimeout } from '../../lib/bgTimer';
@@ -145,12 +146,15 @@ function BattleResult({
   auto: { fights: number; onStop: () => void } | null;
 }) {
   const qc = useQueryClient();
+  const patch = usePatchPlayer();
   const won = battle.rewards.won;
   useEffect(() => {
+    // The fight is over: only now do the winnings show in the top bar
+    patch({ pokedollars: battle.pokedollars, balls: battle.balls });
     ['pve', 'player', 'collection', 'pokedex'].forEach((k) => void qc.invalidateQueries({ queryKey: [k] }));
     if (won && !document.hidden)
       [0, 4, 7, 12].forEach((s, i) => setTimeout(() => sfx.coin(s), 200 + i * 110));
-  }, [qc, won]);
+  }, [qc, won, patch, battle]);
   // A Pokémon that evolved by level during the fight gets its evolution scene (one at a time, the first one)
   const setEvolution = useUi((u) => u.setEvolution);
   useEffect(() => {

@@ -16,7 +16,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { presenceLimits } from '../../lib/autoPresence';
 import { setBgTimeout } from '../../lib/bgTimer';
 import { api, ApiError, newIdempotencyKey } from '../../api/client';
-import { useCollection, usePatchPlayer, usePve } from '../../api/hooks';
+import { useCollection, usePve } from '../../api/hooks';
 import type { BattleResponse, Instance, PveState } from '../../api/types';
 import { sfx } from '../../audio/sfx';
 import { artworkUrl, backgroundUrl, badgeUrl, spriteUrl, typeIconUrl } from '../../lib/assets';
@@ -44,7 +44,6 @@ export function CombatPage({ sub }: { sub: Sub }) {
     autoFarmAdd,
     autoPresenceAsk,
   } = useUi();
-  const patch = usePatchPlayer();
   const autoFails = useRef(0);
   const startRef = useRef<
     ((path: string, body: object, intro: string, enemy: string) => Promise<void>) | null
@@ -107,7 +106,7 @@ export function CombatPage({ sub }: { sub: Sub }) {
     setBusy(true);
     try {
       const data = await api.post<BattleResponse>(path, { ...body, idempotencyKey: newIdempotencyKey() });
-      patch({ pokedollars: data.pokedollars, balls: data.balls });
+      // (the Pokédollars and Balls of the top bar are updated when the fight is over, with the recap: not before the animation ends)
       // Warm the HTTP cache so the scene's own loader finds the sprites already downloaded
       for (const m of [...data.player, ...data.enemy]) new Image().src = spriteUrl(m.speciesId, !!m.shiny);
       setBattle({ data, intro, enemyName });
