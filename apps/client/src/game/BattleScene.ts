@@ -124,6 +124,12 @@ export class BattleScene extends Phaser.Scene {
     return Math.min(this.scale.width * 0.3, this.scale.height * 0.32, 230);
   }
 
+  /** On-screen size of a Pokémon: grows with its real height (log curve, so Rayquaza is big without Pikachu being tiny) */
+  private monSize(speciesId: number) {
+    const dm = Math.max(1, getSpecies(speciesId).height); // decimetres
+    return this.size * Math.min(1, Math.max(0.3, 0.32 + 0.185 * Math.log(dm)));
+  }
+
   create() {
     ensureFxTextures(this);
     const w = this.scale.width;
@@ -336,9 +342,11 @@ export class BattleScene extends Phaser.Scene {
         v.box.setAlpha(1);
         const p = this.pos(e.side);
         v.sprite?.destroy();
+        // Feet stay on the shadow whatever the size
+        const d = this.monSize(m.speciesId);
         const s = this.add
-          .image(p.x, p.y, this.key(m.speciesId, !!m.shiny))
-          .setDisplaySize(this.size, this.size);
+          .image(p.x, p.y + (this.size - d) / 2, this.key(m.speciesId, !!m.shiny))
+          .setDisplaySize(d, d);
         if (e.side === 0) s.setFlipX(true);
         const scale = s.scaleX;
         s.setScale(0);
@@ -409,7 +417,7 @@ export class BattleScene extends Phaser.Scene {
             });
             if (e.eff >= 2 || e.crit) this.cameras.main.shake(180, 0.008);
             const num = this.add
-              .text(v.sprite.x, v.sprite.y - this.size / 2, `-${e.dmg}`, {
+              .text(v.sprite.x, v.sprite.y - v.sprite.displayHeight / 2, `-${e.dmg}`, {
                 fontFamily: '"Press Start 2P"',
                 fontSize: e.crit ? '22px' : '16px',
                 color: e.crit ? '#fde047' : '#ffffff',
