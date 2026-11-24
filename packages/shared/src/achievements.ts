@@ -188,6 +188,9 @@ export const EMBLEMS = [
   'chosen',
   'justice',
   'storm',
+  'eternamax',
+  'paradox',
+  'dna',
 ] as const;
 export type EmblemId = (typeof EMBLEMS)[number];
 
@@ -554,8 +557,8 @@ export const ORNAMENT_STYLE: Record<OrnamentId, OrnamentStyle> = {
     fx: 'leaf',
   },
   'legend-genetic': {
-    glyph: '⚛',
-    emblem: 'fusion',
+    glyph: 'emblem:dna',
+    emblem: 'dna',
     flourish: 'arcs',
     c1: '#f0abfc',
     c2: '#581c87',
@@ -570,16 +573,16 @@ export const ORNAMENT_STYLE: Record<OrnamentId, OrnamentStyle> = {
     fx: 'star',
   },
   'legend-swordshield': {
-    glyph: '⛨',
-    emblem: 'shield',
+    glyph: 'emblem:shieldsword',
+    emblem: 'shieldsword',
     flourish: 'horns',
     c1: '#7dd3fc',
     c2: '#9f1239',
     fx: 'flame',
   },
   'legend-paradox': {
-    glyph: '✺',
-    emblem: 'burst',
+    glyph: 'emblem:paradox',
+    emblem: 'paradox',
     flourish: 'scroll',
     c1: '#fb923c',
     c2: '#6d28d9',
@@ -706,8 +709,8 @@ export const ORNAMENT_STYLE: Record<OrnamentId, OrnamentStyle> = {
     fx: 'orbit',
   },
   'legend-galar-saviors': {
-    glyph: 'emblem:shieldsword',
-    emblem: 'shieldsword',
+    glyph: 'emblem:eternamax',
+    emblem: 'eternamax',
     flourish: 'horns',
     c1: '#fda4af',
     c2: '#6d28d9',

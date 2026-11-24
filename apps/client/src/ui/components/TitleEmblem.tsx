@@ -1088,6 +1088,113 @@ const EMBLEM: Record<EmblemId, ReactNode> = {
       />
     </>
   ),
+  // Sauveur de Galar: Eternatus' dark star, a spiked burst around a glowing core
+  eternamax: (
+    <>
+      {[0, 45].map((r) => (
+        <g key={r} style={ROT} transform={`rotate(${r} 32 32)`}>
+          <Out d="M32 1l5 22h22l-18 9 18 9H37l-5 22-5-22H5l18-9-18-9h22z" />
+        </g>
+      ))}
+      {[0, 45].map((r) => (
+        <g key={r} style={ROT} transform={`rotate(${r} 32 32)`}>
+          <path d="M32 3l4 20.5 20 8.5-20 8.5L32 61l-4-20.5L8 32l20-8.5z" className={r ? 'e-b' : 'e-a'} />
+        </g>
+      ))}
+      <circle cx="32" cy="32" r="12" className="e-k" />
+      <circle cx="32" cy="32" r="9.4" className="e-w" />
+      <circle cx="32" cy="32" r="5" className="e-a" />
+    </>
+  ),
+  // Legend of Paldea: a flame and a lightning bolt facing each other (Koraidon and Miraidon)
+  paradox: (
+    <>
+      <circle cx="32" cy="32" r="29" className="e-k" />
+      <circle cx="32" cy="32" r="26" className="e-a" />
+      <path d="M32 6a26 26 0 0 1 0 52z" className="e-b" />
+      <path d="M32 6v52" className="e-sk" strokeWidth="2" />
+      <path
+        d="M21 50c-7-4-8-12-3-19 2 3 4 4 6 4-1-7 2-12 7-16 0 8 7 10 7 18 0 8-6 13-14 13h-3z"
+        className="e-k"
+        stroke="#0b0820"
+        strokeWidth="2.4"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M22 48c-5-3-6-10-2-15 2 2 4 3 6 2-1-6 1-10 5-13 0 7 6 9 6 16 0 6-5 10-11 10z"
+        className="e-w"
+      />
+      <path
+        d="M45 10L35 33h7l-4 21 14-26h-8l5-18z"
+        className="e-k"
+        stroke="#0b0820"
+        strokeWidth="2.4"
+        strokeLinejoin="round"
+      />
+      <path d="M44 13l-8 18h7l-3.4 16.4L50 29h-7z" className="e-a" />
+    </>
+  ),
+  // Genetic prodigy: a DNA double helix
+  dna: (
+    <>
+      <path
+        d="M32.0 4.0 L36.3 6.0 L40.1 8.0 L43.0 10.0 L44.7 12.0 L44.9 14.0 L43.7 16.0 L41.2 18.0 L37.6 20.0 L33.5 22.0 L29.1 24.0 L25.1 26.0 L21.8 28.0 L19.7 30.0 L19.0 32.0 L19.7 34.0 L21.8 36.0 L25.1 38.0 L29.1 40.0 L33.5 42.0 L37.6 44.0 L41.2 46.0 L43.7 48.0 L44.9 50.0 L44.7 52.0 L43.0 54.0 L40.1 56.0 L36.3 58.0 L32.0 60.0"
+        className="e-sk"
+        strokeWidth="8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M32.0 4.0 L27.7 6.0 L23.9 8.0 L21.0 10.0 L19.3 12.0 L19.1 14.0 L20.3 16.0 L22.8 18.0 L26.4 20.0 L30.5 22.0 L34.9 24.0 L38.9 26.0 L42.2 28.0 L44.3 30.0 L45.0 32.0 L44.3 34.0 L42.2 36.0 L38.9 38.0 L34.9 40.0 L30.5 42.0 L26.4 44.0 L22.8 46.0 L20.3 48.0 L19.1 50.0 L19.3 52.0 L21.0 54.0 L23.9 56.0 L27.7 58.0 L32.0 60.0"
+        className="e-sk"
+        strokeWidth="8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M40.1 8L23.9 8M44.5 15L19.5 15M33.5 22L30.5 22M20.6 29L43.4 29M21.8 36L42.2 36M35.6 43L28.4 43M44.9 50L19.1 50M38.3 57L25.7 57"
+        className="e-sk"
+        strokeWidth="6"
+        strokeLinecap="round"
+      />
+      <path
+        d="M40.1 8L23.9 8M44.5 15L19.5 15M33.5 22L30.5 22M20.6 29L43.4 29M21.8 36L42.2 36M35.6 43L28.4 43M44.9 50L19.1 50M38.3 57L25.7 57"
+        className="e-sb"
+        strokeWidth="3"
+        strokeLinecap="round"
+      />
+      <path
+        d="M32.0 4.0 L36.3 6.0 L40.1 8.0 L43.0 10.0 L44.7 12.0 L44.9 14.0 L43.7 16.0 L41.2 18.0 L37.6 20.0 L33.5 22.0 L29.1 24.0 L25.1 26.0 L21.8 28.0 L19.7 30.0 L19.0 32.0 L19.7 34.0 L21.8 36.0 L25.1 38.0 L29.1 40.0 L33.5 42.0 L37.6 44.0 L41.2 46.0 L43.7 48.0 L44.9 50.0 L44.7 52.0 L43.0 54.0 L40.1 56.0 L36.3 58.0 L32.0 60.0"
+        className="e-sa"
+        strokeWidth="4.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M32.0 4.0 L27.7 6.0 L23.9 8.0 L21.0 10.0 L19.3 12.0 L19.1 14.0 L20.3 16.0 L22.8 18.0 L26.4 20.0 L30.5 22.0 L34.9 24.0 L38.9 26.0 L42.2 28.0 L44.3 30.0 L45.0 32.0 L44.3 34.0 L42.2 36.0 L38.9 38.0 L34.9 40.0 L30.5 42.0 L26.4 44.0 L22.8 46.0 L20.3 48.0 L19.1 50.0 L19.3 52.0 L21.0 54.0 L23.9 56.0 L27.7 58.0 L32.0 60.0"
+        className="e-sw"
+        strokeWidth="4.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="40.1" cy="8" r="2.6" className="e-w" />
+      <circle cx="23.9" cy="8" r="2.6" className="e-w" />
+      <circle cx="44.5" cy="15" r="2.6" className="e-w" />
+      <circle cx="19.5" cy="15" r="2.6" className="e-w" />
+      <circle cx="33.5" cy="22" r="2.6" className="e-w" />
+      <circle cx="30.5" cy="22" r="2.6" className="e-w" />
+      <circle cx="20.6" cy="29" r="2.6" className="e-w" />
+      <circle cx="43.4" cy="29" r="2.6" className="e-w" />
+      <circle cx="21.8" cy="36" r="2.6" className="e-w" />
+      <circle cx="42.2" cy="36" r="2.6" className="e-w" />
+      <circle cx="35.6" cy="43" r="2.6" className="e-w" />
+      <circle cx="28.4" cy="43" r="2.6" className="e-w" />
+      <circle cx="44.9" cy="50" r="2.6" className="e-w" />
+      <circle cx="19.1" cy="50" r="2.6" className="e-w" />
+      <circle cx="38.3" cy="57" r="2.6" className="e-w" />
+      <circle cx="25.7" cy="57" r="2.6" className="e-w" />
+    </>
+  ),
 };
 
 export function TitleEmblem({ id }: { id: EmblemId }) {
