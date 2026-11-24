@@ -9,8 +9,11 @@ import { TitleBanner } from './TitleBanner';
 /** Animated banner shown when the server unlocks an achievement (one at a time) */
 export function AchievementPopup() {
   const { achievementQueue, shiftAchievement, setTab } = useUi();
+  // A fight in progress (animation, then recap): the achievements it unlocked wait for its end, so that the banner does not
+  // spoil the result or cover the scene. They stay in the queue and appear one by one once the fight is closed.
+  const fighting = useUi((s) => s.battle !== null);
   const qc = useQueryClient();
-  const a = achievementQueue[0];
+  const a = fighting ? undefined : achievementQueue[0];
   useEffect(() => {
     if (!a) return;
     sfx.jingle();

@@ -15,6 +15,21 @@ export interface PatchNote {
  */
 export const PATCH_NOTES: PatchNote[] = [
   {
+    id: '2026-11-24h',
+    date: '24 novembre 2026',
+    title: 'Tokopisco rééquilibré, succès après le combat',
+    items: [
+      {
+        kind: 'balance',
+        text: 'Talent de Tokopisco (Brume) : la réduction des dégâts Dragon subis est nettement revue à la baisse : −34 % à 1 ★ et −51 % à 6 ★ (elle montait jusqu’à −90 % affiché).',
+      },
+      {
+        kind: 'improved',
+        text: 'Succès : les succès débloqués pendant un combat s’affichent maintenant une fois le combat terminé, au lieu de recouvrir l’animation et d’en dévoiler le résultat.',
+      },
+    ],
+  },
+  {
     id: '2026-11-24f',
     date: '24 novembre 2026',
     title: 'Statistiques du profil plus claires',

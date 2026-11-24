@@ -470,7 +470,8 @@ const TALENTS: Record<string, TalentDef> = {
   'electric-surge': typeBoost('electric', T.typeDamage * 1.5),
   'psychic-surge': typeBoost('psychic', T.typeDamage * 1.5),
   'grassy-surge': fx(typeBoost('grass'), regen(half(T.regen))),
-  'misty-surge': fx(typeBoost('fairy'), resist(['dragon'], 0.3)),
+  // (×2 for the Legendary Tokopisco, ×1.5 at 6 stars: −34 % at 1 star, −51 % at 6 stars; it was −60 % to −90 %)
+  'misty-surge': fx(typeBoost('fairy'), resist(['dragon'], 0.17)),
   'steam-engine': fx(statUp('spe', S * 1.5), typeBoost('fire', tm)),
   'wind-power': fx(typeBoost('electric', tm), shield(half(T.shield))),
   'wind-rider': fx(statUp('spe'), typeBoost('flying', tm)),
