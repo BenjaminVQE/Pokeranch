@@ -7,6 +7,8 @@ import { requireAdmin, logAdmin } from './access';
 import { randomUUID } from 'node:crypto';
 import { adminLinkReferral } from '../referral/service';
 import {
+  getBallPriceOverrides,
+  setBallPriceOverrides,
   getAnnouncements,
   setAnnouncements,
   getDisabledModes,
@@ -19,6 +21,10 @@ import {
   setTowerTuning,
 } from '../../lib/settings';
 import {
+  BALL_PRICE_LIMITS,
+  BALLS,
+  SOLD_BALLS,
+  ballPricesOf,
   ANNOUNCEMENT_LIMITS,
   announcementInputSchema,
   announcementPatchSchema,
@@ -72,6 +78,34 @@ export async function adminRoutes(app: FastifyInstance) {
       switchedOn: before.filter((m) => !disabled.includes(m)),
     });
     return { disabled };
+  });
+  // Live settings: the price of the Balls in the shop
+  const ballPriceBody = z.object(
+    Object.fromEntries(
+      SOLD_BALLS.map((b) => [b, z.number().int().min(BALL_PRICE_LIMITS.min).max(BALL_PRICE_LIMITS.max)]),
+    ),
+  );
+  const ballPriceState = async () => ({
+    prices: ballPricesOf(await getBallPriceOverrides()),
+    defaults: Object.fromEntries(SOLD_BALLS.map((b) => [b, BALLS[b].price])),
+    labels: Object.fromEntries(SOLD_BALLS.map((b) => [b, BALLS[b].label])),
+  });
+  app.get('/api/admin/settings/ball-prices', ballPriceState);
+  app.post('/api/admin/settings/ball-prices', async (req) => {
+    const b = ballPriceBody.parse(req.body) as Record<string, number>;
+    const before = ballPricesOf(await getBallPriceOverrides());
+    // Only what differs from the game's default is kept
+    const overrides = Object.fromEntries(
+      SOLD_BALLS.filter((k) => b[k] !== BALLS[k].price).map((k) => [k, b[k]]),
+    );
+    await setBallPriceOverrides(overrides, req.userId);
+    await logAdmin(req.userId, 'ball_price_settings', null, { before, after: b });
+    return ballPriceState();
+  });
+  app.post('/api/admin/settings/ball-prices/reset', async (req) => {
+    await setBallPriceOverrides({}, req.userId);
+    await logAdmin(req.userId, 'ball_price_settings', null, { reset: true });
+    return ballPriceState();
   });
   // Pop-up announcements shown to every player
   app.get('/api/admin/announcements', async () => ({ items: await getAnnouncements() }));

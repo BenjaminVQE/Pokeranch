@@ -4,6 +4,8 @@ import {
   RAID_TUNING_DEFAULT,
   TOWER_TUNING_DEFAULT,
   type Announcement,
+  type BallPrices,
+  ballPricesOf,
   type GameModeId,
   type RaidTuning,
   type TowerTuning,
@@ -61,3 +63,12 @@ export async function getAnnouncements(): Promise<Announcement[]> {
   return (await read<{ items: Announcement[] }>('announcements', { items: [] })).items;
 }
 export const setAnnouncements = (items: Announcement[], by: string) => write('announcements', { items }, by);
+
+/** What the admins set for the price of the Balls in the shop (only what differs from the game's default) */
+export const getBallPriceOverrides = async () =>
+  (await read<{ prices: BallPrices }>('ballPrices', { prices: {} })).prices;
+export const setBallPriceOverrides = (prices: BallPrices, by: string) => write('ballPrices', { prices }, by);
+/** The price of each Ball in the shop right now */
+export async function getBallPrices() {
+  return ballPricesOf(await getBallPriceOverrides());
+}

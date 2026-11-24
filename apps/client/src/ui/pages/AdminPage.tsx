@@ -2,6 +2,7 @@ import { AnnouncementIcon } from '../components/AnnouncementIcons';
 import { confirmDialog } from '../../stores/confirm';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  BALL_PRICE_LIMITS,
   ANNOUNCEMENT_KINDS,
   ANNOUNCEMENT_LIMITS,
   announcementLive,
@@ -1423,10 +1424,96 @@ function Settings() {
   return (
     <>
       <AnnouncementsCard />
+      <BallPricesCard />
       <ModesCard />
       <RaidCard />
       <TowerCard />
     </>
+  );
+}
+
+/** The price of the Balls in the shop, editable live (players see it within a minute, the purchase uses it at once) */
+function BallPricesCard() {
+  const qc = useQueryClient();
+  const toast = useUi((s) => s.toast);
+  type State = {
+    prices: Record<string, number | null>;
+    defaults: Record<string, number>;
+    labels: Record<string, string>;
+  };
+  const { data } = useQuery({
+    queryKey: ['admin-settings-ball-prices'],
+    queryFn: () => api.get<State>('/api/admin/settings/ball-prices'),
+  });
+  const [draft, setDraft] = useState<Record<string, number> | null>(null);
+  useEffect(() => {
+    if (data && !draft) setDraft(data.prices as Record<string, number>);
+  }, [data, draft]);
+  if (!data || !draft) return <div className="settings-card">Chargement…</div>;
+  const keys = Object.keys(data.defaults);
+  const dirty = keys.some((k) => draft[k] !== data.prices[k]);
+  const invalid = keys.some((k) => !Number.isInteger(draft[k]) || draft[k]! < BALL_PRICE_LIMITS.min);
+  const send = async (path: string, body?: object) => {
+    try {
+      const r = await api.post<State>(path, body ?? {});
+      setDraft(r.prices as Record<string, number>);
+      toast('Prix enregistrés : valables tout de suite à l’achat.', 'success');
+      await qc.invalidateQueries({ queryKey: ['admin-settings-ball-prices'] });
+      await qc.invalidateQueries({ queryKey: ['ball-prices'] });
+      await qc.invalidateQueries({ queryKey: ['admin-log'] });
+    } catch (e) {
+      toast(err(e), 'error');
+    }
+  };
+  return (
+    <div className="settings-card admin-panel">
+      <h4>🛒 Prix des Balls en boutique</h4>
+      <p className="hint">
+        Prix à l’unité, en Pokédollars. Le rabais de 10 % à partir de 10 Balls achetées d’un coup reste
+        appliqué. Les Balls qui ne se vendent pas (Hyper, Master) n’ont pas de prix.
+      </p>
+      <div className="admin-row">
+        {keys.map((k) => (
+          <label key={k}>
+            {data.labels[k]}
+            <input
+              type="number"
+              min={BALL_PRICE_LIMITS.min}
+              max={BALL_PRICE_LIMITS.max}
+              step={10}
+              value={draft[k] ?? ''}
+              onChange={(e) => setDraft({ ...draft, [k]: Number(e.target.value) })}
+            />
+            <small className="hint">
+              Par défaut : {data.defaults[k]!.toLocaleString('fr-FR')} ₽
+              {draft[k] !== data.prices[k] && ` · actuel : ${data.prices[k]!.toLocaleString('fr-FR')} ₽`}
+            </small>
+          </label>
+        ))}
+      </div>
+      <div className="admin-actions">
+        <button
+          className="btn btn-red small"
+          disabled={!dirty || invalid}
+          onClick={() => void send('/api/admin/settings/ball-prices', draft)}
+        >
+          Enregistrer
+        </button>
+        <button
+          className="btn btn-ghost small"
+          disabled={!dirty}
+          onClick={() => setDraft(data.prices as Record<string, number>)}
+        >
+          Annuler
+        </button>
+        <button
+          className="btn btn-ghost small"
+          onClick={() => void send('/api/admin/settings/ball-prices/reset')}
+        >
+          Prix par défaut
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -1925,6 +2012,7 @@ const ACTIONS: Record<string, string> = {
   tower_settings: 'a réglé les gains de la Tour',
   mode_settings: 'a changé les modes de jeu',
   announcement: 'a géré les annonces pop-up',
+  ball_price_settings: 'a changé le prix des Balls',
   raid_settings: 'a réglé les récompenses du Raid',
   grant_form_item: 'a donné / repris un objet de forme à',
 };

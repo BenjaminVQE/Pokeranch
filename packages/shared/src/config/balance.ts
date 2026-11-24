@@ -1,7 +1,7 @@
 /**
  * Every balancing number lives here. Never hard-code these values elsewhere.
  */
-import type { BallType, Rarity } from '../types/pokemon';
+import { BALL_TYPES, type BallType, type Rarity } from '../types/pokemon';
 
 /**
  * Rarity of every species, computed at import from ITS OWN base stat total (BST):
@@ -81,6 +81,18 @@ export const BALLS: Record<BallType, BallConfig> = {
     weights: { common: 0, uncommon: 0, rare: 0, epic: 700, mythical: 180, legendary: 120 },
   },
 };
+
+/** Prices an admin can set live for the Balls sold in the shop (Pokédollars per Ball) */
+export const BALL_PRICE_LIMITS = { min: 1, max: 10_000_000 } as const;
+/** The Balls that are on sale by default: the only ones whose price an admin changes */
+export const SOLD_BALLS = BALL_TYPES.filter((b) => BALLS[b].price !== null);
+export type BallPrices = Partial<Record<BallType, number>>;
+/** The price of each Ball now: what an admin set, else the default of the game (null = not for sale) */
+export function ballPricesOf(overrides: BallPrices = {}): Record<BallType, number | null> {
+  const out = {} as Record<BallType, number | null>;
+  for (const b of BALL_TYPES) out[b] = BALLS[b].price === null ? null : (overrides[b] ?? BALLS[b].price);
+  return out;
+}
 
 export const GACHA = {
   /** 1 / shinyOdds chance on every pull */

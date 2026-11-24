@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { GAME_MODE_BY_TAB, type Announcement } from '@pokeranch/shared';
+import { GAME_MODE_BY_TAB, ballPricesOf, type Announcement, type BallType } from '@pokeranch/shared';
 import { api } from './client';
 import type { Instance, Me, PlayerState, Pokedex } from './types';
 
@@ -15,6 +15,16 @@ export const useModes = () =>
     refetchInterval: 30_000,
     staleTime: 15_000,
   });
+/** What the Balls cost now (an admin can change it live), falling back to the game's default until it is loaded */
+export function useBallPrices(): Record<BallType, number | null> {
+  const { data } = useQuery({
+    queryKey: ['ball-prices'],
+    queryFn: () => api.get<{ prices: Record<BallType, number | null> }>('/api/shop/prices'),
+    refetchInterval: 60_000,
+    staleTime: 30_000,
+  });
+  return data?.prices ?? ballPricesOf();
+}
 /** The pop-up announcements of the admins that are live now */
 export const useAnnouncements = (enabled: boolean) =>
   useQuery({

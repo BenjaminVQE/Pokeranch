@@ -1,10 +1,11 @@
 import { eq } from 'drizzle-orm';
-import { BALL_TYPES, BALLS, DAILY, GACHA, ballsPrice, shinyChance, type BallType } from '@pokeranch/shared';
+import { BALL_TYPES, DAILY, GACHA, ballsPrice, shinyChance, type BallType } from '@pokeranch/shared';
 import { db, type Tx } from '../../db/client';
 import { ballsInventory, gachaPity, wallets } from '../../db/schema';
 import { addBalls, addPokedollars, lockWallet } from '../../lib/economy';
 import { GameError } from '../../lib/errors';
 import { withIdempotency } from '../../lib/idempotency';
+import { getBallPrices } from '../../lib/settings';
 import { hasShinyCharm } from '../pokedex/service';
 
 export async function getBalls(tx: Tx | typeof db, userId: string): Promise<Record<BallType, number>> {
@@ -51,7 +52,7 @@ export async function claimDaily(userId: string, idempotencyKey: string) {
 }
 
 export async function buyBalls(userId: string, ball: BallType, quantity: number, idempotencyKey: string) {
-  const price = BALLS[ball].price;
+  const price = (await getBallPrices())[ball];
   if (price === null) throw new GameError(400, 'Cette Ball ne peut pas être achetée.');
   const total = ballsPrice(price, quantity);
   return withIdempotency(userId, idempotencyKey, async (tx) => {

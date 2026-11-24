@@ -12,7 +12,7 @@ import {
 } from '@pokeranch/shared';
 import { useEffect, useState } from 'react';
 import { api, ApiError, newIdempotencyKey } from '../../api/client';
-import { usePatchPlayer, usePlayer } from '../../api/hooks';
+import { useBallPrices, usePatchPlayer, usePlayer } from '../../api/hooks';
 import type { OpenResult, PlayerState } from '../../api/types';
 import { sfx } from '../../audio/sfx';
 import { useUi } from '../../stores/ui';
@@ -48,6 +48,7 @@ function useCountdown(iso: string | null) {
 
 export function GachaPage() {
   const { data: player } = usePlayer();
+  const prices = useBallPrices();
   const patch = usePatchPlayer();
   const qc = useQueryClient();
   const { setOpening, toast } = useUi();
@@ -158,7 +159,8 @@ export function GachaPage() {
           const cfg = BALLS[b];
           const owned = player.balls[b];
           const n = Math.max(1, qty[b] ?? 1);
-          const price = cfg.price ? ballsPrice(cfg.price, n) : 0;
+          const unit = prices[b];
+          const price = unit ? ballsPrice(unit, n) : 0;
           return (
             <article key={b} className={`ball-card ball-${b}`}>
               <div className="ball-visual">
@@ -216,7 +218,7 @@ export function GachaPage() {
                   <span className="btn-top">Ouvrir</span>
                   <span className="btn-sub">×{n}</span>
                 </button>
-                {cfg.price !== null && (
+                {unit !== null && (
                   <button
                     className="btn btn-blue"
                     disabled={busy || player.pokedollars < price || n > GACHA.maxPerBuy}
