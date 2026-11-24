@@ -7759,6 +7759,13 @@ main:has(.world-page) {
 .bell-item.k-world {
   border-left-color: #f97316;
 }
+.bell-item.k-announce {
+  border-left-color: #e63946;
+}
+.bell-item.k-announce .bell-go span {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .bell-item.k-guild {
   border-left-color: #22c55e;
 }
@@ -10684,23 +10691,6 @@ body:has(.auto-lock) .toasts {
 }
 
 /* ---- Admin announcements (pop-up) ---- */
-.modal.announcement {
-  max-width: 460px;
-  border-top: 4px solid var(--accent, #e63946);
-}
-.modal.announcement.event {
-  border-top-color: #f4b400;
-}
-.modal.announcement.warning,
-.modal.announcement.maintenance {
-  border-top-color: #ff7a00;
-}
-.announcement-body {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  line-height: 1.5;
-  margin: 8px 0 14px;
-}
 .admin-announce-form {
   display: grid;
   gap: 8px;
@@ -10743,4 +10733,52 @@ body:has(.auto-lock) .toasts {
   border-radius: 12px;
   padding: 10px 12px;
   resize: vertical;
+}
+
+/* The admins' announcements: a card that never blocks anything and leaves by itself */
+.announce-toast {
+  position: fixed;
+  top: 76px;
+  right: 16px;
+  z-index: 90;
+  width: min(360px, calc(100vw - 32px));
+  padding: 12px 40px 10px 14px;
+  background: var(--panel);
+  color: var(--ink);
+  border: 3px solid #334155;
+  border-left: 6px solid #e63946;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  animation: popIn 0.3s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+.announce-toast.k-event {
+  border-left-color: #f4b400;
+}
+.announce-toast.k-warning,
+.announce-toast.k-maintenance {
+  border-left-color: #ff7a00;
+}
+.announce-toast p {
+  margin: 6px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+  max-height: 40vh;
+  overflow-y: auto;
+}
+.announce-toast small {
+  opacity: 0.65;
+}
+.announce-toast .announce-close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+@media (max-width: 640px) {
+  .announce-toast {
+    top: 64px;
+    right: 16px;
+    left: 16px;
+    width: auto;
+  }
 }

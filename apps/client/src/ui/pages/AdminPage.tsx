@@ -1472,8 +1472,9 @@ function AnnouncementsCard() {
     <div className="settings-card admin-panel">
       <h4>📣 Annonces pop-up</h4>
       <p className="hint">
-        Une fenêtre s’ouvre chez chaque joueur connecté, une seule fois par annonce (il peut la fermer). «
-        Réafficher » la montre de nouveau à tous. Texte simple, sans mise en forme.
+        Une carte discrète s’affiche en haut à droite chez chaque joueur connecté (elle ne bloque rien et
+        disparaît toute seule après quelques secondes), puis l’annonce reste dans ses notifications 🔔 jusqu’à
+        ce qu’il la marque comme lue. « Réafficher » la renvoie à tous. Texte simple, sans mise en forme.
       </p>
       <div className="admin-announce-form">
         <input

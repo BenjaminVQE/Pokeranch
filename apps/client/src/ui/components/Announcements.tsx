@@ -1,58 +1,55 @@
-import { ANNOUNCEMENT_KINDS } from '@pokeranch/shared';
-import { useState } from 'react';
+import { ANNOUNCEMENT_KINDS, type Announcement } from '@pokeranch/shared';
+import { useEffect, useState } from 'react';
 import { useAnnouncements, useMe } from '../../api/hooks';
-import { useUi } from '../../stores/ui';
-import { Modal } from './common';
+import { useNotifs } from '../../stores/notifications';
+import { CloseButton } from './common';
 
-const KEY = 'pokeranch.announcementsSeen';
+/** How long the card stays: a little more for a long message (the bell keeps the text anyway) */
+const showMs = (a: Announcement) => Math.min(20_000, 7_000 + a.body.length * 40);
 
-/** id → the revision the player closed (an admin's « Réafficher » raises the revision) */
-const readSeen = (): Record<string, number> => {
-  try {
-    return JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, number>;
-  } catch {
-    return {};
-  }
-};
-const writeSeen = (seen: Record<string, number>) => {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(seen));
-  } catch {
-    /* private window: the announcement will simply show again */
-  }
-};
-
-/** Opens the announcements of the admins one after the other, each once per player */
+/**
+ * The admins' announcements never block the game: a card slides in at the top right, goes away by itself after a while
+ * (or when closed), and the announcement stays in the notification bell until the player marks it as read.
+ * Each announcement (and each « Réafficher ») is pushed to the bell once, so a player never gets it twice.
+ */
 export function AnnouncementHost() {
   const { data: me } = useMe();
   const { data } = useAnnouncements(!!me?.user);
-  const patchNotesOpen = useUi((s) => !!s.patchNotes);
-  // Closed in this session even when the browser cannot store it
-  const [closed, setClosed] = useState<Record<string, number>>({});
-  if (!me?.user || patchNotesOpen) return null;
-  const seen = { ...readSeen(), ...closed };
-  const next = data?.items.find((a) => (seen[a.id] ?? 0) < a.rev);
-  if (!next) return null;
-  const close = () => {
-    const done = { ...readSeen(), [next.id]: next.rev };
-    // Forget the announcements an admin deleted, so the list does not grow forever
-    const ids = new Set(data?.items.map((a) => a.id));
-    for (const id of Object.keys(done)) if (!ids.has(id)) delete done[id];
-    writeSeen(done);
-    setClosed((c) => ({ ...c, [next.id]: next.rev }));
-  };
-  const k = ANNOUNCEMENT_KINDS[next.kind];
+  const push = useNotifs((s) => s.push);
+  const [queue, setQueue] = useState<Announcement[]>([]);
+
+  useEffect(() => {
+    if (!data) return;
+    const fresh: Announcement[] = [];
+    for (const a of data.items) {
+      const id = `announce:${a.id}:${a.rev}`;
+      if (useNotifs.getState().seen.includes(id)) continue;
+      push({
+        id,
+        kind: 'announce',
+        title: `${ANNOUNCEMENT_KINDS[a.kind].icon} ${a.title}`,
+        text: a.body,
+      });
+      fresh.push(a);
+    }
+    if (fresh.length) setQueue((q) => [...q, ...fresh]);
+  }, [data, push]);
+
+  const current = queue[0];
+  useEffect(() => {
+    if (!current) return;
+    const t = setTimeout(() => setQueue((q) => q.slice(1)), showMs(current));
+    return () => clearTimeout(t);
+  }, [current]);
+  if (!current) return null;
   return (
-    <Modal onClose={close} className={`announcement ${next.kind}`}>
-      <h3>
-        {k.icon} {next.title}
-      </h3>
-      <p className="announcement-body">{next.body}</p>
-      <div className="patch-actions">
-        <button className="btn btn-red" onClick={close}>
-          Compris
-        </button>
-      </div>
-    </Modal>
+    <aside className={`announce-toast k-${current.kind}`} role="status" aria-live="polite">
+      <b>
+        {ANNOUNCEMENT_KINDS[current.kind].icon} {current.title}
+      </b>
+      <p>{current.body}</p>
+      <small>Elle reste dans tes notifications 🔔</small>
+      <CloseButton className="announce-close" onClick={() => setQueue((q) => q.slice(1))} />
+    </aside>
   );
 }
