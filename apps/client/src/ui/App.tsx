@@ -10,6 +10,7 @@ import { useMe } from '../api/hooks';
 import { useUi, type Tab } from '../stores/ui';
 import { EvolutionOverlay } from './components/EvolutionOverlay';
 import { AchievementPopup } from './components/AchievementPopup';
+import { useAwakeningTuning } from '../api/hooks';
 import { BossEventPopup } from './components/BossEventPopup';
 import { Chat } from './components/Chat';
 import { OpeningOverlay } from './components/OpeningOverlay';
@@ -255,10 +256,17 @@ export function App() {
       <OpeningOverlay />
       <EvolutionOverlay />
       <BattleOverlay />
+      <AwakeningSync />
       <AchievementPopup />
       <BossEventPopup />
       <Toasts />
       <ConfirmHost />
     </div>
   );
+}
+
+/** Keeps the live awakening values (bonus per rank, stars needed) up to date on every page, not only in the Collection */
+function AwakeningSync() {
+  useAwakeningTuning();
+  return null;
 }

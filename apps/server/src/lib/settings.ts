@@ -5,6 +5,7 @@ import {
   TOWER_TUNING_DEFAULT,
   type Announcement,
   AWAKENING_TUNING_DEFAULT,
+  applyAwakeningLive,
   type AwakeningTuning,
   type BallPrices,
   ballPricesOf,
@@ -76,9 +77,19 @@ export async function getBallPrices() {
 }
 
 /** What the awakening ranks cost (gauge in XP, Baies): the defaults of the game, or what an admin set */
-export const getAwakeningTuning = () => read<AwakeningTuning>('awakening', AWAKENING_TUNING_DEFAULT);
-export const setAwakeningTuning = (t: AwakeningTuning, by: string) => write('awakening', t, by);
+export async function getAwakeningTuning(): Promise<AwakeningTuning> {
+  // (a setting saved before the bonus and the stars could be tuned has only the gauge and the cost: the rest is the default)
+  const t = { ...AWAKENING_TUNING_DEFAULT, ...(await read<Partial<AwakeningTuning>>('awakening', {})) };
+  // The stats and rules of the server read the live values: keep them in step with the setting
+  applyAwakeningLive(t);
+  return t;
+}
+export async function setAwakeningTuning(t: AwakeningTuning, by: string) {
+  await write('awakening', t, by);
+  applyAwakeningLive(t);
+}
 export async function resetAwakeningTuning() {
   await db.delete(gameSettings).where(eq(gameSettings.key, 'awakening'));
   cache.delete('awakening');
+  applyAwakeningLive(AWAKENING_TUNING_DEFAULT);
 }

@@ -262,18 +262,43 @@ export const AWAKENING = {
   /** Stat bonus per rank (0.03 = +3 % per rank, +15 % at rank 5) */
   statBonusPerRank: 0.03,
 };
-/** What each rank costs: the gauge to fill (XP) and the Baies, index = the rank being reached minus 1. Tunable live by the admins */
+/**
+ * What the awakening costs and gives. Tunable live by the admins: the gauge to fill (XP) and the Baies, index = the rank
+ * being reached minus 1; the stat bonus of each rank; the stars needed to be allowed to awaken.
+ */
 export interface AwakeningTuning {
   xp: number[];
   baies: number[];
+  /** Stat bonus per rank (0.03 = +3 %) */
+  bonusPerRank: number;
+  /** Stars needed to fill the gauge and awaken */
+  minStars: number;
 }
 export const AWAKENING_TUNING_DEFAULT: AwakeningTuning = {
   xp: [1_000_000, 2_000_000, 4_000_000, 7_000_000, 12_000_000],
   baies: [1_000, 2_500, 5_000, 9_000, 15_000],
+  bonusPerRank: AWAKENING.statBonusPerRank,
+  minStars: AWAKENING.minStars,
 };
-/** Can this Pokémon still fill its awakening gauge (6 stars, maximum level, not at the last rank)? */
+/** Limits the admins can set (checked by the server, used by the form) */
+export const AWAKENING_LIMITS = { maxBonusPerRank: 0.2 };
+/**
+ * The values of the tuning that stats and rules read everywhere (computeStats, canAwaken…): the server loads them from the
+ * admin settings, the client from the server. One place to set them, instead of passing the tuning through every call.
+ */
+export const awakeningLive = {
+  bonusPerRank: AWAKENING.statBonusPerRank,
+  minStars: AWAKENING.minStars,
+};
+export function applyAwakeningLive(t: Partial<Pick<AwakeningTuning, 'bonusPerRank' | 'minStars'>>) {
+  if (typeof t.bonusPerRank === 'number' && Number.isFinite(t.bonusPerRank))
+    awakeningLive.bonusPerRank = Math.max(0, Math.min(AWAKENING_LIMITS.maxBonusPerRank, t.bonusPerRank));
+  if (typeof t.minStars === 'number' && Number.isInteger(t.minStars))
+    awakeningLive.minStars = Math.max(1, Math.min(6, t.minStars));
+}
+/** Can this Pokémon still fill its awakening gauge (enough stars, maximum level, not at the last rank)? */
 export const canAwaken = (level: number, stars: number, rank = 0) =>
-  level >= BATTLE.maxLevel && stars >= AWAKENING.minStars && rank < AWAKENING.maxRank;
+  level >= BATTLE.maxLevel && stars >= awakeningLive.minStars && rank < AWAKENING.maxRank;
 /** Does this Pokémon still gain XP (a level to climb, or a gauge to fill)? */
 export const gainsXp = (level: number, stars: number, rank = 0) =>
   level < BATTLE.maxLevel || canAwaken(level, stars, rank);

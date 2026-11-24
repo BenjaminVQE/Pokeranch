@@ -1,4 +1,4 @@
-import { AWAKENING, FUSION, WORLD } from '../config/balance';
+import { awakeningLive, FUSION, WORLD } from '../config/balance';
 import { getSpecies } from '../data';
 import type { BaseStats, StatKey } from '../types/pokemon';
 import { STAT_KEYS } from '../types/pokemon';
@@ -6,7 +6,7 @@ import { STAT_KEYS } from '../types/pokemon';
 /** Effective stats: simplified official formula at the given level + star bonus + awakening rank bonus */
 export function computeStats(speciesId: number, stars: number, level: number, awakening = 0): BaseStats {
   const base = getSpecies(speciesId).stats;
-  const mult = 1 + FUSION.statBonusPerStar * (stars - 1) + AWAKENING.statBonusPerRank * awakening;
+  const mult = 1 + FUSION.statBonusPerStar * (stars - 1) + awakeningLive.bonusPerRank * awakening;
   const out = {} as BaseStats;
   for (const k of STAT_KEYS as readonly StatKey[]) {
     const raw =

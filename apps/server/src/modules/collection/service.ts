@@ -422,12 +422,12 @@ export async function awaken(userId: string, instanceId: string, idempotencyKey:
       .where(and(eq(pokemonInstances.id, instanceId), eq(pokemonInstances.userId, userId)))
       .for('update');
     if (!m) throw new GameError(404, 'Pokémon introuvable.');
-    if (m.stars < AWAKENING.minStars)
-      throw new GameError(400, `Il faut ${AWAKENING.minStars} étoiles pour pouvoir s’éveiller.`);
+    const tuning = await getAwakeningTuning();
+    if (m.stars < tuning.minStars)
+      throw new GameError(400, `Il faut ${tuning.minStars} étoiles pour pouvoir s’éveiller.`);
     if (m.level < BATTLE.maxLevel)
       throw new GameError(400, `Il doit d’abord atteindre le niveau ${BATTLE.maxLevel}.`);
     if (m.awakening >= AWAKENING.maxRank) throw new GameError(400, 'Ce Pokémon est déjà au dernier rang.');
-    const tuning = await getAwakeningTuning();
     const need = tuning.xp[m.awakening] ?? Infinity;
     if (m.xp < need) throw new GameError(400, 'La jauge d’éveil n’est pas encore pleine.');
     const baies = await addBaies(tx, userId, -(tuning.baies[m.awakening] ?? 0));

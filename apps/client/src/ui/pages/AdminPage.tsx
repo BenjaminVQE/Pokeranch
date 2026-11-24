@@ -3,6 +3,8 @@ import { confirmDialog } from '../../stores/confirm';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AWAKENING,
+  AWAKENING_LIMITS,
+  FUSION,
   type AwakeningTuning,
   BALL_PRICE_LIMITS,
   ANNOUNCEMENT_KINDS,
@@ -1451,7 +1453,12 @@ function AwakeningCard() {
   if (!data || !draft) return <div className="settings-card">Chargement…</div>;
   const dirty = JSON.stringify(draft) !== JSON.stringify(data.tuning);
   const invalid =
-    [...draft.xp, ...draft.baies].some((n) => !Number.isInteger(n) || n < 0) || draft.xp.some((n) => n < 1);
+    [...draft.xp, ...draft.baies].some((n) => !Number.isInteger(n) || n < 0) ||
+    draft.xp.some((n) => n < 1) ||
+    !Number.isInteger(draft.minStars) ||
+    draft.minStars < 1 ||
+    draft.minStars > FUSION.maxStars ||
+    !(draft.bonusPerRank >= 0 && draft.bonusPerRank <= AWAKENING_LIMITS.maxBonusPerRank);
   const send = async (path: string, body?: object) => {
     try {
       const r = await api.post<{ tuning: AwakeningTuning }>(path, body ?? {});
@@ -1468,12 +1475,40 @@ function AwakeningCard() {
     setDraft({ ...draft, [key]: draft[key].map((x, j) => (j === i ? v : x)) });
   return (
     <div className="settings-card admin-panel">
-      <h4>✺ Éveil : jauge et coût de chaque rang</h4>
+      <h4>✺ Éveil : étoiles, bonus de stats, jauge et coût des rangs</h4>
       <p className="hint">
-        Un Pokémon à {AWAKENING.minStars} ★ et niveau 100 remplit une jauge avec l’XP qu’il gagne ; quand elle
-        est pleine, le joueur peut l’éveiller contre des Baies (+
-        {Math.round(AWAKENING.statBonusPerRank * 100)} % de stats par rang, {AWAKENING.maxRank} rangs). Une
-        jauge déjà commencée garde ses points si tu changes le coût.
+        Un Pokémon avec assez d’étoiles et niveau 100 remplit une jauge avec l’XP qu’il gagne ; quand elle est
+        pleine, le joueur peut l’éveiller contre des Baies ({AWAKENING.maxRank} rangs). Une jauge déjà
+        commencée garde ses points si tu changes le coût.
+      </p>
+      <div className="admin-row">
+        <label>
+          Étoiles nécessaires (1 à {FUSION.maxStars})
+          <input
+            type="number"
+            min={1}
+            max={FUSION.maxStars}
+            step={1}
+            value={draft.minStars}
+            onChange={(e) => setDraft({ ...draft, minStars: Number(e.target.value) })}
+          />
+        </label>
+        <label>
+          Bonus de stats par rang (en %)
+          <input
+            type="number"
+            min={0}
+            max={AWAKENING_LIMITS.maxBonusPerRank * 100}
+            step={0.5}
+            value={Math.round(draft.bonusPerRank * 1000) / 10}
+            onChange={(e) => setDraft({ ...draft, bonusPerRank: Number(e.target.value) / 100 })}
+          />
+        </label>
+      </div>
+      <p className="hint">
+        Bonus au rang {AWAKENING.maxRank} : +{Math.round(draft.bonusPerRank * AWAKENING.maxRank * 1000) / 10}{' '}
+        % de stats (en plus du bonus des étoiles). Le bonus s’applique tout de suite à la puissance et aux
+        combats, pour tous les joueurs.
       </p>
       <div className="admin-awaken-grid">
         <div className="admin-awaken-line head">

@@ -1,7 +1,6 @@
 import { confirmDialog } from '../../stores/confirm';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  AWAKENING,
   BATTLE,
   FUSION,
   SOCIAL,
@@ -24,7 +23,7 @@ import {
 } from '@pokeranch/shared';
 import { useMemo, useState, type CSSProperties } from 'react';
 import { api, ApiError, newIdempotencyKey } from '../../api/client';
-import { useCollection, useFormItems, usePatchPlayer } from '../../api/hooks';
+import { useAwakeningTuning, useCollection, useFormItems, usePatchPlayer } from '../../api/hooks';
 import type { EvolveResult, FuseResult, Instance } from '../../api/types';
 import { sfx } from '../../audio/sfx';
 import { useUi } from '../../stores/ui';
@@ -377,6 +376,7 @@ function GroupDetail({
   const s = getSpecies(group.speciesId);
   const qc = useQueryClient();
   const patch = usePatchPlayer();
+  const awakeningTuning = useAwakeningTuning();
   const { toast, setTab, setPokedexTarget } = useUi();
   const [busy, setBusy] = useState(false);
   /** The Pokémon being evolved and the evolutions it can take */
@@ -624,10 +624,11 @@ function GroupDetail({
 
       <div className="instances">
         <h4>Exemplaires ({group.items.length})</h4>
-        {group.stars < AWAKENING.minStars && (
+        {group.stars < awakeningTuning.minStars && (
           <p className="awaken-hint">
-            Éveil : à {AWAKENING.minStars} ★ et niveau {BATTLE.maxLevel}, l’XP remplit une jauge qui donne des
-            rangs d’éveil (+{Math.round(AWAKENING.statBonusPerRank * 100)} % de stats par rang).
+            Éveil : à {awakeningTuning.minStars} ★ et niveau {BATTLE.maxLevel}, l’XP remplit une jauge qui
+            donne des rangs d’éveil (+{Math.round(awakeningTuning.bonusPerRank * 1000) / 10} % de stats par
+            rang).
           </p>
         )}
         {group.items.map((i) => (

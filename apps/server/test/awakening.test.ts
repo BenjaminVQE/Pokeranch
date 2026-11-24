@@ -16,6 +16,7 @@ import { redis } from '../src/lib/redis';
 import { upsertUser } from '../src/modules/auth/service';
 import { awaken } from '../src/modules/collection/service';
 import { fightTower } from '../src/modules/pve/service';
+import { getAwakeningTuning, resetAwakeningTuning, setAwakeningTuning } from '../src/lib/settings';
 
 afterAll(async () => {
   await sql.end();
@@ -123,5 +124,47 @@ describe('awakening (server)', () => {
     await fightTower(u, key());
     expect((await row(six.id)).xp).toBeGreaterThan(0);
     expect((await row(five.id)).xp).toBe(0);
+  });
+});
+
+describe('awakening values the admins can change', () => {
+  it('the bonus per rank and the stars needed follow the admin setting, and the default comes back on reset', async () => {
+    const base = computePower(6, 6, 100, 3);
+    const admin = await newUser();
+    try {
+      await setAwakeningTuning({ ...AWAKENING_TUNING_DEFAULT, bonusPerRank: 0.1, minStars: 5 }, admin);
+      // +10 % per rank instead of +3 %: the same rank-3 Pokémon is stronger
+      expect(computePower(6, 6, 100, 3)).toBeGreaterThan(base);
+      expect((await getAwakeningTuning()).bonusPerRank).toBe(0.1);
+      // 5 stars are now enough to fill the gauge and to awaken
+      expect(canAwaken(100, 5, 0)).toBe(true);
+      expect(gainsXp(100, 5, 0)).toBe(true);
+      expect(canAwaken(100, 4, 0)).toBe(false);
+      const u = await newUser();
+      const five = await give(u, { stars: 5, xp: AWAKENING_TUNING_DEFAULT.xp[0]! });
+      await expect(awaken(u, five.id, key())).resolves.toBeTruthy();
+      expect((await row(five.id)).awakening).toBe(1);
+    } finally {
+      await resetAwakeningTuning();
+    }
+    // back to the defaults
+    expect(computePower(6, 6, 100, 3)).toBe(base);
+    expect(canAwaken(100, 5, 0)).toBe(false);
+    expect((await getAwakeningTuning()).minStars).toBe(AWAKENING_TUNING_DEFAULT.minStars);
+  });
+
+  it('a setting saved before these values existed (gauge and cost only) is completed with the defaults', async () => {
+    const admin = await newUser();
+    try {
+      await setAwakeningTuning(
+        { xp: AWAKENING_TUNING_DEFAULT.xp, baies: AWAKENING_TUNING_DEFAULT.baies } as never,
+        admin,
+      );
+      const t = await getAwakeningTuning();
+      expect(t.bonusPerRank).toBe(AWAKENING_TUNING_DEFAULT.bonusPerRank);
+      expect(t.minStars).toBe(AWAKENING_TUNING_DEFAULT.minStars);
+    } finally {
+      await resetAwakeningTuning();
+    }
   });
 });

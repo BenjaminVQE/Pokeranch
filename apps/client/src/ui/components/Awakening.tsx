@@ -34,7 +34,7 @@ export function AwakeningRow({ inst, name }: { inst: Instance; name: string }) {
   const qc = useQueryClient();
   const toast = useUi((s) => s.toast);
   const [busy, setBusy] = useState(false);
-  if (inst.stars < AWAKENING.minStars) return null;
+  if (inst.stars < tuning.minStars) return null;
   const rank = inst.awakening;
   const last = rank >= AWAKENING.maxRank;
   const need = tuning.xp[rank] ?? 0;
@@ -46,7 +46,7 @@ export function AwakeningRow({ inst, name }: { inst: Instance; name: string }) {
   const awaken = async () => {
     if (busy) return;
     const ok = await confirmDialog(
-      `Éveiller ${name} au rang ${rank + 1} ?\n\nÇa coûte ${nf(cost)} Baies et remet la jauge à zéro. Chaque rang ajoute +${Math.round(AWAKENING.statBonusPerRank * 100)} % à toutes ses stats.`,
+      `Éveiller ${name} au rang ${rank + 1} ?\n\nÇa coûte ${nf(cost)} Baies et remet la jauge à zéro. Chaque rang ajoute +${Math.round(tuning.bonusPerRank * 1000) / 10} % à toutes ses stats.`,
       { title: 'Éveil', confirmLabel: 'Éveiller' },
     );
     if (!ok) return;

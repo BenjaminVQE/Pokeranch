@@ -25,8 +25,10 @@ import {
 } from '../../lib/settings';
 import {
   AWAKENING,
+  AWAKENING_LIMITS,
   AWAKENING_TUNING_DEFAULT,
   BALL_PRICE_LIMITS,
+  FUSION,
   BALLS,
   SOLD_BALLS,
   ballPricesOf,
@@ -116,6 +118,8 @@ export async function adminRoutes(app: FastifyInstance) {
   const awakeningBody = z.object({
     xp: z.array(z.number().int().min(1).max(100_000_000)).length(AWAKENING.maxRank),
     baies: z.array(z.number().int().min(0).max(10_000_000)).length(AWAKENING.maxRank),
+    bonusPerRank: z.number().min(0).max(AWAKENING_LIMITS.maxBonusPerRank),
+    minStars: z.number().int().min(1).max(FUSION.maxStars),
   });
   app.get('/api/admin/settings/awakening', async () => ({
     tuning: await getAwakeningTuning(),

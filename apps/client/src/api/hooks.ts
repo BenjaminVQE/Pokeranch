@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AWAKENING_TUNING_DEFAULT,
+  applyAwakeningLive,
   GAME_MODE_BY_TAB,
   ballPricesOf,
   type Announcement,
@@ -38,8 +39,12 @@ export function useAwakeningTuning(): AwakeningTuning {
     queryKey: ['awakening-tuning'],
     queryFn: () => api.get<{ tuning: AwakeningTuning }>('/api/collection/awakening'),
     staleTime: 60_000,
+    refetchInterval: 120_000,
   });
-  return data?.tuning ?? AWAKENING_TUNING_DEFAULT;
+  const tuning = data?.tuning ?? AWAKENING_TUNING_DEFAULT;
+  // The power / stats computed on this side read the same live values as the server (bonus per rank, stars needed)
+  applyAwakeningLive(tuning);
+  return tuning;
 }
 /** The pop-up announcements of the admins that are live now */
 export const useAnnouncements = (enabled: boolean) =>
