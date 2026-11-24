@@ -79,14 +79,22 @@ export async function getProfile(userId: string) {
 
   const [pity] = await db.select().from(gachaPity).where(eq(gachaPity.userId, userId));
   const [pve] = await db.select().from(pveProgress).where(eq(pveProgress.userId, userId));
-  const [won] = await db
-    .select({ n: count() })
+  // Fights by mode and result (winner 0 = the player): one query, then dispatched below
+  const fightRows = await db
+    .select({ mode: battles.mode, winner: battles.winner, n: count() })
     .from(battles)
-    .where(and(eq(battles.userId, userId), eq(battles.winner, 0)));
-  const [lost] = await db
-    .select({ n: count() })
-    .from(battles)
-    .where(and(eq(battles.userId, userId), eq(battles.winner, 1)));
+    .where(eq(battles.userId, userId))
+    .groupBy(battles.mode, battles.winner);
+  const byMode: Record<string, { won: number; lost: number }> = {};
+  for (const r of fightRows) {
+    // World fights against players: attacking a city ('raid') or an army in the field ('field')
+    const group = r.mode === 'raid' || r.mode === 'field' ? 'pvp' : r.mode;
+    const e = (byMode[group] ??= { won: 0, lost: 0 });
+    if (r.winner === 0) e.won += r.n;
+    else if (r.winner === 1) e.lost += r.n;
+  }
+  const won = { n: Object.values(byMode).reduce((t, e) => t + e.won, 0) };
+  const lost = { n: Object.values(byMode).reduce((t, e) => t + e.lost, 0) };
   const badges = pve?.gymBadges ?? 0;
   const hardBadges = pve?.hardBadges ?? 0;
   const partner = u.partnerInstanceId ? byId.get(u.partnerInstanceId) : undefined;
@@ -143,6 +151,8 @@ export async function getProfile(userId: string) {
       wildWins: pve?.wildWins ?? 0,
       battlesWon: won?.n ?? 0,
       battlesLost: lost?.n ?? 0,
+      /** Fights by mode: grass, gym, tower, camp (World camps), boss (World boss), pvp (World fights against players) */
+      byMode,
     },
     ranks: await getRanks(userId),
   };

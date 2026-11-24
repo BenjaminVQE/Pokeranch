@@ -179,6 +179,16 @@ export function ProfileView({ data, editable }: { data: Profile; editable: boole
   const p = data.pve;
   const winRate =
     p.battlesWon + p.battlesLost ? Math.round((p.battlesWon / (p.battlesWon + p.battlesLost)) * 100) : 0;
+  // Fights of one mode: « wins / fights » with the defeats under the label
+  const fights = (mode: string): StatRow => {
+    const f = p.byMode[mode] ?? { won: 0, lost: 0 };
+    return {
+      label: 'Combats gagnés',
+      value: f.won,
+      total: f.won + f.lost,
+      hint: `${f.lost} défaite${f.lost > 1 ? 's' : ''}`,
+    };
+  };
   const partner = data.user.partner;
   return (
     <div className="profile-view">
@@ -370,7 +380,7 @@ export function ProfileView({ data, editable }: { data: Profile; editable: boole
           <StatCard
             img="grass.png"
             title="Hautes herbes"
-            rows={[{ label: 'Sauvages vaincus', value: p.wildWins }]}
+            rows={[{ label: 'Sauvages vaincus', value: p.wildWins }, fights('grass')]}
           />
           <StatCard
             img="gym.png"
@@ -378,12 +388,22 @@ export function ProfileView({ data, editable }: { data: Profile; editable: boole
             rows={[
               { label: 'Badges', value: p.badges, total: p.gyms.length, hint: 'mode Normal' },
               { label: 'Badges Hard', value: p.hardBadges, total: p.gyms.length, hint: 'mode Hard' },
+              fights('gym'),
             ]}
           />
           <StatCard
             img="tower.png"
             title="Tour de Combat"
-            rows={[{ label: 'Étage record', value: p.towerMaxFloor }]}
+            rows={[{ label: 'Étage record', value: p.towerMaxFloor }, fights('tower')]}
+          />
+          <StatCard
+            img="world.png"
+            title="Monde"
+            rows={[
+              { ...fights('pvp'), label: 'Contre des joueurs', hint: 'attaques de villes et d’armées' },
+              { ...fights('camp'), label: 'Camps sauvages' },
+              { ...fights('boss'), label: 'Boss du Monde' },
+            ]}
           />
           <StatCard
             item="amulet-coin"

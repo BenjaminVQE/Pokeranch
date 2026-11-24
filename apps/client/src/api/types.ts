@@ -169,6 +169,7 @@ export interface Profile {
     wildWins: number;
     battlesWon: number;
     battlesLost: number;
+    byMode: Record<string, { won: number; lost: number }>;
   };
   ranks: Record<string, { rank: number; score: number } | null>;
 }
