@@ -1,5 +1,7 @@
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import {
+  AWAKENING,
+  BATTLE,
   baseSpeciesId,
   checkFusion,
   EVOLUTION_LEVELS,
@@ -14,10 +16,11 @@ import {
 } from '@pokeranch/shared';
 import { db, type Tx } from '../../db/client';
 import { armies, armyPokemon, buildingPokemon, formItems, pokemonInstances } from '../../db/schema';
-import { addFormItem, addPokedollars, lockWallet } from '../../lib/economy';
+import { addBaies, addFormItem, addPokedollars, lockWallet } from '../../lib/economy';
 import { GameError } from '../../lib/errors';
 import { gameEvents } from '../../lib/events';
 import { withIdempotency } from '../../lib/idempotency';
+import { getAwakeningTuning } from '../../lib/settings';
 import { registerCaught } from '../pokedex/service';
 
 export async function getCollection(userId: string) {
@@ -28,6 +31,8 @@ export async function getCollection(userId: string) {
       stars: pokemonInstances.stars,
       isShiny: pokemonInstances.isShiny,
       level: pokemonInstances.level,
+      xp: pokemonInstances.xp,
+      awakening: pokemonInstances.awakening,
       locked: pokemonInstances.locked,
       favorite: pokemonInstances.favorite,
       isNew: pokemonInstances.isNew,
@@ -402,4 +407,35 @@ export async function release(userId: string, instanceIds: string[], idempotency
   });
   gameEvents.emit('progress', { userId, weeklyPoints: 0, newSpecies: [] });
   return result;
+}
+
+/**
+ * Awakening: a 6-star Pokémon at the maximum level whose gauge is full goes up one rank for some Baies (more stats).
+ * The gauge fills with the XP it earns in fights, in the Pension and in the World once it is at the maximum level.
+ */
+export async function awaken(userId: string, instanceId: string, idempotencyKey: string) {
+  return withIdempotency(userId, idempotencyKey, async (tx) => {
+    await lockWallet(tx, userId);
+    const [m] = await tx
+      .select()
+      .from(pokemonInstances)
+      .where(and(eq(pokemonInstances.id, instanceId), eq(pokemonInstances.userId, userId)))
+      .for('update');
+    if (!m) throw new GameError(404, 'Pokémon introuvable.');
+    if (m.stars < AWAKENING.minStars)
+      throw new GameError(400, `Il faut ${AWAKENING.minStars} étoiles pour pouvoir s’éveiller.`);
+    if (m.level < BATTLE.maxLevel)
+      throw new GameError(400, `Il doit d’abord atteindre le niveau ${BATTLE.maxLevel}.`);
+    if (m.awakening >= AWAKENING.maxRank) throw new GameError(400, 'Ce Pokémon est déjà au dernier rang.');
+    const tuning = await getAwakeningTuning();
+    const need = tuning.xp[m.awakening] ?? Infinity;
+    if (m.xp < need) throw new GameError(400, 'La jauge d’éveil n’est pas encore pleine.');
+    const baies = await addBaies(tx, userId, -(tuning.baies[m.awakening] ?? 0));
+    const rank = m.awakening + 1;
+    await tx
+      .update(pokemonInstances)
+      .set({ awakening: rank, xp: 0 })
+      .where(eq(pokemonInstances.id, instanceId));
+    return { instanceId, awakening: rank, baies };
+  });
 }

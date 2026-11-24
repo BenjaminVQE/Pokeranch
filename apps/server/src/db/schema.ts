@@ -277,7 +277,10 @@ export const pokemonInstances = pgTable(
     stars: smallint('stars').notNull().default(1),
     isShiny: boolean('is_shiny').notNull().default(false),
     level: smallint('level').notNull().default(5),
+    /** At the maximum level of a 6-star Pokémon: the awakening gauge (XP) */
     xp: integer('xp').notNull().default(0),
+    /** Awakening rank, 0 to 5 (needs 6 stars and the maximum level) */
+    awakening: smallint('awakening').notNull().default(0),
     nickname: text('nickname'),
     locked: boolean('locked').notNull().default(false),
     /** Starred by the player (shown first when choosing a partner) */

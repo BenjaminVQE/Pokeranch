@@ -15,6 +15,33 @@ export interface PatchNote {
  */
 export const PATCH_NOTES: PatchNote[] = [
   {
+    id: '2026-11-24b',
+    date: '24 novembre 2026',
+    title: 'L’Éveil, historique du chat et filtre Shiny',
+    items: [
+      {
+        kind: 'new',
+        text: 'Éveil : un Pokémon à 6 ★ et niveau 100 ne perd plus son XP, elle remplit une jauge. Quand la jauge est pleine, tu peux l’éveiller contre des Baies : chaque rang (jusqu’à 5) ajoute +3 % à toutes ses stats. Ça se passe dans la fiche du Pokémon, dans ta Collection. Seuls les Pokémon à 6 ★ peuvent s’éveiller.',
+      },
+      {
+        kind: 'fix',
+        text: 'Chat : tes anciens messages ne disparaissent plus (les annonces les repoussaient hors de la liste). Un bouton « Voir les messages précédents » remonte aussi loin que tu veux, et les anciens messages affichent leur date.',
+      },
+      {
+        kind: 'new',
+        text: 'Collection : un filtre « ✦ Shiny » ne garde que les Pokémon chromatiques.',
+      },
+      {
+        kind: 'fix',
+        text: 'Collection : la puissance d’un groupe de Pokémon identiques suit maintenant son meilleur exemplaire, pour qu’un Pokémon niveau 100 ne soit plus classé comme son double de niveau 5.',
+      },
+      {
+        kind: 'improved',
+        text: 'Mobile : meilleure lisibilité (connexion, Monde, classement avec titres, notifications, combat) et le champ du chat n’est plus caché par la barre du bas.',
+      },
+    ],
+  },
+  {
     id: '2026-11-24',
     date: '24 novembre 2026',
     title: 'Raids un peu plus abordables',

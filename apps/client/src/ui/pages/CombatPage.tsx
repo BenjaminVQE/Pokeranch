@@ -584,7 +584,7 @@ export function TeamPicker({ current, onClose }: { current: string[]; onClose: (
               <span className="pick-stats">
                 <small className="pick-level">Niv. {m.level}</small>
                 <small className="pick-power" title="Puissance">
-                  <PowerTag value={computePower(m.speciesId, m.stars, m.level)} />
+                  <PowerTag value={computePower(m.speciesId, m.stars, m.level, m.awakening)} />
                 </small>
               </span>
               <Stars n={m.stars} />

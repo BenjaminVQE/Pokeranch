@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import {
+  awakenSchema,
   evolveSchema,
   favoriteSchema,
   formAttachSchema,
@@ -11,8 +12,10 @@ import {
   releaseSchema,
 } from '@pokeranch/shared';
 import { requireAuth } from '../../lib/session';
+import { getAwakeningTuning } from '../../lib/settings';
 import {
   attachForm,
+  awaken,
   detachForm,
   evolve,
   fuse,
@@ -35,6 +38,12 @@ export async function collectionRoutes(app: FastifyInstance) {
   app.post('/api/collection/lock', async (req) => {
     const { instanceId, locked } = lockSchema.parse(req.body);
     return setLocked(req.userId, instanceId, locked);
+  });
+  // What each awakening rank costs (the admins can change it)
+  app.get('/api/collection/awakening', async () => ({ tuning: await getAwakeningTuning() }));
+  app.post('/api/collection/awaken', async (req) => {
+    const { instanceId, idempotencyKey } = awakenSchema.parse(req.body);
+    return awaken(req.userId, instanceId, idempotencyKey);
   });
   app.get('/api/collection/form-items', async (req) => ({ items: await getFormItems(req.userId) }));
   app.post('/api/collection/form/attach', async (req) => {

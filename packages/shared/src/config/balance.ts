@@ -252,6 +252,33 @@ export const BATTLE = {
 export const xpToNext = (level: number) => Math.round(10 * level ** 1.5);
 
 /**
+ * Awakening (Éveil): the XP a Pokémon can no longer use at the maximum level fills a gauge instead, and each full gauge
+ * (plus some Baies) raises its awakening rank. Only a 6-star Pokémon at the maximum level can awaken, so the stars
+ * still matter: they are the entrance. Each rank adds `statBonusPerRank` to every stat (on top of the stars' bonus).
+ */
+export const AWAKENING = {
+  minStars: 6,
+  maxRank: 5,
+  /** Stat bonus per rank (0.03 = +3 % per rank, +15 % at rank 5) */
+  statBonusPerRank: 0.03,
+};
+/** What each rank costs: the gauge to fill (XP) and the Baies, index = the rank being reached minus 1. Tunable live by the admins */
+export interface AwakeningTuning {
+  xp: number[];
+  baies: number[];
+}
+export const AWAKENING_TUNING_DEFAULT: AwakeningTuning = {
+  xp: [50_000, 100_000, 180_000, 300_000, 500_000],
+  baies: [1_000, 2_500, 5_000, 9_000, 15_000],
+};
+/** Can this Pokémon still fill its awakening gauge (6 stars, maximum level, not at the last rank)? */
+export const canAwaken = (level: number, stars: number, rank = 0) =>
+  level >= BATTLE.maxLevel && stars >= AWAKENING.minStars && rank < AWAKENING.maxRank;
+/** Does this Pokémon still gain XP (a level to climb, or a gauge to fill)? */
+export const gainsXp = (level: number, stars: number, rank = 0) =>
+  level < BATTLE.maxLevel || canAwaken(level, stars, rank);
+
+/**
  * Tower money beyond the first hundred floors. Tunable live from the admin panel (the server keeps the current values;
  * these are the defaults): from floor `from` on, the base reward is multiplied by `multiplier`, and by `growth` more for
  * every floor above `from`.

@@ -7,6 +7,9 @@ import { requireAdmin, logAdmin } from './access';
 import { randomUUID } from 'node:crypto';
 import { adminLinkReferral } from '../referral/service';
 import {
+  getAwakeningTuning,
+  setAwakeningTuning,
+  resetAwakeningTuning,
   getBallPriceOverrides,
   setBallPriceOverrides,
   getAnnouncements,
@@ -21,6 +24,8 @@ import {
   setTowerTuning,
 } from '../../lib/settings';
 import {
+  AWAKENING,
+  AWAKENING_TUNING_DEFAULT,
   BALL_PRICE_LIMITS,
   BALLS,
   SOLD_BALLS,
@@ -106,6 +111,26 @@ export async function adminRoutes(app: FastifyInstance) {
     await setBallPriceOverrides({}, req.userId);
     await logAdmin(req.userId, 'ball_price_settings', null, { reset: true });
     return ballPriceState();
+  });
+  // Live settings: what each awakening rank costs (gauge in XP, Baies)
+  const awakeningBody = z.object({
+    xp: z.array(z.number().int().min(1).max(100_000_000)).length(AWAKENING.maxRank),
+    baies: z.array(z.number().int().min(0).max(10_000_000)).length(AWAKENING.maxRank),
+  });
+  app.get('/api/admin/settings/awakening', async () => ({
+    tuning: await getAwakeningTuning(),
+    defaults: AWAKENING_TUNING_DEFAULT,
+  }));
+  app.post('/api/admin/settings/awakening', async (req) => {
+    const b = awakeningBody.parse(req.body);
+    await setAwakeningTuning(b, req.userId);
+    await logAdmin(req.userId, 'awakening_settings', null, b);
+    return { tuning: await getAwakeningTuning(), defaults: AWAKENING_TUNING_DEFAULT };
+  });
+  app.post('/api/admin/settings/awakening/reset', async (req) => {
+    await resetAwakeningTuning();
+    await logAdmin(req.userId, 'awakening_settings', null, { reset: true });
+    return { tuning: await getAwakeningTuning(), defaults: AWAKENING_TUNING_DEFAULT };
   });
   // Pop-up announcements shown to every player
   app.get('/api/admin/announcements', async () => ({ items: await getAnnouncements() }));

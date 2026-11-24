@@ -6,7 +6,7 @@ import {
   WORLD_NODE_TYPES,
   worldPower,
   applyXp,
-  BATTLE,
+  gainsXp,
   armyLoad,
   armySlots,
   barracksLevel,
@@ -93,6 +93,7 @@ import { activeBoss, bossCap } from './bossEvents';
 import { activeCrystals } from '../raid/crystals';
 import { readCampFatigue } from '../../lib/campFatigue';
 import { redis } from '../../lib/redis';
+import { getAwakeningTuning } from '../../lib/settings';
 import { isAdminCached } from '../admin/access';
 import { guildBonus } from '../guild/bonus';
 import { cosmeticsOf } from '../achievements/service';
@@ -106,6 +107,8 @@ export interface ArmyMon {
   level: number;
   xp: number;
   stars: number;
+  /** Awakening rank (0 to 5) */
+  awakening: number;
   shiny: boolean;
   position: number;
 }
@@ -518,6 +521,7 @@ export async function loadArmies(tx: Reader, userId: string) {
           level: pokemonInstances.level,
           xp: pokemonInstances.xp,
           stars: pokemonInstances.stars,
+          awakening: pokemonInstances.awakening,
           shiny: pokemonInstances.isShiny,
           position: armyPokemon.position,
         })
@@ -643,6 +647,7 @@ export interface Resident {
   level: number;
   xp: number;
   stars: number;
+  awakening: number;
   shiny: boolean;
 }
 
@@ -659,6 +664,7 @@ async function loadBuildings(tx: Reader, userId: string, now: Date, persist: boo
           level: pokemonInstances.level,
           xp: pokemonInstances.xp,
           stars: pokemonInstances.stars,
+          awakening: pokemonInstances.awakening,
           shiny: pokemonInstances.isShiny,
         })
         .from(buildingPokemon)
@@ -1078,11 +1084,12 @@ async function collectOne(
     const each = Math.floor(got.xp / units);
     consumed = each * units;
     out.xp = [];
+    const awakeTuning = await getAwakeningTuning();
     if (each > 0)
       for (const r of mine) {
-        // A Pokémon at the maximum level gains nothing more
-        const got = r.level >= BATTLE.maxLevel ? 0 : each;
-        const after = applyXp(r.level, r.xp, got);
+        // A Pokémon at the maximum level gains nothing more, unless a 6-star one fills its awakening gauge
+        const got = gainsXp(r.level, r.stars, r.awakening) ? each : 0;
+        const after = applyXp(r.level, r.xp, got, { stars: r.stars, rank: r.awakening, tuning: awakeTuning });
         if (got > 0)
           await tx
             .update(pokemonInstances)

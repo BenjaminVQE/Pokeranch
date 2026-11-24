@@ -2,6 +2,7 @@ import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import {
   BALL_TYPES,
   BATTLE,
+  gainsXp,
   GYMS,
   GYMS_HARD,
   HARD_GYM,
@@ -28,7 +29,7 @@ import { evolveByLevel } from '../../lib/evolve';
 import { gameEvents } from '../../lib/events';
 import { withIdempotency } from '../../lib/idempotency';
 import { cryptoRandom } from '../../lib/rng';
-import { getTowerTuning } from '../../lib/settings';
+import { getAwakeningTuning, getTowerTuning } from '../../lib/settings';
 import { trackFight } from '../../lib/usage';
 import { capWeeklyPoints } from '../leaderboard/service';
 import { redis } from '../../lib/redis';
@@ -52,7 +53,9 @@ async function loadTeam(tx: Tx | typeof db, userId: string, lock = false) {
   if (!team.length)
     team = [...all]
       .sort(
-        (a, b) => computePower(b.speciesId, b.stars, b.level) - computePower(a.speciesId, a.stars, a.level),
+        (a, b) =>
+          computePower(b.speciesId, b.stars, b.level, b.awakening) -
+          computePower(a.speciesId, a.stars, a.level, a.awakening),
       )
       .slice(0, BATTLE.teamSize);
   if (lock && team.length)
@@ -184,6 +187,7 @@ export async function fight(
       speciesId: m.speciesId,
       level: m.level,
       stars: m.stars,
+      awakening: m.awakening,
       shiny: m.isShiny,
       instanceId: m.id,
     }));
@@ -207,10 +211,11 @@ export async function fight(
         xpBonus,
     );
     const xp = [];
+    const awakeTuning = await getAwakeningTuning();
     for (const m of team) {
-      // A Pokémon at the maximum level gains nothing more
-      const mine = m.level >= BATTLE.maxLevel ? 0 : gained;
-      const next = applyXp(m.level, m.xp, mine);
+      // A Pokémon at the maximum level gains nothing more, unless it is a 6-star one that can still awaken (its gauge fills)
+      const mine = gainsXp(m.level, m.stars, m.awakening) ? gained : 0;
+      const next = applyXp(m.level, m.xp, mine, { stars: m.stars, rank: m.awakening, tuning: awakeTuning });
       if (mine > 0)
         await tx
           .update(pokemonInstances)

@@ -4,6 +4,8 @@ import {
   RAID_TUNING_DEFAULT,
   TOWER_TUNING_DEFAULT,
   type Announcement,
+  AWAKENING_TUNING_DEFAULT,
+  type AwakeningTuning,
   type BallPrices,
   ballPricesOf,
   type GameModeId,
@@ -71,4 +73,12 @@ export const setBallPriceOverrides = (prices: BallPrices, by: string) => write('
 /** The price of each Ball in the shop right now */
 export async function getBallPrices() {
   return ballPricesOf(await getBallPriceOverrides());
+}
+
+/** What the awakening ranks cost (gauge in XP, Baies): the defaults of the game, or what an admin set */
+export const getAwakeningTuning = () => read<AwakeningTuning>('awakening', AWAKENING_TUNING_DEFAULT);
+export const setAwakeningTuning = (t: AwakeningTuning, by: string) => write('awakening', t, by);
+export async function resetAwakeningTuning() {
+  await db.delete(gameSettings).where(eq(gameSettings.key, 'awakening'));
+  cache.delete('awakening');
 }

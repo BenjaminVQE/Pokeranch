@@ -1,5 +1,12 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { GAME_MODE_BY_TAB, ballPricesOf, type Announcement, type BallType } from '@pokeranch/shared';
+import {
+  AWAKENING_TUNING_DEFAULT,
+  GAME_MODE_BY_TAB,
+  ballPricesOf,
+  type Announcement,
+  type AwakeningTuning,
+  type BallType,
+} from '@pokeranch/shared';
 import { api } from './client';
 import type { Instance, Me, PlayerState, Pokedex } from './types';
 
@@ -24,6 +31,15 @@ export function useBallPrices(): Record<BallType, number | null> {
     staleTime: 30_000,
   });
   return data?.prices ?? ballPricesOf();
+}
+/** What each awakening rank costs (gauge in XP, Baies): the admins can change it */
+export function useAwakeningTuning(): AwakeningTuning {
+  const { data } = useQuery({
+    queryKey: ['awakening-tuning'],
+    queryFn: () => api.get<{ tuning: AwakeningTuning }>('/api/collection/awakening'),
+    staleTime: 60_000,
+  });
+  return data?.tuning ?? AWAKENING_TUNING_DEFAULT;
 }
 /** The pop-up announcements of the admins that are live now */
 export const useAnnouncements = (enabled: boolean) =>

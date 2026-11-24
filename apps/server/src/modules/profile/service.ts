@@ -28,13 +28,21 @@ import { getRanks } from '../leaderboard/service';
 
 const GEN_REGION = ['', 'Kanto', 'Johto', 'Hoenn', 'Sinnoh', 'Unys', 'Kalos', 'Alola', 'Galar', 'Paldea'];
 
-const view = (m: { id: string; speciesId: number; stars: number; isShiny: boolean; level: number }) => ({
+const view = (m: {
+  id: string;
+  speciesId: number;
+  stars: number;
+  isShiny: boolean;
+  level: number;
+  awakening: number;
+}) => ({
   id: m.id,
   speciesId: m.speciesId,
   stars: m.stars,
   isShiny: m.isShiny,
   level: m.level,
-  power: computePower(m.speciesId, m.stars, m.level),
+  awakening: m.awakening,
+  power: computePower(m.speciesId, m.stars, m.level, m.awakening),
 });
 
 export async function getProfile(userId: string) {

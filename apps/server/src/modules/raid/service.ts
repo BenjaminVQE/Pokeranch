@@ -451,6 +451,7 @@ export async function launchLobby(userId: string) {
           speciesId: r.speciesId,
           level: r.level,
           stars: r.stars,
+          awakening: r.awakening,
           shiny: r.isShiny,
           instanceId: r.id,
         };

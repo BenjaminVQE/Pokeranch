@@ -40,6 +40,10 @@ export interface Instance {
   stars: number;
   isShiny: boolean;
   level: number;
+  /** Awakening gauge (XP) of a 6-star Pokémon at the maximum level */
+  xp: number;
+  /** Awakening rank, 0 to 5 */
+  awakening: number;
   locked: boolean;
   favorite: boolean;
   isNew: boolean;

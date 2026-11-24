@@ -1,6 +1,8 @@
 import { confirmDialog } from '../../stores/confirm';
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  AWAKENING,
+  BATTLE,
   FUSION,
   SOCIAL,
   RARITIES,
@@ -30,6 +32,7 @@ import { useMarkSeenOnLeave } from '../../lib/useMarkSeenOnLeave';
 import { ItemIcon, Modal, PokeSprite, Stars, TypeDots } from '../components/common';
 import { IconLock, IconMedal, IconStar } from '../components/ActionIcons';
 import { SpeciesDetail } from '../components/SpeciesDetail';
+import { AwakeningPips, AwakeningRow } from '../components/Awakening';
 
 interface Group {
   key: string;
@@ -44,6 +47,8 @@ interface Group {
   power: number;
   /** Highest level in the group (the card shows the best copy) */
   maxLevel: number;
+  /** Awakening rank of the best copy */
+  awakening: number;
   /** Stats of the best copy */
   stats: Record<StatKey, number>;
 }
@@ -74,6 +79,7 @@ function buildGroups(list: Instance[]): Group[] {
     const first = items[0]!;
     // The card shows the best copy of the group: its level gives the power and the stats (not the first one in the list)
     const maxLevel = Math.max(...items.map((i) => i.level));
+    const awakening = Math.max(...items.filter((i) => i.level === maxLevel).map((i) => i.awakening));
     return {
       key,
       items,
@@ -84,9 +90,10 @@ function buildGroups(list: Instance[]): Group[] {
       isNew: items.some((i) => i.isNew),
       hasFavorite: items.some((i) => i.favorite),
       canFuse: unlocked.length >= FUSION.copiesRequired && first.stars < FUSION.maxStars,
-      power: computePower(first.speciesId, first.stars, maxLevel),
+      power: computePower(first.speciesId, first.stars, maxLevel, awakening),
       maxLevel,
-      stats: computeStats(first.speciesId, first.stars, maxLevel),
+      awakening,
+      stats: computeStats(first.speciesId, first.stars, maxLevel, awakening),
     };
   });
 }
@@ -323,6 +330,7 @@ export function CollectionPage() {
                 <span className="qty-level" title="Niveau de la meilleure copie">
                   Niv.{g.maxLevel}
                 </span>
+                {g.awakening > 0 && <AwakeningPips rank={g.awakening} size={8} />}
                 <span className="qty">
                   ×{g.items.length}
                   {g.shinyCount > 0 && <span className="shiny-mark"> ✦{g.shinyCount}</span>}
@@ -443,12 +451,17 @@ function GroupDetail({
   const release = (inst: Instance) =>
     act(async () => {
       if (
-        inst.isShiny &&
-        !(await confirmDialog('Relâcher ce Pokémon Chromatique ?', {
-          title: 'Relâcher',
-          confirmLabel: 'Relâcher',
-          danger: true,
-        }))
+        (inst.isShiny || inst.awakening > 0) &&
+        !(await confirmDialog(
+          inst.awakening > 0
+            ? `Relâcher ce Pokémon éveillé (rang ${inst.awakening}) ? Son éveil sera perdu.`
+            : 'Relâcher ce Pokémon Chromatique ?',
+          {
+            title: 'Relâcher',
+            confirmLabel: 'Relâcher',
+            danger: true,
+          },
+        ))
       )
         return;
       const r = await api.post<{ gain: number; pokedollars: number }>('/api/collection/release', {
@@ -608,12 +621,19 @@ function GroupDetail({
 
       <div className="instances">
         <h4>Exemplaires ({group.items.length})</h4>
+        {group.stars < AWAKENING.minStars && (
+          <p className="awaken-hint">
+            Éveil : à {AWAKENING.minStars} ★ et niveau {BATTLE.maxLevel}, l’XP remplit une jauge qui donne des
+            rangs d’éveil (+{Math.round(AWAKENING.statBonusPerRank * 100)} % de stats par rang).
+          </p>
+        )}
         {group.items.map((i) => (
           <div key={i.id} className="instance-row">
             <PokeSprite id={i.speciesId} shiny={i.isShiny} size={40} />
             <span>
               {i.isShiny ? '✦ Chromatique' : 'Normal'} · Niv. {i.level}
             </span>
+            {i.awakening > 0 && <AwakeningPips rank={i.awakening} size={9} />}
             <span className="date">{new Date(i.obtainedAt).toLocaleDateString('fr-FR')}</span>
             {evolutionChoices(i.speciesId, i.level).length > 0 && (
               <button
@@ -674,6 +694,7 @@ function GroupDetail({
             <button className="btn btn-ghost small" disabled={busy || i.locked} onClick={() => release(i)}>
               Relâcher
             </button>
+            <AwakeningRow inst={i} name={s.name} />
             {formFor === i.id && (
               <div className="form-chooser">
                 {forms

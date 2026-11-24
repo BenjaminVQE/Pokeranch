@@ -2,6 +2,8 @@ import { AnnouncementIcon } from '../components/AnnouncementIcons';
 import { confirmDialog } from '../../stores/confirm';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  AWAKENING,
+  type AwakeningTuning,
   BALL_PRICE_LIMITS,
   ANNOUNCEMENT_KINDS,
   ANNOUNCEMENT_LIMITS,
@@ -1425,10 +1427,105 @@ function Settings() {
     <>
       <AnnouncementsCard />
       <BallPricesCard />
+      <AwakeningCard />
       <ModesCard />
       <RaidCard />
       <TowerCard />
     </>
+  );
+}
+
+/** What each awakening rank costs (the gauge to fill in XP, and the Baies), editable live */
+function AwakeningCard() {
+  const qc = useQueryClient();
+  const toast = useUi((s) => s.toast);
+  const { data } = useQuery({
+    queryKey: ['admin-settings-awakening'],
+    queryFn: () =>
+      api.get<{ tuning: AwakeningTuning; defaults: AwakeningTuning }>('/api/admin/settings/awakening'),
+  });
+  const [draft, setDraft] = useState<AwakeningTuning | null>(null);
+  useEffect(() => {
+    if (data && !draft) setDraft(data.tuning);
+  }, [data, draft]);
+  if (!data || !draft) return <div className="settings-card">Chargement…</div>;
+  const dirty = JSON.stringify(draft) !== JSON.stringify(data.tuning);
+  const invalid =
+    [...draft.xp, ...draft.baies].some((n) => !Number.isInteger(n) || n < 0) || draft.xp.some((n) => n < 1);
+  const send = async (path: string, body?: object) => {
+    try {
+      const r = await api.post<{ tuning: AwakeningTuning }>(path, body ?? {});
+      setDraft(r.tuning);
+      toast('Réglage enregistré : actif tout de suite pour les joueurs.', 'success');
+      await qc.invalidateQueries({ queryKey: ['admin-settings-awakening'] });
+      await qc.invalidateQueries({ queryKey: ['awakening-tuning'] });
+      await qc.invalidateQueries({ queryKey: ['admin-log'] });
+    } catch (e) {
+      toast(err(e), 'error');
+    }
+  };
+  const set = (key: 'xp' | 'baies', i: number, v: number) =>
+    setDraft({ ...draft, [key]: draft[key].map((x, j) => (j === i ? v : x)) });
+  return (
+    <div className="settings-card admin-panel">
+      <h4>✺ Éveil : jauge et coût de chaque rang</h4>
+      <p className="hint">
+        Un Pokémon à {AWAKENING.minStars} ★ et niveau 100 remplit une jauge avec l’XP qu’il gagne ; quand elle
+        est pleine, le joueur peut l’éveiller contre des Baies (+
+        {Math.round(AWAKENING.statBonusPerRank * 100)} % de stats par rang, {AWAKENING.maxRank} rangs). Une
+        jauge déjà commencée garde ses points si tu changes le coût.
+      </p>
+      <div className="admin-awaken-grid">
+        <div className="admin-awaken-line head">
+          <span />
+          <b>Jauge à remplir (XP)</b>
+          <b>Coût (Baies)</b>
+        </div>
+        {draft.xp.map((_, i) => (
+          <div key={i} className="admin-awaken-line">
+            <span>Rang {i + 1}</span>
+            <input
+              type="number"
+              min={1}
+              step={1000}
+              value={draft.xp[i]}
+              onChange={(e) => set('xp', i, Number(e.target.value))}
+            />
+            <input
+              type="number"
+              min={0}
+              step={100}
+              value={draft.baies[i]}
+              onChange={(e) => set('baies', i, Number(e.target.value))}
+            />
+            {(draft.xp[i] !== data.tuning.xp[i] || draft.baies[i] !== data.tuning.baies[i]) && (
+              <small className="hint">
+                avant : {data.tuning.xp[i]!.toLocaleString('fr-FR')} XP ·{' '}
+                {data.tuning.baies[i]!.toLocaleString('fr-FR')} Baies
+              </small>
+            )}
+          </div>
+        ))}
+      </div>
+      <div className="admin-actions">
+        <button
+          className="btn btn-red small"
+          disabled={!dirty || invalid}
+          onClick={() => void send('/api/admin/settings/awakening', draft)}
+        >
+          Enregistrer
+        </button>
+        <button className="btn btn-ghost small" disabled={!dirty} onClick={() => setDraft(data.tuning)}>
+          Annuler
+        </button>
+        <button
+          className="btn btn-ghost small"
+          onClick={() => void send('/api/admin/settings/awakening/reset')}
+        >
+          Valeurs par défaut
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -2013,6 +2110,7 @@ const ACTIONS: Record<string, string> = {
   mode_settings: 'a changé les modes de jeu',
   announcement: 'a géré les annonces pop-up',
   ball_price_settings: 'a changé le prix des Balls',
+  awakening_settings: 'a réglé le coût de l’Éveil',
   raid_settings: 'a réglé les récompenses du Raid',
   grant_form_item: 'a donné / repris un objet de forme à',
 };

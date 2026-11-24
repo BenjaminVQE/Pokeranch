@@ -45,6 +45,7 @@ export const formAttachSchema = z.object({
 export const formDetachSchema = z.object({ instanceId: z.string().uuid() });
 export const favoriteSchema = z.object({ instanceId: z.string().uuid(), favorite: z.boolean() });
 
+export const awakenSchema = z.object({ instanceId: z.string().uuid(), idempotencyKey: idempotencyKeySchema });
 export const claimSchema = z.object({ idempotencyKey: idempotencyKeySchema });
 
 export const devLoginSchema = z.object({

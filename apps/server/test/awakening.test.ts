@@ -1,0 +1,127 @@
+import { randomUUID } from 'node:crypto';
+import { afterAll, describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
+import {
+  AWAKENING,
+  AWAKENING_TUNING_DEFAULT,
+  applyXp,
+  canAwaken,
+  computePower,
+  computeStats,
+  gainsXp,
+} from '@pokeranch/shared';
+import { db, sql } from '../src/db/client';
+import { pokemonInstances, users, wallets } from '../src/db/schema';
+import { redis } from '../src/lib/redis';
+import { upsertUser } from '../src/modules/auth/service';
+import { awaken } from '../src/modules/collection/service';
+import { fightTower } from '../src/modules/pve/service';
+
+afterAll(async () => {
+  await sql.end();
+  redis.disconnect();
+});
+const key = () => randomUUID();
+const newUser = async (baies = 100_000) => {
+  const id = (await upsertUser(`test:${randomUUID()}`, 'Eveil', null)).id;
+  await db.update(wallets).set({ baies }).where(eq(wallets.userId, id));
+  return id;
+};
+const give = async (u: string, extra: Partial<typeof pokemonInstances.$inferInsert> = {}) =>
+  (
+    await db
+      .insert(pokemonInstances)
+      .values({ userId: u, speciesId: 6, level: 100, stars: 6, ...extra })
+      .returning()
+  )[0]!;
+const row = async (id: string) =>
+  (await db.select().from(pokemonInstances).where(eq(pokemonInstances.id, id)))[0]!;
+const baies = async (u: string) => (await db.select().from(wallets).where(eq(wallets.userId, u)))[0]!.baies;
+
+describe('awakening rules (shared)', () => {
+  it('only a 6-star Pokémon at the maximum level can awaken, up to the last rank', () => {
+    expect(canAwaken(100, 6, 0)).toBe(true);
+    expect(canAwaken(100, 5, 0)).toBe(false);
+    expect(canAwaken(99, 6, 0)).toBe(false);
+    expect(canAwaken(100, 6, AWAKENING.maxRank)).toBe(false);
+    expect(gainsXp(99, 1, 0)).toBe(true);
+    expect(gainsXp(100, 5, 0)).toBe(false);
+    expect(gainsXp(100, 6, 0)).toBe(true);
+    expect(gainsXp(100, 6, AWAKENING.maxRank)).toBe(false);
+  });
+
+  it('the gauge fills at the maximum level and stops when it is full; others still gain nothing', () => {
+    const need = AWAKENING_TUNING_DEFAULT.xp[0]!;
+    expect(applyXp(100, 0, 1000, { stars: 6, rank: 0 })).toEqual({ level: 100, xp: 1000 });
+    expect(applyXp(100, need - 10, 5000, { stars: 6, rank: 0 })).toEqual({ level: 100, xp: need });
+    expect(applyXp(100, 0, 1000, { stars: 5, rank: 0 }).xp).toBe(0);
+    expect(applyXp(100, 0, 1000).xp).toBe(0);
+    expect(applyXp(100, 0, 1000, { stars: 6, rank: AWAKENING.maxRank }).xp).toBe(0);
+    // below the maximum level nothing changes: the XP still makes levels
+    expect(applyXp(99, 0, 10, { stars: 6, rank: 0 }).level).toBe(99);
+  });
+
+  it('each rank adds its bonus to every stat and to the power', () => {
+    const base = computeStats(6, 6, 100);
+    const r5 = computeStats(6, 6, 100, 5);
+    for (const k of Object.keys(base) as (keyof typeof base)[]) expect(r5[k]).toBeGreaterThan(base[k]);
+    expect(computePower(6, 6, 100, 5)).toBeGreaterThan(computePower(6, 6, 100, 1));
+    expect(computePower(6, 6, 100, 1)).toBeGreaterThan(computePower(6, 6, 100));
+  });
+});
+
+describe('awakening (server)', () => {
+  it('awakens a full gauge for Baies, one rank at a time, and refuses everything else', async () => {
+    const u = await newUser(20_000);
+    const t = AWAKENING_TUNING_DEFAULT;
+    const m = await give(u, { xp: 0 });
+    await expect(awaken(u, m.id, key())).rejects.toThrow(/jauge/);
+    await db
+      .update(pokemonInstances)
+      .set({ xp: t.xp[0]! - 1 })
+      .where(eq(pokemonInstances.id, m.id));
+    await expect(awaken(u, m.id, key())).rejects.toThrow(/jauge/);
+
+    await db.update(pokemonInstances).set({ xp: t.xp[0]! }).where(eq(pokemonInstances.id, m.id));
+    const k = key();
+    const r = await awaken(u, m.id, k);
+    expect(r.awakening).toBe(1);
+    expect(await row(m.id)).toMatchObject({ awakening: 1, xp: 0 });
+    expect(await baies(u)).toBe(20_000 - t.baies[0]!);
+    // the same request twice is paid once
+    await awaken(u, m.id, k);
+    expect(await baies(u)).toBe(20_000 - t.baies[0]!);
+    // the next rank needs a bigger gauge
+    await db.update(pokemonInstances).set({ xp: t.xp[0]! }).where(eq(pokemonInstances.id, m.id));
+    await expect(awaken(u, m.id, key())).rejects.toThrow(/jauge/);
+  });
+
+  it('refuses a Pokémon under 6 stars, under the maximum level, at the last rank, or without enough Baies', async () => {
+    const u = await newUser(100_000);
+    const five = await give(u, { stars: 5, xp: 999_999 });
+    await expect(awaken(u, five.id, key())).rejects.toThrow(/6 étoiles/);
+    const low = await give(u, { level: 99, xp: 999_999 });
+    await expect(awaken(u, low.id, key())).rejects.toThrow(/niveau 100/);
+    const top = await give(u, { awakening: AWAKENING.maxRank, xp: 999_999 });
+    await expect(awaken(u, top.id, key())).rejects.toThrow(/dernier rang/);
+    const poor = await newUser(0);
+    const mine = await give(poor, { xp: AWAKENING_TUNING_DEFAULT.xp[0]! });
+    await expect(awaken(poor, mine.id, key())).rejects.toThrow(/Baies/);
+    expect((await row(mine.id)).awakening).toBe(0);
+    // not somebody else's Pokémon
+    await expect(awaken(u, mine.id, key())).rejects.toThrow(/introuvable/);
+  });
+
+  it('a fight fills the gauge of a 6-star Pokémon at level 100, not a 5-star one', async () => {
+    const u = await newUser();
+    const six = await give(u, { speciesId: 150 });
+    const five = await give(u, { speciesId: 149, stars: 5 });
+    await db
+      .update(users)
+      .set({ pveTeam: [six.id, five.id] })
+      .where(eq(users.id, u));
+    await fightTower(u, key());
+    expect((await row(six.id)).xp).toBeGreaterThan(0);
+    expect((await row(five.id)).xp).toBe(0);
+  });
+});

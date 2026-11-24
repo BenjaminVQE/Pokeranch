@@ -10894,3 +10894,102 @@ body:has(.auto-lock) .toasts {
     padding: 9px 6px;
   }
 }
+
+/* ---- Awakening (Éveil) ---- */
+.awaken-pips {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+  vertical-align: middle;
+}
+.awaken-pips i {
+  display: block;
+  transform: rotate(45deg) scale(0.85);
+  background: #cbd5e1;
+  border: 2px solid #1e293b;
+  border-radius: 2px;
+  opacity: 0.55;
+  box-sizing: border-box;
+}
+.awaken-pips i.on {
+  background: linear-gradient(135deg, #67e8f9, #a78bfa);
+  box-shadow: 0 0 6px rgba(167, 139, 250, 0.8);
+  opacity: 1;
+}
+.poke-card .awaken-pips {
+  margin-top: 2px;
+}
+.instances .instance-row {
+  flex-wrap: wrap;
+}
+.awaken-row {
+  flex: 1 1 100%;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 6px 8px;
+  margin-top: 2px;
+  background: rgba(167, 139, 250, 0.1);
+  border: 1px solid rgba(167, 139, 250, 0.35);
+  border-radius: 10px;
+}
+.awaken-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.awaken-head small {
+  color: #7c3aed;
+  font-weight: 800;
+}
+.awaken-gauge {
+  position: relative;
+  flex: 1 1 140px;
+  min-width: 120px;
+  height: 20px;
+  overflow: hidden;
+  background: #e2e8f0;
+  border: 2px solid #1e293b;
+  border-radius: 999px;
+}
+.awaken-gauge > div {
+  height: 100%;
+  background: linear-gradient(90deg, #67e8f9, #a78bfa);
+  transition: width 0.4s ease;
+}
+.awaken-gauge.full > div {
+  background: linear-gradient(90deg, #facc15, #f472b6);
+}
+.awaken-gauge > span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 900;
+  color: #0f172a;
+  text-shadow: 0 0 3px #fff;
+}
+.awaken-hint {
+  margin: 0 0 6px;
+  font-size: 12px;
+  color: #64748b;
+}
+.admin-awaken-grid {
+  display: grid;
+  gap: 8px;
+}
+.admin-awaken-line.head {
+  font-size: 12px;
+  opacity: 0.8;
+}
+.admin-awaken-line {
+  display: grid;
+  grid-template-columns: 70px 1fr 1fr;
+  gap: 8px;
+  align-items: center;
+}
+.admin-awaken-line small {
+  grid-column: 2 / -1;
+}
