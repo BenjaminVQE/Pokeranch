@@ -184,6 +184,7 @@ export const EMBLEMS = [
   'paw',
   'mask',
   'nebula',
+  'skyrainbow',
 ] as const;
 export type EmblemId = (typeof EMBLEMS)[number];
 
@@ -575,8 +576,8 @@ export const ORNAMENT_STYLE: Record<OrnamentId, OrnamentStyle> = {
     fx: 'orbit',
   },
   'legend-guardians': {
-    glyph: '✧',
-    emblem: 'wingcrown',
+    glyph: 'emblem:skyrainbow',
+    emblem: 'skyrainbow',
     flourish: 'feathers',
     c1: '#e0f2fe',
     c2: '#b45309',

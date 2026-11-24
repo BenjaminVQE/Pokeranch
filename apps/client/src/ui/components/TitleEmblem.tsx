@@ -955,6 +955,38 @@ const EMBLEM: Record<EmblemId, ReactNode> = {
       <circle cx="49" cy="13" r="1.2" className="e-w" opacity=".7" />
     </>
   ),
+  // Guardian of the sky: a rainbow rising from a cloud
+  skyrainbow: (
+    <>
+      <path d="M14 46a18 18 0 0 1 36 0" className="e-sk" strokeWidth="20" />
+      <path d="M7 46a25 25 0 0 1 50 0" stroke="#f87171" strokeWidth="4.4" fill="none" />
+      <path d="M12 46a20 20 0 0 1 40 0" stroke="#fbbf24" strokeWidth="4.4" fill="none" />
+      <path d="M16.5 46a15.5 15.5 0 0 1 31 0" stroke="#4ade80" strokeWidth="4.4" fill="none" />
+      <path d="M21 46a11 11 0 0 1 22 0" stroke="#60a5fa" strokeWidth="4.4" fill="none" />
+      {(
+        [
+          [15, 51, 9],
+          [29, 46, 12],
+          [44, 51, 9],
+        ] as const
+      ).map(([cx, cy, r]) => (
+        <circle key={cx} cx={cx} cy={cy} r={r + 2.4} className="e-k" />
+      ))}
+      <rect x="13" y="51" width="33" height="10.4" className="e-k" />
+      {(
+        [
+          [15, 51, 9],
+          [29, 46, 12],
+          [44, 51, 9],
+        ] as const
+      ).map(([cx, cy, r]) => (
+        <circle key={cx} cx={cx} cy={cy} r={r} className="e-w" />
+      ))}
+      <rect x="13" y="51" width="33" height="8" className="e-w" />
+      <path d="M13 58h33" className="e-sa" strokeWidth="2" opacity=".5" />
+      <path d="M21 41a8 8 0 0 1 8-5" className="e-sa" strokeWidth="2" strokeLinecap="round" opacity=".6" />
+    </>
+  ),
 };
 
 export function TitleEmblem({ id }: { id: EmblemId }) {
