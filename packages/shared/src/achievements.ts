@@ -183,6 +183,7 @@ export const EMBLEMS = [
   'pillars',
   'paw',
   'mask',
+  'nebula',
 ] as const;
 export type EmblemId = (typeof EMBLEMS)[number];
 
@@ -550,8 +551,8 @@ export const ORNAMENT_STYLE: Record<OrnamentId, OrnamentStyle> = {
     fx: 'wave',
   },
   'legend-sunmoon': {
-    glyph: '☾',
-    emblem: 'sparkle',
+    glyph: 'emblem:sunmoon',
+    emblem: 'sunmoon',
     flourish: 'feathers',
     c1: '#fde047',
     c2: '#3730a3',
@@ -662,8 +663,8 @@ export const ORNAMENT_STYLE: Record<OrnamentId, OrnamentStyle> = {
     fx: 'sparkle',
   },
   'legend-cosmic': {
-    glyph: 'emblem:sunmoon',
-    emblem: 'sunmoon',
+    glyph: 'emblem:nebula',
+    emblem: 'nebula',
     flourish: 'feathers',
     c1: '#c4b5fd',
     c2: '#1e1b4b',

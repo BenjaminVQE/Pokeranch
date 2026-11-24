@@ -926,6 +926,35 @@ const EMBLEM: Record<EmblemId, ReactNode> = {
       <circle cx="48" cy="42" r="3" className="e-w" opacity=".7" />
     </>
   ),
+  // Cosmic lineage: a spiral nebula
+  nebula: (
+    <>
+      <circle cx="32" cy="32" r="29" className="e-k" />
+      <circle cx="32" cy="32" r="26" className="e-b" />
+      {[0, 180].map((r) => (
+        <g key={r} style={ROT} transform={`rotate(${r} 32 32)`}>
+          <path
+            d="M33 31C33 26 38 24 42 27S48 38 40 44 22 47 15 38 14 18 26 10 45 7 54 17"
+            className="e-sa"
+            strokeWidth="4.4"
+            strokeLinecap="round"
+          />
+          <path
+            d="M33 31C33 26 38 24 42 27S48 38 40 44 22 47 15 38 14 18 26 10 45 7 54 17"
+            className="e-sw"
+            strokeWidth="1.2"
+            strokeLinecap="round"
+            opacity=".7"
+          />
+        </g>
+      ))}
+      <circle cx="32" cy="32" r="7" className="e-k" />
+      <circle cx="32" cy="32" r="4.8" className="e-w" />
+      <circle cx="14" cy="16" r="1.6" className="e-w" />
+      <circle cx="51" cy="50" r="1.4" className="e-w" opacity=".8" />
+      <circle cx="49" cy="13" r="1.2" className="e-w" opacity=".7" />
+    </>
+  ),
 };
 
 export function TitleEmblem({ id }: { id: EmblemId }) {
