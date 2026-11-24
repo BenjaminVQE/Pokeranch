@@ -590,8 +590,8 @@ main:has(.world-page) {
   padding: 4px 5px;
   border-radius: 6px;
   z-index: 2;
-  animation: pulse 0.8s infinite alternate;
 }
+/* (no looping pulse: with dozens of NEW cards each one becomes its own compositing layer, which makes scrolling heavy) */
 .fuse-badge {
   position: absolute;
   bottom: 6px;
