@@ -1,4 +1,4 @@
-import { and, count, eq, inArray } from 'drizzle-orm';
+import { and, count, eq, inArray, sql } from 'drizzle-orm';
 import {
   ACHIEVEMENTS,
   GYMS,
@@ -15,12 +15,14 @@ import {
 import { db } from '../../db/client';
 import {
   battles,
+  gachaLogs,
   gachaPity,
   pokedexEntries,
   pokemonInstances,
   pveProgress,
   userAchievements,
   users,
+  wallets,
 } from '../../db/schema';
 import { cosmeticsOf } from '../achievements/service';
 import { GameError } from '../../lib/errors';
@@ -79,14 +81,33 @@ export async function getProfile(userId: string) {
 
   const [pity] = await db.select().from(gachaPity).where(eq(gachaPity.userId, userId));
   const [pve] = await db.select().from(pveProgress).where(eq(pveProgress.userId, userId));
-  const [won] = await db
-    .select({ n: count() })
+  // Fights by mode and result (winner 0 = the player): one query, then dispatched below
+  const fightRows = await db
+    .select({ mode: battles.mode, winner: battles.winner, n: count() })
     .from(battles)
-    .where(and(eq(battles.userId, userId), eq(battles.winner, 0)));
-  const [lost] = await db
-    .select({ n: count() })
-    .from(battles)
-    .where(and(eq(battles.userId, userId), eq(battles.winner, 1)));
+    .where(eq(battles.userId, userId))
+    .groupBy(battles.mode, battles.winner);
+  const byMode: Record<string, { won: number; lost: number }> = {};
+  for (const r of fightRows) {
+    // World fights against players: attacking a city ('raid') or an army in the field ('field')
+    const group = r.mode === 'raid' || r.mode === 'field' ? 'pvp' : r.mode;
+    const e = (byMode[group] ??= { won: 0, lost: 0 });
+    if (r.winner === 0) e.won += r.n;
+    else if (r.winner === 1) e.lost += r.n;
+  }
+  const won = { n: Object.values(byMode).reduce((t, e) => t + e.won, 0) };
+  const lost = { n: Object.values(byMode).reduce((t, e) => t + e.lost, 0) };
+  const [wallet] = await db
+    .select({ earned: wallets.pokedollarsEarned })
+    .from(wallets)
+    .where(eq(wallets.userId, userId));
+  // Balls opened, by kind of Ball (every opening is logged)
+  const ballRows = await db
+    .select({ ball: gachaLogs.ballType, n: count() })
+    .from(gachaLogs)
+    .where(eq(gachaLogs.userId, userId))
+    .groupBy(gachaLogs.ballType);
+  const ballsOpened: Record<string, number> = Object.fromEntries(ballRows.map((r) => [r.ball, r.n]));
   const badges = pve?.gymBadges ?? 0;
   const hardBadges = pve?.hardBadges ?? 0;
   const partner = u.partnerInstanceId ? byId.get(u.partnerInstanceId) : undefined;
@@ -118,6 +139,8 @@ export async function getProfile(userId: string) {
       pokedexTotal: DEX_TOTAL,
       shinyDex: dex.filter((e) => e.caughtShiny).length,
       totalOpened: pity?.totalOpened ?? 0,
+      /** Balls opened by kind of Ball */
+      ballsOpened,
       power: mons.reduce((s, m) => s + m.power, 0),
       maxStars: mons.reduce((s, m) => Math.max(s, m.stars), 0),
       maxLevel: mons.reduce((s, m) => Math.max(s, m.level), 0),
@@ -143,6 +166,10 @@ export async function getProfile(userId: string) {
       wildWins: pve?.wildWins ?? 0,
       battlesWon: won?.n ?? 0,
       battlesLost: lost?.n ?? 0,
+      /** Fights by mode: grass, gym, tower, camp (World camps), boss (World boss), pvp (World fights against players) */
+      byMode,
+      /** Pokédollars won since the beginning (an estimate for the time before the counter existed) */
+      pokedollarsEarned: wallet?.earned ?? 0,
     },
     ranks: await getRanks(userId),
   };

@@ -2712,6 +2712,92 @@ main:has(.world-page) {
   margin-top: 10px;
   max-width: 180px;
 }
+/* Profile statistics: one card per game mode, with the icon of the mode */
+/* Columns (not a grid): the cards have very different heights, a grid would leave big holes under the short ones */
+.stat-cards {
+  column-width: 260px;
+  column-gap: 12px;
+}
+.stat-card {
+  background: var(--navy);
+  border-radius: 16px;
+  padding: 12px 14px;
+  break-inside: avoid;
+  margin-bottom: 12px;
+}
+.stat-card header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.stat-card header img {
+  object-fit: contain;
+}
+.stat-card h4 {
+  margin: 0;
+  font-family: var(--pixel);
+  font-size: 11px;
+  color: #fde68a;
+  letter-spacing: 0.04em;
+}
+.stat-card dl {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.stat-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+.stat-line dt {
+  font-size: 13px;
+  font-weight: 700;
+  color: #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.stat-line dt small {
+  font-weight: 500;
+  font-size: 11px;
+  color: var(--muted);
+}
+.stat-line dd {
+  margin: 0;
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  flex: none;
+}
+.stat-line dd b {
+  font-family: var(--pixel);
+  font-size: 13px;
+  color: #fff;
+  white-space: nowrap;
+}
+.stat-line dd b span {
+  color: var(--muted);
+  font-size: 10px;
+}
+.sl-bar {
+  display: block;
+  width: 110px;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+.sl-bar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #e3350d, #f5c518);
+}
 .badge-row {
   display: flex;
   flex-wrap: wrap;
@@ -8908,6 +8994,15 @@ main:has(.world-page) {
 /* Profile: the badges of the Hard Arenas */
 .badge-modes {
   margin-bottom: 8px;
+}
+.hard-icon {
+  display: inline-block;
+  vertical-align: -3px;
+}
+.hard-icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 .badge-modes button.hard.active {
   background: #b91c1c;

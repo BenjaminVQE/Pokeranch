@@ -1,5 +1,5 @@
 import type { EmblemId } from '@pokeranch/shared';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 /**
  * Original emblems drawn for the title medallions (64×64 vector art, no emoji, no game sprite).
@@ -1247,6 +1247,19 @@ const EMBLEM: Record<EmblemId, ReactNode> = {
     </>
   ),
 };
+
+/** Small icon of the Hard mode: the horned skull of the Hard seals, in their red (replaces the 🔥 emoji) */
+export function HardIcon({ size = 16 }: { size?: number }) {
+  return (
+    <span
+      className="hard-icon"
+      style={{ '--c1': '#fca5a5', '--c2': '#7f1d1d', width: size, height: size } as CSSProperties}
+      aria-hidden
+    >
+      <TitleEmblem id="skull" />
+    </span>
+  );
+}
 
 export function TitleEmblem({ id }: { id: EmblemId }) {
   return (

@@ -143,6 +143,7 @@ export interface Profile {
     pokedexTotal: number;
     shinyDex: number;
     totalOpened: number;
+    ballsOpened: Record<string, number>;
     power: number;
     maxStars: number;
     maxLevel: number;
@@ -169,6 +170,8 @@ export interface Profile {
     wildWins: number;
     battlesWon: number;
     battlesLost: number;
+    byMode: Record<string, { won: number; lost: number }>;
+    pokedollarsEarned: number;
   };
   ranks: Record<string, { rank: number; score: number } | null>;
 }
