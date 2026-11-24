@@ -3,6 +3,7 @@ import {
   GAME_MODES,
   RAID_TUNING_DEFAULT,
   TOWER_TUNING_DEFAULT,
+  type Announcement,
   type GameModeId,
   type RaidTuning,
   type TowerTuning,
@@ -54,3 +55,9 @@ export async function resetRaidTuning() {
   await db.delete(gameSettings).where(eq(gameSettings.key, 'raid'));
   cache.delete('raid');
 }
+
+/** The pop-up announcements of the admins (newest first) */
+export async function getAnnouncements(): Promise<Announcement[]> {
+  return (await read<{ items: Announcement[] }>('announcements', { items: [] })).items;
+}
+export const setAnnouncements = (items: Announcement[], by: string) => write('announcements', { items }, by);

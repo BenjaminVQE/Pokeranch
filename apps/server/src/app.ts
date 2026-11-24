@@ -25,7 +25,9 @@ import { usageRoutes } from './modules/usage/routes';
 import { isAdminCached } from './modules/admin/access';
 import { referralRoutes } from './modules/referral/routes';
 import { trackAgent, trackPace, trackUsage } from './lib/usage';
-import { getDisabledModes } from './lib/settings';
+import { getAnnouncements, getDisabledModes } from './lib/settings';
+import { announcementLive } from '@pokeranch/shared';
+import { requireAuth } from './lib/session';
 
 export async function buildApp() {
   const app = Fastify({
@@ -53,6 +55,10 @@ export async function buildApp() {
     void trackAgent(userId, req.headers['user-agent']).catch(() => undefined);
   });
   // The modes switched off by an admin (the client shows « en maintenance » for them)
+  // The pop-up announcements players should see (for logged-in players)
+  app.get('/api/announcements', { preHandler: requireAuth }, async () => ({
+    items: (await getAnnouncements()).filter((a) => announcementLive(a)),
+  }));
   app.get('/api/modes', async () => ({ disabled: await getDisabledModes() }));
   await app.register(rateLimit, {
     global: true,

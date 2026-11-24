@@ -2,9 +2,13 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { adminGivePokemonSchema, adminGrantSchema, adminNoteSchema } from '@pokeranch/shared';
 import { requireAuth } from '../../lib/session';
+import { GameError } from '../../lib/errors';
 import { requireAdmin, logAdmin } from './access';
+import { randomUUID } from 'node:crypto';
 import { adminLinkReferral } from '../referral/service';
 import {
+  getAnnouncements,
+  setAnnouncements,
   getDisabledModes,
   getRaidTuning,
   resetRaidTuning,
@@ -15,6 +19,10 @@ import {
   setTowerTuning,
 } from '../../lib/settings';
 import {
+  ANNOUNCEMENT_LIMITS,
+  announcementInputSchema,
+  announcementPatchSchema,
+  type Announcement,
   GAME_MODES,
   RAID,
   RAID_TUNING_DEFAULT,
@@ -64,6 +72,49 @@ export async function adminRoutes(app: FastifyInstance) {
       switchedOn: before.filter((m) => !disabled.includes(m)),
     });
     return { disabled };
+  });
+  // Pop-up announcements shown to every player
+  app.get('/api/admin/announcements', async () => ({ items: await getAnnouncements() }));
+  app.post('/api/admin/announcements', async (req) => {
+    const b = announcementInputSchema.parse(req.body);
+    const items = await getAnnouncements();
+    if (items.length >= ANNOUNCEMENT_LIMITS.max)
+      throw new GameError(400, 'Trop d’annonces : supprime les anciennes.');
+    const a: Announcement = { ...b, id: randomUUID(), createdAt: new Date().toISOString(), rev: 1 };
+    await setAnnouncements([a, ...items], req.userId);
+    await logAdmin(req.userId, 'announcement', null, { op: 'create', title: a.title });
+    return { item: a };
+  });
+  app.patch('/api/admin/announcements/:id', async (req) => {
+    const { id: aid } = id.parse(req.params);
+    const { republish, ...patch } = announcementPatchSchema.parse(req.body);
+    const items = await getAnnouncements();
+    const cur = items.find((a) => a.id === aid);
+    if (!cur) throw new GameError(404, 'Annonce introuvable.');
+    const next: Announcement = { ...cur, ...patch, rev: cur.rev + (republish ? 1 : 0) };
+    await setAnnouncements(
+      items.map((a) => (a.id === aid ? next : a)),
+      req.userId,
+    );
+    await logAdmin(req.userId, 'announcement', null, {
+      op: 'update',
+      title: next.title,
+      patch: Object.keys(patch),
+      republish,
+    });
+    return { item: next };
+  });
+  app.delete('/api/admin/announcements/:id', async (req) => {
+    const { id: aid } = id.parse(req.params);
+    const items = await getAnnouncements();
+    const cur = items.find((a) => a.id === aid);
+    if (!cur) throw new GameError(404, 'Annonce introuvable.');
+    await setAnnouncements(
+      items.filter((a) => a.id !== aid),
+      req.userId,
+    );
+    await logAdmin(req.userId, 'announcement', null, { op: 'delete', title: cur.title });
+    return { ok: true };
   });
   // Live settings: the Raid's tiers and rewards
   app.get('/api/admin/settings/raid', async () => ({

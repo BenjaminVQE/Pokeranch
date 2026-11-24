@@ -10682,3 +10682,56 @@ body:has(.auto-lock) .toasts {
     font-size: 12px;
   }
 }
+
+/* ---- Admin announcements (pop-up) ---- */
+.modal.announcement {
+  max-width: 460px;
+  border-top: 4px solid var(--accent, #e63946);
+}
+.modal.announcement.event {
+  border-top-color: #f4b400;
+}
+.modal.announcement.warning,
+.modal.announcement.maintenance {
+  border-top-color: #ff7a00;
+}
+.announcement-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+  margin: 8px 0 14px;
+}
+.admin-announce-form {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.admin-announce-form .row,
+.admin-announce .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.admin-announce-list {
+  display: grid;
+  gap: 8px;
+}
+.admin-announce {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+}
+.admin-announce.off {
+  opacity: 0.6;
+}
+.admin-announce small {
+  display: block;
+  opacity: 0.75;
+}
+.admin-announce p {
+  white-space: pre-wrap;
+  margin: 4px 0 0;
+}

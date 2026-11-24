@@ -18,6 +18,7 @@ import { BagPage } from './pages/BagPage';
 import { ModeGate } from './components/ModeGate';
 import { RaidDock } from './components/RaidDock';
 import { PatchNotesHost, PatchNotesLink } from './components/PatchNotes';
+import { AnnouncementHost } from './components/Announcements';
 import { ProfileModal } from './components/ProfileModal';
 import { Toasts } from './components/Toasts';
 import { ConfirmHost } from './components/ConfirmHost';
@@ -249,6 +250,7 @@ export function App() {
       <TypeChart />
       <RaidDock />
       <PatchNotesHost />
+      <AnnouncementHost />
       <ProfileModal />
       <OpeningOverlay />
       <EvolutionOverlay />

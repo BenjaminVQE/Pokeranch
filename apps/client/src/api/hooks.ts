@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { GAME_MODE_BY_TAB } from '@pokeranch/shared';
+import { GAME_MODE_BY_TAB, type Announcement } from '@pokeranch/shared';
 import { api } from './client';
 import type { Instance, Me, PlayerState, Pokedex } from './types';
 
@@ -14,6 +14,15 @@ export const useModes = () =>
     queryFn: () => api.get<{ disabled: string[] }>('/api/modes'),
     refetchInterval: 30_000,
     staleTime: 15_000,
+  });
+/** The pop-up announcements of the admins that are live now */
+export const useAnnouncements = (enabled: boolean) =>
+  useQuery({
+    queryKey: ['announcements'],
+    queryFn: () => api.get<{ items: Announcement[] }>('/api/announcements'),
+    enabled,
+    refetchInterval: 60_000,
+    staleTime: 30_000,
   });
 /** Is the mode of this tab switched off? (admins can still use it) */
 export function useModeOff(tab: string): boolean {

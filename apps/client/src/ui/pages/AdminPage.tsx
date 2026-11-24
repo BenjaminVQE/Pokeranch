@@ -1,6 +1,11 @@
 import { confirmDialog } from '../../stores/confirm';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  ANNOUNCEMENT_KINDS,
+  ANNOUNCEMENT_LIMITS,
+  announcementLive,
+  type Announcement,
+  type AnnouncementKind,
   BALL_TYPES,
   BALLS,
   FORMS,
@@ -1416,10 +1421,155 @@ const PREVIEW_FLOORS = [50, 100, 101, 110, 125, 150, 200, 300];
 function Settings() {
   return (
     <>
+      <AnnouncementsCard />
       <ModesCard />
       <RaidCard />
       <TowerCard />
     </>
+  );
+}
+
+/** Pop-up announcements shown to every player (once per player, until an admin « republishes » it) */
+function AnnouncementsCard() {
+  const qc = useQueryClient();
+  const toast = useUi((s) => s.toast);
+  const { data } = useQuery({
+    queryKey: ['admin-announcements'],
+    queryFn: () => api.get<{ items: Announcement[] }>('/api/admin/announcements'),
+  });
+  const [title, setTitle] = useState('');
+  const [body, setBody] = useState('');
+  const [kind, setKind] = useState<AnnouncementKind>('info');
+  const [expires, setExpires] = useState('');
+  const refresh = async () => {
+    await qc.invalidateQueries({ queryKey: ['admin-announcements'] });
+    await qc.invalidateQueries({ queryKey: ['announcements'] });
+    await qc.invalidateQueries({ queryKey: ['admin-log'] });
+  };
+  const run = async (fn: () => Promise<unknown>, ok: string) => {
+    try {
+      await fn();
+      toast(ok, 'success');
+      await refresh();
+    } catch (e) {
+      toast(err(e), 'error');
+    }
+  };
+  if (!data) return <div className="settings-card">Chargement…</div>;
+  const create = () =>
+    run(async () => {
+      await api.post('/api/admin/announcements', {
+        title,
+        body,
+        kind,
+        expiresAt: expires ? new Date(expires).toISOString() : null,
+      });
+      setTitle('');
+      setBody('');
+      setExpires('');
+    }, 'Annonce publiée : les joueurs la verront à leur prochaine actualisation (moins d’une minute).');
+  return (
+    <div className="settings-card admin-panel">
+      <h4>📣 Annonces pop-up</h4>
+      <p className="hint">
+        Une fenêtre s’ouvre chez chaque joueur connecté, une seule fois par annonce (il peut la fermer). «
+        Réafficher » la montre de nouveau à tous. Texte simple, sans mise en forme.
+      </p>
+      <div className="admin-announce-form">
+        <input
+          value={title}
+          maxLength={ANNOUNCEMENT_LIMITS.title}
+          placeholder="Titre"
+          onChange={(e) => setTitle(e.target.value)}
+        />
+        <textarea
+          value={body}
+          rows={4}
+          maxLength={ANNOUNCEMENT_LIMITS.body}
+          placeholder="Message aux joueurs"
+          onChange={(e) => setBody(e.target.value)}
+        />
+        <div className="row">
+          <select value={kind} onChange={(e) => setKind(e.target.value as AnnouncementKind)}>
+            {Object.entries(ANNOUNCEMENT_KINDS).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v.icon} {v.label}
+              </option>
+            ))}
+          </select>
+          <label>
+            Expire le (facultatif){' '}
+            <input type="datetime-local" value={expires} onChange={(e) => setExpires(e.target.value)} />
+          </label>
+          <button
+            className="btn btn-red"
+            disabled={!title.trim() || !body.trim()}
+            onClick={() => void create()}
+          >
+            Publier
+          </button>
+        </div>
+      </div>
+      <div className="admin-announce-list">
+        {data.items.length === 0 && <p className="hint">Aucune annonce.</p>}
+        {data.items.map((a) => {
+          const live = announcementLive(a);
+          return (
+            <div key={a.id} className={`admin-announce ${live ? 'live' : 'off'}`}>
+              <div>
+                <b>
+                  {ANNOUNCEMENT_KINDS[a.kind].icon} {a.title}
+                </b>
+                <small>
+                  {live ? '✅ En ligne' : a.active ? '⌛ Expirée' : '⏸ Désactivée'} · créée le{' '}
+                  {new Date(a.createdAt).toLocaleString('fr-FR')}
+                  {a.expiresAt && ` · expire le ${new Date(a.expiresAt).toLocaleString('fr-FR')}`}
+                </small>
+                <p>{a.body}</p>
+              </div>
+              <div className="row">
+                <button
+                  className="btn btn-ghost"
+                  onClick={() =>
+                    void run(
+                      () => api.patch(`/api/admin/announcements/${a.id}`, { active: !a.active }),
+                      a.active ? 'Annonce désactivée.' : 'Annonce réactivée.',
+                    )
+                  }
+                >
+                  {a.active ? 'Désactiver' : 'Réactiver'}
+                </button>
+                <button
+                  className="btn btn-ghost"
+                  onClick={() =>
+                    void run(
+                      () => api.patch(`/api/admin/announcements/${a.id}`, { republish: true, active: true }),
+                      'Annonce réaffichée à tous.',
+                    )
+                  }
+                >
+                  Réafficher
+                </button>
+                <button
+                  className="btn btn-ghost danger"
+                  onClick={async () => {
+                    if (
+                      await confirmDialog(`Supprimer « ${a.title} » ?`, {
+                        confirmLabel: 'Supprimer',
+                        danger: true,
+                      })
+                    )
+                      void run(() => api.delete(`/api/admin/announcements/${a.id}`), 'Annonce supprimée.');
+                  }}
+                >
+                  Supprimer
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
@@ -1764,6 +1914,7 @@ const ACTIONS: Record<string, string> = {
   end_boss: 'a retiré le boss',
   tower_settings: 'a réglé les gains de la Tour',
   mode_settings: 'a changé les modes de jeu',
+  announcement: 'a géré les annonces pop-up',
   raid_settings: 'a réglé les récompenses du Raid',
   grant_form_item: 'a donné / repris un objet de forme à',
 };
