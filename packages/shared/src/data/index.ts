@@ -62,6 +62,26 @@ const galarSlowking = speciesById.get(10172);
 if (galarSlowking && !galarSlowking.evolvesFrom) {
   galarSlowking.evolvesFrom = 10164; // (the loop below adds it to Ramoloss de Galar's evolutions)
 }
+/**
+ * Regional forms that come by evolution from the PLAIN pre-evolution (the games choose by place: Typhlosion de Hisui from
+ * Feurisson, Raichu d'Alola from Pikachu…): they are one more choice for it, next to the usual evolution.
+ */
+export const REGIONAL_CHOICE_EVOLUTIONS = [
+  10233, // Typhlosion de Hisui
+  10236, // Clamiral de Hisui
+  10244, // Archéduc de Hisui
+  10237, // Fragilady de Hisui
+  10240, // Gueriaigle de Hisui
+  10243, // Séracrawl de Hisui
+  10100, // Raichu d'Alola
+  10114, // Noadkoko d'Alola
+  10115, // Ossatueur d'Alola
+];
+for (const id of REGIONAL_CHOICE_EVOLUTIONS) {
+  const form = speciesById.get(id);
+  const parent = form?.regionalOf ? speciesById.get(form.regionalOf)?.evolvesFrom : undefined;
+  if (form && !form.evolvesFrom && parent) form.evolvesFrom = parent; // (the loop below adds it to the parent's choices)
+}
 // A regional form that evolves (Rattata d'Alola → Raticate d'Alola) points to its regional parent
 for (const r of REGIONAL_FORMS) if (r.evolvesFrom) speciesById.get(r.evolvesFrom)?.evolvesTo.push(r.id);
 // A form that comes by evolution is one more choice for the species it evolves from (Rocabot: Jour, Nuit, Crépuscule)

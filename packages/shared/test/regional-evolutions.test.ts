@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { EVOLUTION_LEVELS, REGIONAL_FORMS, REGIONAL_ONLY_EVOLUTIONS, SPECIES, getSpecies } from '../src';
+import {
+  EVOLUTION_LEVELS,
+  REGIONAL_CHOICE_EVOLUTIONS,
+  REGIONAL_FORMS,
+  REGIONAL_ONLY_EVOLUTIONS,
+  evolutionChoices,
+  SPECIES,
+  getSpecies,
+} from '../src';
 
 describe('evolutions that only exist from a regional form', () => {
   it("Galar's Linéon evolves into Ixon, Hoenn's Linéon does not", () => {
@@ -31,11 +39,27 @@ describe('evolutions that only exist from a regional form', () => {
   });
 
   it("Galar's Slowking comes from Galar's Slowpoke, with its sibling", () => {
-    expect(getSpecies(10164).evolvesTo.sort()).toEqual([10165, 10172]);
+    expect(getSpecies(10164).evolvesTo.sort((a, b) => a - b)).toEqual([10165, 10172]);
   });
 
   it('no regional form is listed twice among the evolutions of a species', () => {
     for (const s of [...SPECIES, ...REGIONAL_FORMS])
       expect(new Set(s.evolvesTo).size).toBe(s.evolvesTo.length);
+  });
+
+  it('Hisui and Alola final forms are one more choice for the plain pre-evolution', () => {
+    // Feurisson → Typhlosion or Typhlosion de Hisui, Pikachu → Raichu or Raichu d'Alola…
+    expect(getSpecies(156).evolvesTo.sort((a, b) => a - b)).toEqual([157, 10233]);
+    expect(getSpecies(25).evolvesTo.sort((a, b) => a - b)).toEqual([26, 10100]);
+    for (const id of REGIONAL_CHOICE_EVOLUTIONS) {
+      const form = getSpecies(id);
+      expect(form.evolvesFrom, form.name).toBeDefined();
+      expect(getSpecies(form.evolvesFrom!).evolvesTo, form.name).toContain(id);
+      // they evolve at the level of the plain form (Typhlosion de Hisui as Typhlosion)
+      expect(EVOLUTION_LEVELS[String(id)], form.name).toBe(EVOLUTION_LEVELS[String(form.regionalOf!)]);
+    }
+    expect(evolutionChoices(156, 100)).toEqual([157, 10233]);
+    // …and the plain species is not touched: Typhlosion still has no further evolution
+    expect(getSpecies(157).evolvesTo).toEqual([]);
   });
 });
