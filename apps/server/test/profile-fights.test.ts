@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
 import { db, sql } from '../src/db/client';
-import { battles } from '../src/db/schema';
+import { battles, gachaLogs } from '../src/db/schema';
 import { redis } from '../src/lib/redis';
 import { upsertUser } from '../src/modules/auth/service';
 import { getProfile } from '../src/modules/profile/service';
@@ -49,5 +49,20 @@ describe('profile: fights dispatched by mode', () => {
     // the totals are the sum of every mode
     expect(pve.battlesWon).toBe(6);
     expect(pve.battlesLost).toBe(4);
+  });
+
+  it('counts the Balls opened by kind', async () => {
+    const u = (await upsertUser(`test:${randomUUID()}`, 'Opener', null)).id;
+    const log = (ballType: string) => ({
+      userId: u,
+      ballType,
+      speciesId: 25,
+      isShiny: false,
+      rarity: 'common',
+      rngAudit: {},
+    });
+    await db.insert(gachaLogs).values([log('poke'), log('poke'), log('poke'), log('master')]);
+    const { stats } = await getProfile(u);
+    expect(stats.ballsOpened).toEqual({ poke: 3, master: 1 });
   });
 });

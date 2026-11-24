@@ -15,6 +15,7 @@ import {
 import { db } from '../../db/client';
 import {
   battles,
+  gachaLogs,
   gachaPity,
   pokedexEntries,
   pokemonInstances,
@@ -95,6 +96,13 @@ export async function getProfile(userId: string) {
   }
   const won = { n: Object.values(byMode).reduce((t, e) => t + e.won, 0) };
   const lost = { n: Object.values(byMode).reduce((t, e) => t + e.lost, 0) };
+  // Balls opened, by kind of Ball (every opening is logged)
+  const ballRows = await db
+    .select({ ball: gachaLogs.ballType, n: count() })
+    .from(gachaLogs)
+    .where(eq(gachaLogs.userId, userId))
+    .groupBy(gachaLogs.ballType);
+  const ballsOpened: Record<string, number> = Object.fromEntries(ballRows.map((r) => [r.ball, r.n]));
   const badges = pve?.gymBadges ?? 0;
   const hardBadges = pve?.hardBadges ?? 0;
   const partner = u.partnerInstanceId ? byId.get(u.partnerInstanceId) : undefined;
@@ -126,6 +134,8 @@ export async function getProfile(userId: string) {
       pokedexTotal: DEX_TOTAL,
       shinyDex: dex.filter((e) => e.caughtShiny).length,
       totalOpened: pity?.totalOpened ?? 0,
+      /** Balls opened by kind of Ball */
+      ballsOpened,
       power: mons.reduce((s, m) => s + m.power, 0),
       maxStars: mons.reduce((s, m) => Math.max(s, m.stars), 0),
       maxLevel: mons.reduce((s, m) => Math.max(s, m.level), 0),

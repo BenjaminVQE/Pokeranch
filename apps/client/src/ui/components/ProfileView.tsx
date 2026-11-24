@@ -1,5 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  BALL_TYPES,
+  BALLS,
   LEADERBOARDS,
   REGION_NAMES,
   RARITIES,
@@ -375,7 +377,20 @@ export function ProfileView({ data, editable }: { data: Profile; editable: boole
           <StatCard
             img="balls.png"
             title="Balls"
-            rows={[{ label: 'Balls ouvertes', value: data.stats.totalOpened }]}
+            rows={[
+              { label: 'Balls ouvertes', value: data.stats.totalOpened, hint: 'toutes sortes confondues' },
+              // One line per kind of Ball opened (the ones never opened are left out)
+              ...BALL_TYPES.filter((b) => (data.stats.ballsOpened[b] ?? 0) > 0).map((b) => ({
+                label: BALLS[b].label,
+                value: data.stats.ballsOpened[b] ?? 0,
+                total: data.stats.totalOpened,
+              })),
+              {
+                label: 'Sortes de Balls ouvertes',
+                value: BALL_TYPES.filter((b) => (data.stats.ballsOpened[b] ?? 0) > 0).length,
+                total: BALL_TYPES.length,
+              },
+            ]}
           />
           <StatCard
             img="grass.png"

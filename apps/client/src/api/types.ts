@@ -143,6 +143,7 @@ export interface Profile {
     pokedexTotal: number;
     shinyDex: number;
     totalOpened: number;
+    ballsOpened: Record<string, number>;
     power: number;
     maxStars: number;
     maxLevel: number;
