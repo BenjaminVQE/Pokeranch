@@ -135,7 +135,7 @@ export function TopBar() {
     location.reload();
   };
   const moreTabs = TABS.filter((t) => !MAIN_MOBILE.includes(t.id));
-  const moreActive = moreTabs.some((t) => t.id === tab) || tab === 'profile';
+  const moreActive = moreTabs.some((t) => t.id === tab) || tab === 'profile' || tab === 'admin';
 
   return (
     <>
@@ -254,6 +254,12 @@ export function TopBar() {
               <span className="more-glyph">⚙</span>
               <span>Paramètres</span>
             </button>
+            {me?.user?.isAdmin && (
+              <button className={tab === 'admin' ? 'active' : ''} onClick={() => go('admin')}>
+                <span className="more-glyph">⚒</span>
+                <span>Administration</span>
+              </button>
+            )}
             <button onClick={logout}>
               <span className="more-glyph">⏻</span>
               <span>Se déconnecter</span>
