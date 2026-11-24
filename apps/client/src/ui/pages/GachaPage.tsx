@@ -196,7 +196,7 @@ export function GachaPage() {
                 </button>
               </div>
               <div className="qty-chips">
-                {[1, 5, 10, 25, 50].map((v) => (
+                {[1, 5, 10, 25, 50, 100].map((v) => (
                   <button key={v} type="button" className={n === v ? 'on' : ''} onClick={() => setQ(b, v)}>
                     {v}
                   </button>

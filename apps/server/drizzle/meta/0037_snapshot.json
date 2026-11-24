@@ -1,5 +1,5 @@
 {
-  "id": "3b8a535e-ce99-4755-85d3-9cf8a704dbe9",
+  "id": "f988d214-e29d-4deb-9f65-aa474d39108f",
   "prevId": "916f4221-b367-416b-9288-bd226209f898",
   "version": "7",
   "dialect": "postgresql",
@@ -2350,13 +2350,6 @@
           "notNull": true,
           "default": 0
         },
-        "awakening": {
-          "name": "awakening",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
         "nickname": {
           "name": "nickname",
           "type": "text",
@@ -3164,6 +3157,13 @@
         },
         "pokedollars": {
           "name": "pokedollars",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "pokedollars_earned": {
+          "name": "pokedollars_earned",
           "type": "bigint",
           "primaryKey": false,
           "notNull": true,

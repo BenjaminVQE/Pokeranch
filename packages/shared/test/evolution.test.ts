@@ -29,8 +29,10 @@ describe('evolution by level', () => {
   it('a form with a single evolution takes it by level, even without a level in the games (Pichu, Pikachu, Arcanin…)', () => {
     expect(levelEvolution(172, 21)).toBe(172); // Pichu: friendship in the games, level 22 here
     expect(levelEvolution(172, 22)).toBe(25);
-    expect(levelEvolution(25, 29)).toBe(25); // Pikachu → Raichu (stone in the games) at 30
-    expect(levelEvolution(25, 30)).toBe(26);
+    // (Pikachu → Raichu is a choice since Raichu d'Alola exists: it waits for the player, like Évoli)
+    expect(levelEvolution(25, 100)).toBe(25);
+    expect(evolutionChoices(25, 29)).toEqual([]);
+    expect(evolutionChoices(25, 30)).toEqual([26, 10100]);
     expect(levelEvolution(58, 33)).toBe(58); // Growlithe → Arcanine (stone, strong): 34
     expect(levelEvolution(58, 34)).toBe(59);
   });

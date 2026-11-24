@@ -33,6 +33,7 @@ import { ItemIcon, Modal, PokeSprite, Stars, TypeDots } from '../components/comm
 import { IconLock, IconMedal, IconStar } from '../components/ActionIcons';
 import { SpeciesDetail } from '../components/SpeciesDetail';
 import { AwakeningPips, AwakeningRow } from '../components/Awakening';
+import { useProgressive } from '../components/PokemonPicker';
 
 interface Group {
   key: string;
@@ -163,6 +164,7 @@ export function CollectionPage() {
     };
     return out.sort(cmp[sort]);
   }, [groups, search, rarity, type, sort, onlyFusable, onlyFavorites, onlyShiny, metric, min, max]);
+  const { visible: visibleGroups, sentinel } = useProgressive(shown, 60);
 
   const fusable = groups.filter((g) => g.canFuse);
   const current = groups.find((g) => g.key === selected) ?? null;
@@ -304,7 +306,7 @@ export function CollectionPage() {
         <div className="empty">Ta collection est vide. Va ouvrir des Balls !</div>
       ) : (
         <div className="poke-grid">
-          {shown.map((g) => {
+          {visibleGroups.map((g) => {
             const s = getSpecies(g.speciesId);
             return (
               <button
@@ -338,6 +340,7 @@ export function CollectionPage() {
               </button>
             );
           })}
+          {sentinel}
         </div>
       )}
       {current && <GroupDetail group={current} onClose={() => setSelected(null)} onEvolve={setEvolution} />}

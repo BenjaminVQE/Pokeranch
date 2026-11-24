@@ -590,6 +590,7 @@ function armyView(a: LoadedArmy, city: CityRow, now: Date, barracks: number) {
       speciesId: m.speciesId,
       level: m.level,
       stars: m.stars,
+      awakening: m.awakening,
       shiny: m.shiny,
     })),
   };
@@ -763,6 +764,7 @@ function buildingViews(
         speciesId: r.speciesId,
         level: r.level,
         stars: r.stars,
+        awakening: r.awakening,
         shiny: r.shiny,
       })),
     };

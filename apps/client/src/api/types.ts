@@ -147,6 +147,7 @@ export interface Profile {
     pokedexTotal: number;
     shinyDex: number;
     totalOpened: number;
+    ballsOpened: Record<string, number>;
     power: number;
     maxStars: number;
     maxLevel: number;
@@ -173,6 +174,8 @@ export interface Profile {
     wildWins: number;
     battlesWon: number;
     battlesLost: number;
+    byMode: Record<string, { won: number; lost: number }>;
+    pokedollarsEarned: number;
   };
   ranks: Record<string, { rank: number; score: number } | null>;
 }
@@ -294,7 +297,14 @@ export interface WorldArmy {
   gatherStartedAt: string | null;
   gatherEndsAt: string | null;
   load: number;
-  pokemon: { instanceId: string; speciesId: number; level: number; stars: number; shiny: boolean }[];
+  pokemon: {
+    instanceId: string;
+    speciesId: number;
+    level: number;
+    stars: number;
+    awakening: number;
+    shiny: boolean;
+  }[];
 }
 export type CityBuildingType = import('@pokeranch/shared').CityBuildingType;
 export interface CityBuildingView {
@@ -314,7 +324,14 @@ export interface CityBuildingView {
   capacity: number;
   perHour: number;
   slots: number;
-  pokemon: { instanceId: string; speciesId: number; level: number; stars: number; shiny: boolean }[];
+  pokemon: {
+    instanceId: string;
+    speciesId: number;
+    level: number;
+    stars: number;
+    awakening: number;
+    shiny: boolean;
+  }[];
 }
 export interface WorldState {
   serverNow: string;

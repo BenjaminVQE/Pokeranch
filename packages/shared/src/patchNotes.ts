@@ -15,7 +15,7 @@ export interface PatchNote {
  */
 export const PATCH_NOTES: PatchNote[] = [
   {
-    id: '2026-11-24b',
+    id: '2026-11-24g',
     date: '24 novembre 2026',
     title: 'L’Éveil, historique du chat et filtre Shiny',
     items: [
@@ -38,6 +38,74 @@ export const PATCH_NOTES: PatchNote[] = [
       {
         kind: 'improved',
         text: 'Mobile : meilleure lisibilité (connexion, Monde, classement avec titres, notifications, combat) et le champ du chat n’est plus caché par la barre du bas.',
+      },
+    ],
+  },
+  {
+    id: '2026-11-24f',
+    date: '24 novembre 2026',
+    title: 'Statistiques du profil plus claires',
+    items: [
+      {
+        kind: 'improved',
+        text: 'Profil : les statistiques sont maintenant rangées par mode de jeu (Collection, Pokédex, Balls, Hautes herbes, Arènes, Tour de Combat, Combats), avec l’icône de chaque mode. Chaque chiffre a une petite explication (exemplaires ou espèces, record d’un seul Pokémon…), et ceux qui ont un total l’affichent avec une barre : espèces capturées, chromatiques, Légendaires, Fabuleux, badges Normal et Hard. Le nombre de Balls ouvertes est détaillé par sorte de Ball, et une carte Pokédollars affiche le total de Pokédollars gagnés depuis le début : il ne baisse jamais quand tu dépenses (pour le passé, c’est une estimation à partir de tes combats et de ton solde ; à partir de cette mise à jour, chaque gain est compté). Les combats gagnés et perdus sont aussi détaillés par mode : Hautes herbes, Arènes, Tour de Combat, et dans le Monde contre des joueurs, des camps sauvages et le Boss du Monde.',
+      },
+    ],
+  },
+  {
+    id: '2026-11-24e',
+    date: '24 novembre 2026',
+    title: 'Panthéon : 19 nouveaux groupes de Légendaires',
+    items: [
+      {
+        kind: 'new',
+        text: 'Succès : 19 nouveaux groupes de Pokémon Légendaires et Fabuleux à compléter, chacun avec son titre et son ornement animé : Forces de la Nature (Boréas, Fulguris, Démétéros, Amovénus), Gardiens de Sinnoh, Rêves et Cauchemars (Darkrai, Cresselia), Prince des Mers (Phione, Manaphy), Messagers des Étoiles (Celebi, Jirachi, Deoxys), Élu d’Arceus (Arceus, Dialga, Palkia, Giratina), les Mousquetaires (avec Keldeo), les Mythes d’Unys, de Kalos et d’Alola, la Lignée Cosmique (Cosmog à Necrozma), la Chimère de Synthèse, Meltan et Melmetal, les Sauveurs de Galar, les Régis (avec Regieleki et Regidrago), les Cavaliers de la Couronne, les Fléaux de Ruine, le trio Fidèle et les Secrets de Paldea. Chacun a sa propre icône dessinée. Ils sont dans la catégorie Légendes des succès.',
+      },
+    ],
+  },
+  {
+    id: '2026-11-24d',
+    date: '24 novembre 2026',
+    title: 'Évolutions régionales',
+    items: [
+      {
+        kind: 'fix',
+        text: 'Évolutions : ce sont maintenant les formes régionales qui évoluent en leur évolution régionale, comme dans les jeux. Linéon de Galar évolue en Ixon (et plus Linéon d’Hoenn), M. Mime de Galar en M. Glaquette (et plus M. Mime), et de même Miaouss de Galar en Berserkatt, Corayon de Galar en Corayôme, Canarticho de Galar en Palarticho, Tutafeh de Galar en Tutétékri, Farfuret de Hisui en Farfurex, Qwilfish de Hisui en Qwilpik et Axoloto de Paldea en Terraiste. Roigada de Galar évolue lui aussi de Ramoloss de Galar. Les Pokémon déjà évolués ne changent pas.',
+      },
+      {
+        kind: 'new',
+        text: 'Évolutions au choix : Feurisson, Mateloutre, Efflèche, Chlorobule, Furaiglon et Grelaçon peuvent désormais évoluer en leur forme de Hisui (Typhlosion, Clamiral, Archéduc, Fragilady, Gueriaigle, Séracrawl de Hisui), et Pikachu, Noeunoeuf et Osselait en leur forme d’Alola (Raichu, Noadkoko, Ossatueur d’Alola), à côté de leur évolution habituelle. Tu choisis au moment d’évoluer, comme pour Évoli ; ces Pokémon n’évoluent donc plus tout seuls au niveau voulu.',
+      },
+    ],
+  },
+  {
+    id: '2026-11-24c',
+    date: '24 novembre 2026',
+    title: 'Un jeu plus fluide',
+    items: [
+      {
+        kind: 'improved',
+        text: 'Performances : la liste de ton équipe, les sélecteurs de Pokémon et la Collection n’affichent plus tout d’un coup : les Pokémon se chargent au fil du défilement, ce qui évite les ralentissements (et les blocages du PC) avec une grosse collection. Le défilement de la Collection, les barres du haut et du bas et le chat consomment aussi beaucoup moins.',
+      },
+      {
+        kind: 'improved',
+        text: 'Combats : l’affichage est plus léger (les animations sont limitées à 45 images par seconde). Les Pokémon ont maintenant une taille qui suit leur taille réelle : Rayquaza ou Wailord dominent le terrain, Pikachu reste petit.',
+      },
+      {
+        kind: 'new',
+        text: 'Paramètres : une option « Lissage des sprites (antialiasing) » permet de choisir entre des sprites lissés ou nets et pixelisés (et un rendu un peu plus léger), à ton goût.',
+      },
+      {
+        kind: 'fix',
+        text: 'Hautes herbes en mode auto : les combats ne laissent plus de mémoire derrière eux quand la fenêtre est en arrière-plan (fini les écrans noirs), et le mode auto réessaie après un raté réseau passager au lieu de s’arrêter tout de suite.',
+      },
+      {
+        kind: 'fix',
+        text: 'Monde : sur un écran de largeur moyenne, la carte ne recouvre plus le panneau de sélection, et la barre de vie du Boss du Monde s’affiche correctement.',
+      },
+      {
+        kind: 'new',
+        text: 'Balls : un bouton 100 pour ouvrir ou acheter 100 Balls d’un coup.',
       },
     ],
   },

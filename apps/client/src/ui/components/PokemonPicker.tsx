@@ -9,7 +9,7 @@ import {
   type Rarity,
   type TypeSlug,
 } from '@pokeranch/shared';
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useCollection } from '../../api/hooks';
 import type { Instance } from '../../api/types';
 import { Modal, PokeSprite, Stars } from './common';
@@ -29,7 +29,11 @@ export function usePokemonFilters(list: Instance[] | undefined, exclude: string[
   const [favOnly, setFavOnly] = useState(false);
 
   const sorted = useMemo(() => {
-    const power = (m: Instance) => (world ? worldPower : computePower)(m.speciesId, m.stars, m.level);
+    // Power is computed once per Pokémon (not once per comparison): sorting hundreds of entries stays instant
+    const powers = new Map<string, number>();
+    for (const m of list ?? [])
+      powers.set(m.id, (world ? worldPower : computePower)(m.speciesId, m.stars, m.level, m.awakening ?? 0));
+    const power = (m: Instance) => powers.get(m.id) ?? 0;
     const rank = (m: Instance) => RARITIES.indexOf(getSpecies(m.speciesId).rarity);
     const cmp: Record<Sort, (a: Instance, b: Instance) => number> = {
       power: (a, b) => power(b) - power(a),
@@ -112,6 +116,39 @@ export function usePokemonFilters(list: Instance[] | undefined, exclude: string[
   return { sorted, bar };
 }
 
+const PAGE = 48;
+
+/**
+ * Progressive rendering for long lists: only the first `PAGE` items are in the DOM, more are added when the sentinel
+ * (placed after the last rendered item) scrolls into view. Resets when the list changes (filters, search…).
+ */
+export function useProgressive<T>(items: T[], page = PAGE) {
+  const [count, setCount] = useState(page);
+  useEffect(() => setCount(page), [items, page]);
+  const sentinel = useRef<HTMLDivElement>(null);
+  const more = count < items.length;
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!el || !more) return;
+    // Observe against the parent when it scrolls by itself (modal grid), else against the page
+    const parent = el.parentElement;
+    const scrolls = !!parent && /(auto|scroll)/.test(getComputedStyle(parent).overflowY);
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) setCount((c) => c + page);
+      },
+      { root: scrolls ? parent : null, rootMargin: '300px' },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [more, count, page]);
+  return {
+    visible: more ? items.slice(0, count) : items,
+    /** Render after the items, inside the scrolling container */
+    sentinel: more ? <div ref={sentinel} className="load-more" aria-hidden /> : null,
+  };
+}
+
 /** Pick one Pokémon from your collection, with rarity / level filters. */
 export function PokemonPicker({
   title,
@@ -144,13 +181,14 @@ export function PokemonPicker({
     return [...best.values()];
   }, [list, exclude.join(','), unique]);
   const { sorted, bar } = usePokemonFilters(entries, [], world);
+  const { visible, sentinel } = useProgressive(sorted);
 
   return (
     <Modal onClose={onClose} className="team-picker">
       <h2>{title}</h2>
       {bar}
       <div className="picker-grid">
-        {sorted.map((m) => {
+        {visible.map((m) => {
           const s = getSpecies(m.speciesId);
           return (
             <button
@@ -170,11 +208,12 @@ export function PokemonPicker({
               <small>
                 Niv. {m.level} · {RARITY_LABEL[s.rarity]}
               </small>
-              {world && <PowerTag value={worldPower(m.speciesId, m.stars, m.level)} />}
+              {world && <PowerTag value={worldPower(m.speciesId, m.stars, m.level, m.awakening ?? 0)} />}
               <Stars n={m.stars} />
             </button>
           );
         })}
+        {sentinel}
         {sorted.length === 0 && <p className="hint dark">Aucun Pokémon ne correspond aux filtres.</p>}
       </div>
     </Modal>

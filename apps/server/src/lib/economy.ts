@@ -14,7 +14,11 @@ export async function lockWallet(tx: Tx, userId: string) {
 export async function addPokedollars(tx: Tx, userId: string, delta: number) {
   const [w] = await tx
     .update(wallets)
-    .set({ pokedollars: sql`${wallets.pokedollars} + ${delta}` })
+    .set({
+      pokedollars: sql`${wallets.pokedollars} + ${delta}`,
+      // a credit also feeds the « won since the beginning » counter of the profile (it never goes down)
+      ...(delta > 0 ? { pokedollarsEarned: sql`${wallets.pokedollarsEarned} + ${delta}` } : {}),
+    })
     .where(and(eq(wallets.userId, userId), sql`${wallets.pokedollars} + ${delta} >= 0`))
     .returning({ pokedollars: wallets.pokedollars });
   if (!w) throw new GameError(400, 'Pas assez de Pokédollars.');

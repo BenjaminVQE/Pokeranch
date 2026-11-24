@@ -1,3 +1,4 @@
+import EXTENT from './spriteExtent.json';
 import Phaser from 'phaser';
 import {
   GYMS,
@@ -122,6 +123,18 @@ export class BattleScene extends Phaser.Scene {
 
   private get size() {
     return Math.min(this.scale.width * 0.3, this.scale.height * 0.32, 230);
+  }
+
+  /**
+   * Size of a Pokémon's sprite square. The sprites are all cropped to fill their frame, so the real body size is
+   * lost: it comes back from the species height (decimetres, power curve capped at ~10 m) and the visible extent of
+   * the sprite (spriteExtent.json), so that Rayquaza really towers over Pikachu or Superdofin.
+   */
+  private monSize(speciesId: number) {
+    const dm = Math.max(1, getSpecies(speciesId).height);
+    const body = Math.min(1.5, Math.max(0.2, (dm / 40) ** 0.45));
+    const extent = (EXTENT as Record<string, number>)[speciesId] || 0.9;
+    return Math.min(this.size * 1.6, (this.size * body) / extent);
   }
 
   create() {
@@ -336,9 +349,11 @@ export class BattleScene extends Phaser.Scene {
         v.box.setAlpha(1);
         const p = this.pos(e.side);
         v.sprite?.destroy();
+        // Feet stay on the shadow whatever the size
+        const d = this.monSize(m.speciesId);
         const s = this.add
-          .image(p.x, p.y, this.key(m.speciesId, !!m.shiny))
-          .setDisplaySize(this.size, this.size);
+          .image(p.x, p.y + (this.size - d) / 2, this.key(m.speciesId, !!m.shiny))
+          .setDisplaySize(d, d);
         if (e.side === 0) s.setFlipX(true);
         const scale = s.scaleX;
         s.setScale(0);
@@ -409,7 +424,7 @@ export class BattleScene extends Phaser.Scene {
             });
             if (e.eff >= 2 || e.crit) this.cameras.main.shake(180, 0.008);
             const num = this.add
-              .text(v.sprite.x, v.sprite.y - this.size / 2, `-${e.dmg}`, {
+              .text(v.sprite.x, v.sprite.y - v.sprite.displayHeight / 2, `-${e.dmg}`, {
                 fontFamily: '"Press Start 2P"',
                 fontSize: e.crit ? '22px' : '16px',
                 color: e.crit ? '#fde047' : '#ffffff',

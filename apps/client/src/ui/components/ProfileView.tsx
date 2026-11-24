@@ -1,5 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  BALL_TYPES,
+  BALLS,
   LEADERBOARDS,
   REGION_NAMES,
   RARITIES,
@@ -11,7 +13,7 @@ import {
   talentOf,
   type LeaderboardId,
 } from '@pokeranch/shared';
-import { useState, type CSSProperties } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { api, ApiError } from '../../api/client';
 import type { Profile, ProfileMon } from '../../api/types';
 import { sfx } from '../../audio/sfx';
@@ -22,29 +24,75 @@ import { CloseButton, ItemIcon, PokeSprite, Stars } from './common';
 import { PokemonPicker } from './PokemonPicker';
 import { AchievementsPanel, AchievementsSummary } from './AchievementsPanel';
 import { TitleBanner } from './TitleBanner';
+import { HardIcon } from './TitleEmblem';
 
 const fmt = (n: number) => n.toLocaleString('fr-FR');
 
-function StatTile({
-  label,
-  value,
-  icon,
-  suffix = '',
-}: {
+interface StatRow {
   label: string;
   value: number;
-  icon: string;
+  /** With a total: shown as « value / total » with a bar */
+  total?: number;
   suffix?: string;
+  /** Small explanation under the label */
+  hint?: string;
+}
+
+/** A game mode (its own icon, like the menu) and the numbers that belong to it */
+function StatCard({
+  img,
+  item,
+  title,
+  rows,
+  children,
+}: {
+  img?: string;
+  item?: string;
+  title: string;
+  rows: StatRow[];
+  children?: ReactNode;
 }) {
-  const v = useAnimatedNumber(value, 1000);
   return (
-    <div className="stat-tile">
-      <ItemIcon slug={icon} size={28} />
-      <b>
-        {fmt(v)}
-        {suffix}
-      </b>
-      <span>{label}</span>
+    <article className="stat-card">
+      <header>
+        {img ? (
+          <img src={`/assets/ui/${img}?v=11`} alt="" width={30} height={30} />
+        ) : (
+          <ItemIcon slug={item!} size={28} />
+        )}
+        <h4>{title}</h4>
+      </header>
+      <dl>
+        {rows.map((r) => (
+          <StatLine key={r.label} {...r} />
+        ))}
+      </dl>
+      {children}
+    </article>
+  );
+}
+
+function StatLine({ label, value, total, suffix = '', hint }: StatRow) {
+  const v = useAnimatedNumber(value, 1000);
+  const pct = total ? Math.min(100, (value / total) * 100) : 0;
+  return (
+    <div className="stat-line">
+      <dt>
+        {label}
+        {hint && <small>{hint}</small>}
+      </dt>
+      <dd>
+        <b>
+          {fmt(v)}
+          {total !== undefined && <span> / {fmt(total)}</span>}
+          {suffix}
+        </b>
+        {total !== undefined && (
+          <span className="sl-bar">
+            <i style={{ width: `${pct}%` }} />
+          </span>
+        )}
+      </dd>
     </div>
   );
 }
@@ -134,6 +182,15 @@ export function ProfileView({ data, editable }: { data: Profile; editable: boole
   const p = data.pve;
   const winRate =
     p.battlesWon + p.battlesLost ? Math.round((p.battlesWon / (p.battlesWon + p.battlesLost)) * 100) : 0;
+  // Wins and defeats of one mode (a prefix tells them apart when a card holds several)
+  const fights = (mode: string, who = ''): StatRow[] => {
+    const f = p.byMode[mode] ?? { won: 0, lost: 0 };
+    const pre = who ? `${who} · ` : '';
+    return [
+      { label: `${pre}Victoires`, value: f.won },
+      { label: `${pre}Défaites`, value: f.lost },
+    ];
+  };
   const partner = data.user.partner;
   return (
     <div className="profile-view">
@@ -260,29 +317,128 @@ export function ProfileView({ data, editable }: { data: Profile; editable: boole
       {/* ---------- Stats ---------- */}
       <section className="profile-card">
         <h3>Statistiques</h3>
-        <div className="stat-tiles">
-          <StatTile
-            label={`Pokédex (${Math.round((data.stats.pokedex / data.stats.pokedexTotal) * 100)} %)`}
-            value={data.stats.pokedex}
-            icon="star-piece"
+        <div className="stat-cards">
+          <StatCard
+            img="collection.png"
+            title="Collection"
+            rows={[
+              {
+                label: 'Pokémon possédés',
+                value: data.stats.pokemon,
+                hint: 'tous tes exemplaires, doublons compris',
+              },
+              {
+                label: 'Légendaires & Fabuleux',
+                value: data.stats.legendaries,
+                hint: 'exemplaires possédés',
+              },
+              { label: 'Chromatiques', value: data.stats.shinies, hint: 'exemplaires possédés' },
+              { label: 'Niveau le plus haut', value: data.stats.maxLevel, hint: 'un seul Pokémon' },
+              {
+                label: 'Meilleure fusion',
+                value: data.stats.maxStars,
+                suffix: ' ★',
+                hint: 'un seul Pokémon',
+              },
+              { label: 'Puissance totale', value: data.stats.power, hint: 'somme de tous tes Pokémon' },
+            ]}
+          >
+            {data.stats.strongest && (
+              <div className="strongest">
+                <MonCard m={data.stats.strongest} caption="Le plus puissant" />
+              </div>
+            )}
+          </StatCard>
+          <StatCard
+            img="pokedex.png"
+            title="Pokédex"
+            rows={[
+              { label: 'Espèces capturées', value: data.stats.pokedex, total: data.stats.pokedexTotal },
+              {
+                label: 'Espèces chromatiques',
+                value: data.stats.shinyDex,
+                total: data.stats.pokedexTotal,
+                hint: 'au moins un exemplaire chromatique',
+              },
+              {
+                label: 'Légendaires',
+                value: data.rarities.legendary.caught,
+                total: data.rarities.legendary.total,
+                hint: 'espèces',
+              },
+              {
+                label: 'Fabuleux',
+                value: data.rarities.mythical.caught,
+                total: data.rarities.mythical.total,
+                hint: 'espèces',
+              },
+            ]}
           />
-          <StatTile label="Espèces chromatiques" value={data.stats.shinyDex} icon="shiny-stone" />
-          <StatTile label="Pokémon possédés" value={data.stats.pokemon} icon="exp-share" />
-          <StatTile label="Légendaires & Fabuleux" value={data.stats.legendaries} icon="master-ball" />
-          <StatTile label="Balls ouvertes" value={data.stats.totalOpened} icon="poke-ball" />
-          <StatTile label="Puissance totale" value={data.stats.power} icon="rare-candy" />
-          <StatTile label="Niveau max" value={data.stats.maxLevel} icon="exp-share" />
-          <StatTile label="Combats gagnés" value={p.battlesWon} icon="nugget" />
-          <StatTile label={`Taux de victoire`} value={winRate} icon="amulet-coin" suffix=" %" />
-          <StatTile label="Record de la Tour de Combat" value={p.towerMaxFloor} icon="big-nugget" />
-          <StatTile label="Sauvages vaincus" value={p.wildWins} icon="oran-berry" />
-          <StatTile label="Meilleure fusion" value={data.stats.maxStars} icon="star-piece" suffix=" ★" />
+          <StatCard
+            img="balls.png"
+            title="Balls"
+            rows={[
+              { label: 'Balls ouvertes', value: data.stats.totalOpened, hint: 'toutes sortes confondues' },
+              // One line per kind of Ball opened (the ones never opened are left out)
+              ...BALL_TYPES.filter((b) => (data.stats.ballsOpened[b] ?? 0) > 0).map((b) => ({
+                label: BALLS[b].label,
+                value: data.stats.ballsOpened[b] ?? 0,
+              })),
+              {
+                label: 'Sortes de Balls ouvertes',
+                value: BALL_TYPES.filter((b) => (data.stats.ballsOpened[b] ?? 0) > 0).length,
+              },
+            ]}
+          />
+          <StatCard
+            img="grass.png"
+            title="Hautes herbes"
+            rows={[{ label: 'Sauvages vaincus', value: p.wildWins }, ...fights('grass')]}
+          />
+          <StatCard
+            img="gym.png"
+            title="Arènes"
+            rows={[
+              { label: 'Badges', value: p.badges, total: p.gyms.length, hint: 'mode Normal' },
+              { label: 'Badges Hard', value: p.hardBadges, total: p.gyms.length, hint: 'mode Hard' },
+              ...fights('gym'),
+            ]}
+          />
+          <StatCard
+            img="tower.png"
+            title="Tour de Combat"
+            rows={[{ label: 'Étage record', value: p.towerMaxFloor }, ...fights('tower')]}
+          />
+          <StatCard
+            img="world.png"
+            title="Monde"
+            rows={[
+              ...fights('pvp', 'Joueurs'),
+              ...fights('camp', 'Camps sauvages'),
+              ...fights('boss', 'Boss du Monde'),
+            ]}
+          />
+          <StatCard
+            item="nugget"
+            title="Pokédollars"
+            rows={[
+              {
+                label: 'Gagnés depuis le début',
+                value: p.pokedollarsEarned,
+                suffix: ' ₽',
+              },
+            ]}
+          />
+          <StatCard
+            item="amulet-coin"
+            title="Tous les combats"
+            rows={[
+              { label: 'Victoires', value: p.battlesWon },
+              { label: 'Défaites', value: p.battlesLost },
+              { label: 'Taux de victoire', value: winRate, suffix: ' %' },
+            ]}
+          />
         </div>
-        {data.stats.strongest && (
-          <div className="strongest">
-            <MonCard m={data.stats.strongest} caption="Le plus puissant" />
-          </div>
-        )}
       </section>
 
       {/* ---------- Badges ---------- */}
@@ -304,7 +460,7 @@ export function ProfileView({ data, editable }: { data: Profile; editable: boole
             className={`hard ${badgeMode === 'hard' ? 'active' : ''}`}
             onClick={() => setBadgeMode('hard')}
           >
-            🔥 Hard{' '}
+            <HardIcon /> Hard{' '}
             <small>
               {p.hardBadges}/{p.gyms.length}
             </small>

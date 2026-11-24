@@ -1,5 +1,5 @@
 import type { EmblemId } from '@pokeranch/shared';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 /**
  * Original emblems drawn for the title medallions (64×64 vector art, no emoji, no game sprite).
@@ -7,6 +7,14 @@ import type { ReactNode } from 'react';
  *   e-a = main colour · e-b = dark colour · e-w = white highlight · e-k = deep outline
  *   e-sa / e-sb / e-sw = same colours as strokes
  */
+/** `.tb-emblem *` re-centres every transform on its own box: a rotation around a point of the drawing needs the plain origin */
+const ROT = { transformBox: 'view-box', transformOrigin: '0 0' } as const;
+
+/** Dark rounded outline of a shape: drawn under the coloured fill of the same path */
+const Out = ({ d }: { d: string }) => (
+  <path d={d} className="e-k" stroke="#0b0820" strokeWidth="5" strokeLinejoin="round" strokeLinecap="round" />
+);
+
 const EMBLEM: Record<EmblemId, ReactNode> = {
   // Hard mode: a horned skull whose eyes burn in the colour of the region
   skull: (
@@ -183,12 +191,14 @@ const EMBLEM: Record<EmblemId, ReactNode> = {
   clover: (
     <>
       <path d="M32 36C34 46 38 54 44 58" className="e-sb" strokeWidth="4" strokeLinecap="round" />
-      {[
-        [22, 22],
-        [42, 22],
-        [22, 42],
-        [42, 42],
-      ].map(([x, y], i) => (
+      {(
+        [
+          [22, 22],
+          [42, 22],
+          [22, 42],
+          [42, 42],
+        ] as const
+      ).map(([x, y], i) => (
         <g key={i}>
           <circle cx={x} cy={y} r="13" className="e-k" />
           <circle cx={x} cy={y} r="10.5" className="e-a" />
@@ -478,11 +488,13 @@ const EMBLEM: Record<EmblemId, ReactNode> = {
   wingcrown: (
     <>
       {/* three feathers on each side, mirrored around the middle (x = 32) */}
-      {[
-        [13, 25, -34],
-        [9, 34, -14],
-        [11, 43, 10],
-      ].map(([x, y, r], i) => (
+      {(
+        [
+          [13, 25, -34],
+          [9, 34, -14],
+          [11, 43, 10],
+        ] as const
+      ).map(([x, y, r], i) => (
         <g key={i}>
           <ellipse cx={x} cy={y} rx="12" ry="4.8" transform={`rotate(${r} ${x} ${y})`} className="e-k" />
           <ellipse cx={x} cy={y} rx="10" ry="3.2" transform={`rotate(${r} ${x} ${y})`} className="e-w" />
@@ -527,7 +539,727 @@ const EMBLEM: Record<EmblemId, ReactNode> = {
       <path d="M38 12l-6 15" className="e-sw" strokeWidth="2" opacity=".7" />
     </>
   ),
+
+  // Forces of nature: a four-bladed whirlwind
+  whirl: (
+    <>
+      {[0, 90, 180, 270].map((r) => (
+        <g key={r} style={ROT} transform={`rotate(${r} 32 32)`}>
+          <Out d="M32 32C31 16 40 6 55 7c-2 13-9 22-23 25z" />
+          <path d="M32 32C31 17 40 8 52 9c-2 11-8 19-20 23z" className={r % 180 ? 'e-b' : 'e-a'} />
+          <path
+            d="M36 14c5-4 9-5 13-5"
+            className="e-sw"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            opacity=".7"
+          />
+        </g>
+      ))}
+      <circle cx="32" cy="32" r="7.5" className="e-k" />
+      <circle cx="32" cy="32" r="5" className="e-w" />
+    </>
+  ),
+  // Sinnoh guardians: a volcano with its flame
+  volcano: (
+    <>
+      <Out d="M3 58L23 22l7 7 6-15 24 44z" />
+      <path d="M3 58L23 22l7 7 6-15 24 44z" className="e-b" />
+      <path d="M36 14l-6 15 5 8 6-9 4 10 5-1z" className="e-a" />
+      <path
+        d="M36 14L33 30M38 30l3 14"
+        className="e-sw"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        opacity=".6"
+      />
+      <path d="M36 14c-8-5-4-11-1-14 0 5 6 6 8 11 1-2 2-4 1-6 4 4 3 11-8 9z" className="e-k" />
+      <path d="M36 13c-5-3-3-7-1-10 1 3 5 4 6 8-1 2-3 3-5 2z" className="e-a" />
+      <path d="M36 12c-2-1-1-3 0-4 0 2 2 2 2 3z" className="e-w" />
+    </>
+  ),
+  // Dreams and nightmares: a crescent moon and its stars
+  crescent: (
+    <>
+      <Out d="M41 5A27 27 0 1 0 59 43 21 21 0 0 1 41 5z" />
+      <path d="M41 5A27 27 0 1 0 59 43 21 21 0 0 1 41 5z" className="e-a" />
+      <path
+        d="M22 22A17 17 0 0 0 24 46"
+        className="e-sw"
+        strokeWidth="3"
+        strokeLinecap="round"
+        opacity=".7"
+      />
+      <path d="M46 20l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" className="e-w" />
+      <path d="M54 4l1.2 3 3 1.2-3 1.2L54 12l-1.2-2.6-3-1.2 3-1.2z" className="e-w" opacity=".8" />
+    </>
+  ),
+  // Prince of the seas: a drop holding a pearl
+  pearl: (
+    <>
+      <Out d="M32 3C45 21 52 30 52 41A20 20 0 0 1 12 41C12 30 19 21 32 3z" />
+      <path d="M32 3C45 21 52 30 52 41A20 20 0 0 1 12 41C12 30 19 21 32 3z" className="e-a" />
+      <path d="M32 3C45 21 52 30 52 41A20 20 0 0 1 32 61z" className="e-b" opacity=".45" />
+      <path d="M19 38c0-6 3-11 7-16" className="e-sw" strokeWidth="3" strokeLinecap="round" opacity=".8" />
+      <circle cx="32" cy="42" r="9" className="e-k" />
+      <circle cx="32" cy="42" r="6.6" className="e-w" />
+      <circle cx="30" cy="40" r="2" className="e-a" opacity=".7" />
+    </>
+  ),
+  // Messenger of the stars: a wishing star in its ring
+  wishstar: (
+    <>
+      <circle
+        cx="32"
+        cy="32"
+        r="29"
+        className="e-sa"
+        strokeWidth="2"
+        strokeDasharray="2 5"
+        strokeLinecap="round"
+      />
+      <Out d="M32 6l6.5 17.1 18.2.9-14.2 11.4 4.8 17.6L32 43l-15.3 10 4.8-17.6L7.3 24l18.2-.9z" />
+      <path
+        d="M32 6l6.5 17.1 18.2.9-14.2 11.4 4.8 17.6L32 43l-15.3 10 4.8-17.6L7.3 24l18.2-.9z"
+        className="e-a"
+      />
+      <path d="M32 6l6.5 17.1L32 32zM42.5 35.4l4.8 17.6L32 43z" className="e-w" opacity=".6" />
+      <circle cx="58" cy="10" r="2.5" className="e-w" />
+      <circle cx="8" cy="52" r="2" className="e-w" opacity=".8" />
+    </>
+  ),
+  // Chosen of Arceus: the wheel of creation
+  plate: (
+    <>
+      <circle cx="32" cy="32" r="29" className="e-k" />
+      <circle cx="32" cy="32" r="25.5" className="e-a" />
+      {[0, 45, 90, 135].map((r) => (
+        <rect
+          key={r}
+          x="30.5"
+          y="9"
+          width="3"
+          height="46"
+          className="e-b"
+          style={ROT}
+          transform={`rotate(${r} 32 32)`}
+        />
+      ))}
+      <circle cx="32" cy="32" r="17" className="e-k" />
+      <circle cx="32" cy="32" r="14.5" className="e-w" />
+      <circle cx="32" cy="32" r="14.5" className="e-a" opacity=".35" />
+      {[0, 60, 120, 180, 240, 300].map((r) => (
+        <circle
+          key={r}
+          cx="32"
+          cy="9.5"
+          r="3"
+          className="e-w"
+          style={ROT}
+          transform={`rotate(${r + 30} 32 32)`}
+        />
+      ))}
+      <circle cx="32" cy="32" r="6" className="e-k" />
+      <circle cx="32" cy="32" r="3.6" className="e-a" />
+    </>
+  ),
+  // Fourth musketeer: a rapier with a winged guard
+  rapier: (
+    <>
+      <Out d="M32 2l5 38H27z" />
+      <path d="M32 2l5 38H27z" className="e-w" />
+      <path d="M32 2l2.5 38H32z" className="e-a" opacity=".5" />
+      <Out d="M9 40c6-6 14-5 23-2 9-3 17-4 23 2-6 3-12 3-23 1-11 2-17 2-23-1z" />
+      <path d="M9 40c6-6 14-5 23-2 9-3 17-4 23 2-6 3-12 3-23 1-11 2-17 2-23-1z" className="e-a" />
+      <rect x="29" y="42" width="6" height="12" rx="1.5" className="e-k" />
+      <rect x="30.2" y="43" width="3.6" height="10" className="e-b" />
+      <circle cx="32" cy="58" r="4.2" className="e-k" />
+      <circle cx="32" cy="58" r="2.6" className="e-a" />
+    </>
+  ),
+  // Myths of Unova: a victory V crowned with a star
+  victory: (
+    <>
+      <Out d="M6 14h13l13 28 13-28h13L40 58H24z" />
+      <path d="M6 14h13l13 28 13-28h13L40 58H24z" className="e-a" />
+      <path d="M19 14l13 28V58H24z" className="e-b" opacity=".4" />
+      <path d="M19 14l13 28" className="e-sw" strokeWidth="2" opacity=".6" />
+      <Out d="M32 0l3 6.5 7 .8-5.2 4.8 1.5 7-6.3-3.6-6.3 3.6 1.5-7L22 7.3l7-.8z" />
+      <path d="M32 0l3 6.5 7 .8-5.2 4.8 1.5 7-6.3-3.6-6.3 3.6 1.5-7L22 7.3l7-.8z" className="e-w" />
+    </>
+  ),
+  // Myths of Kalos: a ring set with a jewel
+  ring: (
+    <>
+      <circle cx="32" cy="42" r="15" className="e-sk" strokeWidth="10" />
+      <circle cx="32" cy="42" r="15" className="e-sa" strokeWidth="5.4" />
+      <circle
+        cx="32"
+        cy="42"
+        r="15"
+        className="e-sw"
+        strokeWidth="1.6"
+        strokeDasharray="14 80"
+        strokeDashoffset="-30"
+        opacity=".8"
+      />
+      <Out d="M32 3l12 11-12 17L20 14z" />
+      <path d="M32 3l12 11-12 17L20 14z" className="e-a" />
+      <path d="M20 14h24L32 31z" className="e-b" opacity=".5" />
+      <path d="M32 3l-5 11h10zM27 14l5 17 5-17" className="e-w" opacity=".55" />
+      <path d="M50 8l1.4 3.4L55 13l-3.6 1.4L50 18l-1.4-3.6L45 13l3.6-1.6z" className="e-w" />
+    </>
+  ),
+  // Cosmic lineage: sun and moon in one disc
+  sunmoon: (
+    <>
+      {[0, 45, 90, 135, 180, 225, 270, 315].map((r) => (
+        <path
+          key={r}
+          d="M32 1v8"
+          className="e-sa"
+          strokeWidth="3.4"
+          strokeLinecap="round"
+          style={ROT}
+          transform={`rotate(${r} 32 32)`}
+        />
+      ))}
+      <circle cx="32" cy="32" r="21" className="e-k" />
+      <circle cx="32" cy="32" r="18" className="e-a" />
+      <path d="M39 15A18 18 0 1 0 47 46 14 14 0 0 1 39 15z" className="e-k" />
+      <path d="M38 17A16 16 0 1 0 45 44 12.5 12.5 0 0 1 38 17z" className="e-b" />
+      <path
+        d="M26 24a10 10 0 0 0 0 16"
+        className="e-sw"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        opacity=".65"
+      />
+      <circle cx="46" cy="30" r="2" className="e-w" />
+    </>
+  ),
+  // Myths of Alola: a hibiscus
+  hibiscus: (
+    <>
+      {[0, 72, 144, 216, 288].map((r) => (
+        <g key={r} style={ROT} transform={`rotate(${r} 32 32)`}>
+          <ellipse cx="32" cy="17" rx="11" ry="14" className="e-k" />
+          <ellipse cx="32" cy="17" rx="8.4" ry="11.4" className="e-a" />
+          <path d="M32 8v14" className="e-sb" strokeWidth="1.6" strokeLinecap="round" opacity=".6" />
+        </g>
+      ))}
+      <circle cx="32" cy="32" r="8" className="e-k" />
+      <circle cx="32" cy="32" r="5.6" className="e-b" />
+      <path d="M32 32l9-15" className="e-sk" strokeWidth="3" strokeLinecap="round" />
+      <circle cx="41.5" cy="16.5" r="3.2" className="e-w" />
+    </>
+  ),
+  // Synthetic chimera: a visored mask
+  visor: (
+    <>
+      <Out d="M10 12h44v24c0 12-10 22-22 24C20 58 10 48 10 36z" />
+      <path d="M10 12h44v24c0 12-10 22-22 24C20 58 10 48 10 36z" className="e-a" />
+      <path d="M32 12h22v24c0 12-10 22-22 24z" className="e-b" opacity=".35" />
+      <path d="M14 24h36v9H36l-4 4-4-4H14z" className="e-k" />
+      <path d="M17 26.5h30v3.5H17z" className="e-w" opacity=".85" />
+      <circle cx="16" cy="16" r="2" className="e-k" />
+      <circle cx="48" cy="16" r="2" className="e-k" />
+      <path d="M26 46h12M28 51h8" className="e-sk" strokeWidth="2" strokeLinecap="round" />
+    </>
+  ),
+  // Steel smith: a hexagonal nut
+  nut: (
+    <>
+      <Out d="M32 3l23 13v32L32 61 9 48V16z" />
+      <path d="M32 3l23 13v32L32 61 9 48V16z" className="e-a" />
+      <path d="M32 3l23 13v32L32 61z" className="e-b" opacity=".4" />
+      <path d="M9 16l23 13 23-13" className="e-sw" strokeWidth="1.6" opacity=".6" />
+      <circle cx="32" cy="32" r="13" className="e-k" />
+      <circle cx="32" cy="32" r="10" className="e-sa" strokeWidth="0" />
+      <circle cx="32" cy="32" r="10" className="e-w" opacity=".85" />
+      <circle cx="32" cy="32" r="5.5" className="e-k" />
+    </>
+  ),
+  // Saviour of Galar: a shield crossed by a sword
+  shieldsword: (
+    <>
+      <Out d="M10 10h44v24c0 13-10 21-22 27C20 55 10 47 10 34z" />
+      <path d="M10 10h44v24c0 13-10 21-22 27C20 55 10 47 10 34z" className="e-a" />
+      <path d="M32 10h22v24c0 13-10 21-22 27z" className="e-b" opacity=".45" />
+      <path d="M10 26h44" className="e-sk" strokeWidth="2" opacity=".5" />
+      <Out d="M32 0l4 9v26H28V9z" />
+      <path d="M32 0l4 9v26H28V9z" className="e-w" />
+      <rect x="22" y="33" width="20" height="5" rx="2" className="e-k" />
+      <rect x="23.5" y="34.2" width="17" height="2.6" className="e-a" />
+      <rect x="29.6" y="38" width="4.8" height="12" className="e-k" />
+      <rect x="30.8" y="39" width="2.4" height="10" className="e-b" />
+    </>
+  ),
+  // Master of the Regis: the golems' stone slab with its seven dots
+  braille: (
+    <>
+      <Out d="M32 3l29 55H3z" />
+      <path d="M32 3l29 55H3z" className="e-b" />
+      <path d="M32 3l29 55H32z" className="e-a" opacity=".3" />
+      {(
+        [
+          [32, 21],
+          [24, 35],
+          [40, 35],
+          [16, 49],
+          [32, 49],
+          [48, 49],
+        ] as const
+      ).map(([x, y]) => (
+        <g key={`${x}-${y}`}>
+          <circle cx={x} cy={y} r="4.2" className="e-k" />
+          <circle cx={x} cy={y} r="2.8" className="e-w" />
+        </g>
+      ))}
+    </>
+  ),
+  // Rider of the Crown: a lucky horseshoe
+  horseshoe: (
+    <>
+      <Out d="M10 60V30a22 22 0 0 1 44 0v30H41V31a9 9 0 0 0-18 0v29z" />
+      <path d="M10 60V30a22 22 0 0 1 44 0v30H41V31a9 9 0 0 0-18 0v29z" className="e-a" />
+      <path d="M32 8a22 22 0 0 1 22 22v30H41V31a9 9 0 0 0-9-9z" className="e-b" opacity=".4" />
+      <path
+        d="M14 30a18 18 0 0 1 12-17"
+        className="e-sw"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        opacity=".7"
+      />
+      {(
+        [
+          [16.5, 38],
+          [16.5, 49],
+          [47.5, 38],
+          [47.5, 49],
+          [21, 22],
+          [43, 22],
+        ] as const
+      ).map(([x, y]) => (
+        <circle key={`${x}-${y}`} cx={x} cy={y} r="1.9" className="e-k" />
+      ))}
+      <path d="M32 1l2 4.5 4.8.5-3.6 3.2 1 4.8L32 11.4l-4.2 2.6 1-4.8-3.6-3.2 4.8-.5z" className="e-w" />
+    </>
+  ),
+  // Scourge of Ruin: four standing stones, cracked
+  pillars: (
+    <>
+      {(
+        [
+          [5, 22],
+          [19, 8],
+          [33, 14],
+          [47, 28],
+        ] as const
+      ).map(([x, top]) => (
+        <g key={x}>
+          <Out d={`M${x} 56V${top + 6}l5.5-6 5.5 6V56z`} />
+          <path d={`M${x} 56V${top + 6}l5.5-6 5.5 6V56z`} className={x % 28 === 5 ? 'e-a' : 'e-b'} />
+          <path
+            d={`M${x + 5.5} ${top + 12}l-2 6 3 4-2 7`}
+            className="e-sk"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+          />
+        </g>
+      ))}
+      <Out d="M1 62h62" />
+      <path d="M1 62h62" className="e-sa" strokeWidth="3" strokeLinecap="round" />
+    </>
+  ),
+  // Faithful friend: a paw print
+  paw: (
+    <>
+      <Out d="M32 30c-10 0-17 9-17 17 0 8 6 11 12 10 3-.6 4-1.6 5-1.6s2 1 5 1.6c6 1 12-2 12-10 0-8-7-17-17-17z" />
+      <path
+        d="M32 30c-10 0-17 9-17 17 0 8 6 11 12 10 3-.6 4-1.6 5-1.6s2 1 5 1.6c6 1 12-2 12-10 0-8-7-17-17-17z"
+        className="e-a"
+      />
+      {(
+        [
+          [11, 28, 6, 8, -20],
+          [24, 14, 6, 9, -6],
+          [40, 14, 6, 9, 6],
+          [53, 28, 6, 8, 20],
+        ] as const
+      ).map(([x, y, rx, ry, rot]) => (
+        <g key={x}>
+          <ellipse
+            cx={x}
+            cy={y}
+            rx={rx + 2}
+            ry={ry + 2}
+            className="e-k"
+            style={ROT}
+            transform={`rotate(${rot} ${x} ${y})`}
+          />
+          <ellipse
+            cx={x}
+            cy={y}
+            rx={rx}
+            ry={ry}
+            className="e-a"
+            style={ROT}
+            transform={`rotate(${rot} ${x} ${y})`}
+          />
+        </g>
+      ))}
+      <path d="M22 44c3-4 8-5 12-3" className="e-sw" strokeWidth="2.4" strokeLinecap="round" opacity=".7" />
+    </>
+  ),
+  // Secrets of Paldea: Ogerpon's mask with its leaf crown
+  mask: (
+    <>
+      <Out d="M32 2c-3 6-9 9-14 9 2 5 8 8 14 8s12-3 14-8c-5 0-11-3-14-9z" />
+      <path d="M32 2c-3 6-9 9-14 9 2 5 8 8 14 8s12-3 14-8c-5 0-11-3-14-9z" className="e-b" />
+      <Out d="M9 29C9 18 19 14 32 14s23 4 23 15c0 15-10 31-23 31S9 44 9 29z" />
+      <path d="M9 29C9 18 19 14 32 14s23 4 23 15c0 15-10 31-23 31S9 44 9 29z" className="e-a" />
+      <path d="M32 14c13 0 23 4 23 15 0 15-10 31-23 31z" className="e-b" opacity=".3" />
+      <path d="M15 31c3-4 9-4 12 0-3 3-9 3-12 0zM37 31c3-4 9-4 12 0-3 3-9 3-12 0z" className="e-k" />
+      <path d="M26 46c4 3 8 3 12 0" className="e-sk" strokeWidth="2.4" strokeLinecap="round" />
+      <circle cx="16" cy="42" r="3" className="e-w" opacity=".7" />
+      <circle cx="48" cy="42" r="3" className="e-w" opacity=".7" />
+    </>
+  ),
+  // Cosmic lineage: a spiral nebula
+  nebula: (
+    <>
+      <circle cx="32" cy="32" r="29" className="e-k" />
+      <circle cx="32" cy="32" r="26" className="e-b" />
+      {[0, 180].map((r) => (
+        <g key={r} style={ROT} transform={`rotate(${r} 32 32)`}>
+          <path
+            d="M33 31C33 26 38 24 42 27S48 38 40 44 22 47 15 38 14 18 26 10 45 7 54 17"
+            className="e-sa"
+            strokeWidth="4.4"
+            strokeLinecap="round"
+          />
+          <path
+            d="M33 31C33 26 38 24 42 27S48 38 40 44 22 47 15 38 14 18 26 10 45 7 54 17"
+            className="e-sw"
+            strokeWidth="1.2"
+            strokeLinecap="round"
+            opacity=".7"
+          />
+        </g>
+      ))}
+      <circle cx="32" cy="32" r="7" className="e-k" />
+      <circle cx="32" cy="32" r="4.8" className="e-w" />
+      <circle cx="14" cy="16" r="1.6" className="e-w" />
+      <circle cx="51" cy="50" r="1.4" className="e-w" opacity=".8" />
+      <circle cx="49" cy="13" r="1.2" className="e-w" opacity=".7" />
+    </>
+  ),
+  // Guardian of the sky: a rainbow rising from a cloud
+  skyrainbow: (
+    <>
+      <path d="M14 46a18 18 0 0 1 36 0" className="e-sk" strokeWidth="20" />
+      <path d="M7 46a25 25 0 0 1 50 0" className="e-sb" strokeWidth="4.4" />
+      <path d="M12 46a20 20 0 0 1 40 0" className="e-sw" strokeWidth="4.4" />
+      <path d="M16.5 46a15.5 15.5 0 0 1 31 0" className="e-sa" strokeWidth="4.4" />
+      <path d="M21 46a11 11 0 0 1 22 0" className="e-sb" strokeWidth="4.4" opacity=".75" />
+      {(
+        [
+          [15, 51, 9],
+          [29, 46, 12],
+          [44, 51, 9],
+        ] as const
+      ).map(([cx, cy, r]) => (
+        <circle key={cx} cx={cx} cy={cy} r={r + 2.4} className="e-k" />
+      ))}
+      <rect x="13" y="51" width="33" height="10.4" className="e-k" />
+      {(
+        [
+          [15, 51, 9],
+          [29, 46, 12],
+          [44, 51, 9],
+        ] as const
+      ).map(([cx, cy, r]) => (
+        <circle key={cx} cx={cx} cy={cy} r={r} className="e-w" />
+      ))}
+      <rect x="13" y="51" width="33" height="8" className="e-w" />
+      <path d="M13 58h33" className="e-sa" strokeWidth="2" opacity=".5" />
+      <path d="M21 41a8 8 0 0 1 8-5" className="e-sa" strokeWidth="2" strokeLinecap="round" opacity=".6" />
+    </>
+  ),
+  // Chosen of the Legends: a radiant star under a halo
+  chosen: (
+    <>
+      {[-72, -48, -24, 0, 24, 48, 72].map((r) => (
+        <path
+          key={r}
+          d="M32 44V6"
+          className="e-sa"
+          strokeWidth={r % 48 === 0 ? 2.4 : 3.4}
+          strokeLinecap="round"
+          opacity={r % 48 === 0 ? 0.6 : 0.9}
+          style={ROT}
+          transform={`rotate(${r} 32 44)`}
+        />
+      ))}
+      <path
+        d="M32 18l5.4 18.6L56 42l-18.6 5.4L32 66l-5.4-18.6L8 42l18.6-5.4z"
+        className="e-k"
+        stroke="#0b0820"
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+      <path d="M32 20l4.6 17.4L54 42l-17.4 4.6L32 64l-4.6-17.4L10 42l17.4-4.6z" className="e-a" />
+      <path d="M32 20l4.6 17.4L32 42zM32 64l-4.6-17.4L32 42z" className="e-w" opacity=".7" />
+      <circle cx="32" cy="42" r="4" className="e-w" />
+      <ellipse cx="32" cy="9" rx="15" ry="5.6" className="e-sk" strokeWidth="6.6" />
+      <ellipse cx="32" cy="9" rx="15" ry="5.6" className="e-sa" strokeWidth="3.4" />
+      <path d="M22 7.6c4-2 10-2 14-1" className="e-sw" strokeWidth="1.2" strokeLinecap="round" opacity=".8" />
+    </>
+  ),
+  // Knight of Justice: three swords fanned out
+  justice: (
+    <>
+      {[-30, 30, 0].map((r) => (
+        <g key={r} style={ROT} transform={`rotate(${r} 32 60)`}>
+          <Out d={r === 0 ? 'M32 1l5 38h-10z' : 'M32 8l4 31h-8z'} />
+          <path d={r === 0 ? 'M32 1l5 38h-10z' : 'M32 8l4 31h-8z'} className="e-w" />
+          <path d={r === 0 ? 'M32 1l2.5 38H32z' : 'M32 8l2 31H32z'} className="e-a" opacity=".5" />
+          <rect x="23" y="39" width="18" height="4.4" rx="2" className="e-k" />
+          <rect x="24.4" y="40" width="15.2" height="2.4" className="e-a" />
+          <rect x="30" y="43" width="4" height="12" className="e-k" />
+          <rect x="31" y="44" width="2" height="10" className="e-b" />
+        </g>
+      ))}
+      <circle cx="32" cy="60" r="4.6" className="e-k" />
+      <circle cx="32" cy="60" r="2.8" className="e-a" />
+    </>
+  ),
+  // Master of the Climate: sun, storm cloud, lightning and rain
+  storm: (
+    <>
+      {[0, 60, 120, 180, 240, 300].map((r) => (
+        <path
+          key={r}
+          d="M15 3v5"
+          className="e-sw"
+          strokeWidth="2.6"
+          strokeLinecap="round"
+          style={ROT}
+          transform={`rotate(${r} 15 15)`}
+        />
+      ))}
+      <circle cx="15" cy="15" r="7.4" className="e-k" />
+      <circle cx="15" cy="15" r="5.4" className="e-w" />
+      {(
+        [
+          [22, 34, 10],
+          [35, 29, 13],
+          [49, 35, 9],
+        ] as const
+      ).map(([cx, cy, r]) => (
+        <circle key={cx} cx={cx} cy={cy} r={r + 2.4} className="e-k" />
+      ))}
+      <rect x="20" y="34" width="38" height="12.4" className="e-k" />
+      {(
+        [
+          [22, 34, 10],
+          [35, 29, 13],
+          [49, 35, 9],
+        ] as const
+      ).map(([cx, cy, r]) => (
+        <circle key={cx} cx={cx} cy={cy} r={r} className="e-a" />
+      ))}
+      <rect x="20" y="34" width="38" height="10" className="e-a" />
+      <path d="M12 44h46" className="e-sb" strokeWidth="2.4" opacity=".7" />
+      <path
+        d="M38 34l-9 14h7l-5 13 14-17h-8l5-10z"
+        className="e-k"
+        stroke="#0b0820"
+        strokeWidth="2.4"
+        strokeLinejoin="round"
+      />
+      <path d="M38 35l-7 11h7l-3.4 9.6L45 43h-8l4-8z" className="e-w" />
+      <path
+        d="M17 48l-2 6M25 49l-2 6M49 48l-2 6M57 47l-2 6"
+        className="e-sw"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+      />
+    </>
+  ),
+  // Sauveur de Galar: Eternatus' dark star, a spiked burst around a glowing core
+  eternamax: (
+    <>
+      {[0, 45].map((r) => (
+        <g key={r} style={ROT} transform={`rotate(${r} 32 32)`}>
+          <Out d="M32 1l5 22h22l-18 9 18 9H37l-5 22-5-22H5l18-9-18-9h22z" />
+        </g>
+      ))}
+      {[0, 45].map((r) => (
+        <g key={r} style={ROT} transform={`rotate(${r} 32 32)`}>
+          <path d="M32 3l4 20.5 20 8.5-20 8.5L32 61l-4-20.5L8 32l20-8.5z" className={r ? 'e-b' : 'e-a'} />
+        </g>
+      ))}
+      <circle cx="32" cy="32" r="12" className="e-k" />
+      <circle cx="32" cy="32" r="9.4" className="e-w" />
+      <circle cx="32" cy="32" r="5" className="e-a" />
+    </>
+  ),
+  // Legend of Paldea: a flame and a lightning bolt facing each other (Koraidon and Miraidon)
+  paradox: (
+    <>
+      <circle cx="32" cy="32" r="29" className="e-k" />
+      <circle cx="32" cy="32" r="26" className="e-a" />
+      <path d="M32 6a26 26 0 0 1 0 52z" className="e-b" />
+      <path d="M32 6v52" className="e-sk" strokeWidth="2" />
+      <path
+        d="M21 50c-7-4-8-12-3-19 2 3 4 4 6 4-1-7 2-12 7-16 0 8 7 10 7 18 0 8-6 13-14 13h-3z"
+        className="e-k"
+        stroke="#0b0820"
+        strokeWidth="2.4"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M22 48c-5-3-6-10-2-15 2 2 4 3 6 2-1-6 1-10 5-13 0 7 6 9 6 16 0 6-5 10-11 10z"
+        className="e-w"
+      />
+      <path
+        d="M45 10L35 33h7l-4 21 14-26h-8l5-18z"
+        className="e-k"
+        stroke="#0b0820"
+        strokeWidth="2.4"
+        strokeLinejoin="round"
+      />
+      <path d="M44 13l-8 18h7l-3.4 16.4L50 29h-7z" className="e-a" />
+    </>
+  ),
+  // Genetic prodigy: a DNA double helix
+  dna: (
+    <>
+      <path
+        d="M32.0 4.0 L36.3 6.0 L40.1 8.0 L43.0 10.0 L44.7 12.0 L44.9 14.0 L43.7 16.0 L41.2 18.0 L37.6 20.0 L33.5 22.0 L29.1 24.0 L25.1 26.0 L21.8 28.0 L19.7 30.0 L19.0 32.0 L19.7 34.0 L21.8 36.0 L25.1 38.0 L29.1 40.0 L33.5 42.0 L37.6 44.0 L41.2 46.0 L43.7 48.0 L44.9 50.0 L44.7 52.0 L43.0 54.0 L40.1 56.0 L36.3 58.0 L32.0 60.0"
+        className="e-sk"
+        strokeWidth="8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M32.0 4.0 L27.7 6.0 L23.9 8.0 L21.0 10.0 L19.3 12.0 L19.1 14.0 L20.3 16.0 L22.8 18.0 L26.4 20.0 L30.5 22.0 L34.9 24.0 L38.9 26.0 L42.2 28.0 L44.3 30.0 L45.0 32.0 L44.3 34.0 L42.2 36.0 L38.9 38.0 L34.9 40.0 L30.5 42.0 L26.4 44.0 L22.8 46.0 L20.3 48.0 L19.1 50.0 L19.3 52.0 L21.0 54.0 L23.9 56.0 L27.7 58.0 L32.0 60.0"
+        className="e-sk"
+        strokeWidth="8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M40.1 8L23.9 8M44.5 15L19.5 15M33.5 22L30.5 22M20.6 29L43.4 29M21.8 36L42.2 36M35.6 43L28.4 43M44.9 50L19.1 50M38.3 57L25.7 57"
+        className="e-sk"
+        strokeWidth="6"
+        strokeLinecap="round"
+      />
+      <path
+        d="M40.1 8L23.9 8M44.5 15L19.5 15M33.5 22L30.5 22M20.6 29L43.4 29M21.8 36L42.2 36M35.6 43L28.4 43M44.9 50L19.1 50M38.3 57L25.7 57"
+        className="e-sb"
+        strokeWidth="3"
+        strokeLinecap="round"
+      />
+      <path
+        d="M32.0 4.0 L36.3 6.0 L40.1 8.0 L43.0 10.0 L44.7 12.0 L44.9 14.0 L43.7 16.0 L41.2 18.0 L37.6 20.0 L33.5 22.0 L29.1 24.0 L25.1 26.0 L21.8 28.0 L19.7 30.0 L19.0 32.0 L19.7 34.0 L21.8 36.0 L25.1 38.0 L29.1 40.0 L33.5 42.0 L37.6 44.0 L41.2 46.0 L43.7 48.0 L44.9 50.0 L44.7 52.0 L43.0 54.0 L40.1 56.0 L36.3 58.0 L32.0 60.0"
+        className="e-sa"
+        strokeWidth="4.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M32.0 4.0 L27.7 6.0 L23.9 8.0 L21.0 10.0 L19.3 12.0 L19.1 14.0 L20.3 16.0 L22.8 18.0 L26.4 20.0 L30.5 22.0 L34.9 24.0 L38.9 26.0 L42.2 28.0 L44.3 30.0 L45.0 32.0 L44.3 34.0 L42.2 36.0 L38.9 38.0 L34.9 40.0 L30.5 42.0 L26.4 44.0 L22.8 46.0 L20.3 48.0 L19.1 50.0 L19.3 52.0 L21.0 54.0 L23.9 56.0 L27.7 58.0 L32.0 60.0"
+        className="e-sw"
+        strokeWidth="4.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="40.1" cy="8" r="2.6" className="e-w" />
+      <circle cx="23.9" cy="8" r="2.6" className="e-w" />
+      <circle cx="44.5" cy="15" r="2.6" className="e-w" />
+      <circle cx="19.5" cy="15" r="2.6" className="e-w" />
+      <circle cx="33.5" cy="22" r="2.6" className="e-w" />
+      <circle cx="30.5" cy="22" r="2.6" className="e-w" />
+      <circle cx="20.6" cy="29" r="2.6" className="e-w" />
+      <circle cx="43.4" cy="29" r="2.6" className="e-w" />
+      <circle cx="21.8" cy="36" r="2.6" className="e-w" />
+      <circle cx="42.2" cy="36" r="2.6" className="e-w" />
+      <circle cx="35.6" cy="43" r="2.6" className="e-w" />
+      <circle cx="28.4" cy="43" r="2.6" className="e-w" />
+      <circle cx="44.9" cy="50" r="2.6" className="e-w" />
+      <circle cx="19.1" cy="50" r="2.6" className="e-w" />
+      <circle cx="38.3" cy="57" r="2.6" className="e-w" />
+      <circle cx="25.7" cy="57" r="2.6" className="e-w" />
+    </>
+  ),
+  // Guardian of the beasts: thunder, fire and water, one coin each (Raikou, Entei, Suicune)
+  beasts: (
+    <>
+      <path d="M32 17L17 45H47z" className="e-sk" strokeWidth="9" strokeLinejoin="round" />
+      <path d="M32 17L17 45H47z" className="e-sa" strokeWidth="3.4" strokeLinejoin="round" opacity=".7" />
+      {(
+        [
+          [32, 17],
+          [17, 45],
+          [47, 45],
+        ] as const
+      ).map(([x, y]) => (
+        <g key={`${x}-${y}`}>
+          <circle cx={x} cy={y} r="14.5" className="e-k" />
+          <circle cx={x} cy={y} r="12" className="e-a" />
+          <circle cx={x} cy={y} r="12" className="e-sw" strokeWidth="1.2" opacity=".6" />
+        </g>
+      ))}
+      <g transform="translate(32 17)">
+        <path d="M3 -9L-5 1H0L-3 9L6 -2H1z" className="e-k" />
+      </g>
+      <g transform="translate(17 45)">
+        <path
+          d="M-1 -10C0 -6 6 -3 6 3A6.5 6.5 0 0 1 -7 3C-7 0 -5 -2 -4 -4C-3 -2 -2 -1 -1 -1C-2 -5 0 -7 -1 -10z"
+          className="e-k"
+        />
+        <path d="M-0.5 8C-3.6 8 -4 4.4 -2 2.4C-1 4 1 4 1.4 2C3.4 4.4 3 8 -0.5 8z" className="e-a" />
+      </g>
+      <g transform="translate(47 45)">
+        <path d="M0 -10C5 -3 8 0 8 4A8 8 0 0 1 -8 4C-8 0 -5 -3 0 -10z" className="e-k" />
+        <path d="M-4 4a4.6 4.6 0 0 0 3.6 4.4" className="e-sa" strokeWidth="2" strokeLinecap="round" />
+      </g>
+    </>
+  ),
+  // Pokédex master: a handheld Pokédex with its lens and scanning screen
+  pokedex: (
+    <>
+      <Out d="M14 3h36a8 8 0 0 1 8 8v42a8 8 0 0 1-8 8H14a8 8 0 0 1-8-8V11a8 8 0 0 1 8-8z" />
+      <path d="M14 3h36a8 8 0 0 1 8 8v42a8 8 0 0 1-8 8H14a8 8 0 0 1-8-8V11a8 8 0 0 1 8-8z" className="e-w" />
+      <path d="M36 3h14a8 8 0 0 1 8 8v42a8 8 0 0 1-8 8H36z" className="e-b" opacity=".18" />
+      <circle cx="22" cy="19" r="9.5" className="e-k" />
+      <circle cx="22" cy="19" r="7" className="e-a" />
+      <circle cx="19.8" cy="16.8" r="2.2" className="e-w" />
+      <rect x="37" y="11" width="15" height="4" rx="2" className="e-a" />
+      <rect x="37" y="19" width="15" height="4" rx="2" className="e-a" opacity=".6" />
+      <rect x="11" y="35" width="42" height="17" rx="4" className="e-k" />
+      <rect x="13.4" y="37.4" width="37.2" height="12.2" rx="2.6" className="e-a" />
+      <path d="M17 42h16M17 46h10" className="e-sk" strokeWidth="2" strokeLinecap="round" opacity=".7" />
+      <circle cx="43.5" cy="43.5" r="3.4" className="e-w" />
+    </>
+  ),
 };
+
+/** Small icon of the Hard mode: the horned skull of the Hard seals, in their red (replaces the 🔥 emoji) */
+export function HardIcon({ size = 16 }: { size?: number }) {
+  return (
+    <span
+      className="hard-icon"
+      style={{ '--c1': '#fca5a5', '--c2': '#7f1d1d', width: size, height: size } as CSSProperties}
+      aria-hidden
+    >
+      <TitleEmblem id="skull" />
+    </span>
+  );
+}
 
 export function TitleEmblem({ id }: { id: EmblemId }) {
   return (
