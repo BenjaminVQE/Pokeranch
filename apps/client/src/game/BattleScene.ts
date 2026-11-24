@@ -127,14 +127,14 @@ export class BattleScene extends Phaser.Scene {
 
   /**
    * Size of a Pokémon's sprite square. The sprites are all cropped to fill their frame, so the real body size is
-   * lost: it comes back from the species height (decimetres, power curve capped at 4 m) and the visible extent of
+   * lost: it comes back from the species height (decimetres, power curve capped at ~10 m) and the visible extent of
    * the sprite (spriteExtent.json), so that Rayquaza really towers over Pikachu or Superdofin.
    */
   private monSize(speciesId: number) {
     const dm = Math.max(1, getSpecies(speciesId).height);
-    const body = Math.min(1, Math.max(0.2, (dm / 40) ** 0.45));
+    const body = Math.min(1.5, Math.max(0.2, (dm / 40) ** 0.45));
     const extent = (EXTENT as Record<string, number>)[speciesId] || 0.9;
-    return Math.min(this.size * 1.15, (this.size * body) / extent);
+    return Math.min(this.size * 1.6, (this.size * body) / extent);
   }
 
   create() {
