@@ -6099,6 +6099,12 @@ main:has(.world-page) {
   .world-layout {
     grid-template-columns: 250px minmax(0, 1fr);
   }
+  /* The selection panel sits under the map here: a sticky map would slide over it (cutting the text, the boss life bar
+     then spilled over the map) */
+  .world-map-wrap {
+    position: relative;
+    top: auto;
+  }
   .world-focus {
     grid-column: 1 / -1;
   }
