@@ -33,6 +33,55 @@ export const REGIONAL_GEN: Record<'alola' | 'galar' | 'hisui' | 'paldea', number
 /** The regional forms listed in the Pokédex of a region (generation) */
 export const regionalsOfGen = (g: number) => REGIONAL_FORMS.filter((s) => REGIONAL_GEN[s.region!] === g);
 const speciesById = new Map([...SPECIES, ...FORMS, ...REGIONAL_FORMS].map((s) => [s.id, s]));
+/**
+ * Evolutions that only exist from a regional form in the games: Galar's Linéon (not Hoenn's) evolves into Ixon, Galar's
+ * M. Mime into M. Glaquette, and so on. [evolution, regional form it really comes from]. The data files list them under
+ * the plain species (the first parent PokéAPI gives), so they are re-wired here.
+ */
+export const REGIONAL_ONLY_EVOLUTIONS: [number, number][] = [
+  [862, 10175], // Linéon de Galar → Ixon
+  [863, 10161], // Miaouss de Galar → Berserkatt
+  [864, 10173], // Corayon de Galar → Corayôme
+  [865, 10166], // Canarticho de Galar → Palarticho
+  [866, 10168], // M. Mime de Galar → M. Glaquette
+  [867, 10179], // Tutafeh de Galar → Tutétékri
+  [903, 10235], // Farfuret de Hisui → Farfurex
+  [904, 10234], // Qwilfish de Hisui → Qwilpik
+  [980, 10253], // Axoloto de Paldea → Terraiste
+];
+for (const [to, from] of REGIONAL_ONLY_EVOLUTIONS) {
+  const target = speciesById.get(to);
+  const parent = target?.evolvesFrom ? speciesById.get(target.evolvesFrom) : undefined;
+  if (!target || !parent) continue;
+  parent.evolvesTo = parent.evolvesTo.filter((id) => id !== to);
+  target.evolvesFrom = from;
+  speciesById.get(from)?.evolvesTo.push(to);
+}
+// Galar's Roigada comes from Galar's Ramoloss (like Galar's Flagadoss), not from nothing
+const galarSlowking = speciesById.get(10172);
+if (galarSlowking && !galarSlowking.evolvesFrom) {
+  galarSlowking.evolvesFrom = 10164; // (the loop below adds it to Ramoloss de Galar's evolutions)
+}
+/**
+ * Regional forms that come by evolution from the PLAIN pre-evolution (the games choose by place: Typhlosion de Hisui from
+ * Feurisson, Raichu d'Alola from Pikachu…): they are one more choice for it, next to the usual evolution.
+ */
+export const REGIONAL_CHOICE_EVOLUTIONS = [
+  10233, // Typhlosion de Hisui
+  10236, // Clamiral de Hisui
+  10244, // Archéduc de Hisui
+  10237, // Fragilady de Hisui
+  10240, // Gueriaigle de Hisui
+  10243, // Séracrawl de Hisui
+  10100, // Raichu d'Alola
+  10114, // Noadkoko d'Alola
+  10115, // Ossatueur d'Alola
+];
+for (const id of REGIONAL_CHOICE_EVOLUTIONS) {
+  const form = speciesById.get(id);
+  const parent = form?.regionalOf ? speciesById.get(form.regionalOf)?.evolvesFrom : undefined;
+  if (form && !form.evolvesFrom && parent) form.evolvesFrom = parent; // (the loop below adds it to the parent's choices)
+}
 // A regional form that evolves (Rattata d'Alola → Raticate d'Alola) points to its regional parent
 for (const r of REGIONAL_FORMS) if (r.evolvesFrom) speciesById.get(r.evolvesFrom)?.evolvesTo.push(r.id);
 // A form that comes by evolution is one more choice for the species it evolves from (Rocabot: Jour, Nuit, Crépuscule)
@@ -77,7 +126,8 @@ export const EVOLUTION_LEVELS: Record<string, number> = (() => {
   const levels: Record<string, number> = { ...(evolutionLevelsJson as Record<string, number>) };
   for (const s of [...SPECIES].sort((a, b) => a.stage - b.stage)) {
     if (!s.evolvesFrom) continue;
-    const parentLevel = levels[String(s.evolvesFrom)] ?? 0;
+    // (a regional form evolves at the level of the species it is the form of)
+    const parentLevel = levels[String(speciesById.get(s.evolvesFrom)?.regionalOf ?? s.evolvesFrom)] ?? 0;
     const own = levels[String(s.id)];
     if (own === undefined) {
       const base = s.bst <= 400 ? 22 : s.bst <= 470 ? 26 : s.bst <= 520 ? 30 : s.bst <= 560 ? 34 : 38;
