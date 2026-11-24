@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { AnnouncementIcon } from './AnnouncementIcons';
 import { useNotifs } from '../../stores/notifications';
 import { useUi } from '../../stores/ui';
 
@@ -65,7 +66,10 @@ export function NotificationBell() {
                     }}
                     disabled={!n.go}
                   >
-                    <b>{n.title}</b>
+                    <b>
+                      {n.kind === 'announce' && <AnnouncementIcon kind={n.tone ?? 'info'} size={16} />}{' '}
+                      {n.title}
+                    </b>
                     {n.text && <span>{n.text}</span>}
                     <small>{ago(n.at)}</small>
                   </button>

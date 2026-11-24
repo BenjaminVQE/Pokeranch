@@ -4,6 +4,8 @@ export interface Notif {
   id: string;
   kind: 'boss' | 'call' | 'world' | 'info' | 'guild' | 'announce';
   title: string;
+  /** Kind of announcement (picks the icon of an `announce` notification) */
+  tone?: 'info' | 'event' | 'warning' | 'maintenance';
   text?: string;
   /** Where the bell takes the player when they click it */
   go?: { tab: 'world' | 'guild'; x?: number; y?: number; id?: string };

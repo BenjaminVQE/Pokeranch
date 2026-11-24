@@ -1,7 +1,8 @@
-import { ANNOUNCEMENT_KINDS, type Announcement } from '@pokeranch/shared';
+import type { Announcement } from '@pokeranch/shared';
 import { useEffect, useState } from 'react';
 import { useAnnouncements, useMe } from '../../api/hooks';
 import { useNotifs } from '../../stores/notifications';
+import { AnnouncementIcon } from './AnnouncementIcons';
 import { CloseButton } from './common';
 
 /** How long the card stays: a little more for a long message (the bell keeps the text anyway) */
@@ -27,7 +28,8 @@ export function AnnouncementHost() {
       push({
         id,
         kind: 'announce',
-        title: `${ANNOUNCEMENT_KINDS[a.kind].icon} ${a.title}`,
+        title: a.title,
+        tone: a.kind,
         text: a.body,
       });
       fresh.push(a);
@@ -45,7 +47,7 @@ export function AnnouncementHost() {
   return (
     <aside className={`announce-toast k-${current.kind}`} role="status" aria-live="polite">
       <b>
-        {ANNOUNCEMENT_KINDS[current.kind].icon} {current.title}
+        <AnnouncementIcon kind={current.kind} /> {current.title}
       </b>
       <p>{current.body}</p>
       <CloseButton className="announce-close" onClick={() => setQueue((q) => q.slice(1))} />

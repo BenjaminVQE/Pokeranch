@@ -2,10 +2,10 @@ import { z } from 'zod';
 
 /** Pop-up announcements an admin shows to every player (stored in the live settings, no release needed) */
 export const ANNOUNCEMENT_KINDS = {
-  info: { label: 'Information', icon: '📣' },
-  event: { label: 'Événement', icon: '🎉' },
-  warning: { label: 'Avertissement', icon: '⚠️' },
-  maintenance: { label: 'Maintenance', icon: '🔧' },
+  info: { label: 'Information' },
+  event: { label: 'Événement' },
+  warning: { label: 'Avertissement' },
+  maintenance: { label: 'Maintenance' },
 } as const;
 export type AnnouncementKind = keyof typeof ANNOUNCEMENT_KINDS;
 const KINDS = Object.keys(ANNOUNCEMENT_KINDS) as [AnnouncementKind, ...AnnouncementKind[]];

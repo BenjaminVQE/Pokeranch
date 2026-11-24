@@ -1,3 +1,4 @@
+import { AnnouncementIcon } from '../components/AnnouncementIcons';
 import { confirmDialog } from '../../stores/confirm';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -1494,7 +1495,7 @@ function AnnouncementsCard() {
           <select value={kind} onChange={(e) => setKind(e.target.value as AnnouncementKind)}>
             {Object.entries(ANNOUNCEMENT_KINDS).map(([k, v]) => (
               <option key={k} value={k}>
-                {v.icon} {v.label}
+                {v.label}
               </option>
             ))}
           </select>
@@ -1519,7 +1520,7 @@ function AnnouncementsCard() {
             <div key={a.id} className={`admin-announce ${live ? 'live' : 'off'}`}>
               <div>
                 <b>
-                  {ANNOUNCEMENT_KINDS[a.kind].icon} {a.title}
+                  <AnnouncementIcon kind={a.kind} size={18} /> {a.title}
                 </b>
                 <small>
                   {live ? '✅ En ligne' : a.active ? '⌛ Expirée' : '⏸ Désactivée'} · créée le{' '}

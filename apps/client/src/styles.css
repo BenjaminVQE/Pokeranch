@@ -10782,3 +10782,12 @@ body:has(.auto-lock) .toasts {
     width: auto;
   }
 }
+.announce-icon {
+  vertical-align: -0.35em;
+  flex: none;
+  box-sizing: content-box;
+  padding: 2px;
+  background: #e2e8f0;
+  border: 2px solid #1e293b;
+  border-radius: 8px;
+}
