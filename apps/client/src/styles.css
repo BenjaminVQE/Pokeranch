@@ -1549,7 +1549,7 @@ main:has(.world-page) {
 .chat-input {
   display: flex;
   gap: 6px;
-  padding: 10px;
+  padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
   border-top: 2px solid var(--navy-3);
 }
 .chat-input input {
@@ -4949,6 +4949,10 @@ main:has(.world-page) {
   }
   main {
     padding-bottom: calc(100px + env(safe-area-inset-bottom));
+  }
+  /* The floating tab bar (z-index 40) must not sit on top of the open chat: it hid the message field */
+  .chat-panel {
+    z-index: 42;
   }
   .bottom-nav {
     position: fixed;
