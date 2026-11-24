@@ -22,6 +22,7 @@ import {
   pveProgress,
   userAchievements,
   users,
+  wallets,
 } from '../../db/schema';
 import { cosmeticsOf } from '../achievements/service';
 import { GameError } from '../../lib/errors';
@@ -96,11 +97,10 @@ export async function getProfile(userId: string) {
   }
   const won = { n: Object.values(byMode).reduce((t, e) => t + e.won, 0) };
   const lost = { n: Object.values(byMode).reduce((t, e) => t + e.lost, 0) };
-  // Pokédollars won in fights since the very first one (each fight keeps its own rewards)
-  const [earned] = await db
-    .select({ n: sql<number>`coalesce(sum((${battles.rewards}->>'pokedollars')::bigint), 0)::float8` })
-    .from(battles)
-    .where(eq(battles.userId, userId));
+  const [wallet] = await db
+    .select({ earned: wallets.pokedollarsEarned })
+    .from(wallets)
+    .where(eq(wallets.userId, userId));
   // Balls opened, by kind of Ball (every opening is logged)
   const ballRows = await db
     .select({ ball: gachaLogs.ballType, n: count() })
@@ -168,8 +168,8 @@ export async function getProfile(userId: string) {
       battlesLost: lost?.n ?? 0,
       /** Fights by mode: grass, gym, tower, camp (World camps), boss (World boss), pvp (World fights against players) */
       byMode,
-      /** Pokédollars won in fights (every mode) since the beginning */
-      fightPokedollars: earned?.n ?? 0,
+      /** Pokédollars won since the beginning (an estimate for the time before the counter existed) */
+      pokedollarsEarned: wallet?.earned ?? 0,
     },
     ranks: await getRanks(userId),
   };

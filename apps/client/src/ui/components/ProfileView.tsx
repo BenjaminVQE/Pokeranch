@@ -419,18 +419,24 @@ export function ProfileView({ data, editable }: { data: Profile; editable: boole
             ]}
           />
           <StatCard
+            item="nugget"
+            title="Pokédollars"
+            rows={[
+              {
+                label: 'Gagnés depuis le début',
+                value: p.pokedollarsEarned,
+                suffix: ' ₽',
+                hint: 'ne baisse jamais quand tu dépenses',
+              },
+            ]}
+          />
+          <StatCard
             item="amulet-coin"
             title="Tous les combats"
             rows={[
               { label: 'Victoires', value: p.battlesWon },
               { label: 'Défaites', value: p.battlesLost },
               { label: 'Taux de victoire', value: winRate, suffix: ' %' },
-              {
-                label: 'Pokédollars gagnés',
-                value: p.fightPokedollars,
-                suffix: ' ₽',
-                hint: 'en combat, depuis ton premier combat',
-              },
             ]}
           />
         </div>

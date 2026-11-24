@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
 import { db, sql } from '../src/db/client';
 import { battles, gachaLogs } from '../src/db/schema';
+import { addPokedollars } from '../src/lib/economy';
 import { redis } from '../src/lib/redis';
 import { upsertUser } from '../src/modules/auth/service';
 import { getProfile } from '../src/modules/profile/service';
@@ -66,27 +67,17 @@ describe('profile: fights dispatched by mode', () => {
     expect(stats.ballsOpened).toEqual({ poke: 3, master: 1 });
   });
 
-  it('adds up the Pokédollars won in fights since the beginning', async () => {
-    const u = (await upsertUser(`test:${randomUUID()}`, 'Rich', null)).id;
-    const row = (mode: string, rewards: Record<string, unknown>) => ({
-      userId: u,
-      mode,
-      ref: 'x',
-      seed: 1,
-      playerTeam: [],
-      enemyTeam: [],
-      winner: 0,
-      rewards,
+  it('counts the Pokédollars won since the beginning: credits only, never lowered by spending', async () => {
+    const u = (await upsertUser(`test:${randomUUID()}`, 'Earner', null)).id;
+    const start = (await getProfile(u)).pve.pokedollarsEarned;
+    await db.transaction(async (tx) => {
+      await addPokedollars(tx, u, 1000); // won
+      await addPokedollars(tx, u, -300); // spent: does not lower the total
+      await addPokedollars(tx, u, 20); // won
     });
-    await db.insert(battles).values([
-      row('grass', { pokedollars: 120 }),
-      row('gym', { pokedollars: 5000, badge: 1 }),
-      row('tower', { pokedollars: 0 }),
-      row('boss', { xp: 10 }), // no Pokédollars in this one
-    ]);
-    expect((await getProfile(u)).pve.fightPokedollars).toBe(5120);
-    expect(
-      (await getProfile((await upsertUser(`test:${randomUUID()}`, 'Poor', null)).id)).pve.fightPokedollars,
-    ).toBe(0);
+    expect((await getProfile(u)).pve.pokedollarsEarned).toBe(start + 1020);
+    // a refused debit (not enough money) changes nothing
+    await expect(db.transaction((tx) => addPokedollars(tx, u, -999_999))).rejects.toThrow();
+    expect((await getProfile(u)).pve.pokedollarsEarned).toBe(start + 1020);
   });
 });

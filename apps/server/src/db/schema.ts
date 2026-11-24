@@ -250,6 +250,8 @@ export const wallets = pgTable('wallets', {
     .primaryKey()
     .references(() => users.id, { onDelete: 'cascade' }),
   pokedollars: bigint('pokedollars', { mode: 'number' }).notNull().default(0),
+  /** Pokédollars won since the beginning: what fights had paid before the counter existed, then every credit (all go through addPokedollars) */
+  pokedollarsEarned: bigint('pokedollars_earned', { mode: 'number' }).notNull().default(0),
   baies: bigint('baies', { mode: 'number' }).notNull().default(0),
   lastDailyAt: timestamp('last_daily_at', { withTimezone: true }),
 });
