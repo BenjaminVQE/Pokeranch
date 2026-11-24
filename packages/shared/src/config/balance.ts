@@ -217,7 +217,12 @@ export const WEEKLY = {
 };
 
 export const SOCIAL = {
-  chatHistory: 60,
+  /** Messages a player gets when the chat connects (announcements for the ticker come on top) */
+  chatHistory: 100,
+  /** Older messages loaded each time a player asks for more */
+  chatPage: 50,
+  /** Announcements (shiny, gyms…) kept for the ticker at the top of the page */
+  chatAnnouncements: 20,
   chatMaxLength: 300,
   showcaseSize: 3,
 };

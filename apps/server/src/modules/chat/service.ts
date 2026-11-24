@@ -1,4 +1,4 @@
-import { desc, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, gt, isNull, lt, ne } from 'drizzle-orm';
 import type { Server } from 'socket.io';
 import {
   ACHIEVEMENT_BY_ID,
@@ -40,25 +40,64 @@ export async function getGuildHistory(guildId: string): Promise<ChatMessage[]> {
   return getHistory(guildId);
 }
 
+const SELECT = {
+  id: chatMessages.id,
+  type: chatMessages.type,
+  content: chatMessages.content,
+  createdAt: chatMessages.createdAt,
+  payload: chatMessages.payload,
+  userId: users.id,
+  pseudo: users.pseudo,
+  avatar: users.avatar,
+  titleAchievement: users.titleAchievement,
+};
+const channelOf = (guildId: string | null) =>
+  guildId ? eq(chatMessages.guildId, guildId) : isNull(chatMessages.guildId);
+
+/**
+ * What a player gets when they connect: the last real messages of the channel (announcements do not count, they used
+ * to push the messages out of the history), plus the recent announcements of the general channel for the ticker.
+ */
 export async function getHistory(guildId: string | null = null): Promise<ChatMessage[]> {
   const rows = await db
-    .select({
-      id: chatMessages.id,
-      type: chatMessages.type,
-      content: chatMessages.content,
-      createdAt: chatMessages.createdAt,
-      payload: chatMessages.payload,
-      userId: users.id,
-      pseudo: users.pseudo,
-      avatar: users.avatar,
-      titleAchievement: users.titleAchievement,
-    })
+    .select(SELECT)
     .from(chatMessages)
     .leftJoin(users, eq(users.id, chatMessages.userId))
-    .where(guildId ? eq(chatMessages.guildId, guildId) : isNull(chatMessages.guildId))
+    .where(and(channelOf(guildId), ne(chatMessages.type, 'announce')))
     .orderBy(desc(chatMessages.id))
     .limit(SOCIAL.chatHistory);
-  return rows.reverse().map(toMessage);
+  const announces = guildId
+    ? []
+    : await db
+        .select(SELECT)
+        .from(chatMessages)
+        .leftJoin(users, eq(users.id, chatMessages.userId))
+        .where(
+          and(
+            channelOf(null),
+            eq(chatMessages.type, 'announce'),
+            gt(chatMessages.createdAt, new Date(Date.now() - 24 * 3600_000)),
+          ),
+        )
+        .orderBy(desc(chatMessages.id))
+        .limit(SOCIAL.chatAnnouncements);
+  return [...rows, ...announces].sort((a, b) => a.id - b.id).map(toMessage);
+}
+
+/** A page of older messages (the scroll back of the chat): the messages before `beforeId`, oldest first */
+export async function getOlder(
+  guildId: string | null,
+  beforeId: number,
+): Promise<{ messages: ChatMessage[]; hasMore: boolean }> {
+  const rows = await db
+    .select(SELECT)
+    .from(chatMessages)
+    .leftJoin(users, eq(users.id, chatMessages.userId))
+    .where(and(channelOf(guildId), ne(chatMessages.type, 'announce'), lt(chatMessages.id, beforeId)))
+    .orderBy(desc(chatMessages.id))
+    .limit(SOCIAL.chatPage + 1);
+  const hasMore = rows.length > SOCIAL.chatPage;
+  return { messages: rows.slice(0, SOCIAL.chatPage).reverse().map(toMessage), hasMore };
 }
 
 function toMessage(r: {

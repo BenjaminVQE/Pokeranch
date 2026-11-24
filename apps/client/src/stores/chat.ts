@@ -1,10 +1,16 @@
 import { useNotifs } from './notifications';
 import { CLIENT_ID } from '../lib/windowId';
-import type { Achievement, ChatMessage } from '@pokeranch/shared';
+import { SOCIAL, type Achievement, type ChatMessage } from '@pokeranch/shared';
 import { useUi } from './ui';
 import { io, type Socket } from 'socket.io-client';
 import { create } from 'zustand';
 import { sfx } from '../audio/sfx';
+
+/** Messages kept in memory per channel (the older ones are loaded again when asked) */
+const KEEP = 500;
+/** Puts messages in order, once each (a reconnection sends the history again) */
+const merge = (a: ChatMessage[], b: ChatMessage[], keep = KEEP) =>
+  [...new Map([...a, ...b].map((m) => [m.id, m])).values()].sort((x, y) => x.id - y.id).slice(-keep);
 
 interface ChatState {
   socket: Socket | null;
@@ -14,6 +20,10 @@ interface ChatState {
   guildId: string | null;
   channel: 'global' | 'guild';
   online: number;
+  /** Are there older messages to load (per channel), and is a page being loaded */
+  hasMore: { global: boolean; guild: boolean };
+  loadingOlder: boolean;
+  loadOlder: () => Promise<void>;
   open: boolean;
   unread: number;
   unreadGuild: number;
@@ -32,6 +42,8 @@ export const useChat = create<ChatState>((set, get) => ({
   guildId: null,
   channel: 'global',
   online: 0,
+  hasMore: { global: false, guild: false },
+  loadingOlder: false,
   open: false,
   unread: 0,
   unreadGuild: 0,
@@ -41,7 +53,11 @@ export const useChat = create<ChatState>((set, get) => ({
     socket.emit('chat:guild', null, (r: { guildId: string | null; messages: ChatMessage[] }) =>
       set((s) => ({
         guildId: r.guildId,
-        guildMessages: r.messages,
+        guildMessages: r.guildId === s.guildId ? merge(s.guildMessages, r.messages) : r.messages,
+        hasMore: {
+          ...s.hasMore,
+          guild: r.messages.filter((m) => m.type !== 'announce').length >= SOCIAL.chatHistory,
+        },
         // Without a guild there is no channel to be on
         channel: r.guildId ? s.channel : 'global',
         unreadGuild: r.guildId === s.guildId ? s.unreadGuild : 0,
@@ -57,20 +73,30 @@ export const useChat = create<ChatState>((set, get) => ({
   connect: () => {
     if (get().socket) return;
     const socket = io({ withCredentials: true });
-    socket.on('chat:history', (messages: ChatMessage[]) => set({ messages }));
+    // Sent at every (re)connection: what was missed meanwhile is added, the older messages already loaded stay
+    socket.on('chat:history', (messages: ChatMessage[]) =>
+      set((s) => ({
+        messages: merge(s.messages, messages),
+        hasMore: {
+          ...s.hasMore,
+          global:
+            s.hasMore.global || messages.filter((m) => m.type !== 'announce').length >= SOCIAL.chatHistory,
+        },
+      })),
+    );
     socket.on('connect', () => get().loadGuild());
     socket.on('chat:message', (m: ChatMessage) => {
       // A message of the guild's channel: the badge is the one of that tab, and goes away when it is looked at
       if (m.guildId) {
         set((s) => ({
-          guildMessages: [...s.guildMessages.slice(-199), m],
+          guildMessages: merge(s.guildMessages, [m]),
           unreadGuild: s.open && s.channel === 'guild' ? s.unreadGuild : s.unreadGuild + 1,
         }));
         return;
       }
       const isAnnounce = m.type === 'announce';
       set((s) => ({
-        messages: [...s.messages.slice(-199), m],
+        messages: merge(s.messages, [m]),
         unread: (s.open && s.channel === 'global') || isAnnounce ? s.unread : s.unread + 1,
       }));
       // Announcements go to the ticker at the top of the page
@@ -145,6 +171,33 @@ export const useChat = create<ChatState>((set, get) => ({
   disconnect: () => {
     get().socket?.disconnect();
     set({ socket: null });
+  },
+  loadOlder: async () => {
+    const { socket, channel, loadingOlder, messages, guildMessages } = get();
+    const list = channel === 'guild' ? guildMessages : messages;
+    const first = list.find((m) => m.type !== 'announce');
+    if (!socket || loadingOlder || !first) return;
+    set({ loadingOlder: true });
+    const r = await new Promise<{ ok: boolean; messages?: ChatMessage[]; hasMore?: boolean }>((resolve) =>
+      socket
+        .timeout(8000)
+        .emit('chat:older', { beforeId: first.id, channel }, (err: Error | null, res: never) =>
+          resolve(err ? { ok: false } : res),
+        ),
+    );
+    set((s) => ({
+      loadingOlder: false,
+      ...(r.ok
+        ? {
+            [channel === 'guild' ? 'guildMessages' : 'messages']: merge(
+              channel === 'guild' ? s.guildMessages : s.messages,
+              r.messages ?? [],
+              Infinity,
+            ),
+            hasMore: { ...s.hasMore, [channel]: !!r.hasMore },
+          }
+        : {}),
+    }));
   },
   setOpen: (open) =>
     set((s) => ({

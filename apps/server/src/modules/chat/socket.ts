@@ -1,10 +1,10 @@
 import type { FastifyInstance } from 'fastify';
 import { Server } from 'socket.io';
-import { RATE_LIMITS, chatSendSchema } from '@pokeranch/shared';
+import { RATE_LIMITS, chatOlderSchema, chatSendSchema } from '@pokeranch/shared';
 import { env } from '../../env';
 import { redis } from '../../lib/redis';
 import { SESSION_COOKIE } from '../../lib/session';
-import { getGuildHistory, getHistory, guildOf, postMessage, setIo } from './service';
+import { getGuildHistory, getHistory, getOlder, guildOf, postMessage, setIo } from './service';
 import { notifyAchievements } from '../achievements/notify';
 
 function parseCookies(header = ''): Record<string, string> {
@@ -62,6 +62,24 @@ export function attachSocket(app: FastifyInstance) {
       async (_: unknown, ack?: (r: { guildId: string | null; messages: unknown[] }) => void) => {
         const guildId = await guildOf(userId);
         ack?.({ guildId, messages: guildId ? await getGuildHistory(guildId) : [] });
+      },
+    );
+
+    // Scrolling back: older messages of the general channel or of the player's own guild
+    socket.on(
+      'chat:older',
+      async (
+        body: unknown,
+        ack?: (r: { ok: boolean; messages?: unknown[]; hasMore?: boolean; error?: string }) => void,
+      ) => {
+        const parsed = chatOlderSchema.safeParse(body);
+        if (!parsed.success) return ack?.({ ok: false, error: 'Requête invalide.' });
+        const k = `rl:chat-older:${userId}:${Math.floor(Date.now() / 60_000)}`;
+        if ((await redis.incr(k)) > 60) return ack?.({ ok: false, error: 'Doucement !' });
+        await redis.expire(k, 70);
+        const guildId = parsed.data.channel === 'guild' ? await guildOf(userId) : null;
+        if (parsed.data.channel === 'guild' && !guildId) return ack?.({ ok: false, error: 'Pas de guilde.' });
+        ack?.({ ok: true, ...(await getOlder(guildId, parsed.data.beforeId)) });
       },
     );
 

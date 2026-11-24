@@ -60,6 +60,11 @@ export const chatSendSchema = z.object({
   channel: z.enum(['global', 'guild']).default('global'),
 });
 
+export const chatOlderSchema = z.object({
+  beforeId: z.number().int().positive(),
+  channel: z.enum(['global', 'guild']).default('global'),
+});
+
 export const chooseStarterSchema = z.object({ speciesId: z.number().int().positive() });
 
 export const pveTeamSchema = z.object({ instanceIds: z.array(z.string().uuid()).min(1).max(3) });

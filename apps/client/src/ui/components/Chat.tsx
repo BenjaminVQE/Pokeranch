@@ -6,8 +6,16 @@ import { useChat } from '../../stores/chat';
 import { useUi } from '../../stores/ui';
 import { TitleBanner } from './TitleBanner';
 
-const time = (iso: string) =>
-  new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+/** The hour, with the day when it is not today (the history goes back further than a day) */
+const time = (iso: string) => {
+  const d = new Date(iso);
+  const hour = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  const today = new Date();
+  if (d.toDateString() === today.toDateString()) return hour;
+  const yesterday = new Date(today.getTime() - 86_400_000);
+  if (d.toDateString() === yesterday.toDateString()) return `hier ${hour}`;
+  return `${d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })} ${hour}`;
+};
 
 export function Chat() {
   const chat = useChat();
@@ -30,9 +38,20 @@ export function Chat() {
     return () => disconnect();
   }, [connect, disconnect]);
 
+  // Down to the newest message when one arrives or the chat opens, but not when older ones are added on top
+  const lastId = messages[messages.length - 1]?.id;
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' });
-  }, [messages, open]);
+  }, [lastId, open, channel]);
+  const older = async () => {
+    const el = listRef.current;
+    const before = el ? el.scrollHeight - el.scrollTop : 0;
+    await chat.loadOlder();
+    // Keep what the player was looking at in place
+    requestAnimationFrame(() => {
+      if (el) el.scrollTop = el.scrollHeight - before;
+    });
+  };
 
   const submit = async () => {
     const t = text.trim();
@@ -71,6 +90,11 @@ export function Chat() {
           </nav>
         )}
         <div className="chat-list" ref={listRef}>
+          {chat.hasMore[channel] && (
+            <button className="chat-older" disabled={chat.loadingOlder} onClick={() => void older()}>
+              {chat.loadingOlder ? 'Chargement…' : 'Voir les messages précédents'}
+            </button>
+          )}
           {messages
             .filter((m) => m.type !== 'announce')
             .map((m) => (
