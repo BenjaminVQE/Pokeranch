@@ -48,7 +48,6 @@ export function AnnouncementHost() {
         {ANNOUNCEMENT_KINDS[current.kind].icon} {current.title}
       </b>
       <p>{current.body}</p>
-      <small>Elle reste dans tes notifications 🔔</small>
       <CloseButton className="announce-close" onClick={() => setQueue((q) => q.slice(1))} />
     </aside>
   );
