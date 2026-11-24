@@ -564,6 +564,8 @@ export interface BossView {
 
 export interface RealmsOverview {
   current: number;
+  /** An admin moves their city freely (no cost, no delay) */
+  admin?: boolean;
   cost: { pokedollars: number; baies: number };
   /** The first move after the city's creation is free */
   free: boolean;

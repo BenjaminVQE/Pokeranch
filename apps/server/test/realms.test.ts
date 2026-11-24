@@ -100,6 +100,34 @@ describe('Kingdoms', () => {
     expect(o.realms).toHaveLength(REALMS.length);
   });
 
+  it('an admin changes kingdom whenever they like: free, no cooldown, trophies kept, but armies must be home', async () => {
+    const a = (await upsertUser('dev:admintest', 'AdminTest', null)).id; // listed in ADMIN_IDS by the test setup
+    await db.update(wallets).set({ pokedollars: 1000, baies: 0 }).where(eq(wallets.userId, a));
+    await getWorldState(a);
+    await age(a, 30); // far past the free first move
+    await db.update(cities).set({ trophies: 42 }).where(eq(cities.userId, a));
+    const ov = await realmsOverview(a);
+    expect(ov.admin).toBe(true);
+    expect(ov.cost).toEqual({ pokedollars: 0, baies: 0 });
+    expect(ov.cooldownUntil).toBeNull();
+    const first = await changeRealm(a, 1, key());
+    expect(first.city.realm).toBe(1);
+    // straight away again: a normal player would be stopped by the cooldown
+    expect((await changeRealm(a, 2, key())).city.realm).toBe(2);
+    expect((await changeRealm(a, 0, key())).city.realm).toBe(0);
+    const [c] = await db.select().from(cities).where(eq(cities.userId, a));
+    expect(c!.trophies).toBe(42);
+    expect(c!.movedAt).toBeNull();
+    expect((await wallet(a)).pokedollars).toBe(1000);
+    // a regular player is still held back
+    const u = await newUser(5_000_000, 500_000);
+    await getWorldState(u);
+    await age(u, 30);
+    await changeRealm(u, 1, key());
+    await expect(changeRealm(u, 2, key())).rejects.toThrow(/déménagé il y a peu/);
+    expect((await realmsOverview(u)).admin).toBe(false);
+  });
+
   it('every army must be at home to leave', async () => {
     const u = await newUser();
     const mons = await Promise.all([16, 19, 10].map((id) => give(u, id, 10)));

@@ -2155,13 +2155,21 @@ export async function realmsOverview(userId: string) {
   const cooldownEnds = city.movedAt
     ? new Date(city.movedAt.getTime() + WORLD.realms.cooldownHours * HOUR)
     : null;
-  const free = !city.movedAt && now.getTime() - city.createdAt.getTime() < WORLD.realms.freeHours * HOUR;
+  // An admin moves their city when they like (to see or test a kingdom): free, no delay
+  const admin = await isAdminCached(userId);
+  const free =
+    admin || (!city.movedAt && now.getTime() - city.createdAt.getTime() < WORLD.realms.freeHours * HOUR);
   return {
     current: city.realm,
+    admin,
     cost: free ? { pokedollars: 0, baies: 0 } : realmMoveCost(city.level),
     free,
-    freeUntil: free ? new Date(city.createdAt.getTime() + WORLD.realms.freeHours * HOUR).toISOString() : null,
-    cooldownUntil: cooldownEnds && cooldownEnds.getTime() > now.getTime() ? cooldownEnds.toISOString() : null,
+    freeUntil:
+      free && !admin
+        ? new Date(city.createdAt.getTime() + WORLD.realms.freeHours * HOUR).toISOString()
+        : null,
+    cooldownUntil:
+      !admin && cooldownEnds && cooldownEnds.getTime() > now.getTime() ? cooldownEnds.toISOString() : null,
     realms: REALMS.map((r) => ({
       id: r.id,
       name: r.name,
@@ -2184,7 +2192,10 @@ export async function changeRealm(userId: string, realm: number, key: string) {
     const city = await prepare(tx, userId, now);
     if (!REALMS.some((r) => r.id === realm)) throw new GameError(400, 'Royaume inconnu.');
     if (realm === city.realm) throw new GameError(400, 'Ta ville est déjà dans ce royaume.');
-    const free = !city.movedAt && now.getTime() - city.createdAt.getTime() < WORLD.realms.freeHours * HOUR;
+    // An admin moves freely: no cost, no cooldown, no arrival shield (their city is hidden from the players anyway)
+    const admin = await isAdminCached(userId);
+    const free =
+      admin || (!city.movedAt && now.getTime() - city.createdAt.getTime() < WORLD.realms.freeHours * HOUR);
     if (city.movedAt && !free) {
       const ends = city.movedAt.getTime() + WORLD.realms.cooldownHours * HOUR;
       if (ends > now.getTime())
@@ -2228,9 +2239,14 @@ export async function changeRealm(userId: string, realm: number, key: string) {
         realm,
         x: spot.x,
         y: spot.y,
-        movedAt: now,
-        trophies: 0,
-        shieldUntil: new Date(now.getTime() + WORLD.realms.arrivalShieldHours * HOUR),
+        // An admin's move leaves no cooldown behind, and keeps their trophies
+        ...(admin
+          ? {}
+          : {
+              movedAt: now,
+              trophies: 0,
+              shieldUntil: new Date(now.getTime() + WORLD.realms.arrivalShieldHours * HOUR),
+            }),
       })
       .where(eq(cities.userId, userId));
     return worldStateIn(tx, userId, now);

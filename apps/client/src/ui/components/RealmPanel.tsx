@@ -63,11 +63,15 @@ function RealmModal({ size, onClose }: { size: number; onClose: () => void }) {
     );
 
   const move = async (id: number, name: string) => {
-    const costText = data.free
-      ? 'Ce premier déménagement est gratuit.'
-      : `Le déménagement coûte ${nf(data.cost.pokedollars)} ₽ et ${nf(data.cost.baies)} Baies.`;
+    const costText = data.admin
+      ? 'Mode admin : le déménagement est gratuit et sans délai.'
+      : data.free
+        ? 'Ce premier déménagement est gratuit.'
+        : `Le déménagement coûte ${nf(data.cost.pokedollars)} ₽ et ${nf(data.cost.baies)} Baies.`;
     const ok = await confirmDialog(
-      `${costText}\n\nTa ville, ses bâtiments et ses stocks te suivent dans ${name} ; elle reçoit une nouvelle place et un bouclier temporaire. Tes trophées sont remis à zéro, tu ne verras plus les joueurs de ton ancien royaume et tu ne pourras pas repartir avant un moment.`,
+      data.admin
+        ? `${costText}\n\nTa ville, ses bâtiments et ses stocks te suivent dans ${name}, sur une nouvelle place. Tes trophées sont gardés et tu pourras repartir quand tu veux ; toutes tes armées doivent être à la maison.`
+        : `${costText}\n\nTa ville, ses bâtiments et ses stocks te suivent dans ${name} ; elle reçoit une nouvelle place et un bouclier temporaire. Tes trophées sont remis à zéro, tu ne verras plus les joueurs de ton ancien royaume et tu ne pourras pas repartir avant un moment.`,
       { title: `S’installer dans ${name} ?`, confirmLabel: 'Déménager', danger: !data.free },
     );
     if (!ok) return;
@@ -92,16 +96,25 @@ function RealmModal({ size, onClose }: { size: number; onClose: () => void }) {
     <Modal onClose={onClose} className="realm-modal">
       <h3>Les royaumes</h3>
       <p className="wp-note">
-        Chaque royaume a sa propre carte, ses villes, ses sites, ses camps et son boss. Changer de royaume
-        coûte cher :{' '}
-        {data.free ? (
-          <b>ton premier déménagement est gratuit jusqu’au {when(data.freeUntil!)}.</b>
+        Chaque royaume a sa propre carte, ses villes, ses sites, ses camps et son boss.{' '}
+        {data.admin ? (
+          <>
+            <b>Mode admin : gratuit et sans délai, tu peux changer quand tu veux</b> (toutes tes armées
+            doivent être à la maison).
+          </>
         ) : (
-          <b>
-            {nf(data.cost.pokedollars)} ₽ + {nf(data.cost.baies)} Baies
-          </b>
+          <>
+            Changer de royaume coûte cher :{' '}
+            {data.free ? (
+              <b>ton premier déménagement est gratuit jusqu’au {when(data.freeUntil!)}.</b>
+            ) : (
+              <b>
+                {nf(data.cost.pokedollars)} ₽ + {nf(data.cost.baies)} Baies
+              </b>
+            )}
+            , toutes tes armées doivent être à la maison, et un délai s’applique ensuite.
+          </>
         )}
-        , toutes tes armées doivent être à la maison, et un délai s’applique ensuite.
       </p>
       {data.cooldownUntil && (
         <p className="wp-warn">Tu pourras déménager à nouveau le {when(data.cooldownUntil)}.</p>
