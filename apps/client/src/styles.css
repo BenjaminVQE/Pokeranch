@@ -1751,6 +1751,11 @@ main:has(.world-page) {
     right: 12px;
   }
 }
+.xp-info .shiny-mark {
+  color: #fde047;
+  font-size: 15px;
+  text-shadow: 0 0 8px #f59e0b;
+}
 .modal .shiny-mark {
   color: #b45309;
   text-shadow: 0 0 6px rgba(245, 197, 24, 0.6);

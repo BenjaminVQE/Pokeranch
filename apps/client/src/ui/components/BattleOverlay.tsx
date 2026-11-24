@@ -102,7 +102,7 @@ export function BattleOverlay() {
   );
 }
 
-function XpRow({ g }: { g: BattleResponse['rewards']['xp'][number] }) {
+function XpRow({ g, shiny = false }: { g: BattleResponse['rewards']['xp'][number]; shiny?: boolean }) {
   const s = getSpecies(g.speciesId);
   const up = g.levelAfter > g.levelBefore;
   useEffect(() => {
@@ -111,9 +111,16 @@ function XpRow({ g }: { g: BattleResponse['rewards']['xp'][number] }) {
   const pct = g.levelAfter >= 100 ? 100 : (g.xp / xpToNext(g.levelAfter)) * 100;
   return (
     <div className="xp-row">
-      <PokeSprite id={g.speciesId} size={48} />
+      <PokeSprite id={g.speciesId} shiny={shiny} size={48} />
       <div className="xp-info">
-        <b>{s.name}</b> <span>Niv. {g.levelAfter}</span>
+        <b>{s.name}</b>
+        {shiny && (
+          <span className="shiny-mark" title="Chromatique">
+            {' '}
+            ✦
+          </span>
+        )}{' '}
+        <span>Niv. {g.levelAfter}</span>
         {up && <span className="level-up">Niveau {g.levelAfter} !</span>}
         {!g.evolvedTo && evolutionChoices(g.speciesId, g.levelAfter).length > 0 && (
           <span className="level-up">✨ Peut évoluer : choisis sa forme dans la Collection</span>
@@ -196,7 +203,11 @@ function BattleResult({
       )}
       <div className="xp-list">
         {battle.rewards.xp.map((g) => (
-          <XpRow key={g.instanceId} g={g} />
+          <XpRow
+            key={g.instanceId}
+            g={g}
+            shiny={!!battle.player.find((p) => p.instanceId === g.instanceId)?.shiny}
+          />
         ))}
       </div>
       {!won && (

@@ -80,6 +80,10 @@ export const PATCH_NOTES: PatchNote[] = [
         kind: 'new',
         text: 'Balls : un bouton 100 pour ouvrir ou acheter 100 Balls d’un coup.',
       },
+      {
+        kind: 'fix',
+        text: 'Combats : dans le récapitulatif, tes Pokémon chromatiques s’affichent maintenant chromatiques (avec une étoile ✦ à côté du nom), et la sélection d’équipe marque d’une étoile les Pokémon chromatiques.',
+      },
     ],
   },
   {

@@ -590,6 +590,11 @@ export function TeamPicker({ current, onClose }: { current: string[]; onClose: (
               onClick={() => toggle(m.id)}
             >
               {idx >= 0 && <span className="pick-order">{idx + 1}</span>}
+              {m.isShiny && (
+                <span className="shiny-mark corner" title="Chromatique">
+                  ✦
+                </span>
+              )}
               <PokeSprite id={m.speciesId} shiny={m.isShiny} size={56} />
               <b>{s.name}</b>
               <TypeDots types={s.types} />
