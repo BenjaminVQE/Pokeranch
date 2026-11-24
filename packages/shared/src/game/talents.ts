@@ -106,6 +106,8 @@ export interface TalentDef {
   theirs?: (m: SideMods) => void;
   weather?: Weather;
   rewards?: Partial<TalentRewards>;
+  /** Ceiling of the damage reduction this talent gives, whatever the stars (it would reach −90 % at 6 stars otherwise) */
+  resistCap?: number;
   description: string;
 }
 
@@ -470,8 +472,8 @@ const TALENTS: Record<string, TalentDef> = {
   'electric-surge': typeBoost('electric', T.typeDamage * 1.5),
   'psychic-surge': typeBoost('psychic', T.typeDamage * 1.5),
   'grassy-surge': fx(typeBoost('grass'), regen(half(T.regen))),
-  // (×2 for the Legendary Tokopisco, ×1.5 at 6 stars: −34 % at 1 star, −51 % at 6 stars; it was −60 % to −90 %)
-  'misty-surge': fx(typeBoost('fairy'), resist(['dragon'], 0.17)),
+  // −30 % ×2 (Legendary) = −60 % at 1 star; the stars would push it to −90 % at 6 stars: it stops at −70 %
+  'misty-surge': { ...fx(typeBoost('fairy'), resist(['dragon'], 0.3)), resistCap: 0.7 },
   'steam-engine': fx(statUp('spe', S * 1.5), typeBoost('fire', tm)),
   'wind-power': fx(typeBoost('electric', tm), shield(half(T.shield))),
   'wind-rider': fx(statUp('spe'), typeBoost('flying', tm)),
@@ -646,6 +648,15 @@ export function scaleDescription(text: string, k: number) {
   });
 }
 
+/** « Dégâts Dragon subis −90 % » → « −70 % » when the talent has a ceiling on its damage reduction */
+function capResistText(text: string, cap?: number) {
+  if (cap === undefined) return text;
+  const max = Math.round(cap * 100);
+  return text.replace(/subis −(\d+(?:,\d+)?)/g, (all, n: string) =>
+    Number(n.replace(',', '.')) > max ? `subis −${max}` : all,
+  );
+}
+
 /** Talent of a species, with its team effect description (`stars` = the partner's stars). */
 /** The displayed name of a talent from its slug (the ability slug of the Pokémon) */
 export const talentName = (slug: string): string => abilityName.get(slug) ?? slug;
@@ -659,7 +670,7 @@ export function talentOf(speciesId: number, stars = 1): Talent {
   return {
     slug: sp.ability,
     name: abilityName.get(sp.ability) ?? sp.ability,
-    description: scaleDescription(def.description, k),
+    description: capResistText(scaleDescription(def.description, k), def.resistCap),
     weather: def.weather ?? null,
     rewards,
     scale: k,
@@ -683,5 +694,8 @@ export function talentBattle(
   const k = partnerScale(speciesId, stars);
   scaleMods(mine, k);
   scaleMods(theirs, k);
+  if (def.resistCap !== undefined)
+    for (const t of Object.keys(mine.resist) as TypeSlug[])
+      mine.resist[t] = Math.min(def.resistCap, mine.resist[t]!);
   return { mods: [mine, theirs], weather: def.weather ?? null };
 }

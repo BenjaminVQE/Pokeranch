@@ -21,7 +21,7 @@ export const PATCH_NOTES: PatchNote[] = [
     items: [
       {
         kind: 'balance',
-        text: 'Talent de Tokopisco (Brume) : la réduction des dégâts Dragon subis est nettement revue à la baisse : −34 % à 1 ★ et −51 % à 6 ★ (elle montait jusqu’à −90 % affiché).',
+        text: 'Talent de Tokopisco (Brume) : la réduction des dégâts Dragon subis plafonne maintenant à −70 % (elle montait jusqu’à −90 % avec 6 ★). Elle ne change pas à bas niveau d’étoiles : −60 % à 1 ★.',
       },
       {
         kind: 'improved',
