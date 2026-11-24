@@ -55,6 +55,7 @@ interface SideView {
   hp: number;
 }
 
+/** Widest health bar; on a narrow screen it shrinks (see `barW`) so that the player's box stays clear of the Pokémon */
 const BAR_W = 180;
 const hpColor = (pct: number) => (pct > 0.5 ? 0x22c55e : pct > 0.2 ? 0xeab308 : 0xef4444);
 
@@ -109,6 +110,10 @@ export class BattleScene extends Phaser.Scene {
     );
   }
 
+  private get barW() {
+    return Math.max(110, Math.min(BAR_W, this.scale.width * 0.58 - 64));
+  }
+
   private pos(side: number) {
     const w = this.scale.width;
     const h = this.scale.height;
@@ -159,11 +164,11 @@ export class BattleScene extends Phaser.Scene {
   private makeBox(side: number): SideView {
     const w = this.scale.width;
     const h = this.scale.height;
-    const x = side === 1 ? 16 : w - BAR_W - 56;
+    const x = side === 1 ? 16 : w - this.barW - 56;
     const y = side === 1 ? 16 : h * 0.6 + 10;
     const box = this.add.container(x, y);
     const bg = this.add
-      .rectangle(0, 0, BAR_W + 40, side === 0 ? 74 : 60, 0xf8fafc)
+      .rectangle(0, 0, this.barW + 40, side === 0 ? 74 : 60, 0xf8fafc)
       .setOrigin(0)
       .setStrokeStyle(4, 0x334155);
     const name = this.add.text(10, 8, '', {
@@ -172,15 +177,19 @@ export class BattleScene extends Phaser.Scene {
       color: '#1e293b',
     });
     const level = this.add
-      .text(BAR_W + 30, 9, '', { fontFamily: '"Press Start 2P"', fontSize: '9px', color: '#1e293b' })
+      .text(this.barW + 30, 9, '', { fontFamily: '"Press Start 2P"', fontSize: '9px', color: '#1e293b' })
       .setOrigin(1, 0);
     this.add.existing(bg);
-    const barBg = this.add.rectangle(10, 32, BAR_W + 20, 12, 0x475569).setOrigin(0);
-    const bar = this.add.rectangle(12, 34, BAR_W + 16, 8, 0x22c55e).setOrigin(0);
+    const barBg = this.add.rectangle(10, 32, this.barW + 20, 12, 0x475569).setOrigin(0);
+    const bar = this.add.rectangle(12, 34, this.barW + 16, 8, 0x22c55e).setOrigin(0);
     const hpText =
       side === 0
         ? this.add
-            .text(BAR_W + 30, 50, '', { fontFamily: '"Press Start 2P"', fontSize: '10px', color: '#1e293b' })
+            .text(this.barW + 30, 50, '', {
+              fontFamily: '"Press Start 2P"',
+              fontSize: '10px',
+              color: '#1e293b',
+            })
             .setOrigin(1, 0)
         : null;
     box.add([bg, name, level, barBg, bar, ...(hpText ? [hpText] : [])]);
@@ -194,7 +203,7 @@ export class BattleScene extends Phaser.Scene {
 
   /** A long name (Méga-Rayquaza, Sylveroy Cavalier du Froid…) shrinks to stay clear of the level */
   private fitName(v: SideView) {
-    const room = BAR_W + 30 - v.level.width - 14;
+    const room = this.barW + 30 - v.level.width - 14;
     let size = 11;
     v.name.setFontSize(size);
     while (v.name.width > room && size > 6) {
@@ -285,11 +294,11 @@ export class BattleScene extends Phaser.Scene {
     if (animate)
       void this.tween({
         targets: v.bar,
-        displayWidth: Math.max(0.001, (BAR_W + 16) * pct),
+        displayWidth: Math.max(0.001, (this.barW + 16) * pct),
         duration: 450,
         ease: 'Sine.easeOut',
       });
-    else v.bar.displayWidth = (BAR_W + 16) * pct;
+    else v.bar.displayWidth = (this.barW + 16) * pct;
     v.bar.setFillStyle(hpColor(pct));
     v.hpText?.setText(`${Math.max(0, hp)} / ${v.maxHp}`);
   }
