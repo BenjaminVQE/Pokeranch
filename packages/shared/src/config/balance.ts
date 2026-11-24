@@ -240,6 +240,11 @@ export const BATTLE = {
   critChance: 1 / 24,
   critMultiplier: 1.5,
   stab: 1.5,
+  /**
+   * « Lutte », the typeless last resort of a Pokémon none of whose moves can hurt the target (a Normal move against a Ghost…):
+   * it does hit whatever the type, but it is weak and costs the user a fraction of its max HP (never lethal)
+   */
+  struggle: { power: 25, recoil: 0.25 },
   /** XP gained by EACH team member per defeated enemy level */
   xpPerEnemyLevel: 9,
   /** Bonus multiplier against trainers (gyms, tower) */

@@ -38,7 +38,7 @@ export type BattleEvent =
   /** Paralysis: `side` cannot move this turn */
   | { t: 'fullpara'; side: Side }
   /** Residual damage on `side` (poison, burn, sandstorm, hail) */
-  | { t: 'residual'; side: Side; cause: Status | Weather | 'reflect'; dmg: number; hp: number }
+  | { t: 'residual'; side: Side; cause: Status | Weather | 'reflect' | 'recoil'; dmg: number; hp: number }
   /** `side` heals (talent): drain after a hit, regeneration, last stand */
   | { t: 'heal'; side: Side; cause: 'drain' | 'regen' | 'laststand'; amount: number; hp: number }
   | { t: 'ko'; side: Side; slot: number }
@@ -101,6 +101,8 @@ export function makeFighter(mon: BattleMon, mods: SideMods = emptyMods()): Fight
 /** Typeless last-resort move (official "Lutte"), used when no move can hurt the target. */
 export const STRUGGLE = 'struggle';
 const isTypeless = (m: MoveData) => m.slug === STRUGGLE;
+/** Lutte has its own (low) power, whatever the data says */
+const powerOf = (m: MoveData) => (isTypeless(m) ? BATTLE.struggle.power : m.power);
 const BITE_MOVES = new Set(['bite', 'crunch', 'fire-fang', 'ice-fang', 'poison-fang', 'psychic-fangs']);
 
 /** Effectiveness including the defending team's immunities */
@@ -145,7 +147,7 @@ function multiplier(a: Fighter, d: Fighter, m: MoveData, weather: Weather | null
 function expectedDamage(a: Fighter, d: Fighter, m: MoveData, weather: Weather | null) {
   const atk = m.category === 'physical' ? a.stats.atk : a.stats.spa;
   const def = m.category === 'physical' ? d.stats.def : d.stats.spd;
-  return ((m.power * atk) / Math.max(1, def)) * multiplier(a, d, m, weather) * (m.accuracy / 100);
+  return ((powerOf(m) * atk) / Math.max(1, def)) * multiplier(a, d, m, weather) * (m.accuracy / 100);
 }
 
 /** AI: picks the move with the best expected damage (first one on ties, deterministic). */
@@ -168,7 +170,7 @@ export function rollDamage(a: Fighter, d: Fighter, m: MoveData, rng: () => numbe
   const def = m.category === 'physical' ? d.stats.def : d.stats.spd;
   const lvl = a.mon.statLevel ?? a.mon.level;
   const base =
-    Math.floor(Math.floor((Math.floor((2 * lvl) / 5 + 2) * m.power * atk) / Math.max(1, def)) / 50) + 2;
+    Math.floor(Math.floor((Math.floor((2 * lvl) / 5 + 2) * powerOf(m) * atk) / Math.max(1, def)) / 50) + 2;
   const eff = trueEffectiveness(m, a, d);
   const crit = rng() < BATTLE.critChance + a.mods.critBonus;
   const roll = 0.85 + rng() * 0.15;
@@ -273,6 +275,12 @@ export function simulateBattle(
         const back = Math.min(att.hp - 1, Math.max(1, Math.floor(dmg * def.mods.reflect)));
         att.hp -= back;
         events.push({ t: 'residual', side, cause: 'reflect', dmg: back, hp: att.hp });
+      }
+      // Lutte: the user pays for the last resort with part of its max HP (never lethal, like Épines)
+      if (isTypeless(move) && att.hp > 1) {
+        const back = Math.min(att.hp - 1, Math.max(1, Math.floor(att.stats.hp * BATTLE.struggle.recoil)));
+        att.hp -= back;
+        events.push({ t: 'residual', side, cause: 'recoil', dmg: back, hp: att.hp });
       }
       // Dernier souffle: once per Pokémon, heal when falling to 25 % HP or less
       if (def.hp > 0 && def.mods.lastStand && !def.lastStandUsed && def.hp <= def.stats.hp * 0.25) {

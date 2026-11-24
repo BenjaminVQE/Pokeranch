@@ -24,8 +24,9 @@ const WEATHER_START: Record<Weather, string> = {
 const STATUS_TEXT: Record<Status, string> = { par: 'paralysé', brn: 'brûlé', psn: 'empoisonné' };
 const STATUS_TAG: Record<Status, string> = { par: 'PAR', brn: 'BRU', psn: 'PSN' };
 const STATUS_COLOR: Record<Status, number> = { par: 0xfacc15, brn: 0xf97316, psn: 0xa855f7 };
-const RESIDUAL_TEXT: Record<Status | Weather | 'reflect', (n: string) => string> = {
+const RESIDUAL_TEXT: Record<Status | Weather | 'reflect' | 'recoil', (n: string) => string> = {
   reflect: (n) => `${n} est blessé par le contre-coup !`,
+  recoil: (n) => `${n} est blessé par le contrecoup de Lutte !`,
   psn: (n) => `${n} souffre du poison !`,
   brn: (n) => `${n} souffre de sa brûlure !`,
   par: (n) => `${n} est paralysé !`,

@@ -93,6 +93,42 @@ describe('simulateBattle', () => {
     expect(r.events).toContainEqual({ t: 'move', side: 0, move: 'struggle' });
   });
 
+  it('Lutte is weak and costs the user a quarter of its max HP, but never kills it', () => {
+    // (a sturdier Rattata than its opponent, so it is still healthy when it first falls back on Lutte)
+    const r = simulateBattle(
+      [{ speciesId: 19, level: 50, stars: 1 }],
+      [{ speciesId: 92, level: 10, stars: 1 }],
+      3,
+    );
+    const maxHp = r.hp[0]!.max[0]!;
+    const recoils = r.events.filter((e) => e.t === 'residual' && e.cause === 'recoil');
+    expect(recoils.length).toBeGreaterThan(0);
+    // the first recoil is a quarter of the max HP
+    expect((recoils[0] as { dmg: number }).dmg).toBe(Math.floor(maxHp * 0.25));
+    // the user is never knocked out by its own recoil: it keeps at least 1 HP
+    for (const e of recoils) expect((e as { hp: number }).hp).toBeGreaterThanOrEqual(1);
+    // and only Lutte costs HP this way: a fight with real moves has no recoil
+    const normal = simulateBattle(
+      [{ speciesId: 19, level: 10, stars: 1 }],
+      [{ speciesId: 16, level: 10, stars: 1 }],
+      3,
+    );
+    expect(normal.events.some((e) => e.t === 'residual' && e.cause === 'recoil')).toBe(false);
+  });
+
+  it('Lutte hits much softer than the move it replaces (power 25, no type, no STAB)', () => {
+    const r = simulateBattle(
+      [{ speciesId: 19, level: 30, stars: 1 }],
+      [{ speciesId: 92, level: 30, stars: 1 }],
+      5,
+    );
+    const hits = r.events.filter((e) => e.t === 'hit' && e.side === 1) as { dmg: number; eff: number }[];
+    expect(hits.length).toBeGreaterThan(0);
+    for (const h of hits) expect(h.eff).toBe(1);
+    // a level 30 Rattata cannot do more than a few dozen damage with a power 25 move
+    for (const h of hits) expect(h.dmg).toBeLessThan(40);
+  });
+
   it('terminates even when nobody can hurt the other', () => {
     const r = simulateBattle(
       [{ speciesId: 19, level: 10, stars: 1 }],
