@@ -25,7 +25,7 @@ import { RankBadge } from './StarChip';
 import { PokemonPicker } from './PokemonPicker';
 import { AchievementsPanel, AchievementsSummary } from './AchievementsPanel';
 import { TitleBanner } from './TitleBanner';
-import { HardIcon } from './TitleEmblem';
+import { ExtremeIcon, HardIcon } from './TitleEmblem';
 
 const fmt = (n: number) => n.toLocaleString('fr-FR');
 
@@ -472,7 +472,7 @@ export function ProfileView({ data, editable }: { data: Profile; editable: boole
             className={`extreme ${badgeMode === 'extreme' ? 'active' : ''}`}
             onClick={() => setBadgeMode('extreme')}
           >
-            ☠ Extrême{' '}
+            <ExtremeIcon /> Extrême{' '}
             <small>
               {p.extremeBadges}/{p.gyms.length}
             </small>

@@ -24,7 +24,7 @@ import { artworkUrl, backgroundUrl, badgeUrl, spriteUrl, typeIconUrl } from '../
 import { useUi } from '../../stores/ui';
 import { ItemIcon, Modal, PokeSprite, TypeBadge, TypeDots } from '../components/common';
 import { GrassMap } from '../components/GrassMap';
-import { HardIcon } from '../components/TitleEmblem';
+import { ExtremeIcon, HardIcon } from '../components/TitleEmblem';
 import { PokemonPicker, usePokemonFilters, useProgressive } from '../components/PokemonPicker';
 import { AttackStyleIcon } from '../components/AttackStyle';
 import { RankBadge, StarChip } from '../components/StarChip';
@@ -319,7 +319,7 @@ function GymsView({
           }
           onClick={() => switchMode('extreme')}
         >
-          {pve.extreme.unlocked ? '☠' : '🔒'} Extrême
+          {pve.extreme.unlocked ? <ExtremeIcon /> : '🔒'} Extrême
           <small>
             {pve.extreme.unlocked ? `${pve.extreme.badges}/${pve.gyms.length}` : 'après tout le Hard'}
           </small>

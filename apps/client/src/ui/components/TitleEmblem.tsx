@@ -1261,6 +1261,19 @@ export function HardIcon({ size = 16 }: { size?: number }) {
   );
 }
 
+/** The icon of the Extreme mode: the Hard skull, crowned, in purple */
+export function ExtremeIcon({ size = 16 }: { size?: number }) {
+  return (
+    <span
+      className="hard-icon"
+      style={{ '--c1': '#e9d5ff', '--c2': '#581c87', width: size, height: size } as CSSProperties}
+      aria-hidden
+    >
+      <TitleEmblem id="skullcrown" />
+    </span>
+  );
+}
+
 export function TitleEmblem({ id }: { id: EmblemId }) {
   return (
     <svg className="tb-emblem" viewBox="0 0 64 64" aria-hidden focusable="false">
