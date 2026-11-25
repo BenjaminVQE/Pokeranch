@@ -1,4 +1,5 @@
 import type { ChatMessage } from '@pokeranch/shared';
+import { StarChip } from './StarChip';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useChat } from '../../stores/chat';
 import { useUi } from '../../stores/ui';
@@ -72,7 +73,14 @@ function Item({
           ) : (
             <b style={{ color: p.parts.hlColor }}>{p.parts.hl}</b>
           )}
-          {p.parts.after && <span className="ticker-txt">{p.parts.after}</span>}
+          {p.parts.after &&
+            (stars(p.parts.after) ? (
+              <span className="ticker-txt">
+                en <StarChip n={stars(p.parts.after)} />
+              </span>
+            ) : (
+              <span className="ticker-txt">{p.parts.after}</span>
+            ))}
         </>
       ) : (
         <span>{m.content}</span>
@@ -81,6 +89,9 @@ function Item({
     </span>
   );
 }
+
+/** « en 6 ★ » (or the older « en ★★★★★★ ») → 6, anything else → 0 */
+const stars = (t: string) => Number(/^en (\d) ★$/.exec(t)?.[1]) || (/^en (★+)$/.exec(t)?.[1]?.length ?? 0);
 
 /**
  * Band under the top bar of every page: rare announcements (shiny, Legendary / Mythical, high-value
