@@ -6,6 +6,11 @@ import {
   AWAKENING_LIMITS,
   FUSION,
   type AwakeningTuning,
+  RARITIES,
+  RARITY_LABEL,
+  TYPES,
+  type Rarity,
+  type TypeSlug,
   BALL_PRICE_LIMITS,
   ANNOUNCEMENT_KINDS,
   ANNOUNCEMENT_LIMITS,
@@ -36,6 +41,7 @@ import { api, ApiError } from '../../api/client';
 import type { Bag } from '../../api/types';
 import { useUi } from '../../stores/ui';
 import { BagView } from './BagPage';
+import { AwakeningPips } from '../components/Awakening';
 import { badgeUrl, typeIconUrl } from '../../lib/assets';
 import { ItemIcon, PokeSprite } from '../components/common';
 
@@ -397,8 +403,17 @@ interface PlayerDetail {
   /** Hard Arenas beaten */
   hardBadges: number;
   maxBadges: number;
-  pokemon: { id: string; speciesId: number; level: number; stars: number; shiny: boolean; locked: boolean }[];
-  /** All the player's Pokémon / those matching the search (the list shows 400 at most) */
+  pokemon: {
+    id: string;
+    speciesId: number;
+    level: number;
+    stars: number;
+    awakening: number;
+    xp: number;
+    shiny: boolean;
+    locked: boolean;
+  }[];
+  /** All the player's Pokémon / those matching the search (the list grows with « see more ») */
   pokemonTotal: number;
   pokemonMatching: number;
 }
@@ -480,21 +495,43 @@ function Players() {
 function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
   const qc = useQueryClient();
   const { toast } = useUi();
-  // Search among the player's Pokémon: by name or number, a minimum level, shiny only, and the order
+  // Search among the player's Pokémon: name or number (forms too), type, rarity, stars, level, shiny, awakened, order
   const [mq, setMq] = useState('');
   const [mqTerm, setMqTerm] = useState('');
   const [minLevel, setMinLevel] = useState(1);
   const [onlyShiny, setOnlyShiny] = useState(false);
-  const [monSort, setMonSort] = useState<'recent' | 'level' | 'stars' | 'dex'>('recent');
+  const [onlyAwakened, setOnlyAwakened] = useState(false);
+  const [monType, setMonType] = useState<TypeSlug | ''>('');
+  const [monRarity, setMonRarity] = useState<Rarity | ''>('');
+  const [monStars, setMonStars] = useState(0);
+  const [monSort, setMonSort] = useState<'recent' | 'level' | 'stars' | 'dex' | 'awakening'>('recent');
+  const [monLimit, setMonLimit] = useState(60);
   useEffect(() => {
     const t = setTimeout(() => setMqTerm(mq.trim()), 250);
     return () => clearTimeout(t);
   }, [mq]);
+  // A new search starts again with the first page
+  useEffect(() => {
+    setMonLimit(60);
+  }, [mqTerm, minLevel, onlyShiny, onlyAwakened, monType, monRarity, monStars, monSort]);
   const { data: p } = useQuery({
-    queryKey: ['admin-player', id, mqTerm, minLevel, onlyShiny, monSort],
+    queryKey: [
+      'admin-player',
+      id,
+      mqTerm,
+      minLevel,
+      onlyShiny,
+      onlyAwakened,
+      monType,
+      monRarity,
+      monStars,
+      monSort,
+      monLimit,
+    ],
     queryFn: () =>
       api.get<PlayerDetail>(
-        `/api/admin/players/${id}?q=${encodeURIComponent(mqTerm)}&minLevel=${minLevel}&shiny=${onlyShiny ? 1 : 0}&sort=${monSort}`,
+        `/api/admin/players/${id}?q=${encodeURIComponent(mqTerm)}&minLevel=${minLevel}&shiny=${onlyShiny ? 1 : 0}` +
+          `&awakened=${onlyAwakened ? 1 : 0}&type=${monType}&rarity=${monRarity}&stars=${monStars}&sort=${monSort}&limit=${monLimit}`,
       ),
     placeholderData: (prev) => prev,
   });
@@ -503,7 +540,9 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
   const [money, setMoney] = useState({ pokedollars: 0, baies: 0, poke: 0, great: 0, ultra: 0, master: 0 });
   const [search, setSearch] = useState('');
   const [pick, setPick] = useState<number | null>(null);
-  const [mon, setMon] = useState({ level: 5, stars: 1, shiny: false, count: 1 });
+  const [mon, setMon] = useState({ level: 5, stars: 1, shiny: false, count: 1, awakening: 0 });
+  // The awakening to put on the selected Pokémon
+  const [setRank, setSetRank] = useState({ rank: 1, gauge: 'keep' as 'keep' | 'full' | 'empty' });
   const [confirmName, setConfirmName] = useState('');
   const [sec, setSec] = useState<'res' | 'prog' | 'mons' | 'bag' | 'ref' | 'mod'>('res');
   const [sel, setSel] = useState<Set<string>>(new Set());
@@ -526,14 +565,16 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
   };
   if (!p) return <div className="settings-card">Chargement…</div>;
 
+  const plain = (x: string) =>
+    x
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
   const matches =
     search.trim().length >= 2
       ? [...SPECIES, ...REGIONAL_FORMS, ...FORMS]
-          .filter(
-            (s) =>
-              s.name.toLowerCase().includes(search.trim().toLowerCase()) || String(s.id) === search.trim(),
-          )
-          .slice(0, 8)
+          .filter((s) => plain(s.name).includes(plain(search.trim())) || String(s.id) === search.trim())
+          .slice(0, 12)
       : [];
 
   return (
@@ -745,6 +786,19 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
               />{' '}
               Chromatique
             </label>
+            <label>
+              Éveil (rang)
+              <select
+                value={mon.awakening}
+                onChange={(e) => setMon({ ...mon, awakening: Number(e.target.value) })}
+              >
+                {Array.from({ length: AWAKENING.maxRank + 1 }, (_, r) => (
+                  <option key={r} value={r}>
+                    {r === 0 ? 'Aucun' : `Rang ${r}`}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
           <button
             className="btn btn-red small"
@@ -768,10 +822,34 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
           </h5>
           <div className="admin-actions admin-mon-search">
             <input
-              placeholder="Chercher un Pokémon du joueur (nom ou n°)"
+              placeholder="Chercher un Pokémon du joueur (nom ou n°, formes comprises)"
               value={mq}
               onChange={(e) => setMq(e.target.value)}
             />
+            <select value={monType} onChange={(e) => setMonType(e.target.value as TypeSlug | '')}>
+              <option value="">Tous types</option>
+              {TYPES.map((t) => (
+                <option key={t.slug} value={t.slug}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+            <select value={monRarity} onChange={(e) => setMonRarity(e.target.value as Rarity | '')}>
+              <option value="">Toutes raretés</option>
+              {[...RARITIES].reverse().map((r) => (
+                <option key={r} value={r}>
+                  {RARITY_LABEL[r]}
+                </option>
+              ))}
+            </select>
+            <select value={monStars} onChange={(e) => setMonStars(Number(e.target.value))}>
+              <option value={0}>Toutes étoiles</option>
+              {[1, 2, 3, 4, 5, 6].map((n) => (
+                <option key={n} value={n}>
+                  {n} ★
+                </option>
+              ))}
+            </select>
             <select value={minLevel} onChange={(e) => setMinLevel(Number(e.target.value))}>
               {[1, 5, 10, 20, 30, 50, 70, 100].map((l) => (
                 <option key={l} value={l}>
@@ -783,18 +861,43 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
               <option value="recent">Tri : récents</option>
               <option value="level">Tri : niveau</option>
               <option value="stars">Tri : étoiles</option>
+              <option value="awakening">Tri : éveil</option>
               <option value="dex">Tri : n° Pokédex</option>
             </select>
             <label className="check">
               <input type="checkbox" checked={onlyShiny} onChange={(e) => setOnlyShiny(e.target.checked)} /> ✦
               Chromatiques
             </label>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={onlyAwakened}
+                onChange={(e) => setOnlyAwakened(e.target.checked)}
+              />{' '}
+              ✺ Éveillés
+            </label>
+            {(mq || monType || monRarity || monStars || minLevel > 1 || onlyShiny || onlyAwakened) && (
+              <button
+                type="button"
+                className="btn btn-ghost small"
+                onClick={() => {
+                  setMq('');
+                  setMonType('');
+                  setMonRarity('');
+                  setMonStars(0);
+                  setMinLevel(1);
+                  setOnlyShiny(false);
+                  setOnlyAwakened(false);
+                }}
+              >
+                Effacer les filtres
+              </button>
+            )}
           </div>
-          {p.pokemonMatching > p.pokemon.length && (
-            <p className="hint">
-              {p.pokemon.length} affichés sur {p.pokemonMatching} : précise ta recherche pour voir les autres.
-            </p>
-          )}
+          <p className="hint">
+            {p.pokemon.length} affichés sur {p.pokemonMatching}
+            {p.pokemonMatching !== p.pokemonTotal ? ` (${p.pokemonTotal} au total)` : ''}.
+          </p>
           <div className="admin-actions">
             <button
               className="btn btn-ghost small"
@@ -825,6 +928,45 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
               Retirer la sélection ({sel.size})
             </button>
           </div>
+          <div className="admin-actions admin-awaken-set">
+            <b>✺ Éveil de la sélection</b>
+            <select
+              value={setRank.rank}
+              onChange={(e) => setSetRank({ ...setRank, rank: Number(e.target.value) })}
+            >
+              {Array.from({ length: AWAKENING.maxRank + 1 }, (_, r) => (
+                <option key={r} value={r}>
+                  {r === 0 ? 'Rang 0 (aucun)' : `Rang ${r}`}
+                </option>
+              ))}
+            </select>
+            <select
+              value={setRank.gauge}
+              onChange={(e) => setSetRank({ ...setRank, gauge: e.target.value as 'keep' | 'full' | 'empty' })}
+            >
+              <option value="keep">Jauge : inchangée</option>
+              <option value="full">Jauge : pleine (prêt à éveiller)</option>
+              <option value="empty">Jauge : vide</option>
+            </select>
+            <button
+              className="btn btn-blue small"
+              disabled={!sel.size}
+              onClick={() =>
+                void act(
+                  async () => {
+                    await api.post(`/api/admin/players/${id}/pokemon/awakening`, {
+                      instanceIds: [...sel].slice(0, 500),
+                      rank: setRank.rank,
+                      gauge: setRank.gauge,
+                    });
+                  },
+                  `Éveil appliqué à ${Math.min(sel.size, 500)} Pokémon`,
+                )
+              }
+            >
+              Appliquer à la sélection ({sel.size})
+            </button>
+          </div>
           <div className="admin-mons">
             {p.pokemon.map((m) => (
               <div
@@ -844,6 +986,7 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
                 <small>
                   {m.shiny ? '✦ ' : ''}Niv. {m.level} · {m.stars}★
                 </small>
+                {m.awakening > 0 && <AwakeningPips rank={m.awakening} size={9} />}
                 <button
                   className="link-btn"
                   onClick={async (e) => {
@@ -865,6 +1008,18 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
               </div>
             ))}
           </div>
+          {p.pokemon.length < p.pokemonMatching && (
+            <div className="admin-actions">
+              <button
+                className="btn btn-ghost small"
+                onClick={() => setMonLimit((l) => Math.min(1000, l + 120))}
+                disabled={monLimit >= 1000}
+              >
+                Voir plus (+120)
+              </button>
+              {monLimit >= 1000 && <small className="hint">1 000 maximum : affine la recherche.</small>}
+            </div>
+          )}
         </>
       )}
 
@@ -2136,6 +2291,7 @@ const ACTIONS: Record<string, string> = {
   grant: 'a donné / repris des ressources à',
   give_pokemon: 'a donné des Pokémon à',
   remove_pokemon: 'a retiré un Pokémon à',
+  set_awakening: 'a modifié l’éveil de Pokémon de',
   ban: 'a suspendu',
   unban: 'a réintégré',
   delete_player: 'a supprimé',

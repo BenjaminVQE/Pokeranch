@@ -1,6 +1,13 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { adminGivePokemonSchema, adminGrantSchema, adminNoteSchema } from '@pokeranch/shared';
+import {
+  RARITIES,
+  TYPE_SLUGS,
+  adminGivePokemonSchema,
+  adminGrantSchema,
+  adminNoteSchema,
+  adminSetAwakeningSchema,
+} from '@pokeranch/shared';
 import { requireAuth } from '../../lib/session';
 import { GameError } from '../../lib/errors';
 import { requireAdmin, logAdmin } from './access';
@@ -57,6 +64,7 @@ import {
   removePlayer,
   removePokemon,
   removePokemonMany,
+  setAwakening,
   setBadges,
   setBanned,
   suspects,
@@ -271,10 +279,26 @@ export async function adminRoutes(app: FastifyInstance) {
         q: z.string().max(40).default(''),
         minLevel: z.coerce.number().int().min(1).max(100).default(1),
         shiny: z.enum(['0', '1']).default('0'),
-        sort: z.enum(['recent', 'level', 'stars', 'dex']).default('recent'),
+        awakened: z.enum(['0', '1']).default('0'),
+        stars: z.coerce.number().int().min(0).max(6).default(0),
+        type: z
+          .enum(TYPE_SLUGS)
+          .optional()
+          .or(z.literal('').transform(() => undefined)),
+        rarity: z
+          .enum(RARITIES)
+          .optional()
+          .or(z.literal('').transform(() => undefined)),
+        sort: z.enum(['recent', 'level', 'stars', 'dex', 'awakening']).default('recent'),
+        limit: z.coerce.number().int().min(20).max(1000).default(60),
       })
       .parse(req.query);
-    return playerDetail(id.parse(req.params).id, { ...f, shiny: f.shiny === '1' });
+    return playerDetail(id.parse(req.params).id, {
+      ...f,
+      shiny: f.shiny === '1',
+      awakened: f.awakened === '1',
+      stars: f.stars || undefined,
+    });
   });
   app.post('/api/admin/players/:id/grant', async (req) => {
     await grant(req.userId, id.parse(req.params).id, adminGrantSchema.parse(req.body));
@@ -342,6 +366,10 @@ export async function adminRoutes(app: FastifyInstance) {
   app.post('/api/admin/players/:id/pokemon', async (req) => {
     await givePokemon(req.userId, id.parse(req.params).id, adminGivePokemonSchema.parse(req.body));
     return { ok: true };
+  });
+  app.post('/api/admin/players/:id/pokemon/awakening', async (req) => {
+    const b = adminSetAwakeningSchema.parse(req.body);
+    return setAwakening(req.userId, id.parse(req.params).id, b.instanceIds, b.rank, b.gauge);
   });
   app.post('/api/admin/players/:id/pokemon/remove', async (req) => {
     const { instanceIds } = z

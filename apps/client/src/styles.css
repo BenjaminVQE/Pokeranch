@@ -8761,6 +8761,14 @@ main:has(.world-page) {
 }
 
 /* Admin: search among a player's Pokémon */
+.admin-awaken-set {
+  align-items: center;
+  margin: 8px 0;
+}
+.admin-awaken-set b {
+  color: #d8b4fe;
+  font-size: 13px;
+}
 .admin-mon-search {
   display: flex;
   flex-wrap: wrap;
@@ -9749,12 +9757,17 @@ body:has(.auto-lock) .toasts {
 }
 .admin-panel .admin-mon-search {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  /* the text search takes a whole row, the filters share the lines under it */
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
   gap: 8px;
   align-items: center;
 }
-.admin-panel .admin-mon-search input {
+.admin-panel .admin-mon-search input[placeholder] {
+  grid-column: 1 / -1;
   min-width: 0;
+}
+.admin-panel .admin-mon-search .btn {
+  white-space: normal;
 }
 .admin-panel .btn.btn-red.small {
   align-self: flex-start;

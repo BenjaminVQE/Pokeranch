@@ -2,12 +2,17 @@ import { and, asc, count, desc, eq, gte, ilike, inArray, isNotNull, notInArray, 
 import {
   BALL_TYPES,
   GYMS,
+  FORMS,
   REALMS,
+  REGIONAL_FORMS,
   SPECIES,
   FORM_ITEM_BY_SLUG,
   baseSpeciesId,
   getSpecies,
+  AWAKENING,
   type BallType,
+  type Rarity,
+  type TypeSlug,
 } from '@pokeranch/shared';
 import { db } from '../../db/client';
 import {
@@ -32,6 +37,7 @@ import { activeBoss, nextBossAt, spawnBoss, tickBossEvents } from '../world/boss
 import { registerCaught } from '../pokedex/service';
 import { isAdmin, logAdmin } from './access';
 import { agentKey, flushUsage, usageDay } from '../../lib/usage';
+import { getAwakeningTuning } from '../../lib/settings';
 import { redis } from '../../lib/redis';
 
 const loginKind = (id: string) =>
@@ -110,12 +116,23 @@ const plain = (s: string) =>
     .replace(/[\u0300-\u036f]/g, '');
 
 export interface MonFilter {
-  /** Name (accents and case ignored) or Pokédex number */
+  /** Name (accents and case ignored) or Pokédex number; forms and regional forms are searched too */
   q?: string;
   minLevel?: number;
   shiny?: boolean;
-  sort?: 'recent' | 'level' | 'stars' | 'dex';
+  /** Exact number of stars */
+  stars?: number;
+  type?: TypeSlug;
+  rarity?: Rarity;
+  /** Only the awakened Pokémon (rank 1 and above) */
+  awakened?: boolean;
+  sort?: 'recent' | 'level' | 'stars' | 'dex' | 'awakening';
+  /** How many to return (the list grows with « see more ») */
+  limit?: number;
 }
+
+/** Every species a player can own: the 1025, the alternate forms and the regional forms */
+const ALL_SPECIES = [...SPECIES, ...FORMS, ...REGIONAL_FORMS];
 
 export async function playerDetail(id: string, f: MonFilter = {}) {
   const [u] = await db.select().from(users).where(eq(users.id, id));
@@ -123,9 +140,16 @@ export async function playerDetail(id: string, f: MonFilter = {}) {
   const [w] = await db.select().from(wallets).where(eq(wallets.userId, id));
   const balls = await db.select().from(ballsInventory).where(eq(ballsInventory.userId, id));
   const term = plain((f.q ?? '').trim());
-  const species = term
-    ? SPECIES.filter((s) => String(s.id) === term || plain(s.name).includes(term)).map((s) => s.id)
-    : null;
+  // The species that match the search, the type and the rarity (null: no species filter at all)
+  const species =
+    term || f.type || f.rarity
+      ? ALL_SPECIES.filter(
+          (s) =>
+            (!term || String(s.id) === term || plain(s.name).includes(term)) &&
+            (!f.type || s.types.includes(f.type)) &&
+            (!f.rarity || s.rarity === f.rarity),
+        ).map((s) => s.id)
+      : null;
   const [{ total: monsAll } = { total: 0 }] = await db
     .select({ total: count() })
     .from(pokemonInstances)
@@ -135,6 +159,8 @@ export async function playerDetail(id: string, f: MonFilter = {}) {
     species ? inArray(pokemonInstances.speciesId, species.length ? species : [-1]) : undefined,
     f.minLevel && f.minLevel > 1 ? sql`${pokemonInstances.level} >= ${f.minLevel}` : undefined,
     f.shiny ? eq(pokemonInstances.isShiny, true) : undefined,
+    f.stars ? eq(pokemonInstances.stars, f.stars) : undefined,
+    f.awakened ? gte(pokemonInstances.awakening, 1) : undefined,
   );
   const [{ total: monsMatching } = { total: 0 }] = await db
     .select({ total: count() })
@@ -145,20 +171,24 @@ export async function playerDetail(id: string, f: MonFilter = {}) {
     level: [desc(pokemonInstances.level), desc(pokemonInstances.stars)],
     stars: [desc(pokemonInstances.stars), desc(pokemonInstances.level)],
     dex: [asc(pokemonInstances.speciesId), desc(pokemonInstances.stars)],
+    awakening: [desc(pokemonInstances.awakening), desc(pokemonInstances.stars), desc(pokemonInstances.level)],
   }[f.sort ?? 'recent'];
+  const limit = Math.max(20, Math.min(1000, f.limit ?? 60));
   const mons = await db
     .select({
       id: pokemonInstances.id,
       speciesId: pokemonInstances.speciesId,
       level: pokemonInstances.level,
       stars: pokemonInstances.stars,
+      awakening: pokemonInstances.awakening,
+      xp: pokemonInstances.xp,
       shiny: pokemonInstances.isShiny,
       locked: pokemonInstances.locked,
     })
     .from(pokemonInstances)
     .where(monWhere)
     .orderBy(...order)
-    .limit(400);
+    .limit(limit);
   const [m] = await db.select().from(guildMembers).where(eq(guildMembers.userId, id));
   const [pg] = await db
     .select({ gymBadges: pveProgress.gymBadges, hardBadges: pveProgress.hardBadges })
@@ -209,7 +239,15 @@ export async function grant(
 export async function givePokemon(
   adminId: string,
   id: string,
-  p: { speciesId: number; level: number; stars: number; shiny: boolean; count: number; note: string },
+  p: {
+    speciesId: number;
+    level: number;
+    stars: number;
+    shiny: boolean;
+    count: number;
+    awakening?: number;
+    note: string;
+  },
 ) {
   const t = await target(id);
   let name: string;
@@ -226,6 +264,7 @@ export async function givePokemon(
         level: p.level,
         stars: p.stars,
         isShiny: p.shiny,
+        awakening: p.awakening ?? 0,
         xp: 0,
       })),
     );
@@ -248,6 +287,29 @@ export async function removePokemon(adminId: string, id: string, instanceId: str
     });
   if (!row) throw new GameError(404, 'Pokémon introuvable.');
   await logAdmin(adminId, 'remove_pokemon', t, { ...row, note });
+}
+
+/** Sets the awakening rank of several Pokémon (and fills or empties their gauge): to try the awakening, or to put right a mistake */
+export async function setAwakening(
+  adminId: string,
+  id: string,
+  instanceIds: string[],
+  rank: number,
+  gauge: 'keep' | 'full' | 'empty',
+) {
+  const t = await target(id);
+  const tuning = await getAwakeningTuning();
+  // « full » = the gauge of the rank to reach next (nothing to fill at the last rank)
+  const xp =
+    gauge === 'full' ? (rank < AWAKENING.maxRank ? (tuning.xp[rank] ?? 0) : 0) : gauge === 'empty' ? 0 : null;
+  const rows = await db
+    .update(pokemonInstances)
+    .set(xp === null ? { awakening: rank } : { awakening: rank, xp })
+    .where(and(inArray(pokemonInstances.id, instanceIds), eq(pokemonInstances.userId, id)))
+    .returning({ id: pokemonInstances.id });
+  if (!rows.length) throw new GameError(404, 'Pokémon introuvable.');
+  await logAdmin(adminId, 'set_awakening', t, { count: rows.length, rank, gauge });
+  return { updated: rows.length };
 }
 
 /** Takes several Pokémon away from a player at once (one log line) */

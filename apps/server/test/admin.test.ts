@@ -637,3 +637,105 @@ describe('partner stats', () => {
     expect(s.withPartner).toBeGreaterThanOrEqual(1);
   });
 });
+
+describe('admin: giving, awakening and finding a player’s Pokémon', () => {
+  const newPlayer = async () => {
+    const p = await login(`Cible${randomUUID().slice(0, 5)}`);
+    return { cookie: p.cookie, id: (await meOf(p.cookie)).id as string };
+  };
+  const give = (id: string, body: object) =>
+    call('POST', `/api/admin/players/${id}/pokemon`, admin, { level: 100, stars: 6, count: 1, ...body });
+  const detail = async (id: string, query: string) =>
+    (await call('GET', `/api/admin/players/${id}?${query}`, admin)).json();
+
+  it('gives a Pokémon with an awakening rank', async () => {
+    const t = await newPlayer();
+    expect((await give(t.id, { speciesId: 150, awakening: 3 })).statusCode).toBe(200);
+    const mon = (await db.select().from(pokemonInstances).where(eq(pokemonInstances.userId, t.id))).find(
+      (m) => m.speciesId === 150,
+    )!;
+    expect(mon.awakening).toBe(3);
+    expect((await give(t.id, { speciesId: 150, awakening: 9 })).statusCode).toBe(400);
+  });
+
+  it('sets the rank and the gauge of the selected Pokémon, and logs it', async () => {
+    const t = await newPlayer();
+    await give(t.id, { speciesId: 150, count: 2 });
+    const ids = (await db.select().from(pokemonInstances).where(eq(pokemonInstances.userId, t.id))).map(
+      (m) => m.id,
+    );
+    const { AWAKENING_TUNING_DEFAULT } = await import('@pokeranch/shared');
+    const r = await call('POST', `/api/admin/players/${t.id}/pokemon/awakening`, admin, {
+      instanceIds: ids,
+      rank: 2,
+      gauge: 'full',
+    });
+    expect(r.statusCode).toBe(200);
+    expect(r.json().updated).toBe(2);
+    const rows = await db.select().from(pokemonInstances).where(eq(pokemonInstances.userId, t.id));
+    for (const m of rows) {
+      expect(m.awakening).toBe(2);
+      expect(m.xp).toBe(AWAKENING_TUNING_DEFAULT.xp[2]); // the gauge of the next rank, full
+    }
+    await call('POST', `/api/admin/players/${t.id}/pokemon/awakening`, admin, {
+      instanceIds: ids,
+      rank: 5,
+      gauge: 'full',
+    });
+    for (const m of await db.select().from(pokemonInstances).where(eq(pokemonInstances.userId, t.id))) {
+      expect(m.awakening).toBe(5);
+      expect(m.xp).toBe(0); // nothing to fill at the last rank
+    }
+    expect(
+      (
+        await call('POST', `/api/admin/players/${t.id}/pokemon/awakening`, admin, {
+          instanceIds: ids,
+          rank: 6,
+        })
+      ).statusCode,
+    ).toBe(400);
+    // another player's Pokémon cannot be reached through this player
+    const other = await newPlayer();
+    expect(
+      (
+        await call('POST', `/api/admin/players/${other.id}/pokemon/awakening`, admin, {
+          instanceIds: ids,
+          rank: 1,
+        })
+      ).statusCode,
+    ).toBe(404);
+  });
+
+  it('finds Pokémon by name (forms too), type, rarity, stars and awakening, and pages the list', async () => {
+    const { FORMS } = await import('@pokeranch/shared');
+    const mega = FORMS.find((f) => f.name === 'Méga-Rayquaza')!;
+    const t = await newPlayer();
+    await give(t.id, { speciesId: 384, stars: 3 }); // Rayquaza
+    await give(t.id, { speciesId: mega.id, stars: 6, awakening: 4 }); // its Mega form
+    await give(t.id, { speciesId: 25, stars: 1, level: 10, count: 30 }); // Pikachu ×30
+    // a name finds the form too (accents and case ignored)
+    const byName = await detail(t.id, 'q=rayquaza');
+    expect(byName.pokemonMatching).toBe(2);
+    expect(byName.pokemon.map((m: { speciesId: number }) => m.speciesId).sort()).toEqual(
+      [384, mega.id].sort(),
+    );
+    expect((await detail(t.id, 'q=mega-ray')).pokemonMatching).toBe(1);
+    expect((await detail(t.id, `q=${mega.id}`)).pokemonMatching).toBe(1); // by number
+    // type, rarity, stars, awakening
+    expect((await detail(t.id, 'type=electric')).pokemonMatching).toBe(30);
+    expect((await detail(t.id, 'rarity=legendary')).pokemonMatching).toBeGreaterThanOrEqual(1);
+    expect((await detail(t.id, 'stars=3')).pokemonMatching).toBe(1);
+    const awakened = await detail(t.id, 'awakened=1');
+    expect(awakened.pokemonMatching).toBe(1);
+    expect(awakened.pokemon[0].awakening).toBe(4);
+    // sorted by awakening: the awakened one first
+    expect((await detail(t.id, 'sort=awakening')).pokemon[0].speciesId).toBe(mega.id);
+    // paging: 32 Pokémon, 20 at first (the minimum), then everything
+    const first = await detail(t.id, 'limit=20');
+    expect(first.pokemon).toHaveLength(20);
+    expect(first.pokemonMatching).toBe(32);
+    expect((await detail(t.id, 'limit=60')).pokemon).toHaveLength(32);
+    // a wrong value of a filter is refused
+    expect((await call('GET', `/api/admin/players/${t.id}?type=nope`, admin)).statusCode).toBe(400);
+  });
+});
