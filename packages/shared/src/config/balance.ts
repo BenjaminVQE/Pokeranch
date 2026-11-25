@@ -283,7 +283,12 @@ export const AWAKENING_TUNING_DEFAULT: AwakeningTuning = {
   minStars: AWAKENING.minStars,
 };
 /** Limits the admins can set (checked by the server, used by the form) */
-export const AWAKENING_LIMITS = { maxBonusPerRank: 1 };
+export const AWAKENING_LIMITS = {
+  maxBonusPerRank: 1,
+  /** The XP of a gauge (the XP column of a Pokémon holds up to about 2.1 billion) */
+  maxXp: 1_000_000_000,
+  maxBaies: 100_000_000,
+};
 /**
  * The values of the tuning that stats and rules read everywhere (computeStats, canAwaken…): the server loads them from the
  * admin settings, the client from the server. One place to set them, instead of passing the tuning through every call.

@@ -1609,7 +1609,8 @@ function AwakeningCard() {
   const dirty = JSON.stringify(draft) !== JSON.stringify(data.tuning);
   const invalid =
     [...draft.xp, ...draft.baies].some((n) => !Number.isInteger(n) || n < 0) ||
-    draft.xp.some((n) => n < 1) ||
+    draft.xp.some((n) => n < 1 || n > AWAKENING_LIMITS.maxXp) ||
+    draft.baies.some((n) => n > AWAKENING_LIMITS.maxBaies) ||
     !Number.isInteger(draft.minStars) ||
     draft.minStars < 1 ||
     draft.minStars > FUSION.maxStars ||
@@ -1678,17 +1679,31 @@ function AwakeningCard() {
             <input
               type="number"
               min={1}
+              max={AWAKENING_LIMITS.maxXp}
               step={1000}
               value={draft.xp[i]}
+              aria-invalid={!(draft.xp[i]! >= 1 && draft.xp[i]! <= AWAKENING_LIMITS.maxXp)}
               onChange={(e) => set('xp', i, Number(e.target.value))}
             />
             <input
               type="number"
               min={0}
+              max={AWAKENING_LIMITS.maxBaies}
               step={100}
               value={draft.baies[i]}
+              aria-invalid={!(draft.baies[i]! >= 0 && draft.baies[i]! <= AWAKENING_LIMITS.maxBaies)}
               onChange={(e) => set('baies', i, Number(e.target.value))}
             />
+            {(draft.xp[i]! > AWAKENING_LIMITS.maxXp || draft.baies[i]! > AWAKENING_LIMITS.maxBaies) && (
+              <small className="admin-awaken-error">
+                Trop grand : {draft.xp[i]! > AWAKENING_LIMITS.maxXp ? 'XP' : 'Baies'} à{' '}
+                {(draft.xp[i]! > AWAKENING_LIMITS.maxXp
+                  ? AWAKENING_LIMITS.maxXp
+                  : AWAKENING_LIMITS.maxBaies
+                ).toLocaleString('fr-FR')}{' '}
+                au maximum.
+              </small>
+            )}
             {(draft.xp[i] !== data.tuning.xp[i] || draft.baies[i] !== data.tuning.baies[i]) && (
               <small className="hint">
                 avant : {data.tuning.xp[i]!.toLocaleString('fr-FR')} XP ·{' '}

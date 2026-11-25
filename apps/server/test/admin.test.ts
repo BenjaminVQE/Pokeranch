@@ -739,3 +739,36 @@ describe('admin: giving, awakening and finding a player’s Pokémon', () => {
     expect((await call('GET', `/api/admin/players/${t.id}?type=nope`, admin)).statusCode).toBe(400);
   });
 });
+
+describe('admin: awakening settings', () => {
+  const body = (over: object = {}) => ({
+    xp: [10_000_000, 20_000_000, 40_000_000, 70_000_000, 120_000_000],
+    baies: [47_000, 80_000, 195_000, 240_000, 320_000],
+    bonusPerRank: 0.32,
+    minStars: 6,
+    ...over,
+  });
+  it('accepts gauges of tens of millions of XP (up to a billion) and refuses the absurd', async () => {
+    try {
+      const ok = await call('POST', '/api/admin/settings/awakening', admin, body());
+      expect(ok.statusCode).toBe(200);
+      expect(ok.json().tuning.xp[4]).toBe(120_000_000);
+      const tooMuch = await call(
+        'POST',
+        '/api/admin/settings/awakening',
+        admin,
+        body({ xp: [1, 2, 3, 4, 2_000_000_000] }),
+      );
+      expect(tooMuch.statusCode).toBe(400);
+      const tooManyBaies = await call(
+        'POST',
+        '/api/admin/settings/awakening',
+        admin,
+        body({ baies: [1, 2, 3, 4, 200_000_000] }),
+      );
+      expect(tooManyBaies.statusCode).toBe(400);
+    } finally {
+      await call('POST', '/api/admin/settings/awakening/reset', admin, {});
+    }
+  });
+});

@@ -124,8 +124,8 @@ export async function adminRoutes(app: FastifyInstance) {
   });
   // Live settings: what each awakening rank costs (gauge in XP, Baies)
   const awakeningBody = z.object({
-    xp: z.array(z.number().int().min(1).max(100_000_000)).length(AWAKENING.maxRank),
-    baies: z.array(z.number().int().min(0).max(10_000_000)).length(AWAKENING.maxRank),
+    xp: z.array(z.number().int().min(1).max(AWAKENING_LIMITS.maxXp)).length(AWAKENING.maxRank),
+    baies: z.array(z.number().int().min(0).max(AWAKENING_LIMITS.maxBaies)).length(AWAKENING.maxRank),
     bonusPerRank: z.number().min(0).max(AWAKENING_LIMITS.maxBonusPerRank),
     minStars: z.number().int().min(1).max(FUSION.maxStars),
   });

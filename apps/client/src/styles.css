@@ -11338,3 +11338,13 @@ body:has(.auto-lock) .toasts {
   right: 8px;
   font-size: 16px;
 }
+
+.admin-awaken-line input[aria-invalid='true'] {
+  border-color: #ef4444;
+}
+.admin-awaken-error {
+  grid-column: 1 / -1;
+  color: #fca5a5;
+  font-size: 12px;
+  font-weight: 700;
+}
