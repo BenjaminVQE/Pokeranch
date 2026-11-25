@@ -4,7 +4,7 @@
  * French names). Levels, stars and rewards come from a smooth formula so progression never stops
  * but never explodes either: first clears only, one Master Ball per region Champion.
  */
-import { SPECIES } from '../data';
+import { FORMS, SPECIES } from '../data';
 import type { BattleMon } from '../battle/engine';
 import type { BallType, TypeSlug } from '../types/pokemon';
 
@@ -498,7 +498,18 @@ interface Ramp {
   geometric?: boolean;
   /** Every enemy is at the level of the ramp, the warm-ups of a team included */
   flatLevel?: boolean;
+  /** The enemies that have a Mega Evolution (or a Primal Reversion) come in that form */
+  megas?: boolean;
 }
+
+/** The Mega Evolutions and Primal Reversions of each species, by species (a species can have several: X, Y…) */
+const MEGA_FORMS = new Map<number, number[]>();
+for (const f of FORMS)
+  if (f.formOf && /^(Méga|Primal)/.test(f.formLabel ?? '')) {
+    const list = MEGA_FORMS.get(f.formOf) ?? [];
+    list.push(f.id);
+    MEGA_FORMS.set(f.formOf, list);
+  }
 
 /** The same Arena at another difficulty: its team keeps its shape (warm-ups below, an ace above) on the ramp of that mode */
 function scaledGym(g: Gym, ramp: Ramp): Gym {
@@ -513,8 +524,12 @@ function scaledGym(g: Gym, ramp: Ramp): Gym {
   const boost = Math.round(raw * 1000) / 1000;
   return {
     ...g,
-    team: g.team.map((m) => ({
+    team: g.team.map((m, i) => ({
       ...m,
+      // Several Megas for one species (Charizard X / Y): one by Arena, so the choice does not always fall on the same
+      speciesId: ramp.megas
+        ? (MEGA_FORMS.get(m.speciesId)?.[(g.index + i) % MEGA_FORMS.get(m.speciesId)!.length] ?? m.speciesId)
+        : m.speciesId,
       level: ramp.flatLevel
         ? Math.round(baseLevel)
         : Math.max(2, Math.min(100, Math.round(baseLevel + (m.level - topLevel)))),
@@ -544,12 +559,14 @@ export const EXTREME_GYM = {
   starsTo: 6,
   /**
    * Stat boost of every enemy Pokémon at the first and at the last fight. It follows the awakening ranks (×1.32 each):
-   * the end of Hard is ×1.7, and the fights that unlock rank r (Johto, Sinnoh, Kalos, the end) are ×1.7 × 1.32^r.
+   * the end of Hard is ×1.7, and the fights that unlock rank r (Johto, Sinnoh, Kalos, the end) are ×1.7 × 1.32^r, less a little because the Megas
+   * (+100 base stats) are stronger than the species they come from.
    */
-  boostFrom: 1.8,
-  boostTo: 5.15,
+  boostFrom: 1.7,
+  boostTo: 4.8,
   geometric: true,
   flatLevel: true,
+  megas: true,
   /** First clear: money × this, Balls × this */
   moneyFactor: 8,
   ballFactor: 3,

@@ -21,7 +21,7 @@ export const PATCH_NOTES: PatchNote[] = [
     items: [
       {
         kind: 'new',
-        text: 'Mode Extrême : quand toutes les Arènes Hard sont terminées, les 112 combats reviennent une troisième fois, avec des ennemis niveau 100 à 6 ★ et des stats bien plus hautes (jusqu’à ×5 à la fin). Onglet « Extrême » dans les Arènes, avec ses propres badges (visibles dans ton profil) et des récompenses encore plus grosses : ×8 de Pokédollars et ×3 de Balls à la première victoire.',
+        text: 'Mode Extrême : quand toutes les Arènes Hard sont terminées, les 112 combats reviennent une troisième fois, avec des ennemis tous niveau 100 et à 6 ★, en Méga-Évolution quand leur espèce en a une, et des stats bien plus hautes (jusqu’à ×4,8 à la fin). Onglet « Extrême » dans les Arènes, avec ses propres badges (visibles dans ton profil) et des récompenses encore plus grosses : ×8 de Pokédollars et ×3 de Balls à la première victoire.',
       },
       {
         kind: 'balance',

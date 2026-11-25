@@ -95,6 +95,12 @@ describe('extreme Arenas', () => {
         expect(m.level).toBe(100);
       }
     expect(GYMS_EXTREME[GYMS.length - 1]!.team[0]!.boost).toBeCloseTo(EXTREME_GYM.boostTo, 2);
+    // the species that have a Mega Evolution come in that form
+    const { baseSpeciesId, isForm } = await import('../src');
+    const megas = GYMS_EXTREME.flatMap((g) => g.team).filter((m) => isForm(m.speciesId));
+    expect(megas.length).toBeGreaterThan(20);
+    for (const g of GYMS_EXTREME)
+      g.team.forEach((m, i) => expect(baseSpeciesId(m.speciesId)).toBe(GYMS[g.index]!.team[i]!.speciesId));
     // pays more than Hard
     expect(GYMS_EXTREME[5]!.reward.pokedollars).toBeGreaterThan(GYMS_HARD[5]!.reward.pokedollars);
     // the Arenas that unlock each awakening rank exist
