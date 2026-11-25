@@ -134,10 +134,10 @@ describe('awakening values the admins can change', () => {
     const base = computePower(6, 6, 100, 3);
     const admin = await newUser();
     try {
-      await setAwakeningTuning({ ...AWAKENING_TUNING_DEFAULT, bonusPerRank: 0.2, minStars: 5 }, admin);
-      // +20 % per rank instead of the default: the same rank-3 Pokémon is stronger
+      await setAwakeningTuning({ ...AWAKENING_TUNING_DEFAULT, bonusPerRank: 0.35, minStars: 5 }, admin);
+      // +35 % per rank instead of the default: the same rank-3 Pokémon is stronger
       expect(computePower(6, 6, 100, 3)).toBeGreaterThan(base);
-      expect((await getAwakeningTuning()).bonusPerRank).toBe(0.2);
+      expect((await getAwakeningTuning()).bonusPerRank).toBe(0.35);
       // 5 stars are now enough to fill the gauge and to awaken
       expect(canAwaken(100, 5, 0)).toBe(true);
       expect(gainsXp(100, 5, 0)).toBe(true);
