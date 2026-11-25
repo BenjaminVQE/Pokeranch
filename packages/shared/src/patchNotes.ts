@@ -15,27 +15,8 @@ export interface PatchNote {
  */
 export const PATCH_NOTES: PatchNote[] = [
   {
-    id: '2026-11-24h',
-    date: '24 novembre 2026',
-    title: 'Tokopisco rééquilibré, succès après le combat',
-    items: [
-      {
-        kind: 'balance',
-        text: 'Talent de Tokopisco (Brume) : la réduction des dégâts Dragon subis plafonne maintenant à −70 % (elle montait jusqu’à −90 % avec 6 ★). Elle ne change pas à bas niveau d’étoiles : −60 % à 1 ★.',
-      },
-      {
-        kind: 'balance',
-        text: 'Combats : quand aucune attaque d’un Pokémon ne peut toucher la cible (une attaque Normal contre un Spectre, Poison contre Acier…), il utilise toujours Lutte, mais elle est désormais bien plus faible (puissance 25 au lieu de 50) et lui coûte un quart de ses PV max à chaque utilisation, sans jamais le mettre K.O. Les types comptent donc beaucoup plus.',
-      },
-      {
-        kind: 'improved',
-        text: 'Combats : les succès débloqués, et les Pokédollars et Balls gagnés (en haut de l’écran), n’apparaissent plus qu’une fois le combat terminé, au lieu de dévoiler le résultat pendant l’animation.',
-      },
-    ],
-  },
-  {
-    id: '2026-11-24g',
-    date: '24 novembre 2026',
+    id: '2026-11-25a',
+    date: '25 novembre 2026',
     title: 'L’Éveil, historique du chat et filtre Shiny',
     items: [
       {
@@ -93,6 +74,25 @@ export const PATCH_NOTES: PatchNote[] = [
       {
         kind: 'new',
         text: 'Succès : deux nouveaux succès de la Tour, « Aux portes du ciel » (étage 250, titre Seigneur du Pilier) et « Le dernier étage » (étage 300, titre Souverain de la Tour), avec leur ornement animé et des récompenses.',
+      },
+    ],
+  },
+  {
+    id: '2026-11-24h',
+    date: '24 novembre 2026',
+    title: 'Tokopisco rééquilibré, succès après le combat',
+    items: [
+      {
+        kind: 'balance',
+        text: 'Talent de Tokopisco (Brume) : la réduction des dégâts Dragon subis plafonne maintenant à −70 % (elle montait jusqu’à −90 % avec 6 ★). Elle ne change pas à bas niveau d’étoiles : −60 % à 1 ★.',
+      },
+      {
+        kind: 'balance',
+        text: 'Combats : quand aucune attaque d’un Pokémon ne peut toucher la cible (une attaque Normal contre un Spectre, Poison contre Acier…), il utilise toujours Lutte, mais elle est désormais bien plus faible (puissance 25 au lieu de 50) et lui coûte un quart de ses PV max à chaque utilisation, sans jamais le mettre K.O. Les types comptent donc beaucoup plus.',
+      },
+      {
+        kind: 'improved',
+        text: 'Combats : les succès débloqués, et les Pokédollars et Balls gagnés (en haut de l’écran), n’apparaissent plus qu’une fois le combat terminé, au lieu de dévoiler le résultat pendant l’animation.',
       },
     ],
   },
