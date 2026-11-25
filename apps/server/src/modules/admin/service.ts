@@ -6,6 +6,7 @@ import {
   REALMS,
   REGIONAL_FORMS,
   SPECIES,
+  TOWER_ADMIN_MAX_FLOOR,
   FORM_ITEM_BY_SLUG,
   baseSpeciesId,
   getSpecies,
@@ -191,7 +192,11 @@ export async function playerDetail(id: string, f: MonFilter = {}) {
     .limit(limit);
   const [m] = await db.select().from(guildMembers).where(eq(guildMembers.userId, id));
   const [pg] = await db
-    .select({ gymBadges: pveProgress.gymBadges, hardBadges: pveProgress.hardBadges })
+    .select({
+      gymBadges: pveProgress.gymBadges,
+      hardBadges: pveProgress.hardBadges,
+      towerMaxFloor: pveProgress.towerMaxFloor,
+    })
     .from(pveProgress)
     .where(eq(pveProgress.userId, id));
   const [c] = await db
@@ -212,6 +217,7 @@ export async function playerDetail(id: string, f: MonFilter = {}) {
     guildRole: m?.role ?? null,
     gymBadges: pg?.gymBadges ?? 0,
     hardBadges: pg?.hardBadges ?? 0,
+    towerFloor: pg?.towerMaxFloor ?? 0,
     maxBadges: GYMS.length,
     pokemon: mons,
     pokemonTotal: monsAll,
@@ -386,6 +392,20 @@ export async function setBadges(adminId: string, id: string, badges: number, not
     .onConflictDoUpdate({ target: pveProgress.userId, set: col });
   gameEvents.emit('progress', { userId: id, weeklyPoints: 0, newSpecies: [] });
   await logAdmin(adminId, 'set_badges', t, { badges: n, note, ...(hard ? { hard: true } : {}) });
+}
+
+/** Sets the last Tower floor a player has beaten (the next fight is the following floor) */
+export async function setTowerFloor(adminId: string, id: string, floor: number, note: string) {
+  const t = await target(id);
+  const n = Math.max(0, Math.min(TOWER_ADMIN_MAX_FLOOR, Math.floor(floor)));
+  await db
+    .insert(pveProgress)
+    .values({ userId: id, towerMaxFloor: n })
+    .onConflictDoUpdate({ target: pveProgress.userId, set: { towerMaxFloor: n } });
+  // (the Tower ranking follows)
+  gameEvents.emit('progress', { userId: id, weeklyPoints: 0, newSpecies: [] });
+  await logAdmin(adminId, 'set_tower', t, { floor: n, note });
+  return { floor: n };
 }
 
 /** The boss of every kingdom, and when the next one is due */

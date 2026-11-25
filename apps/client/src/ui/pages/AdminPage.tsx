@@ -5,6 +5,7 @@ import {
   AWAKENING,
   AWAKENING_LIMITS,
   FUSION,
+  TOWER_ADMIN_MAX_FLOOR,
   type AwakeningTuning,
   RARITIES,
   RARITY_LABEL,
@@ -402,6 +403,8 @@ interface PlayerDetail {
   gymBadges: number;
   /** Hard Arenas beaten */
   hardBadges: number;
+  /** Last Tower floor beaten */
+  towerFloor: number;
   maxBadges: number;
   pokemon: {
     id: string;
@@ -537,6 +540,7 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
   });
   const [badges, setBadges] = useState<number | null>(null);
   const [hardBadges, setHardBadges] = useState<number | null>(null);
+  const [tower, setTower] = useState<number | null>(null);
   const [money, setMoney] = useState({ pokedollars: 0, baies: 0, poke: 0, great: 0, ultra: 0, master: 0 });
   const [search, setSearch] = useState('');
   const [pick, setPick] = useState<number | null>(null);
@@ -721,6 +725,47 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
             count={Math.min(p.maxBadges, hardBadges ?? p.hardBadges)}
             onPick={setHardBadges}
           />
+
+          <h5>Tour de Combat (étage {p.towerFloor})</h5>
+          <p className="hint">
+            Dernier étage battu : le prochain combat sera l’étage {(tower ?? p.towerFloor) + 1}. Remettre 0
+            refait monter la Tour depuis le début ; le classement de la Tour suit.
+          </p>
+          <div className="admin-row">
+            <label>
+              Dernier étage battu
+              <input
+                type="number"
+                min={0}
+                max={TOWER_ADMIN_MAX_FLOOR}
+                value={tower ?? p.towerFloor}
+                onChange={(e) => setTower(Number(e.target.value))}
+              />
+            </label>
+            <button
+              className="btn btn-red small"
+              disabled={
+                tower === null ||
+                !Number.isInteger(tower) ||
+                tower < 0 ||
+                tower > TOWER_ADMIN_MAX_FLOOR ||
+                tower === p.towerFloor
+              }
+              onClick={() =>
+                void act(async () => {
+                  await api.post(`/api/admin/players/${id}/tower`, { floor: tower });
+                  setTower(null);
+                }, `Tour : étage ${tower}`)
+              }
+            >
+              Appliquer
+            </button>
+            {[0, 50, 100, 120, 150, 200, 250, 300].map((f) => (
+              <button key={f} className="btn small" onClick={() => setTower(f)}>
+                {f === 0 ? 'Début' : f}
+              </button>
+            ))}
+          </div>
         </>
       )}
 
@@ -2311,6 +2356,7 @@ const ACTIONS: Record<string, string> = {
   unban: 'a réintégré',
   delete_player: 'a supprimé',
   set_badges: 'a réglé les badges de',
+  set_tower: 'a réglé l’étage de la Tour de',
   spawn_boss: 'a fait apparaître un boss',
   end_boss: 'a retiré le boss',
   tower_settings: 'a réglé les gains de la Tour',

@@ -1054,3 +1054,6 @@ export const RAID = {
   /** Weekly points for an attempt, by tier index */
   weeklyPoints: [2, 5, 10, 20, 40, 70] as number[],
 };
+
+/** The highest Tower floor an admin can set for a player (the Tower itself has no end, the form needs a limit) */
+export const TOWER_ADMIN_MAX_FLOOR = 999;

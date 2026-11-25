@@ -11348,3 +11348,14 @@ body:has(.auto-lock) .toasts {
   font-size: 12px;
   font-weight: 700;
 }
+
+.tower-mon .boost-chip {
+  color: #fca5a5;
+  font-weight: 800;
+  font-size: 11px;
+}
+.gym-team .star-chip {
+  font-size: 10px;
+  margin-left: 4px;
+  vertical-align: middle;
+}

@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import {
   RARITIES,
+  TOWER_ADMIN_MAX_FLOOR,
   TYPE_SLUGS,
   adminGivePokemonSchema,
   adminGrantSchema,
@@ -65,6 +66,7 @@ import {
   removePokemon,
   removePokemonMany,
   setAwakening,
+  setTowerFloor,
   setBadges,
   setBanned,
   suspects,
@@ -362,6 +364,15 @@ export async function adminRoutes(app: FastifyInstance) {
       .parse(req.body);
     await setBadges(req.userId, id.parse(req.params).id, b.badges, b.note, b.hard);
     return { ok: true };
+  });
+  app.post('/api/admin/players/:id/tower', async (req) => {
+    const b = z
+      .object({
+        floor: z.number().int().min(0).max(TOWER_ADMIN_MAX_FLOOR),
+        note: z.string().trim().max(200).default(''),
+      })
+      .parse(req.body);
+    return setTowerFloor(req.userId, id.parse(req.params).id, b.floor, b.note);
   });
   app.post('/api/admin/players/:id/pokemon', async (req) => {
     await givePokemon(req.userId, id.parse(req.params).id, adminGivePokemonSchema.parse(req.body));

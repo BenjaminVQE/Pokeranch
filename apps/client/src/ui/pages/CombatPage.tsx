@@ -21,12 +21,12 @@ import type { BattleResponse, Instance, PveState } from '../../api/types';
 import { sfx } from '../../audio/sfx';
 import { artworkUrl, backgroundUrl, badgeUrl, spriteUrl, typeIconUrl } from '../../lib/assets';
 import { useUi } from '../../stores/ui';
-import { ItemIcon, Modal, PokeSprite, Stars, TypeBadge, TypeDots } from '../components/common';
+import { ItemIcon, Modal, PokeSprite, TypeBadge, TypeDots } from '../components/common';
 import { GrassMap } from '../components/GrassMap';
 import { HardIcon } from '../components/TitleEmblem';
 import { PokemonPicker, usePokemonFilters, useProgressive } from '../components/PokemonPicker';
 import { AttackStyleIcon } from '../components/AttackStyle';
-import { RankBadge } from '../components/StarChip';
+import { RankBadge, StarChip } from '../components/StarChip';
 import { PowerTag } from '../components/PowerTag';
 
 type Sub = 'grass' | 'gyms' | 'tower';
@@ -382,7 +382,7 @@ function GymsView({
                       {(g.unlocked || g.beaten) && <TypeDots types={getSpecies(m.speciesId).types} />}
                       <small>
                         Niv. {m.level}
-                        {m.stars > 1 && <Stars n={m.stars} />}
+                        {m.stars > 1 && <StarChip n={m.stars} />}
                       </small>
                     </span>
                   ))}
@@ -640,7 +640,12 @@ function TowerView({ pve, busy, onFight }: { pve: PveState; busy: boolean; onFig
               ))}
             </span>
             <small>Niv. {m.level}</small>
-            <Stars n={m.stars} />
+            <StarChip n={m.stars} />
+            {(m.boost ?? 1) > 1 && (
+              <small className="boost-chip" title="Au-delà du Sommet, les stats des ennemis sont multipliées">
+                Stats ×{(m.boost ?? 1).toLocaleString('fr-FR', { maximumFractionDigits: 2 })}
+              </small>
+            )}
           </div>
         ))}
       </div>

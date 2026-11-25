@@ -772,3 +772,28 @@ describe('admin: awakening settings', () => {
     }
   });
 });
+
+describe('admin: Tower floor of a player', () => {
+  it('sets the last floor beaten (so the next fight is the following one), within limits, and logs it', async () => {
+    const p = await login(`Tour${randomUUID().slice(0, 5)}`);
+    const id = (await meOf(p.cookie)).id as string;
+    expect((await call('GET', `/api/admin/players/${id}`, admin)).json().towerFloor).toBe(0);
+    const ok = await call('POST', `/api/admin/players/${id}/tower`, admin, { floor: 120 });
+    expect(ok.statusCode).toBe(200);
+    expect((await call('GET', `/api/admin/players/${id}`, admin)).json().towerFloor).toBe(120);
+    // the player's own Tower state follows: the next floor is the 121st
+    const pve = (await call('GET', '/api/pve/state', p.cookie)).json();
+    expect(pve.towerMaxFloor).toBe(120);
+    expect(pve.nextFloor.floor).toBe(121);
+    // back to the start, and refused beyond the limit or below zero
+    expect((await call('POST', `/api/admin/players/${id}/tower`, admin, { floor: 0 })).statusCode).toBe(200);
+    expect((await call('POST', `/api/admin/players/${id}/tower`, admin, { floor: 5000 })).statusCode).toBe(
+      400,
+    );
+    expect((await call('POST', `/api/admin/players/${id}/tower`, admin, { floor: -1 })).statusCode).toBe(400);
+    // a simple player cannot do it
+    expect((await call('POST', `/api/admin/players/${id}/tower`, p.cookie, { floor: 50 })).statusCode).toBe(
+      404,
+    );
+  });
+});
