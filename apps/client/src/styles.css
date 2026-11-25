@@ -11484,7 +11484,7 @@ body:has(.auto-lock) .toasts {
   /* the Professor's laboratory (drawn pixel art), a little darkened so that the dialogue reads well */
   background:
     linear-gradient(180deg, rgba(8, 12, 28, 0.12), rgba(8, 12, 28, 0.45)),
-    url('/assets/backgrounds/lab.svg') center bottom / cover;
+    url('/assets/cinematics/lab.svg') center bottom / cover;
   image-rendering: pixelated;
 }
 .cine-actions {

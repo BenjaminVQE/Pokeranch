@@ -5,6 +5,7 @@ node_modules
 apps/client/public/assets/*
 !apps/client/public/assets/ui
 !apps/client/public/assets/intro
+!apps/client/public/assets/cinematics
 !apps/client/public/assets/badges
 apps/client/dist
 backups
