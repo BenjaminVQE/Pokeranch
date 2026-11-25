@@ -46,7 +46,7 @@ export function AwakeningRow({ inst, name }: { inst: Instance; name: string }) {
   const awaken = async () => {
     if (busy) return;
     const ok = await confirmDialog(
-      `Éveiller ${name} au rang ${rank + 1} ?\n\nÇa coûte ${nf(cost)} Baies et remet la jauge à zéro. Chaque rang ajoute +${Math.round(tuning.bonusPerRank * 1000) / 10} % à toutes ses stats.`,
+      `Éveiller ${name} au rang ${rank + 1} ?\n\nÇa coûte ${nf(cost)} Baies et remet la jauge à zéro. Chaque rang multiplie toutes ses stats par ${Math.round((1 + tuning.bonusPerRank) * 100) / 100}.`,
       { title: 'Éveil', confirmLabel: 'Éveiller' },
     );
     if (!ok) return;

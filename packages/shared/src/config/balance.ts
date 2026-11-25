@@ -261,8 +261,8 @@ export const xpToNext = (level: number) => Math.round(10 * level ** 1.5);
 export const AWAKENING = {
   minStars: 6,
   maxRank: 5,
-  /** Stat bonus per rank (0.2 = +20 % per rank, +100 % at rank 5: 6 stars AND millions of XP, so it must be felt) */
-  statBonusPerRank: 0.2,
+  /** Stat bonus of each rank, compounding (0.32: ×1.32 per rank, ×4 at rank 5 — about a Tower enemy of floor 200 for a 6-star one) */
+  statBonusPerRank: 0.32,
 };
 /**
  * What the awakening costs and gives. Tunable live by the admins: the gauge to fill (XP) and the Baies, index = the rank
@@ -271,7 +271,7 @@ export const AWAKENING = {
 export interface AwakeningTuning {
   xp: number[];
   baies: number[];
-  /** Stat bonus per rank (0.03 = +3 %) */
+  /** Stat bonus of each rank, compounding (0.32 = ×1.32 per rank) */
   bonusPerRank: number;
   /** Stars needed to fill the gauge and awaken */
   minStars: number;
@@ -283,7 +283,7 @@ export const AWAKENING_TUNING_DEFAULT: AwakeningTuning = {
   minStars: AWAKENING.minStars,
 };
 /** Limits the admins can set (checked by the server, used by the form) */
-export const AWAKENING_LIMITS = { maxBonusPerRank: 0.5 };
+export const AWAKENING_LIMITS = { maxBonusPerRank: 1 };
 /**
  * The values of the tuning that stats and rules read everywhere (computeStats, canAwaken…): the server loads them from the
  * admin settings, the client from the server. One place to set them, instead of passing the tuning through every call.

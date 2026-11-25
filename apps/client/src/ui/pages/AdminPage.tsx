@@ -1506,9 +1506,10 @@ function AwakeningCard() {
         </label>
       </div>
       <p className="hint">
-        Bonus au rang {AWAKENING.maxRank} : +{Math.round(draft.bonusPerRank * AWAKENING.maxRank * 1000) / 10}{' '}
-        % de stats (en plus du bonus des étoiles). Le bonus s’applique tout de suite à la puissance et aux
-        combats, pour tous les joueurs.
+        Chaque rang multiplie les stats par {Math.round((1 + draft.bonusPerRank) * 100) / 100} (les rangs se
+        cumulent) : au rang {AWAKENING.maxRank}, ×
+        {Math.round((1 + draft.bonusPerRank) ** AWAKENING.maxRank * 100) / 100} les stats, en plus du bonus
+        des étoiles. Le bonus s’applique tout de suite à la puissance et aux combats, pour tous les joueurs.
       </p>
       <div className="admin-awaken-grid">
         <div className="admin-awaken-line head">

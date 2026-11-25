@@ -627,8 +627,8 @@ function GroupDetail({
         {group.stars < awakeningTuning.minStars && (
           <p className="awaken-hint">
             Éveil : à {awakeningTuning.minStars} ★ et niveau {BATTLE.maxLevel}, l’XP remplit une jauge qui
-            donne des rangs d’éveil (+{Math.round(awakeningTuning.bonusPerRank * 1000) / 10} % de stats par
-            rang).
+            donne des rangs d’éveil (×{Math.round((1 + awakeningTuning.bonusPerRank) * 100) / 100} de stats
+            par rang).
           </p>
         )}
         {group.items.map((i) => (
