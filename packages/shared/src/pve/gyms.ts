@@ -500,6 +500,8 @@ interface Ramp {
   flatLevel?: boolean;
   /** The enemies that have a Mega Evolution (or a Primal Reversion) come in that form */
   megas?: boolean;
+  /** > 1: the boost climbs slowly at first and faster later (t is raised to this power) */
+  curve?: number;
 }
 
 /** The Mega Evolutions and Primal Reversions of each species, by species (a species can have several: X, Y…) */
@@ -518,9 +520,10 @@ function scaledGym(g: Gym, ramp: Ramp): Gym {
   const topLevel = Math.max(...g.team.map((m) => m.level));
   const lowStars = Math.min(...g.team.map((m) => m.stars));
   const stars = Math.min(6, Math.round(ramp.starsFrom + (ramp.starsTo - ramp.starsFrom) * t));
+  const tc = t ** (ramp.curve ?? 1);
   const raw = ramp.geometric
-    ? ramp.boostFrom * (ramp.boostTo / ramp.boostFrom) ** t
-    : ramp.boostFrom + (ramp.boostTo - ramp.boostFrom) * t;
+    ? ramp.boostFrom * (ramp.boostTo / ramp.boostFrom) ** tc
+    : ramp.boostFrom + (ramp.boostTo - ramp.boostFrom) * tc;
   const boost = Math.round(raw * 1000) / 1000;
   return {
     ...g,
@@ -558,13 +561,15 @@ export const EXTREME_GYM = {
   starsFrom: 6,
   starsTo: 6,
   /**
-   * Stat boost of every enemy Pokémon at the first and at the last fight. It follows the awakening ranks (×1.32 each):
+   * Stat boost of every enemy Pokémon at the first and at the last fight. The first fight is a clear step above the end of
+   * Hard (×1.7 → ×2.1: entering Extreme must be felt), then it climbs. It follows the awakening ranks (×1.32 each):
    * the end of Hard is ×1.7, and the fights that unlock rank r (Johto, Sinnoh, Kalos, the end) are ×1.7 × 1.32^r, less a little because the Megas
    * (+100 base stats) are stronger than the species they come from.
    */
-  boostFrom: 1.7,
+  boostFrom: 2.1,
   boostTo: 4.8,
   geometric: true,
+  curve: 1.2,
   flatLevel: true,
   megas: true,
   /** First clear: money × this, Balls × this */
