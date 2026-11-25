@@ -993,12 +993,32 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
             {p.pokemon.length} affichés sur {p.pokemonMatching}
             {p.pokemonMatching !== p.pokemonTotal ? ` (${p.pokemonTotal} au total)` : ''}.
           </p>
+          <p className="hint">
+            Clique sur les cartes pour les sélectionner (coche rouge), puis « Retirer la sélection » en enlève
+            plusieurs d’un coup. Le lien « retirer » d’une carte n’enlève que celle-ci.
+          </p>
           <div className="admin-actions">
             <button
               className="btn btn-ghost small"
               onClick={() => setSel(new Set(p.pokemon.map((m) => m.id)))}
             >
-              Tout sélectionner
+              Tout sélectionner ({p.pokemon.length})
+            </button>
+            <button
+              className="btn btn-ghost small"
+              disabled={!p.pokemon.some((m) => m.shiny)}
+              onClick={() => setSel(new Set(p.pokemon.filter((m) => m.shiny).map((m) => m.id)))}
+            >
+              Les chromatiques ✦
+            </button>
+            <button
+              className="btn btn-ghost small"
+              disabled={!p.pokemon.length}
+              onClick={() =>
+                setSel((cur) => new Set(p.pokemon.filter((m) => !cur.has(m.id)).map((m) => m.id)))
+              }
+            >
+              Inverser
             </button>
             <button className="btn btn-ghost small" disabled={!sel.size} onClick={() => setSel(new Set())}>
               Désélectionner
@@ -1007,7 +1027,7 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
               className="btn btn-red small"
               disabled={!sel.size}
               onClick={async () => {
-                const ids = [...sel].slice(0, 500);
+                const ids = [...sel];
                 if (
                   await confirmDialog(`Retirer ${ids.length} Pokémon de ${p.pseudo} ? C’est définitif.`, {
                     confirmLabel: `Retirer ${ids.length}`,
@@ -1015,7 +1035,11 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
                   })
                 )
                   void act(async () => {
-                    await api.post(`/api/admin/players/${id}/pokemon/remove`, { instanceIds: ids });
+                    // The server takes 500 at a time
+                    for (let i = 0; i < ids.length; i += 500)
+                      await api.post(`/api/admin/players/${id}/pokemon/remove`, {
+                        instanceIds: ids.slice(i, i + 500),
+                      });
                     setSel(new Set());
                   }, `${ids.length} Pokémon retirés`);
               }}
@@ -1076,6 +1100,7 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
                   })
                 }
               >
+                {sel.has(m.id) && <span className="admin-mon-check">✓</span>}
                 <PokeSprite id={m.speciesId} shiny={m.shiny} size={44} />
                 <b className="admin-mon-name">{getSpecies(m.speciesId).name}</b>
                 <small>

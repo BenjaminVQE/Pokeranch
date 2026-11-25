@@ -6933,9 +6933,29 @@ main:has(.world-page) {
 .admin-mons > div.shiny {
   border-color: #facc15;
 }
+.admin-mons > div {
+  position: relative;
+}
 .admin-mons > div.sel {
   border-color: #f87171;
   background: rgba(248, 113, 113, 0.18);
+}
+.admin-mons > div.sel.shiny {
+  border-color: #f87171;
+}
+.admin-mon-check {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ef4444;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 16px;
+  text-align: center;
 }
 @media (max-width: 860px) {
   .admin-grid {
