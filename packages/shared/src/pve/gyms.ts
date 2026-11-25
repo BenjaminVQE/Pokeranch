@@ -496,6 +496,8 @@ interface Ramp {
   ballFactor: number;
   /** The boost grows by the same ratio from one fight to the next (instead of by the same amount) */
   geometric?: boolean;
+  /** Every enemy is at the level of the ramp, the warm-ups of a team included */
+  flatLevel?: boolean;
 }
 
 /** The same Arena at another difficulty: its team keeps its shape (warm-ups below, an ace above) on the ramp of that mode */
@@ -513,7 +515,9 @@ function scaledGym(g: Gym, ramp: Ramp): Gym {
     ...g,
     team: g.team.map((m) => ({
       ...m,
-      level: Math.max(2, Math.min(100, Math.round(baseLevel + (m.level - topLevel)))),
+      level: ramp.flatLevel
+        ? Math.round(baseLevel)
+        : Math.max(2, Math.min(100, Math.round(baseLevel + (m.level - topLevel)))),
       stars: Math.min(6, stars + (m.stars > lowStars ? 1 : 0)),
       boost,
     })),
@@ -545,6 +549,7 @@ export const EXTREME_GYM = {
   boostFrom: 1.8,
   boostTo: 5.15,
   geometric: true,
+  flatLevel: true,
   /** First clear: money × this, Balls × this */
   moneyFactor: 8,
   ballFactor: 3,

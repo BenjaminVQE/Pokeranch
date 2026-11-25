@@ -89,7 +89,11 @@ describe('extreme Arenas', () => {
     expect(boost(GYMS_EXTREME[0]!)).toBeGreaterThanOrEqual(boost(GYMS_HARD[GYMS_HARD.length - 1]!));
     for (let i = 1; i < GYMS_EXTREME.length; i++)
       expect(boost(GYMS_EXTREME[i]!)).toBeGreaterThanOrEqual(boost(GYMS_EXTREME[i - 1]!));
-    for (const g of GYMS_EXTREME) for (const m of g.team) expect(m.stars).toBe(6);
+    for (const g of GYMS_EXTREME)
+      for (const m of g.team) {
+        expect(m.stars).toBe(6);
+        expect(m.level).toBe(100);
+      }
     expect(GYMS_EXTREME[GYMS.length - 1]!.team[0]!.boost).toBeCloseTo(EXTREME_GYM.boostTo, 2);
     // pays more than Hard
     expect(GYMS_EXTREME[5]!.reward.pokedollars).toBeGreaterThan(GYMS_HARD[5]!.reward.pokedollars);
