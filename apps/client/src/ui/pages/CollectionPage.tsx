@@ -363,7 +363,12 @@ export function CollectionPage() {
                     Niv. {g.maxLevel}
                   </span>
                 </span>
-                {g.awakening > 0 && <AwakeningPips rank={g.awakening} size={9} />}
+                {/* the awakening row keeps its place on every card, so that the cards of a row line up */}
+                {g.awakening > 0 ? (
+                  <AwakeningPips rank={g.awakening} size={9} />
+                ) : (
+                  <span className="awaken-pips awaken-pips-slot" aria-hidden />
+                )}
                 {g.canFuse && <span className="fuse-badge">FUSION</span>}
               </button>
             );

@@ -666,7 +666,8 @@ main:has(.world-page) {
   background: linear-gradient(180deg, var(--navy-3), var(--navy-2));
   border: 3px solid color-mix(in srgb, var(--rc) 70%, transparent);
   border-radius: 16px;
-  padding: 10px 6px 10px;
+  /* the top is kept for the attack style icon (top left) and the number of copies (top right): the sprite starts under them */
+  padding: 28px 6px 10px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -680,6 +681,13 @@ main:has(.world-page) {
 .poke-card .name {
   font-weight: 900;
   font-size: 14px;
+  line-height: 1.15;
+  text-align: center;
+  /* two lines of room whatever the length of the name, so that every card has the same layout */
+  min-height: 2.3em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .poke-card .qty {
   position: absolute;
@@ -691,6 +699,8 @@ main:has(.world-page) {
   text-shadow: 1px 1px 0 #000;
 }
 .poke-card .card-foot {
+  margin-top: auto;
+  padding-top: 4px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -705,6 +715,10 @@ main:has(.world-page) {
 }
 .poke-card .awaken-pips {
   margin-top: 4px;
+}
+.poke-card .awaken-pips-slot {
+  display: block;
+  height: 9px;
 }
 .poke-card .fuse-badge {
   margin-top: 6px;
