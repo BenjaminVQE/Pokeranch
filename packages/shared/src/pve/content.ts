@@ -250,11 +250,11 @@ export interface TowerFloor {
 export const TOWER_SUMMIT = 100;
 
 /**
- * Stats of the opponents above the Summit: +1.2 % per floor (floor 300 = ×3.4). It was +3 % (floor 300 = ×7, out of reach
- * even for a 6-star team at the top awakening). Now floor 150 asks for awakening rank 2, floor 200 rank 3, floor 250 rank 4 and
- * the last floors rank 5 (with a good team).
+ * Stats of the opponents above the Summit: +0.5 % per floor, so floor 300 is ×2.0 (it was +3 %, ×7: far above the last Hard
+ * Arenas, whose 6-star trainers are at ×1.7). The top of the Tower is now about the top of the Hard Arenas, a little harder:
+ * a 6-star team needs awakening rank 1 around floor 150, rank 2 around floor 250 and rank 3 for the last floors.
  */
-export const TOWER_BEYOND_GROWTH = 0.012;
+export const TOWER_BEYOND_GROWTH = 0.005;
 
 /** Deterministic floor generator: everybody faces the same team on the same floor. */
 export function towerFloor(floor: number): TowerFloor {

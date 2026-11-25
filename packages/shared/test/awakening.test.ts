@@ -43,7 +43,7 @@ describe('awakening ranks are a long climb', () => {
     expect(ranks[5]!).toBeLessThan(4.2);
   });
 
-  it('the Tower asks for awakening as it climbs: rank 3 about floor 200, rank 5 can reach floor 300', () => {
+  it('the Tower asks for awakening as it climbs, and its top is not out of reach (floor 300 is only above the last Hard Arenas)', () => {
     const sum = (o: Record<string, number>) => Object.values(o).reduce((a, b) => a + b, 0);
     const mine = (rank: number) => sum(computeStats(473, 6, 100, rank) as never);
     const enemy = (floor: number) => {
@@ -60,12 +60,31 @@ describe('awakening ranks are a long climb', () => {
     // a 6-star Pokémon without awakening is about the Summit (floor 100), each rank takes it further up
     expect(mine(0)).toBeGreaterThan(enemy(100));
     expect(mine(0)).toBeLessThan(enemy(125));
-    expect(mine(3)).toBeGreaterThan(enemy(190));
-    expect(mine(3)).toBeLessThan(enemy(230));
-    // the top awakening beats the opponents of the last floors (it used to stop around floor 200)
-    expect(mine(5)).toBeGreaterThan(enemy(299));
-    expect(mine(4)).toBeGreaterThan(enemy(250));
-    expect(mine(4)).toBeLessThan(enemy(299));
+    expect(mine(1)).toBeGreaterThan(enemy(150));
+    expect(mine(2)).toBeGreaterThan(enemy(225));
+    expect(mine(2)).toBeLessThan(enemy(275));
+    // from rank 3 on, even the opponents of the last floors are beaten stat for stat
+    expect(mine(3)).toBeGreaterThan(enemy(299));
+    // the last floor is not far above the last Hard Arena (stats ×2.0 against ×1.7, both with 6-star Pokémon)
+    const lastHard = GYMS_HARD[GYMS_HARD.length - 1]!.team[0]!;
+    const hardStats = sum(
+      Object.fromEntries(
+        Object.entries(computeStats(lastHard.speciesId, lastHard.stars, 100)).map(([k, v]) => [
+          k,
+          Math.floor(v * (lastHard.boost ?? 1)),
+        ]),
+      ) as never,
+    );
+    const floor300 = sum(
+      Object.fromEntries(
+        Object.entries(computeStats(lastHard.speciesId, 6, 100)).map(([k, v]) => [
+          k,
+          Math.floor(v * (towerFloor(300).team[0]!.boost ?? 1)),
+        ]),
+      ) as never,
+    );
+    expect(floor300 / hardStats).toBeGreaterThan(1);
+    expect(floor300 / hardStats).toBeLessThan(1.3);
   });
 
   it('in the World only part of the awakening counts (the Tower and the Raids use the whole rank)', () => {
