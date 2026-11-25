@@ -5,7 +5,6 @@ import {
   computePower,
   worldPower,
   getSpecies,
-  TYPES,
   type Rarity,
   type TypeSlug,
 } from '@pokeranch/shared';
@@ -17,6 +16,7 @@ import { PowerTag } from './PowerTag';
 import { AttackStyleIcon } from './AttackStyle';
 import { RankBadge } from './StarChip';
 import { plain } from '../../lib/text';
+import { TypeFilter, hasTypes } from './TypeFilter';
 
 type Sort = 'power' | 'level' | 'stars' | 'dex' | 'rarity';
 const LEVEL_STEPS = [1, 10, 20, 30, 50, 70, 100];
@@ -25,7 +25,7 @@ const LEVEL_STEPS = [1, 10, 20, 30, 50, 70, 100];
 export function usePokemonFilters(list: Instance[] | undefined, exclude: string[] = [], world = false) {
   const [q, setQ] = useState('');
   const [rarity, setRarity] = useState<Rarity | ''>('');
-  const [type, setType] = useState<TypeSlug | ''>('');
+  const [types, setTypes] = useState<TypeSlug[]>([]);
   const [minLevel, setMinLevel] = useState(1);
   const [sort, setSort] = useState<Sort>('power');
   const [shinyOnly, setShinyOnly] = useState(false);
@@ -50,14 +50,14 @@ export function usePokemonFilters(list: Instance[] | undefined, exclude: string[
         .filter((m) => !exclude.includes(m.id))
         .filter((m) => !q || plain(getSpecies(m.speciesId).name).includes(plain(q)))
         .filter((m) => !rarity || getSpecies(m.speciesId).rarity === rarity)
-        .filter((m) => !type || getSpecies(m.speciesId).types.includes(type))
+        .filter((m) => hasTypes(getSpecies(m.speciesId).types, types))
         .filter((m) => m.level >= minLevel)
         .filter((m) => !shinyOnly || m.isShiny)
         .filter((m) => !favOnly || m.favorite)
         // Favourites first, then the chosen order
         .sort((a, b) => Number(b.favorite) - Number(a.favorite) || cmp[sort](a, b))
     );
-  }, [list, q, exclude.join(','), rarity, type, minLevel, sort, shinyOnly, favOnly, world]);
+  }, [list, q, exclude.join(','), rarity, types, minLevel, sort, shinyOnly, favOnly, world]);
 
   const bar = (
     <>
@@ -75,14 +75,6 @@ export function usePokemonFilters(list: Instance[] | undefined, exclude: string[
           <option value="rarity">Tri : rareté</option>
           <option value="dex">Tri : n° Pokédex</option>
         </select>
-        <select value={type} onChange={(e) => setType(e.target.value as TypeSlug | '')}>
-          <option value="">Tous types</option>
-          {TYPES.map((t) => (
-            <option key={t.slug} value={t.slug}>
-              {t.name}
-            </option>
-          ))}
-        </select>
         <select value={minLevel} onChange={(e) => setMinLevel(Number(e.target.value))}>
           {LEVEL_STEPS.map((l) => (
             <option key={l} value={l}>
@@ -98,6 +90,7 @@ export function usePokemonFilters(list: Instance[] | undefined, exclude: string[
           Chromatiques
         </label>
       </div>
+      <TypeFilter value={types} onChange={setTypes} light />
       <div className="rarity-chips">
         <button className={`chip ${rarity === '' ? 'active' : ''}`} onClick={() => setRarity('')}>
           Toutes

@@ -11791,3 +11791,33 @@ body:has(.auto-lock) .toasts {
   font-size: 16px;
   align-self: center;
 }
+
+/* The type filter of the white windows (team, Raid, partner…): same buttons as the Pokédex, on a light background */
+.dex-types.light {
+  margin: 0 0 8px;
+  gap: 4px;
+  align-items: center;
+}
+.dex-types.light .dex-type {
+  background: color-mix(in srgb, var(--tc) 14%, #fff);
+  border-color: color-mix(in srgb, var(--tc) 55%, #fff);
+  color: var(--ink);
+  opacity: 1;
+  font-size: 11px;
+}
+.dex-types.light .dex-type:hover {
+  background: color-mix(in srgb, var(--tc) 28%, #fff);
+}
+.dex-types.light .dex-type.on {
+  background: var(--tc);
+  border-color: var(--ink);
+  color: #fff;
+}
+.dex-types-hint {
+  flex-basis: 100%;
+  color: #64748b;
+  font-weight: 700;
+}
+.dex-types:not(.light) .dex-types-hint {
+  color: #94a3b8;
+}

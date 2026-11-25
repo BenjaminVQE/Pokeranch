@@ -7,20 +7,19 @@ import {
   REGIONAL_GEN,
   SPECIES,
   regionalsOfGen,
-  TYPE_BY_SLUG,
-  TYPE_SLUGS,
   getSpecies,
   type BallType,
   type FormRegion,
   type SpeciesData,
   type TypeSlug,
 } from '@pokeranch/shared';
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { api, ApiError, newIdempotencyKey } from '../../api/client';
 import { usePokedex } from '../../api/hooks';
 import type { PokedexEntry } from '../../api/types';
 import { playCry, sfx } from '../../audio/sfx';
-import { artworkUrl, dexNumber, typeIconUrl } from '../../lib/assets';
+import { artworkUrl, dexNumber } from '../../lib/assets';
+import { TypeFilter, speciesHasTypes } from '../components/TypeFilter';
 import { useUi } from '../../stores/ui';
 import { useMarkSeenOnLeave } from '../../lib/useMarkSeenOnLeave';
 import { ItemIcon, Modal, PokeSprite, RarityTag, StatBar, TypeBadge } from '../components/common';
@@ -68,21 +67,22 @@ function PokedexView() {
     if (pokedexTarget === null) return;
     const sp = getSpecies(pokedexTarget);
     setQ('');
-    setType('');
+    setTypes([]);
     setFilter('all');
     setGen(sp.region ? REGIONAL_GEN[sp.region] : sp.generation);
     setTrail([pokedexTarget]);
     useUi.getState().setPokedexTarget(null);
   }, [pokedexTarget]);
   const [q, setQ] = useState('');
-  const [type, setType] = useState<TypeSlug | ''>('');
+  // up to two types: the Pokémon that have both are the double types
+  const [types, setTypes] = useState<TypeSlug[]>([]);
 
   const byId = useMemo(() => new Map((dex?.entries ?? []).map((e) => [e.speciesId, e])), [dex]);
   // A search looks in every region at once, among every Pokémon (seen or not): the player does not have to know in
   // which Pokédex it is. A Pokémon found this way shows its name (its picture stays a silhouette until it is caught).
   const needle = plain(q);
   const asNumber = /^(?:n\s*°?|#)?\s*0*(\d{1,4})$/.exec(needle)?.[1];
-  const searching = needle !== '' || type !== '';
+  const searching = needle !== '' || types.length > 0;
   const pool: SpeciesData[] = searching
     ? [...SPECIES, ...REGIONAL_FORMS]
     : [...SPECIES.filter((s) => s.generation === gen), ...regionalsOfGen(gen)];
@@ -98,7 +98,7 @@ function PokedexView() {
     })
     .filter((s) => {
       if (!searching) return true;
-      if (type && !s.types.includes(type)) return false;
+      if (!speciesHasTypes(s, types)) return false;
       if (!needle) return true;
       if (asNumber && (s.regionalOf ?? s.id) === Number(asNumber)) return true;
       return plain(s.name).includes(needle);
@@ -197,7 +197,7 @@ function PokedexView() {
             className={gen === g && !searching ? 'active' : ''}
             onClick={() => {
               setQ('');
-              setType('');
+              setTypes([]);
               setGen(g);
             }}
           >
@@ -221,27 +221,14 @@ function PokedexView() {
             className="chip"
             onClick={() => {
               setQ('');
-              setType('');
+              setTypes([]);
             }}
           >
             ✕ Effacer
           </button>
         )}
       </div>
-      <div className="dex-types" role="group" aria-label="Filtrer par type">
-        {TYPE_SLUGS.map((t) => (
-          <button
-            key={t}
-            className={`dex-type ${type === t ? 'on' : ''}`}
-            style={{ '--tc': TYPE_BY_SLUG[t].color } as CSSProperties}
-            aria-pressed={type === t}
-            onClick={() => setType(type === t ? '' : t)}
-          >
-            <img src={typeIconUrl(t)} alt="" />
-            {TYPE_BY_SLUG[t].name}
-          </button>
-        ))}
-      </div>
+      <TypeFilter value={types} onChange={setTypes} />
       {searching && (
         <p className="hint">
           {list.length} résultat{list.length > 1 ? 's' : ''} dans tous les Pokédex.
