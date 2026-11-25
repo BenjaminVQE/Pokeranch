@@ -20,7 +20,8 @@ import { sfx } from '../../audio/sfx';
 import { artworkUrl, badgeUrl, typeIconUrl } from '../../lib/assets';
 import { useAnimatedNumber } from '../../lib/useAnimatedNumber';
 import { useUi } from '../../stores/ui';
-import { CloseButton, ItemIcon, PokeSprite, Stars } from './common';
+import { CloseButton, ItemIcon, PokeSprite } from './common';
+import { RankBadge } from './StarChip';
 import { PokemonPicker } from './PokemonPicker';
 import { AchievementsPanel, AchievementsSummary } from './AchievementsPanel';
 import { TitleBanner } from './TitleBanner';
@@ -128,7 +129,7 @@ function MonCard({ m, caption }: { m: ProfileMon; caption?: string }) {
       <small>
         Niv. {m.level} · {fmt(m.power)} pts
       </small>
-      <Stars n={m.stars} />
+      <RankBadge stars={m.stars} awakening={m.awakening} />
     </div>
   );
 }
@@ -226,7 +227,7 @@ export function ProfileView({ data, editable }: { data: Profile; editable: boole
                 {getSpecies(partner.speciesId).name}
                 {partner.isShiny && <span className="shiny-mark"> ✦</span>}
               </b>
-              <Stars n={partner.stars} />
+              <RankBadge stars={partner.stars} awakening={partner.awakening} />
               <PartnerTalent speciesId={partner.speciesId} stars={partner.stars} />
             </div>
           ) : (

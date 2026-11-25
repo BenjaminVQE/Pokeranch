@@ -1,5 +1,5 @@
 import { awakeningLive, FUSION, WORLD } from '../config/balance';
-import { getSpecies } from '../data';
+import { MOVE_BY_SLUG, getSpecies } from '../data';
 import type { BaseStats, StatKey } from '../types/pokemon';
 import { STAT_KEYS } from '../types/pokemon';
 
@@ -33,4 +33,30 @@ export const worldStatLevel = (level: number) =>
 export function worldPower(speciesId: number, stars: number, level: number, awakening = 0): number {
   // (only part of the awakening counts in the World: see WORLD.power.awakeningWeight)
   return computePower(speciesId, stars, worldStatLevel(level), awakening * WORLD.power.awakeningWeight);
+}
+
+export type AttackStyle = 'physical' | 'special' | 'mixed';
+
+/**
+ * How a species hits, to tell at a glance: the category of its best attack (move power × the stat it uses, the choice the
+ * auto battle makes). When its best physical and its best special attack are within 10 % of each other, it is « mixed ».
+ */
+export function attackStyle(speciesId: number): AttackStyle {
+  const sp = getSpecies(speciesId);
+  const best = { physical: 0, special: 0 };
+  for (const slug of sp.moves) {
+    const m = MOVE_BY_SLUG[slug];
+    if (!m || m.power <= 0) continue;
+    const v = m.power * (m.category === 'physical' ? sp.stats.atk : sp.stats.spa);
+    best[m.category] = Math.max(best[m.category], v);
+  }
+  // (no attack at all: the species falls back on Charge, a physical move)
+  if (!best.physical && !best.special) return 'physical';
+  if (
+    best.physical &&
+    best.special &&
+    Math.abs(best.physical - best.special) / Math.max(best.physical, best.special) <= 0.1
+  )
+    return 'mixed';
+  return best.physical >= best.special ? 'physical' : 'special';
 }

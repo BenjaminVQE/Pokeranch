@@ -118,6 +118,7 @@ export interface ProfileMon {
   stars: number;
   isShiny: boolean;
   level: number;
+  awakening?: number;
   power: number;
 }
 export interface Profile {

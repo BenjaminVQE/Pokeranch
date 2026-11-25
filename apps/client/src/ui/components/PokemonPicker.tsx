@@ -14,6 +14,7 @@ import { useAwakeningTuning, useCollection } from '../../api/hooks';
 import type { Instance } from '../../api/types';
 import { Modal, PokeSprite } from './common';
 import { PowerTag } from './PowerTag';
+import { AttackStyleIcon } from './AttackStyle';
 import { RankBadge } from './StarChip';
 
 type Sort = 'power' | 'level' | 'stars' | 'dex' | 'rarity';
@@ -208,6 +209,7 @@ export function PokemonPicker({
               style={{ '--rc': RARITY_COLOR[s.rarity] } as CSSProperties}
               onClick={() => onPick(m)}
             >
+              <AttackStyleIcon speciesId={m.speciesId} />
               {!unique && (counts.get(m.id) ?? 1) > 1 && (
                 <span className="pick-count" title="Exemplaires identiques">
                   ×{counts.get(m.id)}

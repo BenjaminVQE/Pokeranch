@@ -25,6 +25,7 @@ import { ItemIcon, Modal, PokeSprite, Stars, TypeBadge, TypeDots } from '../comp
 import { GrassMap } from '../components/GrassMap';
 import { HardIcon } from '../components/TitleEmblem';
 import { PokemonPicker, usePokemonFilters, useProgressive } from '../components/PokemonPicker';
+import { AttackStyleIcon } from '../components/AttackStyle';
 import { RankBadge } from '../components/StarChip';
 import { PowerTag } from '../components/PowerTag';
 
@@ -444,7 +445,7 @@ export function TeamView({ pve, onEdit }: { pve: PveState; onEdit: () => void })
                 <>
                   <PokeSprite id={m.speciesId} shiny={m.isShiny} size={56} />
                   <small>Niv. {m.level}</small>
-                  <Stars n={m.stars} />
+                  <RankBadge stars={m.stars} awakening={m.awakening} />
                 </>
               ) : (
                 <span className="empty-slot">—</span>
@@ -590,6 +591,7 @@ export function TeamPicker({ current, onClose }: { current: string[]; onClose: (
               style={{ '--rc': RARITY_COLOR[s.rarity] } as CSSProperties}
               onClick={() => toggle(m.id)}
             >
+              <AttackStyleIcon speciesId={m.speciesId} />
               {idx >= 0 && <span className="pick-order">{idx + 1}</span>}
               <PokeSprite id={m.speciesId} shiny={m.isShiny} size={56} />
               <b>{s.name}</b>

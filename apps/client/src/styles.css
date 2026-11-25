@@ -11293,3 +11293,48 @@ body:has(.auto-lock) .toasts {
   font-size: 11px;
   font-weight: 900;
 }
+
+/* How the Pokémon hits (physical / special), top left of its card */
+.attack-style {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  pointer-events: auto;
+}
+.attack-style img {
+  display: block;
+  width: 32px;
+  height: auto;
+  image-rendering: auto;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.5));
+}
+/* On the Collection cards the NEW and favourite marks go to the right, under the number of copies */
+.poke-card .new-badge {
+  top: 22px;
+  left: auto;
+  right: 6px;
+}
+.poke-card .fav-badge {
+  top: 40px;
+  left: auto;
+  right: 8px;
+  font-size: 16px;
+}
+/* In the pickers: the place in the team goes top right, the favourite under the shiny mark */
+.picker-item .pick-order {
+  left: auto;
+  right: 6px;
+}
+.picker-item.selected .shiny-mark.corner {
+  right: 32px;
+}
+.picker-item .fav-badge {
+  top: 22px;
+  left: auto;
+  right: 8px;
+  font-size: 16px;
+}

@@ -32,6 +32,7 @@ import { ItemIcon, Modal, PokeSprite, TypeDots } from '../components/common';
 import { IconLock, IconMedal, IconStar } from '../components/ActionIcons';
 import { SpeciesDetail } from '../components/SpeciesDetail';
 import { AwakeningPips, AwakeningRow } from '../components/Awakening';
+import { AttackStyleIcon } from '../components/AttackStyle';
 import { RankBadge, StarChip } from '../components/StarChip';
 import { useProgressive } from '../components/PokemonPicker';
 
@@ -346,6 +347,7 @@ export function CollectionPage() {
                     ★
                   </span>
                 )}
+                <AttackStyleIcon speciesId={g.speciesId} />
                 {g.isNew && <span className="new-badge">NEW</span>}
                 <span className="qty" title="Exemplaires">
                   ×{g.items.length}
@@ -567,35 +569,36 @@ function GroupDetail({
         </button>
       </div>
 
-      <div className="fusion-box">
-        <h4>Fusion</h4>
-        <p>
-          {group.stars >= FUSION.maxStars
-            ? 'Étoiles maximum atteintes !'
-            : `${FUSION.copiesRequired} × ${s.name} ${'★'.repeat(group.stars)} → ${'★'.repeat(group.stars + 1)} (plus de stats : l’évolution se fait par niveau)`}
-        </p>
-        <div className="fusion-progress">
-          {Array.from({ length: FUSION.copiesRequired }, (_, i) => (
-            <span key={i} className={i < group.unlocked.length ? 'filled' : ''}>
-              <PokeSprite id={s.id} size={40} silhouette={i >= group.unlocked.length} />
-            </span>
-          ))}
-        </div>
-        {group.items.length > group.unlocked.length && group.stars < FUSION.maxStars && (
-          <p className="fusion-locked-note">
-            🔒 {group.items.length - group.unlocked.length} exemplaire
-            {group.items.length - group.unlocked.length > 1
-              ? 's verrouillés ne sont'
-              : ' verrouillé n’est'}{' '}
-            pas compté{group.items.length - group.unlocked.length > 1 ? 's' : ''} pour la fusion : clique sur
-            le cadenas de la liste ci-dessous pour{' '}
-            {group.items.length - group.unlocked.length > 1 ? 'les' : 'le'} déverrouiller.
+      {/* A Pokémon at the maximum of stars cannot be fused any more: no fusion box (its awakening is below) */}
+      {group.stars < FUSION.maxStars && (
+        <div className="fusion-box">
+          <h4>Fusion</h4>
+          <p>
+            {`${FUSION.copiesRequired} × ${s.name} ${'★'.repeat(group.stars)} → ${'★'.repeat(group.stars + 1)} (plus de stats : l’évolution se fait par niveau)`}
           </p>
-        )}
-        <button className="btn btn-gold big" disabled={!group.canFuse || busy} onClick={() => fuse()}>
-          ✦ Fusionner ✦
-        </button>
-      </div>
+          <div className="fusion-progress">
+            {Array.from({ length: FUSION.copiesRequired }, (_, i) => (
+              <span key={i} className={i < group.unlocked.length ? 'filled' : ''}>
+                <PokeSprite id={s.id} size={40} silhouette={i >= group.unlocked.length} />
+              </span>
+            ))}
+          </div>
+          {group.items.length > group.unlocked.length && (
+            <p className="fusion-locked-note">
+              🔒 {group.items.length - group.unlocked.length} exemplaire
+              {group.items.length - group.unlocked.length > 1
+                ? 's verrouillés ne sont'
+                : ' verrouillé n’est'}{' '}
+              pas compté{group.items.length - group.unlocked.length > 1 ? 's' : ''} pour la fusion : clique
+              sur le cadenas de la liste ci-dessous pour{' '}
+              {group.items.length - group.unlocked.length > 1 ? 'les' : 'le'} déverrouiller.
+            </p>
+          )}
+          <button className="btn btn-gold big" disabled={!group.canFuse || busy} onClick={() => fuse()}>
+            ✦ Fusionner ✦
+          </button>
+        </div>
+      )}
 
       {forms.length > 0 && (
         <div className="forms-box">

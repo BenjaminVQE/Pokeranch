@@ -1819,9 +1819,13 @@ export async function worldProfile(viewerId: string, targetId: string) {
     shielded: !!row.shieldUntil && row.shieldUntil.getTime() > now.getTime(),
     armySlots: slots,
     power: ranked.reduce((t, m) => t + m.power, 0),
-    best: ranked
-      .slice(0, 3)
-      .map((m) => ({ speciesId: m.speciesId, stars: m.stars, level: m.level, shiny: m.shiny })),
+    best: ranked.slice(0, 3).map((m) => ({
+      speciesId: m.speciesId,
+      stars: m.stars,
+      level: m.level,
+      awakening: m.awakening,
+      shiny: m.shiny,
+    })),
   };
 }
 
