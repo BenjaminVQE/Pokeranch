@@ -602,7 +602,15 @@ export const WORLD = {
    * only moves the stats a quarter as much as in the other modes (it is still shown, still earned, still counts).
    * `statLevel = refLevel + (level − refLevel) × levelWeight`, used for both sides of every World fight.
    */
-  power: { refLevel: 50, levelWeight: 0.25 },
+  power: {
+    refLevel: 50,
+    levelWeight: 0.25,
+    /**
+     * How much of its awakening a Pokémon brings into the World (fights against players, camps, bosses, ranking): half of its
+     * ranks, so that an awakened army does not crush the others there (the Tower and the Raids use the full rank)
+     */
+    awakeningWeight: 0.5,
+  },
   /** Scouting a city: what it costs and how often the same city can be scouted */
   scout: { cost: 150, cooldownSeconds: 60 },
   /** Guild rallies: the leader or an officer calls, the members commit an army each, and they march as one */

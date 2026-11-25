@@ -31,5 +31,6 @@ export const worldStatLevel = (level: number) =>
 
 /** "Power" in the World: what the Pokémon is (species, stars) counts far more than its level */
 export function worldPower(speciesId: number, stars: number, level: number, awakening = 0): number {
-  return computePower(speciesId, stars, worldStatLevel(level), awakening);
+  // (only part of the awakening counts in the World: see WORLD.power.awakeningWeight)
+  return computePower(speciesId, stars, worldStatLevel(level), awakening * WORLD.power.awakeningWeight);
 }

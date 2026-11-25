@@ -604,7 +604,12 @@ export function pickCityPlot(plots: CityPlot[], cities: Point[], rng: () => numb
  * sees). The prepared teams are what gets stored with the fight, so a replay always plays what really happened.
  */
 export const worldTeam = (team: BattleMon[]): BattleMon[] =>
-  team.map((m) => ({ ...m, statLevel: worldStatLevel(m.level) }));
+  team.map((m) => ({
+    ...m,
+    statLevel: worldStatLevel(m.level),
+    // only part of the awakening counts in the World (WORLD.power.awakeningWeight): half of the ranks
+    ...(m.awakening ? { awakening: m.awakening * WORLD.power.awakeningWeight } : {}),
+  }));
 
 /**
  * The road an army takes from `from` to `to`: on foot (straight when nothing is in the way, otherwise around the water /

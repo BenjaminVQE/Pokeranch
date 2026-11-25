@@ -4,6 +4,7 @@ import {
   CITY,
   WORLD,
   WORLD_NODE_TYPES,
+  computePower,
   worldPower,
   applyXp,
   gainsXp,
@@ -1791,12 +1792,13 @@ export async function worldProfile(viewerId: string, targetId: string) {
       speciesId: pokemonInstances.speciesId,
       stars: pokemonInstances.stars,
       level: pokemonInstances.level,
+      awakening: pokemonInstances.awakening,
       shiny: pokemonInstances.isShiny,
     })
     .from(pokemonInstances)
     .where(eq(pokemonInstances.userId, targetId));
   const ranked = mons
-    .map((m) => ({ ...m, power: worldPower(m.speciesId, m.stars, m.level) }))
+    .map((m) => ({ ...m, power: worldPower(m.speciesId, m.stars, m.level, m.awakening) }))
     .sort((a, b) => b.power - a.power)
     .slice(0, slots * WORLD.armySize);
   const [mine] = await db
@@ -1845,6 +1847,7 @@ export async function cityDefenders(tx: Tx, defenderId: string, dCity: CityRow, 
           speciesId: pokemonInstances.speciesId,
           level: pokemonInstances.level,
           stars: pokemonInstances.stars,
+          awakening: pokemonInstances.awakening,
           shiny: pokemonInstances.isShiny,
         })
         .from(armyPokemon)
@@ -1857,7 +1860,11 @@ export async function cityDefenders(tx: Tx, defenderId: string, dCity: CityRow, 
         )
     : [];
   const best = guards
-    .sort((x, y) => worldPower(y.speciesId, y.stars, y.level) - worldPower(x.speciesId, x.stars, x.level))
+    .sort(
+      (x, y) =>
+        worldPower(y.speciesId, y.stars, y.level, y.awakening) -
+        worldPower(x.speciesId, x.stars, x.level, x.awakening),
+    )
     .slice(0, WORLD.armySize);
   const buildings = await effectiveBuildings(tx, defenderId, t);
   const wall = rampartBoost(rampartLevel(buildings));
@@ -1866,6 +1873,7 @@ export async function cityDefenders(tx: Tx, defenderId: string, dCity: CityRow, 
         speciesId: g.speciesId,
         level: g.level,
         stars: g.stars,
+        awakening: g.awakening,
         shiny: g.shiny,
         instanceId: g.instanceId,
       }))
@@ -1914,7 +1922,11 @@ export async function scoutCity(userId: string, targetId: string, key: string) {
       militia: def.militia,
       rampart: rampartLevel(def.buildings),
       watchtower: watchtowerLevel(def.buildings),
-      power: def.team.reduce((t, m) => t + worldPower(m.speciesId, m.stars, m.level), 0),
+      // (the team is already prepared for the World: its stat level and its share of awakening are in each Pokémon)
+      power: def.team.reduce(
+        (t, m) => t + computePower(m.speciesId, m.stars, m.statLevel ?? m.level, m.awakening ?? 0),
+        0,
+      ),
       defenders: def.team.map((m) => ({
         speciesId: m.speciesId,
         level: m.level,
