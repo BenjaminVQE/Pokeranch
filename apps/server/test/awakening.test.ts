@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm';
 import {
   AWAKENING,
   AWAKENING_TUNING_DEFAULT,
+  WEEKLY,
   applyXp,
   canAwaken,
   computePower,
@@ -12,6 +13,7 @@ import {
 } from '@pokeranch/shared';
 import { db, sql } from '../src/db/client';
 import { pokemonInstances, users, wallets } from '../src/db/schema';
+import { gameEvents } from '../src/lib/events';
 import { redis } from '../src/lib/redis';
 import { upsertUser } from '../src/modules/auth/service';
 import { awaken } from '../src/modules/collection/service';
@@ -166,5 +168,40 @@ describe('awakening values the admins can change', () => {
     } finally {
       await resetAwakeningTuning();
     }
+  });
+});
+
+describe('awakening and the weekly ranking', () => {
+  it('pays the points of the rank reached, once: a replayed request pays nothing more', async () => {
+    const got: { userId: string; weeklyPoints: number }[] = [];
+    const listener = (p: { userId: string; weeklyPoints: number }) => got.push(p);
+    gameEvents.on('progress', listener);
+    try {
+      const u = await newUser();
+      const m = await give(u, { xp: AWAKENING_TUNING_DEFAULT.xp[0]! });
+      const k = key();
+      await awaken(u, m.id, k);
+      await awaken(u, m.id, k); // same request again (a double click, a retry)
+      const mine = got.filter((p) => p.userId === u);
+      expect(mine).toEqual([{ userId: u, weeklyPoints: WEEKLY.pointsPerAwakening[0]!, newSpecies: [] }]);
+      // the second rank pays more
+      await db
+        .update(pokemonInstances)
+        .set({ xp: AWAKENING_TUNING_DEFAULT.xp[1]! })
+        .where(eq(pokemonInstances.id, m.id));
+      await awaken(u, m.id, key());
+      expect(got.filter((p) => p.userId === u).map((p) => p.weeklyPoints)).toEqual([
+        WEEKLY.pointsPerAwakening[0],
+        WEEKLY.pointsPerAwakening[1],
+      ]);
+    } finally {
+      gameEvents.off('progress', listener);
+    }
+  });
+
+  it('pays more with each rank', () => {
+    const p = WEEKLY.pointsPerAwakening;
+    expect(p).toHaveLength(AWAKENING.maxRank);
+    for (let i = 1; i < p.length; i++) expect(p[i]!).toBeGreaterThan(p[i - 1]!);
   });
 });

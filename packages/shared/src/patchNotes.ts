@@ -39,6 +39,10 @@ export const PATCH_NOTES: PatchNote[] = [
         kind: 'improved',
         text: 'Mobile : meilleure lisibilité (connexion, Monde, classement avec titres, notifications, combat) et le champ du chat n’est plus caché par la barre du bas.',
       },
+      {
+        kind: 'new',
+        text: 'Classement Hebdo : chaque rang d’éveil atteint rapporte des points (50, 100, 160, 240, puis 350 au rang 5).',
+      },
     ],
   },
   {

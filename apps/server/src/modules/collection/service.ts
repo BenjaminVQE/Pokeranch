@@ -414,7 +414,7 @@ export async function release(userId: string, instanceIds: string[], idempotency
  * The gauge fills with the XP it earns in fights, in the Pension and in the World once it is at the maximum level.
  */
 export async function awaken(userId: string, instanceId: string, idempotencyKey: string) {
-  return withIdempotency(userId, idempotencyKey, async (tx) => {
+  const result = await withIdempotency(userId, idempotencyKey, async (tx) => {
     await lockWallet(tx, userId);
     const [m] = await tx
       .select()
@@ -436,6 +436,14 @@ export async function awaken(userId: string, instanceId: string, idempotencyKey:
       .update(pokemonInstances)
       .set({ awakening: rank, xp: 0 })
       .where(eq(pokemonInstances.id, instanceId));
-    return { instanceId, awakening: rank, baies };
+    return { instanceId, awakening: rank, baies, replayed: false };
   });
+  // The weekly ranking counts each rank reached (once: a replayed request pays nothing more)
+  if (!result.replayed)
+    gameEvents.emit('progress', {
+      userId,
+      weeklyPoints: WEEKLY.pointsPerAwakening[result.awakening - 1] ?? 0,
+      newSpecies: [],
+    });
+  return result;
 }

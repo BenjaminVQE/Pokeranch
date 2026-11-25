@@ -47,7 +47,7 @@ export const LEADERBOARDS = {
     label: 'Hebdo',
     icon: 'amulet-coin',
     unit: 'pts',
-    desc: `Points gagnés cette semaine dans tous les modes (tirages, combats, Tour de Combat, Monde). Remise à zéro chaque lundi à minuit : ${weeklyRewardText()}`,
+    desc: `Points gagnés cette semaine dans tous les modes (tirages, combats, Tour de Combat, Monde, éveils). Remise à zéro chaque lundi à minuit : ${weeklyRewardText()}`,
   },
   trophies: {
     label: 'Trophées',
