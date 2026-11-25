@@ -28,10 +28,11 @@ import type { EvolveResult, FuseResult, Instance } from '../../api/types';
 import { sfx } from '../../audio/sfx';
 import { useUi } from '../../stores/ui';
 import { useMarkSeenOnLeave } from '../../lib/useMarkSeenOnLeave';
-import { ItemIcon, Modal, PokeSprite, Stars, TypeDots } from '../components/common';
+import { ItemIcon, Modal, PokeSprite, TypeDots } from '../components/common';
 import { IconLock, IconMedal, IconStar } from '../components/ActionIcons';
 import { SpeciesDetail } from '../components/SpeciesDetail';
 import { AwakeningPips, AwakeningRow } from '../components/Awakening';
+import { RankBadge, StarChip } from '../components/StarChip';
 import { useProgressive } from '../components/PokemonPicker';
 
 interface Group {
@@ -323,19 +324,22 @@ export function CollectionPage() {
                   </span>
                 )}
                 {g.isNew && <span className="new-badge">NEW</span>}
-                {g.canFuse && <span className="fuse-badge">FUSION</span>}
-                <PokeSprite id={g.speciesId} shiny={g.shinyCount > 0} size={84} />
-                <span className="name">{s.name}</span>
-                <TypeDots types={s.types} />
-                <Stars n={g.stars} />
-                <span className="qty-level" title="Niveau de la meilleure copie">
-                  Niv.{g.maxLevel}
-                </span>
-                {g.awakening > 0 && <AwakeningPips rank={g.awakening} size={8} />}
-                <span className="qty">
+                <span className="qty" title="Exemplaires">
                   ×{g.items.length}
                   {g.shinyCount > 0 && <span className="shiny-mark"> ✦{g.shinyCount}</span>}
                 </span>
+                <PokeSprite id={g.speciesId} shiny={g.shinyCount > 0} size={84} />
+                <span className="name">{s.name}</span>
+                <TypeDots types={s.types} />
+                {/* what sets the copies apart, on one line: the stars, the level of the best copy, then the awakening rank */}
+                <span className="card-foot">
+                  <StarChip n={g.stars} />
+                  <span className="foot-level" title="Niveau de la meilleure copie">
+                    Niv. {g.maxLevel}
+                  </span>
+                </span>
+                {g.awakening > 0 && <AwakeningPips rank={g.awakening} size={9} />}
+                {g.canFuse && <span className="fuse-badge">FUSION</span>}
               </button>
             );
           })}
@@ -637,7 +641,7 @@ function GroupDetail({
             <span>
               {i.isShiny ? '✦ Chromatique' : 'Normal'} · Niv. {i.level}
             </span>
-            {i.awakening > 0 && <AwakeningPips rank={i.awakening} size={9} />}
+            <RankBadge stars={i.stars} awakening={i.awakening} />
             <span className="date">{new Date(i.obtainedAt).toLocaleDateString('fr-FR')}</span>
             {evolutionChoices(i.speciesId, i.level).length > 0 && (
               <button

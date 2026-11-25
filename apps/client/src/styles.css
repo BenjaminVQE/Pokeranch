@@ -593,14 +593,11 @@ main:has(.world-page) {
 }
 /* (no looping pulse: with dozens of NEW cards each one becomes its own compositing layer, which makes scrolling heavy) */
 .fuse-badge {
-  position: absolute;
-  bottom: 6px;
-  left: 6px;
   background: var(--gold);
   color: #3b2500;
   font-family: var(--pixel);
-  font-size: 7px;
-  padding: 4px 5px;
+  font-size: 8px;
+  padding: 4px 8px;
   border-radius: 6px;
   z-index: 2;
 }
@@ -669,7 +666,7 @@ main:has(.world-page) {
   background: linear-gradient(180deg, var(--navy-3), var(--navy-2));
   border: 3px solid color-mix(in srgb, var(--rc) 70%, transparent);
   border-radius: 16px;
-  padding: 10px 6px 20px;
+  padding: 10px 6px 10px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -693,15 +690,26 @@ main:has(.world-page) {
   color: #e2e8f0;
   text-shadow: 1px 1px 0 #000;
 }
-.poke-card .qty-level {
-  position: absolute;
-  bottom: 6px;
-  right: 7px;
+.poke-card .card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+.poke-card .foot-level {
   font-family: var(--pixel);
-  font-size: 7px;
+  font-size: 9px;
   color: #fde68a;
-  opacity: 0.9;
   white-space: nowrap;
+}
+.poke-card .awaken-pips {
+  margin-top: 4px;
+}
+.poke-card .fuse-badge {
+  margin-top: 6px;
+  align-self: stretch;
+  text-align: center;
 }
 .poke-card.fusable {
   box-shadow: 0 0 10px var(--gold);
@@ -11218,4 +11226,70 @@ body:has(.auto-lock) .toasts {
 }
 .admin-awaken-line small {
   grid-column: 2 / -1;
+}
+
+/* Stars as a number (« 6 ★ ») and the awakening rank, on the Pokémon cards of the pickers and of the Collection */
+.star-chip {
+  --sc: #cbd5e1;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 7px 0 6px;
+  border-radius: 99px;
+  background: #0f172a;
+  border: 2px solid var(--sc);
+  color: var(--sc);
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1.5;
+}
+.star-chip b {
+  color: #fff;
+  font-size: 13px;
+}
+.star-chip i {
+  font-style: normal;
+  text-shadow: 0 0 6px var(--sc);
+}
+.star-chip.s2 {
+  --sc: #34d399;
+}
+.star-chip.s3 {
+  --sc: #60a5fa;
+}
+.star-chip.s4 {
+  --sc: #c084fc;
+}
+.star-chip.s5 {
+  --sc: #fb7185;
+}
+.star-chip.s6 {
+  border-color: transparent;
+  background:
+    linear-gradient(#0f172a, #0f172a) padding-box,
+    linear-gradient(90deg, #ff6b6b, #ffd93d, #6bff8a, #4dd2ff, #b57bff, #ff6b6b) border-box;
+  color: #ffd93d;
+}
+.rank-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.picker-item .rank-badge,
+.poke-card .rank-badge {
+  margin-top: 2px;
+}
+/* A stack of identical copies in a picker */
+.pick-count {
+  position: absolute;
+  top: 4px;
+  left: 6px;
+  background: #0f172a;
+  color: #fff;
+  border-radius: 8px;
+  padding: 0 6px;
+  font-size: 11px;
+  font-weight: 900;
 }

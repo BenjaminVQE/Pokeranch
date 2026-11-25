@@ -43,6 +43,10 @@ export const PATCH_NOTES: PatchNote[] = [
         kind: 'new',
         text: 'Classement Hebdo : chaque rang d’éveil atteint rapporte des points (50, 100, 160, 240, puis 350 au rang 5). Et une nouvelle fiche « Comment gagner des points cette semaine ? » dans le classement Hebdo détaille ce que rapporte chaque action (tirages, fusions, éveils, combats, Monde, Raid).',
       },
+      {
+        kind: 'improved',
+        text: 'Choix de Pokémon (équipe, Raid, armées du Monde, partenaire) et Collection : les étoiles s’affichent en pastille chiffrée (6 ★) avec le rang d’éveil en dessous, pour distinguer d’un coup d’œil des Pokémon identiques. Dans le choix du Raid et des armées, les exemplaires identiques sont regroupés en une carte « ×N ». La carte de la Collection est aussi mieux rangée : étoiles et niveau sur une ligne, éveil dessous, FUSION en bandeau.',
+      },
     ],
   },
   {

@@ -25,6 +25,7 @@ import { ItemIcon, Modal, PokeSprite, Stars, TypeBadge, TypeDots } from '../comp
 import { GrassMap } from '../components/GrassMap';
 import { HardIcon } from '../components/TitleEmblem';
 import { PokemonPicker, usePokemonFilters, useProgressive } from '../components/PokemonPicker';
+import { RankBadge } from '../components/StarChip';
 import { PowerTag } from '../components/PowerTag';
 
 type Sub = 'grass' | 'gyms' | 'tower';
@@ -599,7 +600,7 @@ export function TeamPicker({ current, onClose }: { current: string[]; onClose: (
                   <PowerTag value={computePower(m.speciesId, m.stars, m.level, m.awakening)} />
                 </small>
               </span>
-              <Stars n={m.stars} />
+              <RankBadge stars={m.stars} awakening={m.awakening} />
             </button>
           );
         })}
