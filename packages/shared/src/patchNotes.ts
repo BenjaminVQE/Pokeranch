@@ -21,6 +21,10 @@ export const PATCH_NOTES: PatchNote[] = [
     items: [
       {
         kind: 'balance',
+        text: 'Mine : les minerais sont revendus 10 fois plus cher (Écaille Cœur 600 ₽, Tessons 1 000 à 1 600 ₽, Morceau d’Étoile 4 000 ₽). Avec les 5 fouilles par jour, une journée de Mine peut rapporter jusqu’à environ 20 000 ₽ si tous les minerais sont trouvés.',
+      },
+      {
+        kind: 'balance',
         text: 'Classement hebdomadaire : une fusion rapporte maintenant plus de points selon les étoiles qu’elle donne (+20 vers 2 ★, +100 vers 3 ★, +500 vers 4 ★, +1 000 vers 5 ★, +2 000 vers 6 ★), et le plafond de points des Hautes herbes passe de 2 000 à 25 000 par semaine.',
       },
       {
