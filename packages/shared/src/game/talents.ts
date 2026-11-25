@@ -402,7 +402,8 @@ const TALENTS: Record<string, TalentDef> = {
   'mega-launcher': fx(breaker(), statUp('spa', sm)),
 
   // Lifesteal & regeneration
-  'bad-dreams': vampire(0.2),
+  // Valeur fixe par étoile (voir badDreamsLifesteal), pas la mise à l'échelle habituelle
+  'bad-dreams': vampire(0.15),
   'toxic-chain': fx(contact('psn', 'empoisonné'), typeBoost('poison', tm)),
   'poison-touch': fx(contact('psn', 'empoisonné'), vampire(half(T.lifesteal))),
   'poison-puppeteer': fx(contact('psn', 'empoisonné'), execute(half(T.executePct))),
@@ -602,6 +603,9 @@ const NO_REWARDS: TalentRewards = { xp: 0, money: 0, ballChance: 0 };
 /** Talents grow with the partner's stars: ×(1 + starScale per extra star) */
 export const talentScale = (stars: number) => 1 + T.starScale * (Math.max(1, stars) - 1);
 
+/** Mauvais Rêve (Darkrai): 15 % at 1★, +3 points per star, 30 % at 6★ */
+export const badDreamsLifesteal = (stars: number) => 0.12 + 0.03 * Math.min(6, Math.max(1, stars));
+
 /** Total strength of a partner's talent: its stars, and how rare the species is (Legendary ×2, Fabuleux ×1,5) */
 export const partnerScale = (speciesId: number, stars: number) =>
   talentScale(stars) * (T.rarityScale[getSpecies(speciesId).rarity] ?? 1);
@@ -642,7 +646,7 @@ function scaleMods(m: SideMods, k: number) {
 /** The percentages of a description multiplied by the talent's strength (stars, rarity): « +24 % d'XP » → « +36 % d'XP » */
 export function scaleDescription(text: string, k: number) {
   if (k === 1) return text;
-  return text.replace(/(\d+(?:[.,]\d+)?)(?=[\s\u00a0\u202f]?%)/g, (n) => {
+  return text.replace(/(\d+(?:[.,]\d+)?)(?=[\s\u00a0\u202f]?%(?![\s\u00a0\u202f]de PV))/g, (n) => {
     const v = Math.round(Number(n.replace(',', '.')) * k * 10) / 10;
     return String(v).replace('.', ',');
   });
@@ -670,7 +674,10 @@ export function talentOf(speciesId: number, stars = 1): Talent {
   return {
     slug: sp.ability,
     name: abilityName.get(sp.ability) ?? sp.ability,
-    description: capResistText(scaleDescription(def.description, k), def.resistCap),
+    description:
+      sp.ability === 'bad-dreams'
+        ? `Récupère ${Math.round(badDreamsLifesteal(stars) * 100)} % des dégâts infligés`
+        : capResistText(scaleDescription(def.description, k), def.resistCap),
     weather: def.weather ?? null,
     rewards,
     scale: k,
@@ -694,6 +701,7 @@ export function talentBattle(
   const k = partnerScale(speciesId, stars);
   scaleMods(mine, k);
   scaleMods(theirs, k);
+  if (getSpecies(speciesId).ability === 'bad-dreams') mine.lifesteal = badDreamsLifesteal(stars);
   if (def.resistCap !== undefined)
     for (const t of Object.keys(mine.resist) as TypeSlug[])
       mine.resist[t] = Math.min(def.resistCap, mine.resist[t]!);

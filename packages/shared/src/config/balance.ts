@@ -197,9 +197,9 @@ export const WEEKLY = {
   pointsPerShiny: 200,
   pointsPerNewSpecies: 10,
   /** Fusion: points by the number of stars the result reaches, index = stars − 2 (a fusion to ★6 needs 243 copies: it pays much more) */
-  pointsPerFusion: [20, 100, 500, 1000, 2000] as number[],
+  pointsPerFusion: [3, 15, 75, 150, 300] as number[],
   /** Awakening: points when a rank is reached, index = the rank reached minus 1 (a long climb, so it pays more with each rank) */
-  pointsPerAwakening: [50, 100, 160, 240, 350] as number[],
+  pointsPerAwakening: [100, 200, 350, 550, 800] as number[],
   pointsPerWin: { grass: 2, gym: 40, tower: 25 } as Record<'grass' | 'gym' | 'tower', number>,
   /**
    * Weekly ceilings of the points that can be farmed: opening Balls (captures) and the tall grass stop counting after

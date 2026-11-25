@@ -15,7 +15,7 @@ export interface PatchNote {
  */
 export const PATCH_NOTES: PatchNote[] = [
   {
-    id: '2026-11-25a',
+    id: '2026-11-25b',
     date: '25 novembre 2026',
     title: 'L’Éveil, historique du chat et filtre Shiny',
     items: [
@@ -25,7 +25,11 @@ export const PATCH_NOTES: PatchNote[] = [
       },
       {
         kind: 'balance',
-        text: 'Classement hebdomadaire : une fusion rapporte maintenant plus de points selon les étoiles qu’elle donne (+20 vers 2 ★, +100 vers 3 ★, +500 vers 4 ★, +1 000 vers 5 ★, +2 000 vers 6 ★), et le plafond de points des Hautes herbes passe de 2 000 à 25 000 par semaine.',
+        text: 'Talent Mauvais Rêve (Darkrai et Méga-Darkrai) affaibli : l’équipe récupère 15 % des dégâts infligés à 1 ★, +3 points par étoile, jusqu’à 30 % à 6 ★.',
+      },
+      {
+        kind: 'balance',
+        text: 'Classement hebdomadaire : une fusion rapporte maintenant plus de points selon les étoiles qu’elle donne (+3 vers 2 ★, +15 vers 3 ★, +75 vers 4 ★, +150 vers 5 ★, +300 vers 6 ★), et le plafond de points des Hautes herbes passe de 2 000 à 25 000 par semaine.',
       },
       {
         kind: 'new',
@@ -69,7 +73,7 @@ export const PATCH_NOTES: PatchNote[] = [
       },
       {
         kind: 'new',
-        text: 'Classement Hebdo : chaque rang d’éveil atteint rapporte des points (50, 100, 160, 240, puis 350 au rang 5). Et une nouvelle fiche « Comment gagner des points cette semaine ? » dans le classement Hebdo détaille ce que rapporte chaque action (tirages, fusions, éveils, combats, Monde, Raid).',
+        text: 'Classement Hebdo : chaque rang d’éveil atteint rapporte des points (100, 200, 350, 550, puis 800 au rang 5). Et une nouvelle fiche « Comment gagner des points cette semaine ? » dans le classement Hebdo détaille ce que rapporte chaque action (tirages, fusions, éveils, combats, Monde, Raid).',
       },
       {
         kind: 'improved',
