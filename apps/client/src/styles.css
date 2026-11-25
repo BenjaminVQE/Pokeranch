@@ -9059,7 +9059,7 @@ main:has(.world-page) {
   background: #7e22ce;
 }
 .gym-card.extreme .gym-badge {
-  filter: grayscale(0.2) sepia(1) saturate(4) hue-rotate(230deg) drop-shadow(0 0 6px #a855f7);
+  filter: grayscale(0.2) sepia(1) saturate(5) hue-rotate(238deg) drop-shadow(0 0 6px #a855f7);
 }
 .gym-card.extreme .gym-badge:not(.won) {
   filter: grayscale(1) brightness(0.6);
@@ -9069,7 +9069,7 @@ main:has(.world-page) {
   border-color: #d8b4fe;
 }
 .badge-img.extreme.won {
-  filter: sepia(1) saturate(4) hue-rotate(230deg) drop-shadow(0 0 5px #a855f7);
+  filter: sepia(1) saturate(5) hue-rotate(238deg) drop-shadow(0 0 5px #a855f7);
 }
 .awaken-badges {
   display: block;
@@ -9105,6 +9105,13 @@ main:has(.world-page) {
 }
 .admin-badges.hard .admin-badge.on {
   box-shadow: 0 0 0 2px #b91c1c;
+}
+
+.admin-badges.extreme .badge-img.won {
+  filter: sepia(1) saturate(5) hue-rotate(238deg) drop-shadow(0 0 5px #a855f7);
+}
+.admin-badges.extreme .admin-badge.on {
+  box-shadow: 0 0 0 2px #7e22ce;
 }
 
 /* Profile: the badges of the Hard Arenas */

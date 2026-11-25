@@ -58,16 +58,18 @@ function BadgePicker({
   count,
   onPick,
   hard = false,
+  extreme = false,
 }: {
   count: number;
   onPick: (n: number) => void;
   hard?: boolean;
+  extreme?: boolean;
 }) {
   const [hover, setHover] = useState<number | null>(null);
   const regions = [...new Set(GYMS.map((g) => g.region))];
   const shown = hover !== null ? GYMS[hover] : count > 0 ? GYMS[count - 1] : null;
   return (
-    <div className={`admin-badges ${hard ? 'hard' : ''}`}>
+    <div className={`admin-badges ${hard ? 'hard' : ''} ${extreme ? 'extreme' : ''}`}>
       {regions.map((r) => (
         <div key={r} className="admin-badge-region">
           <span className="region-name">{r}</span>
@@ -769,7 +771,7 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
             </button>
           </div>
           <BadgePicker
-            hard
+            extreme
             count={Math.min(p.maxBadges, extremeBadges ?? p.extremeBadges)}
             onPick={setExtremeBadges}
           />
