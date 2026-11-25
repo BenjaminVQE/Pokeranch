@@ -4,12 +4,15 @@ import {
   AWAKENING_TUNING_DEFAULT,
   applyAwakeningLive,
   GAME_MODE_BY_TAB,
+  type PresenceTuning,
   ballPricesOf,
   type Announcement,
   type AwakeningTuning,
   type BallType,
 } from '@pokeranch/shared';
 import { api } from './client';
+import { applyPresenceTuning } from '../lib/autoPresence';
+import type { RaidDockState } from './types';
 import { useUi } from '../stores/ui';
 import type { Instance, Me, PlayerState, Pokedex } from './types';
 
@@ -56,6 +59,17 @@ export function useAwakeningTuning(): AwakeningTuning {
   // The power / stats computed on this side read the same live values as the server (bonus per rank, stars needed)
   applyAwakeningLive(tuning);
   return tuning;
+}
+/** The delays of the auto mode's presence check, as the admins set them */
+export function usePresenceTuning(enabled: boolean) {
+  const { data } = useQuery({
+    queryKey: ['presence-tuning'],
+    queryFn: () => api.get<{ tuning: PresenceTuning }>('/api/presence'),
+    enabled,
+    staleTime: 60_000,
+    refetchInterval: 120_000,
+  });
+  if (data) applyPresenceTuning(data.tuning);
 }
 /** The pop-up announcements of the admins that are live now */
 export const useAnnouncements = (enabled: boolean) =>
@@ -121,3 +135,13 @@ export const usePve = () =>
     queryFn: () => api.get<import('./types').PveState>('/api/pve/state'),
     refetchInterval: 60_000,
   });
+
+/** My Raid group and the number of open ones, polled on every page (small window and menu badge share it) */
+export function useRaidDock(enabled = true) {
+  return useQuery({
+    queryKey: ['raid-dock'],
+    queryFn: () => api.get<RaidDockState>('/api/raid/dock'),
+    enabled,
+    refetchInterval: 4000,
+  });
+}

@@ -713,6 +713,8 @@ export interface RaidState {
 
 /** The small Raid group window: my lobby, and whether a fight I was in has ended */
 export interface RaidDockState {
+  /** Groups of the day's Raid with a free place (mine excluded) */
+  openGroups: number;
   lobby: { id: string; crystalId?: string; leader: string; members: RaidMember[] } | null;
   partySize: number;
   result: { crystal: boolean } | null;

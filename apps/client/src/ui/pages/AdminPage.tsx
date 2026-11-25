@@ -38,6 +38,8 @@ import {
   type TowerTuning,
   type DailyTuning,
   DAILY_LIMITS,
+  PRESENCE_LIMITS,
+  type PresenceTuning,
 } from '@pokeranch/shared';
 import { useEffect, useState, type CSSProperties, type FormEvent } from 'react';
 import { api, ApiError } from '../../api/client';
@@ -1710,6 +1712,7 @@ function Settings() {
       <AnnouncementsCard />
       <BallPricesCard />
       <DailyCard />
+      <PresenceCard />
       <AwakeningCard />
       <ModesCard />
       <RaidCard />
@@ -2436,6 +2439,87 @@ function DailyCard() {
   );
 }
 
+const PRESENCE_FIELDS: { key: keyof PresenceTuning; label: string }[] = [
+  { key: 'everyMinutes', label: '« Toujours là ? » toutes les (minutes)' },
+  { key: 'answerMinutes', label: 'Temps pour répondre (minutes)' },
+  { key: 'maxMinutes', label: 'Durée maximale d’une session (minutes)' },
+];
+
+function PresenceCard() {
+  const qc = useQueryClient();
+  const toast = useUi((s) => s.toast);
+  const { data } = useQuery({
+    queryKey: ['admin-settings-presence'],
+    queryFn: () =>
+      api.get<{ tuning: PresenceTuning; defaults: PresenceTuning }>('/api/admin/settings/presence'),
+  });
+  const [draft, setDraft] = useState<PresenceTuning | null>(null);
+  useEffect(() => {
+    if (data && !draft) setDraft(data.tuning);
+  }, [data, draft]);
+  if (!data || !draft) return <div className="settings-card">Chargement…</div>;
+  const dirty = JSON.stringify(draft) !== JSON.stringify(data.tuning);
+  const send = async (path: string, body?: object) => {
+    try {
+      const r = await api.post<{ tuning: PresenceTuning }>(path, body ?? {});
+      setDraft(r.tuning);
+      toast('Réglage enregistré : pris en compte par les joueurs en quelques minutes.', 'success');
+      await qc.invalidateQueries({ queryKey: ['admin-settings-presence'] });
+      await qc.invalidateQueries({ queryKey: ['presence-tuning'] });
+      await qc.invalidateQueries({ queryKey: ['admin-log'] });
+    } catch (e) {
+      toast(err(e), 'error');
+    }
+  };
+  return (
+    <div className="settings-card admin-panel">
+      <h4>⏱ Combat automatique (anti-AFK)</h4>
+      <p className="hint">
+        Dans les Hautes herbes, l’auto se met en pause pour demander « Toujours là ? » et s’arrête sans
+        réponse. Il s’arrête aussi à la durée maximale, quoi que le joueur réponde.
+      </p>
+      <div className="admin-row">
+        {PRESENCE_FIELDS.map((f) => (
+          <label key={f.key}>
+            {f.label}
+            <input
+              type="number"
+              min={PRESENCE_LIMITS[f.key].min}
+              max={PRESENCE_LIMITS[f.key].max}
+              step={1}
+              value={draft[f.key]}
+              onChange={(e) => setDraft({ ...draft, [f.key]: Number(e.target.value) })}
+            />
+          </label>
+        ))}
+      </div>
+      {draft.maxMinutes <= draft.everyMinutes && (
+        <p className="hint">
+          ⚠ La session s’arrête avant la première question : « Toujours là ? » ne s’affichera jamais.
+        </p>
+      )}
+      <div className="admin-actions">
+        <button
+          className="btn btn-red small"
+          disabled={!dirty}
+          onClick={() => void send('/api/admin/settings/presence', draft)}
+        >
+          Enregistrer
+        </button>
+        <button className="btn btn-ghost small" disabled={!dirty} onClick={() => setDraft(data.tuning)}>
+          Annuler
+        </button>
+        <button
+          className="btn btn-ghost small"
+          onClick={() => void send('/api/admin/settings/presence/reset')}
+        >
+          Valeurs par défaut
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function TowerCard() {
   const qc = useQueryClient();
   const toast = useUi((s) => s.toast);
@@ -2808,6 +2892,7 @@ const ACTIONS: Record<string, string> = {
   end_boss: 'a retiré le boss',
   tower_settings: 'a réglé les gains de la Tour',
   daily_settings: 'a réglé la récompense quotidienne',
+  presence_settings: 'a réglé le contrôle de présence du combat auto',
   mode_settings: 'a changé les modes de jeu',
   announcement: 'a géré les annonces pop-up',
   ball_price_settings: 'a changé le prix des Balls',

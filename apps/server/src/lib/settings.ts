@@ -1,6 +1,8 @@
 import { eq } from 'drizzle-orm';
 import {
   DAILY_TUNING_DEFAULT,
+  PRESENCE_TUNING_DEFAULT,
+  type PresenceTuning,
   GAME_MODES,
   RAID_TUNING_DEFAULT,
   TOWER_TUNING_DEFAULT,
@@ -110,4 +112,12 @@ export const setDailyTuning = (t: DailyTuning, by: string) => write('daily', t, 
 export async function resetDailyTuning() {
   await db.delete(gameSettings).where(eq(gameSettings.key, 'daily'));
   cache.delete('daily');
+}
+
+/** The auto mode's presence check (delays in minutes): the defaults of the game, or what an admin set */
+export const getPresenceTuning = () => read<PresenceTuning>('presence', PRESENCE_TUNING_DEFAULT);
+export const setPresenceTuning = (t: PresenceTuning, by: string) => write('presence', t, by);
+export async function resetPresenceTuning() {
+  await db.delete(gameSettings).where(eq(gameSettings.key, 'presence'));
+  cache.delete('presence');
 }

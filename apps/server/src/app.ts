@@ -25,7 +25,7 @@ import { usageRoutes } from './modules/usage/routes';
 import { isAdminCached } from './modules/admin/access';
 import { referralRoutes } from './modules/referral/routes';
 import { trackAgent, trackPace, trackUsage } from './lib/usage';
-import { getAnnouncements, getDisabledModes } from './lib/settings';
+import { getAnnouncements, getDisabledModes, getPresenceTuning } from './lib/settings';
 import { announcementLive } from '@pokeranch/shared';
 import { requireAuth } from './lib/session';
 
@@ -59,6 +59,7 @@ export async function buildApp() {
   app.get('/api/announcements', { preHandler: requireAuth }, async () => ({
     items: (await getAnnouncements()).filter((a) => announcementLive(a)),
   }));
+  app.get('/api/presence', { preHandler: requireAuth }, async () => ({ tuning: await getPresenceTuning() }));
   app.get('/api/modes', async () => ({ disabled: await getDisabledModes() }));
   await app.register(rateLimit, {
     global: true,

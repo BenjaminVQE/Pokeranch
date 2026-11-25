@@ -15,6 +15,21 @@ export interface PatchNote {
  */
 export const PATCH_NOTES: PatchNote[] = [
   {
+    id: '2026-11-26a',
+    date: '26 novembre 2026',
+    title: 'Groupes de Raid ouverts et combat auto',
+    items: [
+      {
+        kind: 'improved',
+        text: 'Raid : une pastille sur l’icône du menu indique le nombre de groupes du Raid du jour qui ont encore une place.',
+      },
+      {
+        kind: 'improved',
+        text: 'Combat automatique : la question « Toujours là ? » arrive maintenant au bout d’1 h 30 (au lieu de 30 minutes). Une session reste limitée à 2 heures.',
+      },
+    ],
+  },
+  {
     id: '2026-11-25b',
     date: '25 novembre 2026',
     title: 'L’Éveil, historique du chat et filtre Shiny',

@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { BALL_TYPES, BALLS, FUSION, GAME_MODE_BY_TAB } from '@pokeranch/shared';
 import { api } from '../../api/client';
-import { usePlayer, useMe, useCollection, useModes, usePokedex } from '../../api/hooks';
+import { usePlayer, useMe, useCollection, useModes, usePokedex, useRaidDock } from '../../api/hooks';
 import { sfx } from '../../audio/sfx';
 import { AccountMenu } from './AccountMenu';
 import { RaidDen } from './RaidDen';
@@ -107,6 +107,9 @@ export function TopBar() {
   })();
   const newInDex = dex?.entries.filter((e) => e.isNew).length ?? 0;
 
+  const openRaids = useRaidDock(!!me?.user).data?.openGroups ?? 0;
+  const raidTitle = `${openRaids} groupe${openRaids > 1 ? 's' : ''} de Raid ouvert${openRaids > 1 ? 's' : ''}`;
+
   const [more, setMore] = useState(false);
   const go = (t: Tab) => {
     sfx.click();
@@ -119,6 +122,11 @@ export function TopBar() {
       {id === 'collection' && fusable > 0 && (
         <span className="new-dot fuse-dot" title={`${fusable} fusion(s) possible(s)`}>
           ✦{fusable}
+        </span>
+      )}
+      {id === 'raid' && openRaids > 0 && (
+        <span className="new-dot" title={raidTitle}>
+          {openRaids}
         </span>
       )}
       {id === 'pokedex' && newInDex > 0 && <span className="new-dot">{newInDex}</span>}
@@ -230,7 +238,13 @@ export function TopBar() {
         <button className={moreActive || more ? 'active' : ''} onClick={() => setMore((v) => !v)}>
           <span className="bn-icon bn-dots" aria-hidden="true">
             •••
-            {newInDex > 0 && <span className="new-dot">{newInDex}</span>}
+            {openRaids > 0 ? (
+              <span className="new-dot" title={raidTitle}>
+                {openRaids}
+              </span>
+            ) : (
+              newInDex > 0 && <span className="new-dot">{newInDex}</span>
+            )}
           </span>
           <span className="bn-label">Plus</span>
         </button>

@@ -2,6 +2,8 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import {
   DAILY_LIMITS,
+  PRESENCE_LIMITS,
+  PRESENCE_TUNING_DEFAULT,
   DAILY_TUNING_DEFAULT,
   RARITIES,
   TOWER_ADMIN_MAX_FLOOR,
@@ -33,6 +35,9 @@ import {
   resetTowerTuning,
   getDailyTuning,
   setDailyTuning,
+  getPresenceTuning,
+  resetPresenceTuning,
+  setPresenceTuning,
   setDisabledModes,
   setTowerTuning,
 } from '../../lib/settings';
@@ -265,6 +270,29 @@ export async function adminRoutes(app: FastifyInstance) {
     await resetDailyTuning();
     await logAdmin(req.userId, 'daily_settings', null, { reset: true });
     return { tuning: DAILY_TUNING_DEFAULT, defaults: DAILY_TUNING_DEFAULT };
+  });
+  // Live settings: the auto mode's presence check
+  app.get('/api/admin/settings/presence', async () => ({
+    tuning: await getPresenceTuning(),
+    defaults: PRESENCE_TUNING_DEFAULT,
+  }));
+  app.post('/api/admin/settings/presence', async (req) => {
+    const minutes = (l: { min: number; max: number }) => z.number().int().min(l.min).max(l.max);
+    const b = z
+      .object({
+        everyMinutes: minutes(PRESENCE_LIMITS.everyMinutes),
+        answerMinutes: minutes(PRESENCE_LIMITS.answerMinutes),
+        maxMinutes: minutes(PRESENCE_LIMITS.maxMinutes),
+      })
+      .parse(req.body);
+    await setPresenceTuning(b, req.userId);
+    await logAdmin(req.userId, 'presence_settings', null, b);
+    return { tuning: b, defaults: PRESENCE_TUNING_DEFAULT };
+  });
+  app.post('/api/admin/settings/presence/reset', async (req) => {
+    await resetPresenceTuning();
+    await logAdmin(req.userId, 'presence_settings', null, { reset: true });
+    return { tuning: PRESENCE_TUNING_DEFAULT, defaults: PRESENCE_TUNING_DEFAULT };
   });
   // Live settings: the Tower's money beyond the first floors
   app.get('/api/admin/settings/tower', async () => ({

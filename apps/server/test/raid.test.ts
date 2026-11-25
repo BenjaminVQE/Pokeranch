@@ -182,7 +182,12 @@ describe('raid group window', () => {
   it('shows my lobby, then the pending result, from Redis only', async () => {
     const a = await newPlayer();
     expect((await getRaidDock(a.userId)).lobby).toBeNull();
+    const watcher = await newPlayer();
+    const before = (await getRaidDock(watcher.userId)).openGroups;
     await createLobby(a.userId, a.mon);
+    // Someone else sees one more open group; its own members do not count it
+    expect((await getRaidDock(watcher.userId)).openGroups).toBe(before + 1);
+    expect((await getRaidDock(a.userId)).openGroups).toBe(before);
     const d = await getRaidDock(a.userId);
     expect(d.lobby?.members).toHaveLength(1);
     expect(d.partySize).toBe(RAID.partySize);

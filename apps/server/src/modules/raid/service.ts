@@ -383,7 +383,16 @@ export async function getRaidDock(userId: string) {
   const l = id ? await getLobby(id) : null;
   const raw = await redis.get(resultKey(userId));
   const pending = raw ? (JSON.parse(raw) as { crystal?: boolean }) : null;
+  // Groups of the day's Raid that can still be joined (the badge on the Raid menu icon). Crystal Raids are
+  // not counted: they are joined from the World, by the armies standing at the crystal.
+  let openGroups = 0;
+  for (const other of await redis.smembers(LOBBIES)) {
+    if (other === id) continue;
+    const o = await getLobby(other);
+    if (o && !o.crystalId && o.members.length < RAID.partySize) openGroups++;
+  }
   return {
+    openGroups,
     lobby: l ? { id: l.id, crystalId: l.crystalId, leader: l.leader, members: l.members } : null,
     partySize: RAID.partySize,
     result: pending ? { crystal: !!pending.crystal } : null,

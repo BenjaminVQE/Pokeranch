@@ -10,7 +10,7 @@ import { useMe } from '../api/hooks';
 import { useUi, type Tab } from '../stores/ui';
 import { EvolutionOverlay } from './components/EvolutionOverlay';
 import { AchievementPopup } from './components/AchievementPopup';
-import { useAwakeningTuning } from '../api/hooks';
+import { useAwakeningTuning, usePresenceTuning } from '../api/hooks';
 import { BossEventPopup } from './components/BossEventPopup';
 import { Chat } from './components/Chat';
 import { OpeningOverlay } from './components/OpeningOverlay';
@@ -71,6 +71,7 @@ export function App() {
   const [intro, setIntro] = useState(() => !skipIntro());
   // Usage statistics: the page the player opens is counted (anonymous counts for the admins; the server ignores unknown pages)
   const signedIn = !!data?.user;
+  usePresenceTuning(signedIn);
   useEffect(() => {
     if (signedIn) void api.post('/api/usage/view', { tab }).catch(() => undefined);
   }, [tab, signedIn]);

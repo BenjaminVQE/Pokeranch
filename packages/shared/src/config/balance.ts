@@ -153,6 +153,28 @@ export const DAILY_LIMITS = {
   maxBalls: 10_000,
 };
 
+/**
+ * The presence check of the tall grass' auto mode. Tunable live by the admins (these are the defaults).
+ */
+export interface PresenceTuning {
+  /** « Toujours là ? » is asked every N minutes */
+  everyMinutes: number;
+  /** Time to answer before the auto mode stops */
+  answerMinutes: number;
+  /** A session never lasts longer, whatever the answers */
+  maxMinutes: number;
+}
+export const PRESENCE_TUNING_DEFAULT: PresenceTuning = {
+  everyMinutes: 90,
+  answerMinutes: 2,
+  maxMinutes: 120,
+};
+export const PRESENCE_LIMITS = {
+  everyMinutes: { min: 5, max: 1440 },
+  answerMinutes: { min: 1, max: 30 },
+  maxMinutes: { min: 10, max: 1440 },
+};
+
 /** Pokédex completion milestones (percent of every Pokémon of the Pokédex, regional forms included) and their rewards */
 export const POKEDEX_MILESTONES: {
   pct: number;

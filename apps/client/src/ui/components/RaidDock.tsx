@@ -1,8 +1,7 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api, ApiError } from '../../api/client';
-import type { RaidDockState } from '../../api/types';
-import { useMe } from '../../api/hooks';
+import { useMe, useRaidDock } from '../../api/hooks';
 import { sfx } from '../../audio/sfx';
 import { useUi } from '../../stores/ui';
 import { PokeSprite } from './common';
@@ -25,12 +24,7 @@ export function RaidDock() {
   const { tab, setTab, setCrystalToOpen, toast } = useUi();
   const me = useMe().data?.user;
   const [min, setMin] = useState(read);
-  const { data } = useQuery({
-    queryKey: ['raid-dock'],
-    queryFn: () => api.get<RaidDockState>('/api/raid/dock'),
-    enabled: !!me,
-    refetchInterval: 4000,
-  });
+  const { data } = useRaidDock(!!me);
   if (!me || !data || (!data.lobby && !data.result)) return null;
   // The Raid page (and a crystal's window) already show the group in full
   if (tab === 'raid' && !data.lobby?.crystalId && !data.result?.crystal) return null;
