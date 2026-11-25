@@ -11821,3 +11821,86 @@ body:has(.auto-lock) .toasts {
 .dex-types:not(.light) .dex-types-hint {
   color: #94a3b8;
 }
+
+/*
+ * Phone: the team / Raid pickers keep the Pokémon list in sight. The top of the window (the 3 places of the team, the filters, the
+ * type buttons, the rarities) is made compact: the places side by side, and the type and rarity buttons on one scrolling row each,
+ * instead of stacking up and pushing the list out of the screen.
+ */
+@media (max-width: 560px) {
+  .team-picker .team-slots {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    margin: 6px 0;
+  }
+  .team-picker .team-slot {
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 0;
+    min-height: 0;
+    padding: 20px 3px 22px;
+    text-align: center;
+  }
+  .team-picker .team-slot .pick-order {
+    top: 3px;
+    left: 3px;
+    transform: none;
+    width: 18px;
+    height: 18px;
+    font-size: 10px;
+  }
+  .team-picker .slot-remove {
+    top: 3px;
+    right: 3px;
+    transform: none;
+    width: 18px;
+    height: 18px;
+    font-size: 10px;
+  }
+  .team-picker .team-slot .slot-name b {
+    font-size: 11px;
+    max-width: 100%;
+  }
+  .team-picker .team-slot .slot-name small {
+    display: none;
+  }
+  .team-picker .slot-move {
+    bottom: 2px;
+  }
+  .team-picker .team-slot.empty {
+    padding: 20px 3px;
+  }
+  .team-picker .hint.dark {
+    margin: 2px 0;
+    font-size: 11px;
+  }
+  .picker-filters {
+    gap: 4px;
+  }
+  .picker-filters .light-input {
+    min-width: 120px;
+    padding: 6px 8px;
+  }
+  .picker-filters select {
+    padding: 6px 4px;
+    font-size: 12px;
+  }
+  .dex-types.light,
+  .rarity-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scrollbar-width: thin;
+  }
+  .dex-types.light .dex-type,
+  .rarity-chips .chip {
+    flex: none;
+  }
+  .dex-types-hint {
+    flex: none;
+    white-space: nowrap;
+  }
+  .modal.team-picker .picker-grid {
+    min-height: 220px;
+  }
+}
