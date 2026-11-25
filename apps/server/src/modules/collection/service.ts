@@ -2,6 +2,7 @@ import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import {
   AWAKENING,
   awakeningBadgeCheck,
+  fusionPoints,
   BATTLE,
   baseSpeciesId,
   checkFusion,
@@ -175,7 +176,8 @@ export async function fuse(userId: string, instanceIds: string[], idempotencyKey
   if (!result.replayed)
     gameEvents.emit('progress', {
       userId,
-      weeklyPoints: WEEKLY.pointsPerFusion + (result.isNewSpecies ? WEEKLY.pointsPerNewSpecies : 0),
+      weeklyPoints:
+        fusionPoints(result.instance.stars) + (result.isNewSpecies ? WEEKLY.pointsPerNewSpecies : 0),
       newSpecies: result.isNewSpecies ? [result.instance.speciesId] : [],
     });
   return result;
@@ -284,7 +286,11 @@ export async function fuseAuto(userId: string, idempotencyKey: string) {
   if (!result.replayed && result.fusions > 0)
     gameEvents.emit('progress', {
       userId,
-      weeklyPoints: WEEKLY.pointsPerFusion * result.fusions,
+      // each fusion pays by the stars it reaches
+      weeklyPoints: Object.entries(result.fusedByStars).reduce(
+        (sum, [stars, n]) => sum + fusionPoints(Number(stars)) * n,
+        0,
+      ),
       newSpecies: [],
     });
   return result;

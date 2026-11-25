@@ -281,6 +281,13 @@
       "when": 1795574253338,
       "tag": "0039_extreme_badges",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1795625573377,
+      "tag": "0040_seen_cinematics",
+      "breakpoints": true
     }
   ]
 }

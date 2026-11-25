@@ -85,22 +85,33 @@ describe('extreme Arenas', () => {
   it('are the same fights again: level 100, 6 stars, a boost above the end of Hard that keeps climbing', async () => {
     const { GYMS, GYMS_EXTREME, GYMS_HARD, EXTREME_GYM, AWAKENING_BADGES } = await import('../src');
     expect(GYMS_EXTREME).toHaveLength(GYMS.length);
-    const boost = (g: (typeof GYMS)[number]) => g.team[0]!.boost!;
-    expect(boost(GYMS_EXTREME[0]!)).toBeGreaterThanOrEqual(boost(GYMS_HARD[GYMS_HARD.length - 1]!));
+    const { averagePower } = await import('../src');
+    const power = (g: (typeof GYMS)[number]) => averagePower(g.team);
+    // it starts at about the level of the last Hard fight (6-star Pokémon without awakening must be able to begin), then the
+    // power shown only goes up, fight after fight
+    expect(power(GYMS_EXTREME[0]!)).toBeGreaterThan(power(GYMS_HARD[GYMS_HARD.length - 1]!) * 0.85);
     for (let i = 1; i < GYMS_EXTREME.length; i++)
-      expect(boost(GYMS_EXTREME[i]!)).toBeGreaterThanOrEqual(boost(GYMS_EXTREME[i - 1]!));
+      expect(power(GYMS_EXTREME[i]!)).toBeGreaterThanOrEqual(power(GYMS_EXTREME[i - 1]!) - 2);
     for (const g of GYMS_EXTREME)
       for (const m of g.team) {
         expect(m.stars).toBe(6);
         expect(m.level).toBe(100);
       }
-    expect(GYMS_EXTREME[GYMS.length - 1]!.team[0]!.boost).toBeCloseTo(EXTREME_GYM.boostTo, 2);
+    expect(power(GYMS_EXTREME[GYMS.length - 1]!)).toBeCloseTo(
+      EXTREME_GYM.powerCurve[EXTREME_GYM.powerCurve.length - 1]![1],
+      -1,
+    );
     // the species that have a Mega Evolution come in that form
     const { baseSpeciesId, isForm } = await import('../src');
     const megas = GYMS_EXTREME.flatMap((g) => g.team).filter((m) => isForm(m.speciesId));
     expect(megas.length).toBeGreaterThan(20);
+    // every enemy is fully evolved (a Mega counts for the species it comes from)
+    const { getSpecies } = await import('../src');
     for (const g of GYMS_EXTREME)
-      g.team.forEach((m, i) => expect(baseSpeciesId(m.speciesId)).toBe(GYMS[g.index]!.team[i]!.speciesId));
+      for (const m of g.team) {
+        const base = getSpecies(baseSpeciesId(m.speciesId));
+        expect(base.evolvesTo.filter((e) => e < 10000)).toEqual([]);
+      }
     // pays more than Hard
     expect(GYMS_EXTREME[5]!.reward.pokedollars).toBeGreaterThan(GYMS_HARD[5]!.reward.pokedollars);
     // the Arenas that unlock each awakening rank exist

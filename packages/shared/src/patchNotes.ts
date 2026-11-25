@@ -20,12 +20,24 @@ export const PATCH_NOTES: PatchNote[] = [
     title: 'L’Éveil, historique du chat et filtre Shiny',
     items: [
       {
+        kind: 'balance',
+        text: 'Classement hebdomadaire : une fusion rapporte maintenant plus de points selon les étoiles qu’elle donne (+20 vers 2 ★, +100 vers 3 ★, +500 vers 4 ★, +1 000 vers 5 ★, +2 000 vers 6 ★), et le plafond de points des Hautes herbes passe de 2 000 à 25 000 par semaine.',
+      },
+      {
         kind: 'new',
-        text: 'Mode Extrême : quand toutes les Arènes Hard sont terminées, les 112 combats reviennent une troisième fois, avec des ennemis tous niveau 100 et à 6 ★, en Méga-Évolution quand leur espèce en a une, et des stats bien plus hautes (jusqu’à ×4,8 à la fin). Onglet « Extrême » dans les Arènes, avec ses propres badges (visibles dans ton profil) et des récompenses encore plus grosses : ×8 de Pokédollars et ×3 de Balls à la première victoire.',
+        text: 'Puissance des adversaires : les Arènes, la Tour et les Raids affichent la puissance moyenne des adversaires (l’éclair), pour te donner un repère avant de combattre. Compare-la à la puissance de tes Pokémon : les types, les talents et l’ordre du combat comptent aussi.',
+      },
+      {
+        kind: 'new',
+        text: 'Cadeau du Professeur : la page Balls affiche maintenant ce que le cadeau quotidien donne (Pokédollars et Balls), et le délai avant le suivant suit toujours la valeur réglée par l’équipe.',
+      },
+      {
+        kind: 'new',
+        text: 'Mode Extrême : quand tu as battu Alisma en mode Hard, les 112 combats d’Arènes reviennent une troisième fois, avec des ennemis niveau 100 et 6 ★, complètement évolués (en Méga-Évolution quand leur espèce en a une), de plus en plus puissants jusqu’à la Ligue de Paldea. Les premiers combats se battent avec des Pokémon 6 ★ ; ensuite, il faut s’éveiller. Onglet « Extrême » dans les Arènes, avec ses propres badges (visibles dans ton profil) et des récompenses plus grosses que le Hard : de 50 000 ₽ pour le premier combat à plus de 500 000 ₽ pour le dernier, avec ×3 de Balls.',
       },
       {
         kind: 'balance',
-        text: 'Éveil : en plus de la jauge et des Baies, chaque rang demande des badges. Rang 1 : finir tout le mode Hard. Rang 2 : Kanto et Johto en Extrême. Rang 3 : Hoenn et Sinnoh en Extrême. Rang 4 : Unys et Kalos en Extrême. Rang 5 : finir tout le mode Extrême. La condition est indiquée sous la jauge dans la fiche du Pokémon.',
+        text: 'Éveil : en plus de la jauge et des Baies, chaque rang demande des badges. Rang 1 : battre Alisma, la dernière dresseuse de Paldea, en mode Hard. Rang 2 : finir Kanto et Johto en mode Extrême. Rang 3 : Hoenn et Sinnoh en Extrême. Rang 4 : Unys et Kalos en Extrême. Rang 5 : battre Alisma en mode Extrême. La condition est indiquée sous la jauge dans la fiche du Pokémon.',
       },
       {
         kind: 'new',

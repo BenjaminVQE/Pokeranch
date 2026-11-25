@@ -5,6 +5,7 @@
  * but never explodes either: first clears only, one Master Ball per region Champion.
  */
 import { FORMS, SPECIES } from '../data';
+import { averagePower } from '../game/stats';
 import type { BattleMon } from '../battle/engine';
 import type { BallType, TypeSlug } from '../types/pokemon';
 
@@ -490,18 +491,25 @@ interface Ramp {
   levelTo: number;
   starsFrom: number;
   starsTo: number;
-  boostFrom: number;
-  boostTo: number;
+  /** Stat boost at the first and at the last fight (a straight line between the two) */
+  boostFrom?: number;
+  boostTo?: number;
+  /**
+   * Instead of a boost: the average power the enemies of each fight must have, by fight index (a straight line between the
+   * points). The boost of each team is set to reach it, so the power shown to the player climbs steadily whatever the
+   * species and the size of the teams.
+   */
+  powerCurve?: [index: number, power: number][];
   moneyFactor: number;
+  /** The first clear never pays less than this (by fight index, straight lines between the points) */
+  moneyFloor?: [index: number, pokedollars: number][];
   ballFactor: number;
-  /** The boost grows by the same ratio from one fight to the next (instead of by the same amount) */
-  geometric?: boolean;
   /** Every enemy is at the level of the ramp, the warm-ups of a team included */
   flatLevel?: boolean;
+  /** Every enemy is fully evolved (the last stage of its line), as the Pokémon of the late game are */
+  finals?: boolean;
   /** The enemies that have a Mega Evolution (or a Primal Reversion) come in that form */
   megas?: boolean;
-  /** > 1: the boost climbs slowly at first and faster later (t is raised to this power) */
-  curve?: number;
 }
 
 /** The Mega Evolutions and Primal Reversions of each species, by species (a species can have several: X, Y…) */
@@ -513,6 +521,28 @@ for (const f of FORMS)
     MEGA_FORMS.set(f.formOf, list);
   }
 
+/** The last stage of the evolution line of a species (the first branch when there are several; never an alternate form) */
+function finalStage(id: number): number {
+  let cur = id;
+  for (let i = 0; i < 4; i++) {
+    const next = SPECIES_BY_ID.get(cur)?.evolvesTo.find((e) => SPECIES_BY_ID.has(e));
+    if (next === undefined) break;
+    cur = next;
+  }
+  return cur;
+}
+
+/** y at x on the straight lines between the points (sorted by x), flat beyond the ends */
+function interpolate(points: [number, number][], x: number) {
+  if (x <= points[0]![0]) return points[0]![1];
+  for (let i = 1; i < points.length; i++) {
+    const [x1, y1] = points[i]!;
+    const [x0, y0] = points[i - 1]!;
+    if (x <= x1) return y0 + ((y1 - y0) * (x - x0)) / (x1 - x0);
+  }
+  return points[points.length - 1]![1];
+}
+
 /** The same Arena at another difficulty: its team keeps its shape (warm-ups below, an ace above) on the ramp of that mode */
 function scaledGym(g: Gym, ramp: Ramp): Gym {
   const t = g.index / Math.max(1, GYMS.length - 1);
@@ -520,27 +550,36 @@ function scaledGym(g: Gym, ramp: Ramp): Gym {
   const topLevel = Math.max(...g.team.map((m) => m.level));
   const lowStars = Math.min(...g.team.map((m) => m.stars));
   const stars = Math.min(6, Math.round(ramp.starsFrom + (ramp.starsTo - ramp.starsFrom) * t));
-  const tc = t ** (ramp.curve ?? 1);
-  const raw = ramp.geometric
-    ? ramp.boostFrom * (ramp.boostTo / ramp.boostFrom) ** tc
-    : ramp.boostFrom + (ramp.boostTo - ramp.boostFrom) * tc;
-  const boost = Math.round(raw * 1000) / 1000;
+  const boostLine = (ramp.boostFrom ?? 1) + ((ramp.boostTo ?? 1) - (ramp.boostFrom ?? 1)) * t;
+  const team = g.team.map((m, i) => ({
+    ...m,
+    // (some Arenas already boost their team: the mode sets its own boost below)
+    boost: 1,
+    // Several Megas for one species (Charizard X / Y): one by Arena, so the choice does not always fall on the same
+    speciesId: (() => {
+      const base = ramp.finals ? finalStage(m.speciesId) : m.speciesId;
+      const megas = ramp.megas ? MEGA_FORMS.get(base) : undefined;
+      return megas ? megas[(g.index + i) % megas.length]! : base;
+    })(),
+    level: ramp.flatLevel
+      ? Math.round(baseLevel)
+      : Math.max(2, Math.min(100, Math.round(baseLevel + (m.level - topLevel)))),
+    stars: Math.min(6, stars + (m.stars > lowStars ? 1 : 0)),
+  }));
+  let boost = boostLine;
+  if (ramp.powerCurve) {
+    const target = interpolate(ramp.powerCurve, g.index);
+    boost = target / Math.max(1, averagePower(team));
+  }
+  boost = Math.round(boost * 1000) / 1000;
   return {
     ...g,
-    team: g.team.map((m, i) => ({
-      ...m,
-      // Several Megas for one species (Charizard X / Y): one by Arena, so the choice does not always fall on the same
-      speciesId: ramp.megas
-        ? (MEGA_FORMS.get(m.speciesId)?.[(g.index + i) % MEGA_FORMS.get(m.speciesId)!.length] ?? m.speciesId)
-        : m.speciesId,
-      level: ramp.flatLevel
-        ? Math.round(baseLevel)
-        : Math.max(2, Math.min(100, Math.round(baseLevel + (m.level - topLevel)))),
-      stars: Math.min(6, stars + (m.stars > lowStars ? 1 : 0)),
-      boost,
-    })),
+    team: team.map((m) => ({ ...m, boost })),
     reward: {
-      pokedollars: g.reward.pokedollars * ramp.moneyFactor,
+      pokedollars: Math.max(
+        g.reward.pokedollars * ramp.moneyFactor,
+        ramp.moneyFloor ? Math.round(interpolate(ramp.moneyFloor, g.index)) : 0,
+      ),
       balls: Object.fromEntries(
         Object.entries(g.reward.balls).map(([b, n]) => [b, Math.round((n ?? 0) * ramp.ballFactor)]),
       ) as Gym['reward']['balls'],
@@ -561,19 +600,36 @@ export const EXTREME_GYM = {
   starsFrom: 6,
   starsTo: 6,
   /**
-   * Stat boost of every enemy Pokémon at the first and at the last fight. The first fight is a clear step above the end of
-   * Hard (×1.7 → ×2.1: entering Extreme must be felt), then it climbs. It follows the awakening ranks (×1.32 each):
-   * the end of Hard is ×1.7, and the fights that unlock rank r (Johto, Sinnoh, Kalos, the end) are ×1.7 × 1.32^r, less a little because the Megas
-   * (+100 base stats) are stronger than the species they come from.
+   * The average power of the enemies of each fight, by fight index: it only goes up, so the number shown to the player
+   * climbs fight after fight. It is set from what a team of 6-star Pokémon (the ones players have when they get here),
+   * choosing the right types and holding the awakening rank of that part, can beat 7 times out of 10: no awakening for the
+   * first fights, then rank 1 until the end of Johto (26), rank 2 until Sinnoh (52), rank 3 until Kalos (78), rank 4 after.
+   * (The species of each Arena make some fights harder or easier than their power says: about a quarter of them ask for
+   * one more rank, so the whole stays beatable without ever needing the rank that the fight itself unlocks.)
    */
-  boostFrom: 2.1,
-  boostTo: 4.8,
-  geometric: true,
-  curve: 1.2,
+  powerCurve: [
+    [0, 2950],
+    [8, 3100],
+    [25, 3550],
+    [51, 4100],
+    [77, 4800],
+    [111, 6200],
+  ] as [number, number][],
   flatLevel: true,
+  finals: true,
   megas: true,
   /** First clear: money × this, Balls × this */
   moneyFactor: 8,
+  /**
+   * But the early fights (whose base reward is tiny) pay more than 12 000 ₽ when the mode changes, without jumping straight to
+   * the 150 000 ₽ of the last Hard fights: the floor climbs from 50 000 ₽ and meets the × factor above around the 52nd fight,
+   * which takes over from there.
+   */
+  moneyFloor: [
+    [0, 50_000],
+    [25, 90_000],
+    [51, 170_000],
+  ] as [number, number][],
   ballFactor: 3,
   /** A won rematch pays the normal rematch money × this */
   repeatFactor: 3,
@@ -593,16 +649,24 @@ export interface AwakeningBadges {
   mode: 'hard' | 'extreme';
   /** Arenas of the mode to have beaten */
   badges: number;
-  /** What it means for the player: « le mode Hard », « Kanto et Johto en Extrême »… */
+  /** What it means for the player, after « il faut… » (« battre Alisma… en mode Hard », « finir Kanto et Johto en mode Extrême »…) */
   label: string;
 }
 const regionEnd = (name: string) => REGION_END[REGION_NAMES.indexOf(name)]!;
 export const AWAKENING_BADGES: AwakeningBadges[] = [
-  { mode: 'hard', badges: GYMS.length, label: 'tout le mode Hard' },
-  { mode: 'extreme', badges: regionEnd('Johto'), label: 'Kanto et Johto en mode Extrême' },
-  { mode: 'extreme', badges: regionEnd('Sinnoh'), label: 'Hoenn et Sinnoh en mode Extrême' },
-  { mode: 'extreme', badges: regionEnd('Kalos'), label: 'Unys et Kalos en mode Extrême' },
-  { mode: 'extreme', badges: GYMS.length, label: 'tout le mode Extrême' },
+  {
+    mode: 'hard',
+    badges: GYMS.length,
+    label: 'battre Alisma, la dernière dresseuse de Paldea, en mode Hard',
+  },
+  { mode: 'extreme', badges: regionEnd('Johto'), label: 'finir Kanto et Johto en mode Extrême' },
+  { mode: 'extreme', badges: regionEnd('Sinnoh'), label: 'finir Hoenn et Sinnoh en mode Extrême' },
+  { mode: 'extreme', badges: regionEnd('Kalos'), label: 'finir Unys et Kalos en mode Extrême' },
+  {
+    mode: 'extreme',
+    badges: GYMS.length,
+    label: 'battre Alisma, la dernière dresseuse de Paldea, en mode Extrême',
+  },
 ];
 /** The badge condition to reach `rank` (1 to 5) and whether the given progress meets it */
 export function awakeningBadgeCheck(rank: number, hardBadges: number, extremeBadges: number) {

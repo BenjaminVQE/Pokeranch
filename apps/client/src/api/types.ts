@@ -5,6 +5,8 @@ export interface Me {
   pseudo: string;
   avatar: string | null;
   starterSpeciesId: number | null;
+  /** The Professor Chen cinematics already shown to this player */
+  seenCinematics?: string[];
   /** E-mail accounts only (Google / Discord players have no password) */
   hasPassword?: boolean;
   /** Listed in ADMIN_IDS on the server */
@@ -17,6 +19,8 @@ export interface PlayerState {
   pity: { counter: number; threshold: number };
   totalOpened: number;
   nextDailyAt: string | null;
+  /** What the daily gift gives right now (the admins can change it) */
+  dailyReward: { pokedollars: number; balls: Record<BallType, number> };
   shinyCharm: boolean;
   shinyOdds: number;
 }

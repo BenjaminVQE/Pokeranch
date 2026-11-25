@@ -5,6 +5,7 @@ import type { RaidResultView } from '../../api/types';
 import { sfx } from '../../audio/sfx';
 import { PhaserOverlay } from '../../game/PhaserOverlay';
 import { RaidScene } from '../../game/RaidScene';
+import { useUi } from '../../stores/ui';
 import { ItemIcon, PokeSprite } from './common';
 
 // ---- Entrance + replay ------------------------------------------------------------------------------------------------
@@ -17,6 +18,11 @@ export function RaidReplay(props: { r: RaidResultView; me?: string; onClose: () 
 }
 
 function RaidReplayInner({ r, me, onClose }: { r: RaidResultView; me?: string; onClose: () => void }) {
+  // Tells the rest of the game that a fight is on (the cinematics wait for it to be over)
+  useEffect(() => {
+    useUi.getState().setRaidReplay(true);
+    return () => useUi.getState().setRaidReplay(false);
+  }, []);
   const [phase, setPhase] = useState<'entrance' | 'battle' | 'summary'>('entrance');
   const [speed, setSpeed] = useState(1);
   const speedRef = useRef({ value: 1 });

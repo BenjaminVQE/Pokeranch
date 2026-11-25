@@ -1,6 +1,7 @@
-import { getSpecies, scaledPct } from '@pokeranch/shared';
+import { getSpecies, monPower, scaledPct } from '@pokeranch/shared';
 import { artworkUrl } from '../../lib/assets';
 import { Modal, TypeBadge } from './common';
+import { EnemyPower } from './PowerTag';
 import { RaidDen } from './RaidDen';
 import { RaidLobby, useRaidState } from './RaidLobby';
 
@@ -34,6 +35,7 @@ export function RaidCrystalModal({ crystalId, onClose }: { crystalId: string; on
                 {getSpecies(crystal.speciesId).types.map((t) => (
                   <TypeBadge key={t} type={t} />
                 ))}
+                <EnemyPower value={monPower({ ...data.boss, speciesId: crystal.speciesId })} />
               </div>
               <p>
                 1 tentative par faille, que tu gagnes ou que tu perdes : elle n’a aucun lien avec les

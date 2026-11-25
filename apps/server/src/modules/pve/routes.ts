@@ -22,8 +22,9 @@ export async function pveRoutes(app: FastifyInstance) {
     return fightGrass(req.userId, zoneId, idempotencyKey);
   });
   app.post('/api/pve/gym', battleLimit, async (req) => {
-    await assertModeOpen(req.userId, 'gyms');
     const { gymIndex, hard, extreme, idempotencyKey } = gymSchema.parse(req.body);
+    // each difficulty of the Arenas can be switched off on its own
+    await assertModeOpen(req.userId, extreme ? 'gyms-extreme' : hard ? 'gyms-hard' : 'gyms');
     return fightGym(req.userId, gymIndex, idempotencyKey, extreme ? 'extreme' : hard ? 'hard' : 'normal');
   });
   app.post('/api/pve/tower', battleLimit, async (req) => {

@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
 import {
+  DAILY_TUNING_DEFAULT,
   GAME_MODES,
   RAID_TUNING_DEFAULT,
   TOWER_TUNING_DEFAULT,
@@ -8,6 +9,7 @@ import {
   applyAwakeningLive,
   type AwakeningTuning,
   type BallPrices,
+  type DailyTuning,
   ballPricesOf,
   type GameModeId,
   type RaidTuning,
@@ -52,6 +54,11 @@ export async function getDisabledModes(): Promise<GameModeId[]> {
   return v.disabled.filter((m): m is GameModeId => known.has(m));
 }
 export const setDisabledModes = (disabled: GameModeId[], by: string) => write('modes', { disabled }, by);
+/** Every mode open again */
+export async function resetModes() {
+  await db.delete(gameSettings).where(eq(gameSettings.key, 'modes'));
+  cache.delete('modes');
+}
 
 /** The Raid's tiers and rewards (the defaults of the game, or what an admin set) */
 export const getRaidTuning = () => read<RaidTuning>('raid', RAID_TUNING_DEFAULT);
@@ -92,4 +99,15 @@ export async function resetAwakeningTuning() {
   await db.delete(gameSettings).where(eq(gameSettings.key, 'awakening'));
   cache.delete('awakening');
   applyAwakeningLive(AWAKENING_TUNING_DEFAULT);
+}
+
+/** The daily gift (cooldown, Pokédollars, Balls): the defaults of the game, or what an admin set */
+export async function getDailyTuning(): Promise<DailyTuning> {
+  const t = await read<Partial<DailyTuning>>('daily', {});
+  return { ...DAILY_TUNING_DEFAULT, ...t, balls: { ...DAILY_TUNING_DEFAULT.balls, ...(t.balls ?? {}) } };
+}
+export const setDailyTuning = (t: DailyTuning, by: string) => write('daily', t, by);
+export async function resetDailyTuning() {
+  await db.delete(gameSettings).where(eq(gameSettings.key, 'daily'));
+  cache.delete('daily');
 }

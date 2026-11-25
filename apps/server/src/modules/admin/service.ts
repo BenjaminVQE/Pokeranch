@@ -20,6 +20,7 @@ import {
   adminLog,
   authCredentials,
   ballsInventory,
+  battles,
   bossEvents,
   guildMembers,
   pokemonInstances,
@@ -730,4 +731,172 @@ export async function suspects(days: number, limit = 60): Promise<Suspect[]> {
     });
   }
   return out.sort((a, b) => b.score - a.score || b.actions - a.actions).slice(0, limit);
+}
+
+export interface GymClearsFilter {
+  mode?: 'normal' | 'hard' | 'extreme';
+  gym?: number;
+  firstOnly?: boolean;
+  limit?: number;
+  /** Only the fights of this player */
+  userId?: string;
+}
+
+/**
+ * How the players beat the Arenas: the fights won (newest first) with each player's team (species, stars, level, awakening) and the
+ * partner whose talent was on, and a summary of what is used the most among the latest ones.
+ */
+export async function gymClears(f: GymClearsFilter) {
+  const conds = [eq(battles.mode, 'gym'), eq(battles.winner, 0)];
+  if (f.userId) conds.push(eq(battles.userId, f.userId));
+  // `ref` is the Arena index, prefixed by h (Hard) or x (Extreme)
+  const refs = (m: string, n: number) => (m === 'hard' ? `h${n}` : m === 'extreme' ? `x${n}` : String(n));
+  if (f.gym !== undefined) {
+    const modes = f.mode ? [f.mode] : ['normal', 'hard', 'extreme'];
+    conds.push(
+      inArray(
+        battles.ref,
+        modes.map((m) => refs(m, f.gym!)),
+      ),
+    );
+  } else if (f.mode === 'normal') conds.push(sql`${battles.ref} ~ '^[0-9]+$'`);
+  else if (f.mode === 'hard') conds.push(sql`${battles.ref} ~ '^h[0-9]+$'`);
+  else if (f.mode === 'extreme') conds.push(sql`${battles.ref} ~ '^x[0-9]+$'`);
+  if (f.firstOnly) conds.push(sql`${battles.rewards}->>'firstClear' = 'true'`);
+  const where = and(...conds);
+  const limit = Math.max(1, Math.min(300, f.limit ?? 60));
+
+  const [totalRow] = await db.select({ n: count() }).from(battles).where(where);
+  const total = totalRow?.n ?? 0;
+  type Mon = { speciesId: number; stars: number; level: number; awakening?: number; shiny?: boolean };
+  type Partner = { speciesId: number; stars?: number; talent: string } | null;
+  const SAMPLE = 600;
+  const fetched = await db
+    .select({
+      id: battles.id,
+      at: battles.createdAt,
+      ref: battles.ref,
+      team: battles.playerTeam,
+      rewards: battles.rewards,
+      userId: battles.userId,
+      pseudo: users.pseudo,
+    })
+    .from(battles)
+    .innerJoin(users, eq(users.id, battles.userId))
+    .where(where)
+    .orderBy(desc(battles.id))
+    .limit(Math.max(limit, SAMPLE));
+
+  const parse = (ref: string) => {
+    const mode = ref.startsWith('h') ? 'hard' : ref.startsWith('x') ? 'extreme' : 'normal';
+    return { mode, gymIndex: Number(ref.replace(/^[hx]/, '')) };
+  };
+  const rows = fetched.slice(0, limit).map((r) => {
+    const { mode, gymIndex } = parse(r.ref);
+    const gym = GYMS[gymIndex];
+    const rewards = r.rewards as { partner?: Partner; firstClear?: boolean };
+    return {
+      id: r.id,
+      at: r.at,
+      userId: r.userId,
+      pseudo: r.pseudo,
+      mode,
+      gymIndex,
+      leader: gym?.leader ?? '?',
+      region: gym?.region ?? '?',
+      team: (r.team as Mon[]).map((m) => ({
+        speciesId: m.speciesId,
+        stars: m.stars,
+        level: m.level,
+        awakening: m.awakening ?? 0,
+        shiny: !!m.shiny,
+      })),
+      partner: rewards.partner ?? null,
+      firstClear: !!rewards.firstClear,
+    };
+  });
+
+  // What is used the most among the latest wins (a Pokémon counts once per fight)
+  const sample = fetched.slice(0, SAMPLE);
+  const species = new Map<number, number>();
+  const partners = new Map<string, { speciesId: number; talent: string; n: number }>();
+  let stars = 0;
+  let awakening = 0;
+  let mons = 0;
+  for (const r of sample) {
+    const team = r.team as Mon[];
+    for (const id of new Set(team.map((m) => m.speciesId))) species.set(id, (species.get(id) ?? 0) + 1);
+    for (const m of team) {
+      stars += m.stars;
+      awakening += m.awakening ?? 0;
+      mons++;
+    }
+    const p = (r.rewards as { partner?: Partner }).partner;
+    if (p) {
+      const k = `${p.speciesId}:${p.talent}`;
+      const cur = partners.get(k) ?? { speciesId: p.speciesId, talent: p.talent, n: 0 };
+      cur.n++;
+      partners.set(k, cur);
+    }
+  }
+  const top = <T>(list: T[], key: (t: T) => number, n: number) =>
+    list.sort((a, b) => key(b) - key(a)).slice(0, n);
+  return {
+    total,
+    rows,
+    summary: {
+      sample: sample.length,
+      avgStars: mons ? Math.round((stars / mons) * 100) / 100 : 0,
+      avgAwakening: mons ? Math.round((awakening / mons) * 100) / 100 : 0,
+      withoutPartner: sample.filter((r) => !(r.rewards as { partner?: Partner }).partner).length,
+      species: top(
+        [...species.entries()].map(([speciesId, n]) => ({ speciesId, n })),
+        (x) => x.n,
+        12,
+      ),
+      partners: top([...partners.values()], (x) => x.n, 8),
+    },
+  };
+}
+
+/** The players who won Arena fights, to pick one and look at how they play: wins, last win and how far they got in each difficulty */
+export async function gymClearPlayers(f: { q?: string; limit?: number }) {
+  const limit = Math.max(1, Math.min(200, f.limit ?? 50));
+  const q = f.q?.trim();
+  const rows = await db
+    .select({
+      userId: battles.userId,
+      pseudo: users.pseudo,
+      wins: count(),
+      firstClears: sql<number>`count(*) filter (where ${battles.rewards}->>'firstClear' = 'true')`.mapWith(
+        Number,
+      ),
+      lastAt: sql<Date>`max(${battles.createdAt})`.mapWith((v) => new Date(v)),
+      normal: pveProgress.gymBadges,
+      hard: pveProgress.hardBadges,
+      extreme: pveProgress.extremeBadges,
+    })
+    .from(battles)
+    .innerJoin(users, eq(users.id, battles.userId))
+    .leftJoin(pveProgress, eq(pveProgress.userId, battles.userId))
+    .where(and(eq(battles.mode, 'gym'), eq(battles.winner, 0), q ? ilike(users.pseudo, `%${q}%`) : undefined))
+    .groupBy(
+      battles.userId,
+      users.pseudo,
+      pveProgress.gymBadges,
+      pveProgress.hardBadges,
+      pveProgress.extremeBadges,
+    )
+    .orderBy(desc(sql`max(${battles.createdAt})`))
+    .limit(limit);
+  return {
+    players: rows.map((r) => ({
+      userId: r.userId,
+      pseudo: r.pseudo,
+      wins: r.wins,
+      firstClears: r.firstClears,
+      lastAt: r.lastAt,
+      progress: { normal: r.normal ?? 0, hard: r.hard ?? 0, extreme: r.extreme ?? 0 },
+    })),
+  };
 }

@@ -34,6 +34,7 @@ import { SettingsPage } from './pages/SettingsPage';
 import { BattleOverlay } from './components/BattleOverlay';
 import { AdminPage } from './pages/AdminPage';
 import { GachaPage } from './pages/GachaPage';
+import { CinematicHost } from './components/CinematicHost';
 import { IntroPage } from './pages/IntroPage';
 import { LoginPage } from './pages/LoginPage';
 import { ResetPasswordPage } from './components/EmailAuth';
@@ -251,6 +252,7 @@ export function App() {
       <TypeChart />
       <RaidDock />
       <PatchNotesHost />
+      <CinematicHost />
       <AnnouncementHost />
       <ProfileModal />
       <OpeningOverlay />

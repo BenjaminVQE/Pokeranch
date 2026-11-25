@@ -260,7 +260,12 @@ export async function fight(
       pokedollars: 0,
       balls: {},
       partner: partner
-        ? { speciesId: partner.speciesId, talent: partner.talent.slug, weather: talent.weather }
+        ? {
+            speciesId: partner.speciesId,
+            stars: partner.stars,
+            talent: partner.talent.slug,
+            weather: talent.weather,
+          }
         : null,
     };
     if (won) {

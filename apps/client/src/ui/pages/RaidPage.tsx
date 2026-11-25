@@ -1,6 +1,7 @@
-import { BALLS, getSpecies, scaledPct, type BallType } from '@pokeranch/shared';
+import { BALLS, getSpecies, monPower, scaledPct, type BallType } from '@pokeranch/shared';
 import { artworkUrl } from '../../lib/assets';
 import { ItemIcon, TypeBadge } from '../components/common';
+import { EnemyPower } from '../components/PowerTag';
 import { RaidDen } from '../components/RaidDen';
 import { RaidLobby, useRaidState } from '../components/RaidLobby';
 
@@ -32,6 +33,7 @@ export function RaidPage() {
             <span>
               Tentatives : <b>{data.attemptsLeft}</b> / {data.attemptsPerDay}
             </span>
+            <EnemyPower value={monPower(data.boss)} />
           </div>
         </div>
       </section>

@@ -2200,7 +2200,10 @@ main:has(.world-page) {
 }
 .team-slot .slot-name {
   display: grid;
+  justify-items: center;
+  text-align: center;
   min-width: 0;
+  max-width: 100%;
   line-height: 1.2;
 }
 .team-slot .slot-name b {
@@ -11426,4 +11429,360 @@ body:has(.auto-lock) .toasts {
 }
 .gym-team .star-chip b {
   font-size: 1em;
+}
+.daily-card .daily-gift {
+  display: block;
+  margin-top: 2px;
+  color: var(--gold);
+  font-weight: 800;
+}
+
+/* Average power of the opponents (gyms, Tower, Raids) and what it means for the player's team */
+.enemy-power {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+.tower-power {
+  display: flex;
+  justify-content: center;
+  margin: 6px 0;
+}
+.team-slot .slot-name .rank-badge {
+  justify-self: center;
+  margin-top: 2px;
+}
+
+/* Settings: the sections are tabs */
+.settings-tabs {
+  justify-content: center;
+  flex-wrap: wrap;
+  margin: 0 0 14px;
+}
+.settings-tabs button {
+  flex-direction: row;
+}
+.settings-tabs button.danger-tab:not(.active) {
+  color: #fca5a5;
+  border-color: rgba(248, 113, 113, 0.35);
+}
+.settings-tabs + .settings-section,
+.settings-tabs ~ .settings-section:first-of-type {
+  margin-top: 6px;
+}
+
+/* Professor Chen cinematics (fusion, awakening): the introduction's stage, over the game */
+.intro.cine {
+  z-index: 95;
+  /* the Professor's laboratory (drawn pixel art), a little darkened so that the dialogue reads well */
+  background:
+    linear-gradient(180deg, rgba(8, 12, 28, 0.12), rgba(8, 12, 28, 0.45)),
+    url('/assets/backgrounds/lab.svg') center bottom / cover;
+  image-rendering: pixelated;
+}
+.cine-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.cine-trio {
+  display: flex;
+  gap: 14px;
+}
+.cine-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.8);
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  animation: intro-pop 0.5s ease both;
+}
+.cine-single {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: #fff;
+}
+.cine-single img {
+  height: 180px;
+  filter: drop-shadow(0 6px 0 rgba(0, 0, 0, 0.35));
+  animation: intro-pop 0.5s ease both;
+}
+.cine-single small {
+  color: #fde68a;
+  font-weight: 800;
+}
+.cine-stars {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 900;
+}
+.cine-merge {
+  position: relative;
+  width: 360px;
+  height: 230px;
+}
+.cine-merge .cine-in {
+  position: absolute;
+  left: 50%;
+  top: 30px;
+  height: 140px;
+  margin-left: -70px;
+  transform: translateX(var(--dx));
+  animation: cine-converge 2.4s ease-in-out 0.6s both;
+}
+.cine-merge .cine-out {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  opacity: 0;
+  animation: cine-appear 0.9s ease 2.7s both;
+}
+.cine-merge .cine-out img {
+  height: 170px;
+  filter: drop-shadow(0 0 18px #fde047);
+}
+@keyframes cine-converge {
+  0% {
+    opacity: 1;
+    transform: translateX(var(--dx));
+  }
+  70% {
+    opacity: 1;
+    transform: translateX(0) scale(1.05);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(0) scale(0.6);
+  }
+}
+@keyframes cine-appear {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.cine-gauge {
+  /* (the gauge of the Collection grows in a row of flex items: here it is a plain bar) */
+  flex: none;
+  width: 260px;
+  height: 22px;
+}
+.cine-gauge > div {
+  width: 6%;
+  /* fills once, then stays full */
+  animation: cine-fill 2.6s ease-out 0.5s both;
+}
+@keyframes cine-fill {
+  from {
+    width: 6%;
+  }
+  to {
+    width: 100%;
+  }
+}
+.cine-badges {
+  display: flex;
+  gap: 22px;
+}
+.cine-badges > span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 14px 20px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.8);
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  color: #fff;
+  animation: intro-pop 0.5s ease both;
+}
+.cine-badges > span:nth-child(2) {
+  animation-delay: 0.2s;
+  border-color: #a855f7;
+}
+.cine-badges small {
+  color: #fde68a;
+  font-weight: 800;
+}
+/* The ghost button of the cinematics sits on the white dialogue box: dark text, not the light one made for dark panels */
+.intro-box .cine-actions .btn-ghost {
+  background: #e2e8f0;
+  color: #334155;
+  border-color: #94a3b8;
+  box-shadow: 0 3px 0 #94a3b8;
+}
+.intro-box .cine-actions .btn-ghost:hover {
+  background: #cbd5e1;
+}
+.cine-actions .btn {
+  min-height: 44px;
+  font-size: 13px;
+}
+.cine-sound {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  z-index: 3;
+}
+
+/* Admin: how the players beat the Arenas */
+.gym-clears .gc-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 14px;
+  margin-bottom: 10px;
+}
+.gym-clears .gc-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.gym-clears .gc-top > span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 56px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  font-size: 11px;
+}
+.gym-clears .gc-top small {
+  max-width: 76px;
+  text-align: center;
+  line-height: 1.1;
+  color: #94a3b8;
+}
+.gym-clears .gc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.gym-clears .gc-row {
+  display: grid;
+  grid-template-columns: 130px 190px 1fr 140px;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border-left: 4px solid #3b82f6;
+}
+.gym-clears .gc-row.hard {
+  border-left-color: #ef4444;
+}
+.gym-clears .gc-row.extreme {
+  border-left-color: #a855f7;
+}
+.gym-clears .gc-who,
+.gym-clears .gc-gym {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.gym-clears .gc-who small,
+.gym-clears .gc-gym small {
+  color: #94a3b8;
+}
+.gym-clears .gc-mode {
+  align-self: flex-start;
+  padding: 0 8px;
+  border-radius: 99px;
+  font-size: 10px;
+  font-weight: 900;
+  background: #1d4ed8;
+}
+.gym-clears .gc-mode.hard {
+  background: #b91c1c;
+}
+.gym-clears .gc-mode.extreme {
+  background: #7e22ce;
+}
+.gym-clears .gc-team {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.gym-clears .gc-team > span,
+.gym-clears .gc-partner > span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  font-size: 11px;
+}
+.gym-clears .gc-partner small {
+  max-width: 120px;
+  text-align: center;
+  line-height: 1.1;
+}
+@media (max-width: 900px) {
+  .gym-clears .gc-row {
+    grid-template-columns: 1fr;
+  }
+}
+.gym-clears .gc-players {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 8px;
+}
+.gym-clears .gc-player {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #fff;
+  text-align: left;
+  cursor: pointer;
+}
+.gym-clears .gc-player:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.gym-clears .gc-player small {
+  color: #94a3b8;
+}
+.gym-clears .gc-progress {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 10px;
+  font-weight: 800;
+}
+.gym-clears .gc-progress span {
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: #1d4ed8;
+}
+.gym-clears .gc-progress .hard {
+  background: #b91c1c;
+}
+.gym-clears .gc-progress .extreme {
+  background: #7e22ce;
+}
+.gym-clears .gc-title {
+  font-size: 16px;
+  align-self: center;
 }

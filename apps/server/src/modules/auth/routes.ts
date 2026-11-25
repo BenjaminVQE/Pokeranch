@@ -1,6 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
 import {
+  CINEMATIC_IDS,
   changePasswordSchema,
   devLoginSchema,
   forgotPasswordSchema,
@@ -10,7 +12,7 @@ import {
   registerSchema,
   resetPasswordSchema,
 } from '@pokeranch/shared';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { env } from '../../env';
 import { db } from '../../db/client';
 import { users } from '../../db/schema';
@@ -282,6 +284,16 @@ export async function authRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
+  // A Professor Chen cinematic was shown (or skipped): it is not shown again to this player
+  app.post('/api/auth/cinematic', { preHandler: requireAuth }, async (req) => {
+    const { id } = z.object({ id: z.enum(CINEMATIC_IDS) }).parse(req.body);
+    const [row] = await db
+      .update(users)
+      .set({ seenCinematics: sql`array_append(array_remove(${users.seenCinematics}, ${id}), ${id})` })
+      .where(eq(users.id, req.userId))
+      .returning({ seenCinematics: users.seenCinematics });
+    return { seenCinematics: row?.seenCinematics ?? [] };
+  });
   app.get('/api/auth/me', async (req) => {
     const userId = await getSessionUserId(req);
     if (!userId) return { user: null };
@@ -291,6 +303,7 @@ export async function authRoutes(app: FastifyInstance) {
         pseudo: users.pseudo,
         avatar: users.avatar,
         starterSpeciesId: users.starterSpeciesId,
+        seenCinematics: users.seenCinematics,
       })
       .from(users)
       .where(eq(users.id, userId));

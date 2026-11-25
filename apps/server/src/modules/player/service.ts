@@ -1,11 +1,11 @@
 import { eq } from 'drizzle-orm';
-import { BALL_TYPES, DAILY, GACHA, ballsPrice, shinyChance, type BallType } from '@pokeranch/shared';
+import { BALL_TYPES, GACHA, ballsPrice, shinyChance, type BallType } from '@pokeranch/shared';
 import { db, type Tx } from '../../db/client';
 import { ballsInventory, gachaPity, wallets } from '../../db/schema';
 import { addBalls, addPokedollars, lockWallet } from '../../lib/economy';
 import { GameError } from '../../lib/errors';
 import { withIdempotency } from '../../lib/idempotency';
-import { getBallPrices } from '../../lib/settings';
+import { getBallPrices, getDailyTuning } from '../../lib/settings';
 import { hasShinyCharm } from '../pokedex/service';
 
 export async function getBalls(tx: Tx | typeof db, userId: string): Promise<Record<BallType, number>> {
@@ -19,8 +19,9 @@ export async function getPlayerState(userId: string) {
   const [wallet] = await db.select().from(wallets).where(eq(wallets.userId, userId));
   const [pity] = await db.select().from(gachaPity).where(eq(gachaPity.userId, userId));
   if (!wallet) throw new GameError(404, 'Joueur introuvable.');
+  const daily = await getDailyTuning();
   const nextDailyAt = wallet.lastDailyAt
-    ? new Date(wallet.lastDailyAt.getTime() + DAILY.cooldownHours * 3600_000).toISOString()
+    ? new Date(wallet.lastDailyAt.getTime() + daily.cooldownHours * 3600_000).toISOString()
     : null;
   return {
     pokedollars: wallet.pokedollars,
@@ -29,12 +30,14 @@ export async function getPlayerState(userId: string) {
     pity: { counter: pity?.counter ?? 0, threshold: GACHA.pityThreshold },
     totalOpened: pity?.totalOpened ?? 0,
     nextDailyAt,
+    dailyReward: { pokedollars: daily.pokedollars, balls: daily.balls },
     shinyCharm: await hasShinyCharm(db, userId),
     shinyOdds: Math.round(1 / shinyChance(await hasShinyCharm(db, userId))),
   };
 }
 
 export async function claimDaily(userId: string, idempotencyKey: string) {
+  const DAILY = await getDailyTuning();
   return withIdempotency(userId, idempotencyKey, async (tx) => {
     const w = await lockWallet(tx, userId);
     const now = new Date();
@@ -47,6 +50,7 @@ export async function claimDaily(userId: string, idempotencyKey: string) {
       reward: { pokedollars: DAILY.pokedollars, balls: DAILY.balls },
       pokedollars,
       balls: await getBalls(tx, userId),
+      nextDailyAt: new Date(now.getTime() + DAILY.cooldownHours * 3600_000).toISOString(),
     };
   });
 }

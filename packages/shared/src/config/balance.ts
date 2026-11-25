@@ -129,12 +129,28 @@ export const STARTING = {
   balls: { poke: 10, great: 0, ultra: 0, master: 0 } as Record<BallType, number>,
 };
 
-export const DAILY = {
+/**
+ * The daily gift. Tunable live by the admins (the server keeps the current values; these are the defaults).
+ */
+export interface DailyTuning {
   /** Claimable every N hours */
+  cooldownHours: number;
+  pokedollars: number;
+  balls: Record<BallType, number>;
+}
+export const DAILY: DailyTuning = {
   cooldownHours: 20,
   /** 3 000 ₽ = 30 Poké Balls or a little over 4 Super Balls (100 / 700 ₽ in the shop) */
   pokedollars: 3000,
-  balls: { poke: 3, great: 1, ultra: 0, master: 0 } as Record<BallType, number>,
+  balls: { poke: 3, great: 1, ultra: 0, master: 0 },
+};
+export const DAILY_TUNING_DEFAULT: DailyTuning = DAILY;
+/** Limits the admins can set (checked by the server, used by the form) */
+export const DAILY_LIMITS = {
+  minCooldownHours: 1,
+  maxCooldownHours: 168,
+  maxPokedollars: 10_000_000,
+  maxBalls: 10_000,
 };
 
 /** Pokédex completion milestones (percent of every Pokémon of the Pokédex, regional forms included) and their rewards */
@@ -180,7 +196,8 @@ export const WEEKLY = {
   >,
   pointsPerShiny: 200,
   pointsPerNewSpecies: 10,
-  pointsPerFusion: 3,
+  /** Fusion: points by the number of stars the result reaches, index = stars − 2 (a fusion to ★6 needs 243 copies: it pays much more) */
+  pointsPerFusion: [20, 100, 500, 1000, 2000] as number[],
   /** Awakening: points when a rank is reached, index = the rank reached minus 1 (a long climb, so it pays more with each rank) */
   pointsPerAwakening: [50, 100, 160, 240, 350] as number[],
   pointsPerWin: { grass: 2, gym: 40, tower: 25 } as Record<'grass' | 'gym' | 'tower', number>,
@@ -188,7 +205,7 @@ export const WEEKLY = {
    * Weekly ceilings of the points that can be farmed: opening Balls (captures) and the tall grass stop counting after
    * these many points a week, so that they cannot take over the board. Fights that are harder to repeat are not capped.
    */
-  caps: { pulls: 25_000, grass: 2000 },
+  caps: { pulls: 25_000, grass: 25_000 },
   /**
    * The World counts too, so that its hour of play weighs about as much as an hour of fights. Gathering and camps
    * are partly idle income: together they stop counting after `farmCap` points a week. Fights between players
@@ -1064,3 +1081,7 @@ export const RAID = {
 
 /** The highest Tower floor an admin can set for a player (the Tower itself has no end, the form needs a limit) */
 export const TOWER_ADMIN_MAX_FLOOR = 999;
+
+/** Weekly points of a fusion that gives a Pokémon `stars` stars (2 to 6) */
+export const fusionPoints = (stars: number) =>
+  WEEKLY.pointsPerFusion[Math.max(0, Math.min(WEEKLY.pointsPerFusion.length - 1, stars - 2))]!;

@@ -25,6 +25,21 @@ export function computePower(speciesId: number, stars: number, level: number, aw
   return Object.values(s).reduce((a, b) => a + b, 0);
 }
 
+/** What a fighter needs for its power: species, stars, level, and (enemies) the stat boost */
+export interface PowerMon {
+  speciesId: number;
+  stars: number;
+  level: number;
+  awakening?: number;
+  boost?: number;
+}
+/** The power of a fighter as it fights: its stats count, with the stat boost of the enemies above the Tower's Summit */
+export const monPower = (m: PowerMon) =>
+  Math.round(computePower(m.speciesId, m.stars, m.level, m.awakening ?? 0) * (m.boost ?? 1));
+/** The average power of a team (0 for an empty one): a hint of how strong the opponents are */
+export const averagePower = (team: PowerMon[]) =>
+  team.length ? Math.round(team.reduce((s, m) => s + monPower(m), 0) / team.length) : 0;
+
 /** The level that actually feeds the stats in the World: the real level pulled toward a reference level */
 export const worldStatLevel = (level: number) =>
   Math.max(1, Math.round(WORLD.power.refLevel + (level - WORLD.power.refLevel) * WORLD.power.levelWeight));

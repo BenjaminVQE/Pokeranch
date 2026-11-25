@@ -16,6 +16,25 @@ import { TitleBanner } from '../components/TitleBanner';
 
 const DELETE_WORD = 'SUPPRIMER';
 
+/** The settings are split in tabs, so that nobody has to scroll through everything */
+const TABS = [
+  { id: 'account', label: 'Compte' },
+  { id: 'friends', label: 'Parrainage et code' },
+  { id: 'game', label: 'Jeu et affichage' },
+  { id: 'sound', label: 'Son' },
+  { id: 'danger', label: 'Zone dangereuse' },
+] as const;
+type TabId = (typeof TABS)[number]['id'];
+const TAB_KEY = 'pokeranch.settings.tab';
+const loadTab = (): TabId => {
+  try {
+    const v = localStorage.getItem(TAB_KEY);
+    return TABS.some((t) => t.id === v) ? (v as TabId) : 'account';
+  } catch {
+    return 'account';
+  }
+};
+
 export function SettingsPage() {
   const { data: me } = useMe();
   const { data: guild } = useGuild();
@@ -24,6 +43,15 @@ export function SettingsPage() {
     queryFn: () => api.get<Profile>('/api/profile/me'),
   });
   const user = me?.user;
+  const [tab, setTab] = useState<TabId>(loadTab);
+  const pick = (t: TabId) => {
+    setTab(t);
+    try {
+      localStorage.setItem(TAB_KEY, t);
+    } catch {
+      /* the tab just is not remembered */
+    }
+  };
   const since = profile?.user.createdAt ? new Date(profile.user.createdAt).toLocaleDateString('fr-FR') : null;
 
   return (
@@ -36,66 +64,96 @@ export function SettingsPage() {
         </div>
       </header>
 
-      <h3 className="settings-section">Compte</h3>
-      <section className="settings-card">
-        <h4>Compte</h4>
-        <div className="settings-account">
-          <span className="avatar-initial show">{user?.pseudo?.[0]?.toUpperCase()}</span>
-          <div>
-            <b>{user?.pseudo}</b>
-            <small>
-              {since ? `Dresseur depuis le ${since}` : 'Dresseur'}
-              {guild?.guild ? ` · guilde ${guild.guild.name} [${guild.guild.tag}]` : ''}
-            </small>
-          </div>
-        </div>
-        <DiscordLink />
-        <DiscordReward />
-      </section>
+      <div className="settings-tabs gen-tabs" role="tablist">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            role="tab"
+            aria-selected={tab === t.id}
+            className={`${tab === t.id ? 'active' : ''} ${t.id === 'danger' ? 'danger-tab' : ''}`}
+            onClick={() => {
+              sfx.click();
+              pick(t.id);
+            }}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
 
-      {me?.user?.hasPassword && (
+      {tab === 'account' && (
         <>
-          <h3 className="settings-section">Sécurité</h3>
-          <ChangePassword />
+          <section className="settings-card">
+            <h4>Compte</h4>
+            <div className="settings-account">
+              <span className="avatar-initial show">{user?.pseudo?.[0]?.toUpperCase()}</span>
+              <div>
+                <b>{user?.pseudo}</b>
+                <small>
+                  {since ? `Dresseur depuis le ${since}` : 'Dresseur'}
+                  {guild?.guild ? ` · guilde ${guild.guild.name} [${guild.guild.tag}]` : ''}
+                </small>
+              </div>
+            </div>
+            <DiscordLink />
+            <DiscordReward />
+          </section>
+
+          {me?.user?.hasPassword && (
+            <>
+              <h3 className="settings-section">Sécurité</h3>
+              <ChangePassword />
+            </>
+          )}
         </>
       )}
 
-      <h3 className="settings-section">Parrainage</h3>
-      <Referral />
+      {tab === 'friends' && (
+        <>
+          <h3 className="settings-section">Parrainage</h3>
+          <Referral />
 
-      <h3 className="settings-section">Code</h3>
-      <RedeemCode />
+          <h3 className="settings-section">Code</h3>
+          <RedeemCode />
+        </>
+      )}
 
-      <h3 className="settings-section">Ouverture des Balls</h3>
-      <section className="settings-card">
-        <h4>Animations</h4>
-        <p className="hint">
-          Choisis à partir de quelle rareté l’animation est jouée : en dessous, le résultat s’affiche
-          directement. Un Chromatique est toujours animé, et dans une ouverture en lot seuls les Pokémon qui
-          atteignent la rareté choisie sont animés (le résumé liste tout).
-        </p>
-        <OpeningSkipSelect />
-      </section>
+      {tab === 'game' && (
+        <>
+          <h3 className="settings-section">Ouverture des Balls</h3>
+          <section className="settings-card">
+            <h4>Animations</h4>
+            <p className="hint">
+              Choisis à partir de quelle rareté l’animation est jouée : en dessous, le résultat s’affiche
+              directement. Un Chromatique est toujours animé, et dans une ouverture en lot seuls les Pokémon
+              qui atteignent la rareté choisie sont animés (le résumé liste tout).
+            </p>
+            <OpeningSkipSelect />
+          </section>
 
-      <h3 className="settings-section">Son</h3>
-      <section className="settings-card">
-        <h4>Volume</h4>
-        <div className="settings-sound">
-          <SoundSettings />
-        </div>
-      </section>
+          <h3 className="settings-section">Affichage</h3>
+          <section className="settings-card">
+            <h4>Combats</h4>
+            <AntialiasToggle />
+          </section>
+        </>
+      )}
 
-      <h3 className="settings-section">Affichage</h3>
-      <section className="settings-card">
-        <h4>Combats</h4>
-        <AntialiasToggle />
-      </section>
+      {tab === 'sound' && (
+        <section className="settings-card">
+          <h4>Volume</h4>
+          <div className="settings-sound">
+            <SoundSettings />
+          </div>
+        </section>
+      )}
 
-      <h3 className="settings-section">Zone dangereuse</h3>
-      <DeleteAccount
-        hasGuild={!!guild?.guild}
-        leaderWithMembers={guild?.guild?.role === 'leader' && guild.guild.members.length > 1}
-      />
+      {tab === 'danger' && (
+        <DeleteAccount
+          hasGuild={!!guild?.guild}
+          leaderWithMembers={guild?.guild?.role === 'leader' && guild.guild.members.length > 1}
+        />
+      )}
     </div>
   );
 }

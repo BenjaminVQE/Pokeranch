@@ -32,6 +32,8 @@ export const users = pgTable(
     starterSpeciesId: smallint('starter_species_id'),
     /** PvE team (up to 3 instance ids); empty = best Pokémon automatically */
     pveTeam: uuid('pve_team').array().notNull().default([]),
+    /** The Professor Chen cinematics already shown to this player (ids of CINEMATIC_IDS) */
+    seenCinematics: text('seen_cinematics').array().notNull().default([]),
     /** Suspended by an admin: cannot sign in */
     bannedAt: timestamp('banned_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

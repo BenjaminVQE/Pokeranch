@@ -16,6 +16,7 @@ import { Modal, PokeSprite } from './common';
 import { PowerTag } from './PowerTag';
 import { AttackStyleIcon } from './AttackStyle';
 import { RankBadge } from './StarChip';
+import { plain } from '../../lib/text';
 
 type Sort = 'power' | 'level' | 'stars' | 'dex' | 'rarity';
 const LEVEL_STEPS = [1, 10, 20, 30, 50, 70, 100];
@@ -47,7 +48,7 @@ export function usePokemonFilters(list: Instance[] | undefined, exclude: string[
     return (
       [...(list ?? [])]
         .filter((m) => !exclude.includes(m.id))
-        .filter((m) => !q || getSpecies(m.speciesId).name.toLowerCase().includes(q.toLowerCase()))
+        .filter((m) => !q || plain(getSpecies(m.speciesId).name).includes(plain(q)))
         .filter((m) => !rarity || getSpecies(m.speciesId).rarity === rarity)
         .filter((m) => !type || getSpecies(m.speciesId).types.includes(type))
         .filter((m) => m.level >= minLevel)

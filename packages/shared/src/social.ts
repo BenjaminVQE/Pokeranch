@@ -52,7 +52,7 @@ export function weeklyPointsTable(): PointsSection[] {
     {
       title: 'Fusion et éveil',
       rows: [
-        { label: 'Fusion réussie', pts: `+${nf(w.pointsPerFusion)}` },
+        ...w.pointsPerFusion.map((p, i) => ({ label: `Fusion vers ${i + 2} ★`, pts: `+${nf(p)}` })),
         ...w.pointsPerAwakening.map((p, i) => ({ label: `Éveil : rang ${i + 1} atteint`, pts: `+${nf(p)}` })),
       ],
     },

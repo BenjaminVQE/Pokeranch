@@ -1,6 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import {
+  DAILY_LIMITS,
+  DAILY_TUNING_DEFAULT,
   RARITIES,
   TOWER_ADMIN_MAX_FLOOR,
   TYPE_SLUGS,
@@ -27,7 +29,10 @@ import {
   resetRaidTuning,
   setRaidTuning,
   getTowerTuning,
+  resetDailyTuning,
   resetTowerTuning,
+  getDailyTuning,
+  setDailyTuning,
   setDisabledModes,
   setTowerTuning,
 } from '../../lib/settings';
@@ -69,6 +74,8 @@ import {
   setTowerFloor,
   setBadges,
   setBanned,
+  gymClears,
+  gymClearPlayers,
   suspects,
   usageStats,
 } from './service';
@@ -236,6 +243,29 @@ export async function adminRoutes(app: FastifyInstance) {
     await logAdmin(req.userId, 'raid_settings', null, { reset: true });
     return { tuning: RAID_TUNING_DEFAULT, defaults: RAID_TUNING_DEFAULT };
   });
+  // Live settings: the daily gift
+  app.get('/api/admin/settings/daily', async () => ({
+    tuning: await getDailyTuning(),
+    defaults: DAILY_TUNING_DEFAULT,
+  }));
+  app.post('/api/admin/settings/daily', async (req) => {
+    const ball = z.number().int().min(0).max(DAILY_LIMITS.maxBalls);
+    const b = z
+      .object({
+        cooldownHours: z.number().min(DAILY_LIMITS.minCooldownHours).max(DAILY_LIMITS.maxCooldownHours),
+        pokedollars: z.number().int().min(0).max(DAILY_LIMITS.maxPokedollars),
+        balls: z.object({ poke: ball, great: ball, ultra: ball, master: ball }),
+      })
+      .parse(req.body);
+    await setDailyTuning(b, req.userId);
+    await logAdmin(req.userId, 'daily_settings', null, b);
+    return { tuning: b, defaults: DAILY_TUNING_DEFAULT };
+  });
+  app.post('/api/admin/settings/daily/reset', async (req) => {
+    await resetDailyTuning();
+    await logAdmin(req.userId, 'daily_settings', null, { reset: true });
+    return { tuning: DAILY_TUNING_DEFAULT, defaults: DAILY_TUNING_DEFAULT };
+  });
   // Live settings: the Tower's money beyond the first floors
   app.get('/api/admin/settings/tower', async () => ({
     tuning: await getTowerTuning(),
@@ -259,6 +289,31 @@ export async function adminRoutes(app: FastifyInstance) {
     return { tuning: TOWER_TUNING_DEFAULT, defaults: TOWER_TUNING_DEFAULT };
   });
   // What players use (pages opened, actions done), over the last days
+  // How the players beat the Arenas: who won fights, then the teams and partners of the fights of one player
+  app.get('/api/admin/gym-clears/players', async (req) => {
+    const q = z
+      .object({ q: z.string().max(40).optional(), limit: z.coerce.number().int().min(1).max(200).optional() })
+      .parse(req.query);
+    return gymClearPlayers(q);
+  });
+  app.get('/api/admin/gym-clears', async (req) => {
+    const q = z
+      .object({
+        mode: z.enum(['normal', 'hard', 'extreme']).optional(),
+        gym: z.coerce.number().int().min(0).max(199).optional(),
+        firstOnly: z.enum(['true', 'false']).optional(),
+        limit: z.coerce.number().int().min(1).max(300).optional(),
+        userId: z.string().uuid().optional(),
+      })
+      .parse(req.query);
+    return gymClears({
+      mode: q.mode,
+      gym: q.gym,
+      firstOnly: q.firstOnly === 'true',
+      limit: q.limit,
+      userId: q.userId,
+    });
+  });
   app.get('/api/admin/stats', async (req) =>
     usageStats(z.object({ days: z.coerce.number().int().min(1).max(90).default(7) }).parse(req.query).days),
   );

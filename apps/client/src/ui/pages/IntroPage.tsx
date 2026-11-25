@@ -7,6 +7,7 @@ import { BattleScene } from '../../game/BattleScene';
 import { PhaserOverlay } from '../../game/PhaserOverlay';
 import { artworkUrl, badgeUrl } from '../../lib/assets';
 import { ItemIcon } from '../components/common';
+import { useTypewriter } from '../components/useTypewriter';
 
 /** What is shown on the stage next to the Professor while a line is said */
 type Stage = 'none' | 'balls' | 'draw' | 'collection' | 'badges' | 'starters';
@@ -74,17 +75,6 @@ function demoBattle(starter: number): BattleResponse {
     balls: ZERO_BALLS,
     partner: null,
   };
-}
-
-/** Types the text one letter at a time; a click finishes it first, then moves on */
-function useTypewriter(text: string) {
-  const [shown, setShown] = useState(0);
-  useEffect(() => {
-    setShown(0);
-    const id = window.setInterval(() => setShown((n) => (n >= text.length ? n : n + 1)), 24);
-    return () => window.clearInterval(id);
-  }, [text]);
-  return { out: text.slice(0, shown), done: shown >= text.length, finish: () => setShown(text.length) };
 }
 
 export function IntroPage({ onDone }: { onDone: () => void }) {

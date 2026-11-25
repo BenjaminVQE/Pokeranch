@@ -22,3 +22,15 @@ export function PowerTag({ value, label, title }: { value: number; label?: strin
     </span>
   );
 }
+
+/** The average power of the opponents of a fight (lightning and number): a hint of how strong they are */
+export function EnemyPower({ value }: { value: number }) {
+  return (
+    <span className="enemy-power">
+      <PowerTag
+        value={value}
+        title="Puissance moyenne des adversaires (stats × bonus) : un simple repère, les types et les talents comptent aussi"
+      />
+    </span>
+  );
+}

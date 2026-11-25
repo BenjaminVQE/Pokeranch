@@ -11,15 +11,16 @@ import { TitleBanner } from '../components/TitleBanner';
 
 /** The boards, grouped so that the World ones are not mixed up with the collection ones */
 const GROUPS: { label: string; boards: LeaderboardId[] }[] = [
+  // The weekly ranking comes first, and is the one shown when the page opens
+  { label: 'Semaine', boards: ['weekly'] },
   { label: 'Collection', boards: ['pokedex', 'shiny', 'power'] },
   { label: 'Combat', boards: ['tower'] },
   { label: '🌍 Mode Monde', boards: ['worldPower', 'kills'] },
-  { label: 'Semaine', boards: ['weekly'] },
 ];
 const MEDALS = ['🥇', '🥈', '🥉'];
 
 export function RankingPage() {
-  const [board, setBoard] = useState<LeaderboardId>('pokedex');
+  const [board, setBoard] = useState<LeaderboardId>('weekly');
   /** The board whose description is shown (hover, focus or tap on its « i ») */
   const [info, setInfo] = useState<LeaderboardId | null>(null);
   const { data: me } = useMe();

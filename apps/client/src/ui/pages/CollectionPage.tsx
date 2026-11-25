@@ -35,6 +35,7 @@ import { AwakeningPips, AwakeningRow } from '../components/Awakening';
 import { AttackStyleIcon } from '../components/AttackStyle';
 import { RankBadge, StarChip } from '../components/StarChip';
 import { useProgressive } from '../components/PokemonPicker';
+import { plain } from '../../lib/text';
 
 interface Group {
   key: string;
@@ -141,11 +142,11 @@ export function CollectionPage() {
     [list, awakeningTuning.minStars],
   );
   const shown = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = plain(search);
     const out = groups.filter((g) => {
       const s = getSpecies(g.speciesId);
       return (
-        (!q || s.name.toLowerCase().includes(q) || String(s.id) === q) &&
+        (!q || plain(s.name).includes(q) || String(s.id) === q) &&
         (!rarity || s.rarity === rarity) &&
         (!type || s.types.includes(type)) &&
         (!onlyFusable || g.canFuse) &&
@@ -211,6 +212,8 @@ export function CollectionPage() {
         r.fusions ? 'success' : 'info',
       );
       await qc.invalidateQueries({ queryKey: ['collection'] });
+      // Pokémon fused away may have been in the team or were the partner: the team and the partner are read again
+      void qc.invalidateQueries({ queryKey: ['pve'] });
     } catch (e) {
       toast(e instanceof ApiError ? e.message : 'Erreur', 'error');
     } finally {
@@ -442,6 +445,8 @@ function GroupDetail({
       });
       await qc.invalidateQueries({ queryKey: ['collection'] });
       void qc.invalidateQueries({ queryKey: ['pokedex'] });
+      // the copies fused away may have been in the team (or the partner): read them again, or the team keeps invisible places
+      void qc.invalidateQueries({ queryKey: ['pve'] });
       sfx.shiny();
       toast(`${s.name} passe à ${'★'.repeat(r.instance.stars)} !`, 'success');
       onClose();
@@ -491,6 +496,7 @@ function GroupDetail({
       sfx.coin(3);
       toast(`${s.name} a été confié au Professeur. +${r.gain} ₽`, 'success');
       await qc.invalidateQueries({ queryKey: ['collection'] });
+      void qc.invalidateQueries({ queryKey: ['pve'] });
       if (group.items.length <= 1) onClose();
     });
 

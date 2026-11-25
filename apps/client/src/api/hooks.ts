@@ -62,6 +62,12 @@ export function useModeOff(tab: string): boolean {
   const mode = GAME_MODE_BY_TAB[tab];
   return !!mode && !!data?.disabled.includes(mode) && !me?.user?.isAdmin;
 }
+/** Is this mode switched off for the player? (admins can still use it) */
+export function useModeDisabled(mode: string): boolean {
+  const { data } = useModes();
+  const { data: me } = useMe();
+  return !!data?.disabled.includes(mode) && !me?.user?.isAdmin;
+}
 export const useCollection = () =>
   useQuery({ queryKey: ['collection'], queryFn: () => api.get<Instance[]>('/api/collection') });
 /** The form items (Plates, Orbs, Mega Stones) the player owns */

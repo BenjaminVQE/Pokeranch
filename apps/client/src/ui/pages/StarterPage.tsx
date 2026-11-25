@@ -33,7 +33,8 @@ export function StarterPage() {
     setBusy(true);
     try {
       const r = await api.post<{ pull: Pull }>('/api/player/starter', { speciesId: selected });
-      setOpening({ ball: 'poke', pulls: [r.pull] });
+      // The first Ball of the account is always opened on screen, whatever the setting of the animations
+      setOpening({ ball: 'poke', pulls: [r.pull], always: true });
       await Promise.all(['me', 'collection', 'pokedex'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
     } catch (e) {
       sfx.error();

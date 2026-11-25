@@ -1,5 +1,6 @@
 export * from './types/pokemon';
 export * from './config/balance';
+export * from './config/cinematics';
 export * from './config/legal';
 export * from './config/forms';
 export * from './rng';

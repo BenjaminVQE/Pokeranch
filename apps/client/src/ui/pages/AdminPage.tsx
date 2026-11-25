@@ -36,6 +36,8 @@ import {
   type RaidTuning,
   type BallType,
   type TowerTuning,
+  type DailyTuning,
+  DAILY_LIMITS,
 } from '@pokeranch/shared';
 import { useEffect, useState, type CSSProperties, type FormEvent } from 'react';
 import { api, ApiError } from '../../api/client';
@@ -45,8 +47,9 @@ import { BagView } from './BagPage';
 import { AwakeningPips } from '../components/Awakening';
 import { badgeUrl, typeIconUrl } from '../../lib/assets';
 import { ItemIcon, PokeSprite } from '../components/common';
+import { StarChip } from '../components/StarChip';
 
-type View = 'codes' | 'players' | 'world' | 'stats' | 'settings' | 'log';
+type View = 'codes' | 'players' | 'world' | 'gyms' | 'stats' | 'settings' | 'log';
 const nf = (n: number) => n.toLocaleString('fr-FR');
 const when = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '—';
@@ -124,6 +127,7 @@ export function AdminPage() {
               ['codes', 'Codes cadeaux'],
               ['players', 'Joueurs'],
               ['world', 'Monde'],
+              ['gyms', 'Arènes'],
               ['stats', 'Stats'],
               ['settings', 'Réglages'],
               ['log', 'Journal'],
@@ -138,6 +142,7 @@ export function AdminPage() {
       {view === 'codes' && <Codes />}
       {view === 'players' && <Players />}
       {view === 'world' && <WorldAdmin />}
+      {view === 'gyms' && <GymClears />}
       {view === 'stats' && <Stats />}
       {view === 'settings' && <Settings />}
       {view === 'log' && <Log />}
@@ -1704,6 +1709,7 @@ function Settings() {
     <>
       <AnnouncementsCard />
       <BallPricesCard />
+      <DailyCard />
       <AwakeningCard />
       <ModesCard />
       <RaidCard />
@@ -2340,6 +2346,96 @@ function RaidCard() {
   );
 }
 
+function DailyCard() {
+  const qc = useQueryClient();
+  const toast = useUi((s) => s.toast);
+  const { data } = useQuery({
+    queryKey: ['admin-settings-daily'],
+    queryFn: () => api.get<{ tuning: DailyTuning; defaults: DailyTuning }>('/api/admin/settings/daily'),
+  });
+  const [draft, setDraft] = useState<DailyTuning | null>(null);
+  useEffect(() => {
+    if (data && !draft) setDraft(data.tuning);
+  }, [data, draft]);
+  if (!data || !draft) return <div className="settings-card">Chargement…</div>;
+  const dirty = JSON.stringify(draft) !== JSON.stringify(data.tuning);
+  const send = async (path: string, body?: object) => {
+    try {
+      const r = await api.post<{ tuning: DailyTuning }>(path, body ?? {});
+      setDraft(r.tuning);
+      toast('Réglage enregistré : actif tout de suite pour les joueurs.', 'success');
+      await qc.invalidateQueries({ queryKey: ['admin-settings-daily'] });
+      await qc.invalidateQueries({ queryKey: ['admin-log'] });
+    } catch (e) {
+      toast(err(e), 'error');
+    }
+  };
+  return (
+    <div className="settings-card admin-panel">
+      <h4>🎁 Récompense quotidienne (Cadeau du Professeur)</h4>
+      <p className="hint">
+        Ce que reçoit un joueur quand il récupère son cadeau, et le délai avant le suivant. Les changements
+        s’appliquent dès la prochaine récupération ; le compte à rebours d’un joueur qui attend déjà suit le
+        nouveau délai.
+      </p>
+      <div className="admin-row">
+        <label>
+          Délai entre deux cadeaux (heures)
+          <input
+            type="number"
+            min={DAILY_LIMITS.minCooldownHours}
+            max={DAILY_LIMITS.maxCooldownHours}
+            step={1}
+            value={draft.cooldownHours}
+            onChange={(e) => setDraft({ ...draft, cooldownHours: Number(e.target.value) })}
+          />
+        </label>
+        <label>
+          Pokédollars
+          <input
+            type="number"
+            min={0}
+            max={DAILY_LIMITS.maxPokedollars}
+            step={100}
+            value={draft.pokedollars}
+            onChange={(e) => setDraft({ ...draft, pokedollars: Number(e.target.value) })}
+          />
+        </label>
+      </div>
+      <div className="admin-row">
+        {BALL_TYPES.map((b) => (
+          <label key={b}>
+            {BALLS[b].label}
+            <input
+              type="number"
+              min={0}
+              max={DAILY_LIMITS.maxBalls}
+              step={1}
+              value={draft.balls[b]}
+              onChange={(e) => setDraft({ ...draft, balls: { ...draft.balls, [b]: Number(e.target.value) } })}
+            />
+          </label>
+        ))}
+      </div>
+      <div className="admin-actions">
+        <button
+          className="btn btn-red small"
+          disabled={!dirty}
+          onClick={() => void send('/api/admin/settings/daily', draft)}
+        >
+          Enregistrer
+        </button>
+        <button className="btn btn-ghost small" disabled={!dirty} onClick={() => setDraft(data.tuning)}>
+          Annuler
+        </button>
+        <button className="btn btn-ghost small" onClick={() => void send('/api/admin/settings/daily/reset')}>
+          Valeurs par défaut
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function TowerCard() {
   const qc = useQueryClient();
   const toast = useUi((s) => s.toast);
@@ -2422,6 +2518,282 @@ function TowerCard() {
   );
 }
 
+// ---- How the players beat the Arenas -------------------------------------------------------------------------------
+interface GymClearMon {
+  speciesId: number;
+  stars: number;
+  level: number;
+  awakening: number;
+  shiny: boolean;
+}
+interface GymClearRow {
+  id: number;
+  at: string;
+  userId: string;
+  pseudo: string;
+  mode: 'normal' | 'hard' | 'extreme';
+  gymIndex: number;
+  leader: string;
+  region: string;
+  team: GymClearMon[];
+  partner: { speciesId: number; stars?: number; talent: string } | null;
+  firstClear: boolean;
+}
+interface GymClears {
+  total: number;
+  rows: GymClearRow[];
+  summary: {
+    sample: number;
+    avgStars: number;
+    avgAwakening: number;
+    withoutPartner: number;
+    species: { speciesId: number; n: number }[];
+    partners: { speciesId: number; talent: string; n: number }[];
+  };
+}
+const MODE_LABEL = { normal: 'Normal', hard: 'Hard', extreme: 'Extrême' } as const;
+
+interface GymClearPlayer {
+  userId: string;
+  pseudo: string;
+  wins: number;
+  firstClears: number;
+  lastAt: string;
+  progress: { normal: number; hard: number; extreme: number };
+}
+
+/**
+ * How the players beat the Arenas, one player at a time: the list of the players who won fights (how far they got in each
+ * difficulty), then, for the one picked, the team and the partner of each fight they won.
+ */
+function GymClears() {
+  const [player, setPlayer] = useState<{ id: string; pseudo: string } | null>(null);
+  return (
+    <div className="settings-card admin-panel gym-clears">
+      <h4>⚔ Comment les joueurs passent les Arènes</h4>
+      {player ? (
+        <GymClearsOfPlayer player={player} onBack={() => setPlayer(null)} />
+      ) : (
+        <GymClearPlayers onPick={(id, pseudo) => setPlayer({ id, pseudo })} />
+      )}
+    </div>
+  );
+}
+
+function GymClearPlayers({ onPick }: { onPick: (id: string, pseudo: string) => void }) {
+  const [q, setQ] = useState('');
+  const { data, isFetching } = useQuery({
+    queryKey: ['admin-gym-clear-players', q],
+    queryFn: () =>
+      api.get<{ players: GymClearPlayer[] }>(
+        `/api/admin/gym-clears/players?q=${encodeURIComponent(q.trim())}&limit=60`,
+      ),
+    placeholderData: (prev) => prev,
+  });
+  return (
+    <>
+      <p className="hint">
+        Choisis un joueur pour voir, combat par combat, l’équipe et le partenaire avec lesquels il a gagné ses
+        Arènes.
+      </p>
+      <div className="admin-row">
+        <label>
+          Chercher un joueur
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Pseudo…" />
+        </label>
+      </div>
+      <div className="gc-players">
+        {data?.players.map((p) => (
+          <button key={p.userId} className="gc-player" onClick={() => onPick(p.userId, p.pseudo)}>
+            <b>{p.pseudo}</b>
+            <small>
+              {p.wins} victoire{p.wins > 1 ? 's' : ''} · dernière le{' '}
+              {new Date(p.lastAt).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })}
+            </small>
+            <span className="gc-progress">
+              <span className="normal">
+                Normal {p.progress.normal}/{GYMS.length}
+              </span>
+              <span className="hard">
+                Hard {p.progress.hard}/{GYMS.length}
+              </span>
+              <span className="extreme">
+                Extrême {p.progress.extreme}/{GYMS.length}
+              </span>
+            </span>
+          </button>
+        ))}
+        {data && !data.players.length && <p className="hint">Aucun joueur{q ? ' avec ce pseudo' : ''}.</p>}
+        {isFetching && !data && <p className="hint">Chargement…</p>}
+      </div>
+    </>
+  );
+}
+
+function GymClearsOfPlayer({
+  player,
+  onBack,
+}: {
+  player: { id: string; pseudo: string };
+  onBack: () => void;
+}) {
+  const [mode, setMode] = useState<'' | 'normal' | 'hard' | 'extreme'>('');
+  const [gym, setGym] = useState('');
+  const [firstOnly, setFirstOnly] = useState(true);
+  const [limit, setLimit] = useState(60);
+  const params = new URLSearchParams({ userId: player.id, limit: String(limit) });
+  if (mode) params.set('mode', mode);
+  if (gym !== '') params.set('gym', gym);
+  if (firstOnly) params.set('firstOnly', 'true');
+  const { data, isFetching } = useQuery({
+    queryKey: ['admin-gym-clears', player.id, mode, gym, firstOnly, limit],
+    queryFn: () => api.get<GymClears>(`/api/admin/gym-clears?${params.toString()}`),
+    placeholderData: (prev) => prev,
+  });
+  const pct = (n: number, of: number) => (of ? Math.round((n / of) * 100) : 0);
+  const s = data?.summary;
+  return (
+    <>
+      <div className="admin-actions">
+        <button className="btn btn-ghost small" onClick={onBack}>
+          ← Tous les joueurs
+        </button>
+        <b className="gc-title">{player.pseudo}</b>
+      </div>
+      <div className="admin-row">
+        <label>
+          Difficulté
+          <select value={mode} onChange={(e) => setMode(e.target.value as typeof mode)}>
+            <option value="">Toutes</option>
+            <option value="normal">Normal</option>
+            <option value="hard">Hard</option>
+            <option value="extreme">Extrême</option>
+          </select>
+        </label>
+        <label>
+          Arène
+          <select value={gym} onChange={(e) => setGym(e.target.value)}>
+            <option value="">Toutes</option>
+            {GYMS.map((g) => (
+              <option key={g.index} value={g.index}>
+                n° {g.index + 1} · {g.leader} ({g.region})
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={firstOnly} onChange={(e) => setFirstOnly(e.target.checked)} />
+          Premières victoires seulement
+        </label>
+      </div>
+      {data && (
+        <p className="hint">
+          {data.total.toLocaleString('fr-FR')} combat{data.total > 1 ? 's' : ''} gagné
+          {data.total > 1 ? 's' : ''}
+          {isFetching ? ' …' : ''}
+        </p>
+      )}
+      {s && s.sample > 0 && (
+        <div className="gc-summary">
+          <div>
+            <h5>Ses Pokémon les plus utilisés</h5>
+            <div className="gc-top">
+              {s.species.map((x) => (
+                <span
+                  key={x.speciesId}
+                  title={`${getSpecies(x.speciesId).name} : ${pct(x.n, s.sample)} % des combats`}
+                >
+                  <PokeSprite id={x.speciesId} size={36} />
+                  <b>{pct(x.n, s.sample)} %</b>
+                </span>
+              ))}
+            </div>
+          </div>
+          <div>
+            <h5>Ses partenaires (talent)</h5>
+            <div className="gc-top">
+              {s.partners.map((x) => (
+                <span
+                  key={`${x.speciesId}${x.talent}`}
+                  title={`${getSpecies(x.speciesId).name} · ${talentName(x.talent)}`}
+                >
+                  <PokeSprite id={x.speciesId} size={36} />
+                  <b>{pct(x.n, s.sample)} %</b>
+                  <small>{talentName(x.talent)}</small>
+                </span>
+              ))}
+              {!s.partners.length && <small className="hint">Aucun partenaire noté.</small>}
+            </div>
+            <small className="hint">
+              Sans partenaire : {pct(s.withoutPartner, s.sample)} % · étoiles moyennes{' '}
+              {s.avgStars.toLocaleString('fr-FR')} · éveil moyen {s.avgAwakening.toLocaleString('fr-FR')}
+            </small>
+          </div>
+        </div>
+      )}
+      <div className="gc-list">
+        {data?.rows.map((r) => (
+          <div key={r.id} className={`gc-row ${r.mode}`}>
+            <div className="gc-who">
+              <b>{new Date(r.at).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })}</b>
+              <small>
+                {new Date(r.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
+              </small>
+            </div>
+            <div className="gc-gym">
+              <span className={`gc-mode ${r.mode}`}>{MODE_LABEL[r.mode]}</span>
+              <b>
+                n° {r.gymIndex + 1} · {r.leader}
+              </b>
+              <small>
+                {r.region}
+                {r.firstClear ? ' · 1ʳᵉ victoire' : ' · revanche'}
+              </small>
+            </div>
+            <div className="gc-team">
+              {r.team.map((m, i) => (
+                <span
+                  key={i}
+                  title={`${getSpecies(m.speciesId).name} niv. ${m.level} · ${m.stars}★ · éveil ${m.awakening}`}
+                >
+                  <PokeSprite id={m.speciesId} shiny={m.shiny} size={40} />
+                  <StarChip n={m.stars} />
+                  <small>Niv. {m.level}</small>
+                  {m.awakening > 0 && <AwakeningPips rank={m.awakening} size={8} />}
+                </span>
+              ))}
+            </div>
+            <div className="gc-partner">
+              {r.partner ? (
+                <span title={`${getSpecies(r.partner.speciesId).name} · ${talentName(r.partner.talent)}`}>
+                  <PokeSprite id={r.partner.speciesId} size={34} />
+                  <small>{talentName(r.partner.talent)}</small>
+                  {r.partner.stars ? <StarChip n={r.partner.stars} /> : null}
+                </span>
+              ) : (
+                <small className="hint">pas de partenaire</small>
+              )}
+            </div>
+          </div>
+        ))}
+        {data && !data.rows.length && <p className="hint">Aucun combat gagné avec ces filtres.</p>}
+      </div>
+      {data && data.rows.length < data.total && (
+        <div className="admin-actions">
+          <button
+            className="btn btn-ghost small"
+            onClick={() => setLimit((l) => Math.min(300, l + 60))}
+            disabled={limit >= 300}
+          >
+            Voir plus (+60)
+          </button>
+          {limit >= 300 && <small className="hint">300 maximum : affine les filtres.</small>}
+        </div>
+      )}
+    </>
+  );
+}
+
 const ACTIONS: Record<string, string> = {
   grant: 'a donné / repris des ressources à',
   give_pokemon: 'a donné des Pokémon à',
@@ -2435,6 +2807,7 @@ const ACTIONS: Record<string, string> = {
   spawn_boss: 'a fait apparaître un boss',
   end_boss: 'a retiré le boss',
   tower_settings: 'a réglé les gains de la Tour',
+  daily_settings: 'a réglé la récompense quotidienne',
   mode_settings: 'a changé les modes de jeu',
   announcement: 'a géré les annonces pop-up',
   ball_price_settings: 'a changé le prix des Balls',
