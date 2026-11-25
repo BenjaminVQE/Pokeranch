@@ -41,7 +41,7 @@ export const PATCH_NOTES: PatchNote[] = [
       },
       {
         kind: 'new',
-        text: 'Classement Hebdo : chaque rang d’éveil atteint rapporte des points (50, 100, 160, 240, puis 350 au rang 5).',
+        text: 'Classement Hebdo : chaque rang d’éveil atteint rapporte des points (50, 100, 160, 240, puis 350 au rang 5). Et une nouvelle fiche « Comment gagner des points cette semaine ? » dans le classement Hebdo détaille ce que rapporte chaque action (tirages, fusions, éveils, combats, Monde, Raid).',
       },
     ],
   },
