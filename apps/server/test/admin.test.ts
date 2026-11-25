@@ -304,9 +304,9 @@ describe('live settings: Tower money', () => {
     // The default: unchanged below the limit, much better above
     expect(towerPokedollarsOf(100)).toBe(100 + 100 * 25);
     expect(towerPokedollarsOf(150)).toBeGreaterThan(towerPokedollarsOf(100) * 5);
-    // …and it keeps climbing with the floors, in step with their difficulty (floor 300 pays about 77 000 ₽)
+    // …and it keeps climbing with the floors up to what the last Hard Arenas pay (~126 000 ₽ at floor 300)
     expect(towerPokedollarsOf(300)).toBeGreaterThan(towerPokedollarsOf(250));
-    expect(towerPokedollarsOf(300)).toBeLessThan(100_000);
+    expect(towerPokedollarsOf(300)).toBeLessThan(140_000);
     const player = (await login('TowerPlayer')).cookie;
     expect((await call('GET', '/api/admin/settings/tower', player)).statusCode).toBe(404);
     expect(

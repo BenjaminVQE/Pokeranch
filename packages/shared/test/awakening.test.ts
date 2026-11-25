@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   AWAKENING,
   ACHIEVEMENT_BY_ID,
+  GYMS_HARD,
   AWAKENING_TUNING_DEFAULT,
   PVE_REWARDS,
   WORLD,
@@ -89,7 +90,12 @@ describe('awakening ranks are a long climb', () => {
     // the money of a floor follows the same curve as the stats of its opponents
     const pay = (f: number) => PVE_REWARDS.towerPokedollars(f);
     for (let f = 101; f <= 300; f += 25) expect(pay(f + 1)).toBeGreaterThan(pay(f));
-    expect(pay(300) / pay(150)).toBeLessThan(5);
+    expect(pay(300) / pay(150)).toBeLessThan(6);
+    // the last floor pays about what the last Hard Arenas pay for a first victory (within 10 %)
+    const lastHard = GYMS_HARD.slice(-8).map((g) => g.reward.pokedollars);
+    const avg = lastHard.reduce((a, b) => a + b, 0) / lastHard.length;
+    expect(pay(300)).toBeGreaterThan(avg * 0.9);
+    expect(pay(300)).toBeLessThan(avg * 1.1);
     const ids = ['tower-150', 'tower-200', 'tower-250', 'tower-300'];
     for (const id of ids) expect(ACHIEVEMENT_BY_ID[id], id).toBeDefined();
     expect(ACHIEVEMENT_BY_ID['tower-300']!.target).toBe(300);

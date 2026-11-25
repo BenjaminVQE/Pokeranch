@@ -49,7 +49,7 @@ export const PATCH_NOTES: PatchNote[] = [
       },
       {
         kind: 'balance',
-        text: 'Tour de Combat : au-delà du Sommet, les ennemis ne gagnent plus que +1,2 % de stats par étage au lieu de +3 % (étage 300 : ×3,4 au lieu de ×7), pour que les derniers étages soient atteignables avec l’éveil : environ l’étage 150 avec un éveil de rang 2, l’étage 200 au rang 3, l’étage 250 au rang 4 et l’étage 300 au rang 5. Les gains en Pokédollars suivent la même courbe (étage 300 : environ 77 000 ₽ par étage au lieu de 160 000).',
+        text: 'Tour de Combat : au-delà du Sommet, les ennemis ne gagnent plus que +1,2 % de stats par étage au lieu de +3 % (étage 300 : ×3,4 au lieu de ×7), pour que les derniers étages soient atteignables avec l’éveil : environ l’étage 150 avec un éveil de rang 2, l’étage 200 au rang 3, l’étage 250 au rang 4 et l’étage 300 au rang 5. Les gains en Pokédollars sont calés sur les dernières arènes du mode Hard : l’étage 300 rapporte environ 126 000 ₽ (au lieu de 160 000), comme une des dernières arènes Hard.',
       },
       {
         kind: 'new',

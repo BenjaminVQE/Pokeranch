@@ -320,8 +320,12 @@ export interface TowerTuning {
   multiplier: number;
   growth: number;
 }
-/** (the growth follows the difficulty of the floors: TOWER_BEYOND_GROWTH in pve/content.ts) */
-export const TOWER_TUNING_DEFAULT: TowerTuning = { from: 100, multiplier: 3, growth: 0.012 };
+/**
+ * The last floor (300) pays about what the last Hard Arenas pay for a first victory (~125 000 ₽: the average of the last
+ * eight is ~129 000), so that the top of the Tower is worth the same as the top of the Arenas. The money climbs on its own
+ * curve (+2.25 % per floor beyond the Summit), not on the difficulty one.
+ */
+export const TOWER_TUNING_DEFAULT: TowerTuning = { from: 100, multiplier: 3, growth: 0.0225 };
 
 export function towerPokedollarsOf(floor: number, t: TowerTuning = TOWER_TUNING_DEFAULT) {
   const base = 100 + floor * 25;
