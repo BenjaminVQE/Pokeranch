@@ -73,6 +73,7 @@ export const grassSchema = z.object({ zoneId: z.string().max(40), idempotencyKey
 export const gymSchema = z.object({
   gymIndex: z.number().int().min(0).max(199),
   hard: z.boolean().optional(),
+  extreme: z.boolean().optional(),
   idempotencyKey: idempotencyKeySchema,
 });
 export const towerSchema = z.object({ idempotencyKey: idempotencyKeySchema });

@@ -9044,6 +9044,11 @@ main:has(.world-page) {
   background: linear-gradient(90deg, rgba(127, 29, 29, 0.8), rgba(30, 10, 10, 0.9));
   box-shadow: 0 0 14px rgba(239, 68, 68, 0.45);
 }
+.difficulty-switch button.extreme.active {
+  border-color: #a855f7;
+  background: linear-gradient(90deg, rgba(88, 28, 135, 0.85), rgba(15, 5, 30, 0.95));
+  box-shadow: 0 0 16px rgba(168, 85, 247, 0.55);
+}
 .difficulty-switch button:disabled {
   opacity: 0.55;
 }
@@ -9052,6 +9057,36 @@ main:has(.world-page) {
   box-shadow:
     0 0 0 1px #7f1d1d,
     0 0 16px rgba(239, 68, 68, 0.25);
+}
+.gym-card.extreme {
+  border-color: #9333ea;
+  box-shadow:
+    0 0 0 1px #581c87,
+    0 0 18px rgba(168, 85, 247, 0.35);
+}
+.gym-card.extreme .hard-tag {
+  background: #7e22ce;
+}
+.gym-card.extreme .gym-badge {
+  filter: grayscale(0.2) sepia(1) saturate(4) hue-rotate(230deg) drop-shadow(0 0 6px #a855f7);
+}
+.gym-card.extreme .gym-badge:not(.won) {
+  filter: grayscale(1) brightness(0.6);
+}
+.badge-modes button.extreme.active {
+  background: #7e22ce;
+  border-color: #d8b4fe;
+}
+.badge-img.extreme.won {
+  filter: sepia(1) saturate(4) hue-rotate(230deg) drop-shadow(0 0 5px #a855f7);
+}
+.awaken-badges {
+  display: block;
+  margin: 4px 0;
+  color: #fca5a5;
+}
+.awaken-badges.ok {
+  color: #86efac;
 }
 .gym-card .hard-tag {
   position: absolute;

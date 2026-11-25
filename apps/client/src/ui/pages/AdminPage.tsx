@@ -403,6 +403,8 @@ interface PlayerDetail {
   gymBadges: number;
   /** Hard Arenas beaten */
   hardBadges: number;
+  /** Extreme Arenas beaten */
+  extremeBadges: number;
   /** Last Tower floor beaten */
   towerFloor: number;
   maxBadges: number;
@@ -540,6 +542,7 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
   });
   const [badges, setBadges] = useState<number | null>(null);
   const [hardBadges, setHardBadges] = useState<number | null>(null);
+  const [extremeBadges, setExtremeBadges] = useState<number | null>(null);
   const [tower, setTower] = useState<number | null>(null);
   const [money, setMoney] = useState({ pokedollars: 0, baies: 0, poke: 0, great: 0, ultra: 0, master: 0 });
   const [search, setSearch] = useState('');
@@ -724,6 +727,51 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
             hard
             count={Math.min(p.maxBadges, hardBadges ?? p.hardBadges)}
             onPick={setHardBadges}
+          />
+
+          <h5>
+            ☠ Badges d'arène Extrême ({p.extremeBadges} / {p.maxBadges})
+          </h5>
+          <p className="hint">
+            Le mode Extrême s'ouvre quand les {p.maxBadges} badges Hard sont obtenus. Il conditionne aussi les
+            rangs d'éveil 2 à 5.
+          </p>
+          <div className="admin-row">
+            <label>
+              Nombre de badges Extrême
+              <input
+                type="number"
+                min={0}
+                max={p.maxBadges}
+                value={extremeBadges ?? p.extremeBadges}
+                onChange={(e) => setExtremeBadges(Number(e.target.value))}
+              />
+            </label>
+            <button
+              className="btn btn-red small"
+              onClick={() =>
+                void act(async () => {
+                  await api.post(`/api/admin/players/${id}/badges`, {
+                    badges: extremeBadges ?? p.extremeBadges,
+                    extreme: true,
+                  });
+                  setExtremeBadges(null);
+                }, 'Fait')
+              }
+            >
+              Appliquer
+            </button>
+            <button className="btn small" onClick={() => setExtremeBadges(p.maxBadges)}>
+              Tous
+            </button>
+            <button className="btn small" onClick={() => setExtremeBadges(0)}>
+              Aucun
+            </button>
+          </div>
+          <BadgePicker
+            hard
+            count={Math.min(p.maxBadges, extremeBadges ?? p.extremeBadges)}
+            onPick={setExtremeBadges}
           />
 
           <h5>Tour de Combat (étage {p.towerFloor})</h5>

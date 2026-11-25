@@ -23,8 +23,8 @@ export async function pveRoutes(app: FastifyInstance) {
   });
   app.post('/api/pve/gym', battleLimit, async (req) => {
     await assertModeOpen(req.userId, 'gyms');
-    const { gymIndex, hard, idempotencyKey } = gymSchema.parse(req.body);
-    return fightGym(req.userId, gymIndex, idempotencyKey, hard);
+    const { gymIndex, hard, extreme, idempotencyKey } = gymSchema.parse(req.body);
+    return fightGym(req.userId, gymIndex, idempotencyKey, extreme ? 'extreme' : hard ? 'hard' : 'normal');
   });
   app.post('/api/pve/tower', battleLimit, async (req) => {
     await assertModeOpen(req.userId, 'tower');

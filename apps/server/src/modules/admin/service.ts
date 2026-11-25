@@ -195,6 +195,7 @@ export async function playerDetail(id: string, f: MonFilter = {}) {
     .select({
       gymBadges: pveProgress.gymBadges,
       hardBadges: pveProgress.hardBadges,
+      extremeBadges: pveProgress.extremeBadges,
       towerMaxFloor: pveProgress.towerMaxFloor,
     })
     .from(pveProgress)
@@ -217,6 +218,7 @@ export async function playerDetail(id: string, f: MonFilter = {}) {
     guildRole: m?.role ?? null,
     gymBadges: pg?.gymBadges ?? 0,
     hardBadges: pg?.hardBadges ?? 0,
+    extremeBadges: pg?.extremeBadges ?? 0,
     towerFloor: pg?.towerMaxFloor ?? 0,
     maxBadges: GYMS.length,
     pokemon: mons,
@@ -381,17 +383,29 @@ export async function recentLog() {
 }
 
 /** Sets the number of gyms beaten (the World mode opens with all of them) */
-export async function setBadges(adminId: string, id: string, badges: number, note: string, hard = false) {
+export async function setBadges(
+  adminId: string,
+  id: string,
+  badges: number,
+  note: string,
+  hard = false,
+  extreme = false,
+) {
   const t = await target(id);
   const n = Math.max(0, Math.min(GYMS.length, Math.floor(badges)));
   // The Hard Arenas (opened once every Arena is cleared) have their own count
-  const col = hard ? { hardBadges: n } : { gymBadges: n };
+  const col = extreme ? { extremeBadges: n } : hard ? { hardBadges: n } : { gymBadges: n };
   await db
     .insert(pveProgress)
     .values({ userId: id, ...col })
     .onConflictDoUpdate({ target: pveProgress.userId, set: col });
   gameEvents.emit('progress', { userId: id, weeklyPoints: 0, newSpecies: [] });
-  await logAdmin(adminId, 'set_badges', t, { badges: n, note, ...(hard ? { hard: true } : {}) });
+  await logAdmin(adminId, 'set_badges', t, {
+    badges: n,
+    note,
+    ...(hard ? { hard: true } : {}),
+    ...(extreme ? { extreme: true } : {}),
+  });
 }
 
 /** Sets the last Tower floor a player has beaten (the next fight is the following floor) */

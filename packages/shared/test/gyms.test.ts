@@ -80,3 +80,20 @@ describe('hard Arenas', () => {
     expect(GYMS_HARD.find((h) => h.isChampion)!.reward.balls.master).toBe(2);
   });
 });
+
+describe('extreme Arenas', () => {
+  it('are the same fights again: level 100, 6 stars, a boost above the end of Hard that keeps climbing', async () => {
+    const { GYMS, GYMS_EXTREME, GYMS_HARD, EXTREME_GYM, AWAKENING_BADGES } = await import('../src');
+    expect(GYMS_EXTREME).toHaveLength(GYMS.length);
+    const boost = (g: (typeof GYMS)[number]) => g.team[0]!.boost!;
+    expect(boost(GYMS_EXTREME[0]!)).toBeGreaterThanOrEqual(boost(GYMS_HARD[GYMS_HARD.length - 1]!));
+    for (let i = 1; i < GYMS_EXTREME.length; i++)
+      expect(boost(GYMS_EXTREME[i]!)).toBeGreaterThanOrEqual(boost(GYMS_EXTREME[i - 1]!));
+    for (const g of GYMS_EXTREME) for (const m of g.team) expect(m.stars).toBe(6);
+    expect(GYMS_EXTREME[GYMS.length - 1]!.team[0]!.boost).toBeCloseTo(EXTREME_GYM.boostTo, 2);
+    // pays more than Hard
+    expect(GYMS_EXTREME[5]!.reward.pokedollars).toBeGreaterThan(GYMS_HARD[5]!.reward.pokedollars);
+    // the Arenas that unlock each awakening rank exist
+    for (const b of AWAKENING_BADGES) expect(b.badges).toBeLessThanOrEqual(GYMS.length);
+  });
+});

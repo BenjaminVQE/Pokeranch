@@ -11,6 +11,7 @@ import {
   computePower,
   getSpecies,
   type BallType,
+  type GymMode,
 } from '@pokeranch/shared';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { presenceLimits } from '../../lib/autoPresence';
@@ -168,11 +169,11 @@ export function CombatPage({ sub }: { sub: Sub }) {
         <GymsView
           pve={pve}
           busy={busy}
-          onFight={(g, hard) =>
+          onFight={(g, mode) =>
             start(
               '/api/pve/gym',
-              { gymIndex: g.index, hard },
-              `${hard ? 'HARD · ' : ''}${g.title} ${g.leader} veut se battre !`,
+              { gymIndex: g.index, hard: mode === 'hard', extreme: mode === 'extreme' },
+              `${mode === 'hard' ? 'HARD · ' : mode === 'extreme' ? 'EXTRÊME · ' : ''}${g.title} ${g.leader} veut se battre !`,
               g.leader,
             )
           }
@@ -264,17 +265,23 @@ function GymsView({
 }: {
   pve: PveState;
   busy: boolean;
-  onFight: (g: GymView, hard: boolean) => void;
+  onFight: (g: GymView, mode: GymMode) => void;
 }) {
-  // Hard mode: the same Arenas, much harder, once all of them are cleared
-  const [hard, setHard] = useState(false);
-  const gyms = hard ? pve.hard.gyms : pve.gyms;
+  // Hard mode: the same Arenas, much harder, once all of them are cleared; Extreme: a third time, once all Hard ones are
+  const [mode, setMode] = useState<GymMode>('normal');
+  const hard = mode !== 'normal';
+  const modes = {
+    normal: { gyms: pve.gyms, badges: pve.badges },
+    hard: { gyms: pve.hard.gyms, badges: pve.hard.badges },
+    extreme: { gyms: pve.extreme.gyms, badges: pve.extreme.badges },
+  };
+  const gyms = modes[mode].gyms;
   const startRegion = (list: GymView[], badges: number) =>
     list[Math.min(badges, list.length - 1)]!.regionIndex;
   const [region, setRegion] = useState(startRegion(pve.gyms, pve.badges));
-  const switchMode = (h: boolean) => {
-    setHard(h);
-    setRegion(startRegion(h ? pve.hard.gyms : pve.gyms, h ? pve.hard.badges : pve.badges));
+  const switchMode = (m: GymMode) => {
+    setMode(m);
+    setRegion(startRegion(modes[m].gyms, modes[m].badges));
   };
   const regions = REGION_NAMES.map((name, r) => {
     const inRegion = gyms.filter((g) => g.regionIndex === r);
@@ -290,18 +297,31 @@ function GymsView({
   return (
     <>
       <div className="difficulty-switch">
-        <button className={!hard ? 'active' : ''} onClick={() => switchMode(false)}>
+        <button className={mode === 'normal' ? 'active' : ''} onClick={() => switchMode('normal')}>
           Normal
         </button>
         <button
-          className={`hard ${hard ? 'active' : ''}`}
+          className={`hard ${mode === 'hard' ? 'active' : ''}`}
           disabled={!pve.hard.unlocked}
           title={pve.hard.unlocked ? undefined : 'Termine toutes les Arènes pour débloquer le mode Hard'}
-          onClick={() => switchMode(true)}
+          onClick={() => switchMode('hard')}
         >
           {pve.hard.unlocked ? <HardIcon /> : '🔒'} Hard
           <small>
             {pve.hard.unlocked ? `${pve.hard.badges}/${pve.gyms.length}` : 'après toutes les Arènes'}
+          </small>
+        </button>
+        <button
+          className={`extreme ${mode === 'extreme' ? 'active' : ''}`}
+          disabled={!pve.extreme.unlocked}
+          title={
+            pve.extreme.unlocked ? undefined : 'Termine toutes les Arènes Hard pour débloquer le mode Extrême'
+          }
+          onClick={() => switchMode('extreme')}
+        >
+          {pve.extreme.unlocked ? '☠' : '🔒'} Extrême
+          <small>
+            {pve.extreme.unlocked ? `${pve.extreme.badges}/${pve.gyms.length}` : 'après tout le Hard'}
           </small>
         </button>
       </div>
@@ -359,10 +379,10 @@ function GymsView({
           return (
             <article
               key={g.index}
-              className={`gym-card ${hard ? 'hard' : ''} ${g.beaten ? 'beaten' : ''} ${g.unlocked ? '' : 'locked'} ${g.isChampion ? 'champion' : ''}`}
+              className={`gym-card ${mode === 'hard' ? 'hard' : ''} ${mode === 'extreme' ? 'extreme' : ''} ${g.beaten ? 'beaten' : ''} ${g.unlocked ? '' : 'locked'} ${g.isChampion ? 'champion' : ''}`}
               style={{ '--tc': color, '--bg': `url(${backgroundUrl(g.bg)})` } as CSSProperties}
             >
-              {hard && <span className="hard-tag">HARD</span>}
+              {hard && <span className="hard-tag">{mode === 'extreme' ? 'EXTRÊME' : 'HARD'}</span>}
               <img className="gym-ace" src={artworkUrl(ace.speciesId)} alt="" />
               <div className="gym-info">
                 <small>
@@ -402,7 +422,7 @@ function GymsView({
                     className={`btn ${g.beaten ? 'btn-ghost' : 'btn-gold'}`}
                     disabled={busy || (g.beaten && pve.rematch.left === 0)}
                     title={g.beaten && pve.rematch.left === 0 ? 'Plus de revanche aujourd’hui' : undefined}
-                    onClick={() => onFight(g, hard)}
+                    onClick={() => onFight(g, mode)}
                   >
                     {g.beaten ? `Revanche (${pve.rematch.left})` : 'Défier'}
                   </button>

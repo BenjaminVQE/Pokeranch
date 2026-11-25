@@ -383,6 +383,8 @@ export const pveProgress = pgTable('pve_progress', {
   gymBadges: integer('gym_badges').notNull().default(0),
   /** Hard mode (unlocked once every Arena is cleared): how many Hard Arenas are beaten, in order */
   hardBadges: integer('hard_badges').notNull().default(0),
+  /** Extreme mode (unlocked once every Hard Arena is cleared): how many Extreme Arenas are beaten, in order */
+  extremeBadges: integer('extreme_badges').notNull().default(0),
   towerMaxFloor: integer('tower_max_floor').notNull().default(0),
   wildWins: integer('wild_wins').notNull().default(0),
 });

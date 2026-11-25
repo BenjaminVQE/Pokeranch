@@ -3,7 +3,10 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import {
   AWAKENING,
+  AWAKENING_BADGES,
   AWAKENING_TUNING_DEFAULT,
+  GYMS,
+  awakeningBadgeCheck,
   WEEKLY,
   applyXp,
   canAwaken,
@@ -12,7 +15,7 @@ import {
   gainsXp,
 } from '@pokeranch/shared';
 import { db, sql } from '../src/db/client';
-import { pokemonInstances, users, wallets } from '../src/db/schema';
+import { pokemonInstances, pveProgress, users, wallets } from '../src/db/schema';
 import { gameEvents } from '../src/lib/events';
 import { redis } from '../src/lib/redis';
 import { upsertUser } from '../src/modules/auth/service';
@@ -25,9 +28,17 @@ afterAll(async () => {
   redis.disconnect();
 });
 const key = () => randomUUID();
-const newUser = async (baies = 100_000) => {
+/** The Arena badges of the player (the awakening asks for them): everything by default, so the other rules can be tested */
+const setBadges = async (u: string, hard: number, extreme: number) => {
+  await db
+    .insert(pveProgress)
+    .values({ userId: u, gymBadges: GYMS.length, hardBadges: hard, extremeBadges: extreme })
+    .onConflictDoUpdate({ target: pveProgress.userId, set: { hardBadges: hard, extremeBadges: extreme } });
+};
+const newUser = async (baies = 100_000, badges = true) => {
   const id = (await upsertUser(`test:${randomUUID()}`, 'Eveil', null)).id;
   await db.update(wallets).set({ baies }).where(eq(wallets.userId, id));
+  if (badges) await setBadges(id, GYMS.length, GYMS.length);
   return id;
 };
 const give = async (u: string, extra: Partial<typeof pokemonInstances.$inferInsert> = {}) =>
@@ -126,6 +137,40 @@ describe('awakening (server)', () => {
     await fightTower(u, key());
     expect((await row(six.id)).xp).toBeGreaterThan(0);
     expect((await row(five.id)).xp).toBe(0);
+  });
+});
+
+describe('awakening and the Arena badges', () => {
+  it('asks for the Hard mode, then for parts of the Extreme mode, rank after rank', () => {
+    expect(AWAKENING_BADGES).toHaveLength(AWAKENING.maxRank);
+    expect(awakeningBadgeCheck(1, 0, 0).ok).toBe(false);
+    expect(awakeningBadgeCheck(1, GYMS.length, 0).ok).toBe(true);
+    // rank 2 = Kanto and Johto in Extreme, rank 5 = the whole Extreme mode
+    const kantoJohto = AWAKENING_BADGES[1]!.badges;
+    expect(awakeningBadgeCheck(2, GYMS.length, kantoJohto - 1).ok).toBe(false);
+    expect(awakeningBadgeCheck(2, GYMS.length, kantoJohto).ok).toBe(true);
+    expect(awakeningBadgeCheck(5, GYMS.length, GYMS.length - 1).ok).toBe(false);
+    expect(awakeningBadgeCheck(5, GYMS.length, GYMS.length).ok).toBe(true);
+    const need = AWAKENING_BADGES.filter((b) => b.mode === 'extreme').map((b) => b.badges);
+    expect(need).toEqual([...need].sort((a, b) => a - b));
+  });
+
+  it('refuses a full gauge without the badges of the rank, and accepts it once they are there', async () => {
+    const u = await newUser(100_000, false);
+    const m = await give(u, { xp: AWAKENING_TUNING_DEFAULT.xp[0]! });
+    await expect(awaken(u, m.id, key())).rejects.toThrow(/Hard/);
+    await setBadges(u, GYMS.length - 1, 0);
+    await expect(awaken(u, m.id, key())).rejects.toThrow(/Hard/);
+    await setBadges(u, GYMS.length, 0);
+    await expect(awaken(u, m.id, key())).resolves.toMatchObject({ awakening: 1 });
+    // the second rank asks for Kanto and Johto in Extreme
+    await db
+      .update(pokemonInstances)
+      .set({ xp: AWAKENING_TUNING_DEFAULT.xp[1]! })
+      .where(eq(pokemonInstances.id, m.id));
+    await expect(awaken(u, m.id, key())).rejects.toThrow(/Extrême/);
+    await setBadges(u, GYMS.length, AWAKENING_BADGES[1]!.badges);
+    await expect(awaken(u, m.id, key())).resolves.toMatchObject({ awakening: 2 });
   });
 });
 

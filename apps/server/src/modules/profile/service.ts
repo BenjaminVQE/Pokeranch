@@ -118,6 +118,7 @@ export async function getProfile(userId: string) {
   const ballsOpened: Record<string, number> = Object.fromEntries(ballRows.map((r) => [r.ball, r.n]));
   const badges = pve?.gymBadges ?? 0;
   const hardBadges = pve?.hardBadges ?? 0;
+  const extremeBadges = pve?.extremeBadges ?? 0;
   const partner = u.partnerInstanceId ? byId.get(u.partnerInstanceId) : undefined;
 
   return {
@@ -160,6 +161,7 @@ export async function getProfile(userId: string) {
     pve: {
       badges,
       hardBadges,
+      extremeBadges,
       gyms: GYMS.map((g) => ({
         index: g.index,
         region: g.region,

@@ -485,28 +485,101 @@ export const HARD_GYM = {
   repeatFactor: 2,
 };
 
-function hardGym(g: Gym): Gym {
+interface Ramp {
+  levelFrom: number;
+  levelTo: number;
+  starsFrom: number;
+  starsTo: number;
+  boostFrom: number;
+  boostTo: number;
+  moneyFactor: number;
+  ballFactor: number;
+  /** The boost grows by the same ratio from one fight to the next (instead of by the same amount) */
+  geometric?: boolean;
+}
+
+/** The same Arena at another difficulty: its team keeps its shape (warm-ups below, an ace above) on the ramp of that mode */
+function scaledGym(g: Gym, ramp: Ramp): Gym {
   const t = g.index / Math.max(1, GYMS.length - 1);
-  const baseLevel = HARD_GYM.levelFrom + (HARD_GYM.levelTo - HARD_GYM.levelFrom) * t ** 0.8;
+  const baseLevel = ramp.levelFrom + (ramp.levelTo - ramp.levelFrom) * t ** 0.8;
   const topLevel = Math.max(...g.team.map((m) => m.level));
   const lowStars = Math.min(...g.team.map((m) => m.stars));
-  const stars = Math.min(6, Math.round(HARD_GYM.starsFrom + (HARD_GYM.starsTo - HARD_GYM.starsFrom) * t));
-  const boost = Math.round((HARD_GYM.boostFrom + (HARD_GYM.boostTo - HARD_GYM.boostFrom) * t) * 1000) / 1000;
+  const stars = Math.min(6, Math.round(ramp.starsFrom + (ramp.starsTo - ramp.starsFrom) * t));
+  const raw = ramp.geometric
+    ? ramp.boostFrom * (ramp.boostTo / ramp.boostFrom) ** t
+    : ramp.boostFrom + (ramp.boostTo - ramp.boostFrom) * t;
+  const boost = Math.round(raw * 1000) / 1000;
   return {
     ...g,
     team: g.team.map((m) => ({
       ...m,
-      // The team keeps its shape (warm-ups below, an ace above) but starts from the hard ramp
       level: Math.max(2, Math.min(100, Math.round(baseLevel + (m.level - topLevel)))),
       stars: Math.min(6, stars + (m.stars > lowStars ? 1 : 0)),
       boost,
     })),
     reward: {
-      pokedollars: g.reward.pokedollars * HARD_GYM.moneyFactor,
+      pokedollars: g.reward.pokedollars * ramp.moneyFactor,
       balls: Object.fromEntries(
-        Object.entries(g.reward.balls).map(([b, n]) => [b, Math.round((n ?? 0) * HARD_GYM.ballFactor)]),
+        Object.entries(g.reward.balls).map(([b, n]) => [b, Math.round((n ?? 0) * ramp.ballFactor)]),
       ) as Gym['reward']['balls'],
     },
   };
 }
+const hardGym = (g: Gym) => scaledGym(g, HARD_GYM);
 export const GYMS_HARD: Gym[] = GYMS.map(hardGym);
+
+/**
+ * EXTREME mode: once every Hard Arena is cleared, the same 112 fights come back a third time. Every enemy is level 100 and
+ * at 6 stars, and the stat boost starts above where the Hard one ends and keeps climbing. It is made for awakened
+ * Pokémon: the awakening ranks are unlocked by clearing parts of it (see `AWAKENING_BADGES`). Own progress (`extremeBadges`).
+ */
+export const EXTREME_GYM = {
+  levelFrom: 100,
+  levelTo: 100,
+  starsFrom: 6,
+  starsTo: 6,
+  /**
+   * Stat boost of every enemy Pokémon at the first and at the last fight. It follows the awakening ranks (×1.32 each):
+   * the end of Hard is ×1.7, and the fights that unlock rank r (Johto, Sinnoh, Kalos, the end) are ×1.7 × 1.32^r.
+   */
+  boostFrom: 1.8,
+  boostTo: 5.15,
+  geometric: true,
+  /** First clear: money × this, Balls × this */
+  moneyFactor: 8,
+  ballFactor: 3,
+  /** A won rematch pays the normal rematch money × this */
+  repeatFactor: 3,
+};
+export const GYMS_EXTREME: Gym[] = GYMS.map((g) => scaledGym(g, EXTREME_GYM));
+
+/** The three difficulties of the Arenas */
+export type GymMode = 'normal' | 'hard' | 'extreme';
+export const GYMS_BY_MODE: Record<GymMode, Gym[]> = { normal: GYMS, hard: GYMS_HARD, extreme: GYMS_EXTREME };
+
+/**
+ * Badges needed to awaken to each rank (index = rank reached − 1), on top of the XP and the Baies:
+ * rank 1: every Hard Arena; rank 2: Kanto and Johto in Extreme; rank 3: Hoenn and Sinnoh; rank 4: Unys and Kalos;
+ * rank 5: the whole Extreme mode.
+ */
+export interface AwakeningBadges {
+  mode: 'hard' | 'extreme';
+  /** Arenas of the mode to have beaten */
+  badges: number;
+  /** What it means for the player: « le mode Hard », « Kanto et Johto en Extrême »… */
+  label: string;
+}
+const regionEnd = (name: string) => REGION_END[REGION_NAMES.indexOf(name)]!;
+export const AWAKENING_BADGES: AwakeningBadges[] = [
+  { mode: 'hard', badges: GYMS.length, label: 'tout le mode Hard' },
+  { mode: 'extreme', badges: regionEnd('Johto'), label: 'Kanto et Johto en mode Extrême' },
+  { mode: 'extreme', badges: regionEnd('Sinnoh'), label: 'Hoenn et Sinnoh en mode Extrême' },
+  { mode: 'extreme', badges: regionEnd('Kalos'), label: 'Unys et Kalos en mode Extrême' },
+  { mode: 'extreme', badges: GYMS.length, label: 'tout le mode Extrême' },
+];
+/** The badge condition to reach `rank` (1 to 5) and whether the given progress meets it */
+export function awakeningBadgeCheck(rank: number, hardBadges: number, extremeBadges: number) {
+  const need = AWAKENING_BADGES[rank - 1];
+  if (!need) return { need: null, ok: true };
+  return { need, ok: (need.mode === 'hard' ? hardBadges : extremeBadges) >= need.badges };
+}

@@ -274,6 +274,13 @@
       "when": 1795551943626,
       "tag": "0038_reflective_bullseye",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1795574253338,
+      "tag": "0039_extreme_badges",
+      "breakpoints": true
     }
   ]
 }

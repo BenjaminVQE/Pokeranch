@@ -161,6 +161,8 @@ export interface Profile {
     badges: number;
     /** Hard Arenas beaten */
     hardBadges: number;
+    /** Extreme Arenas beaten */
+    extremeBadges: number;
     gyms: {
       index: number;
       region: string;
@@ -238,6 +240,12 @@ export interface PveState {
   gyms: (import('@pokeranch/shared').Gym & { beaten: boolean; unlocked: boolean })[];
   /** Hard mode: the same Arenas, much harder, once every Arena is cleared */
   hard: {
+    unlocked: boolean;
+    badges: number;
+    gyms: (import('@pokeranch/shared').Gym & { beaten: boolean; unlocked: boolean })[];
+  };
+  /** Extreme mode: a third time, once every Hard Arena is cleared */
+  extreme: {
     unlocked: boolean;
     badges: number;
     gyms: (import('@pokeranch/shared').Gym & { beaten: boolean; unlocked: boolean })[];

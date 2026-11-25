@@ -359,10 +359,11 @@ export async function adminRoutes(app: FastifyInstance) {
       .object({
         badges: z.number().int().min(0).max(200),
         hard: z.boolean().optional(),
+        extreme: z.boolean().optional(),
         note: z.string().trim().max(200).default(''),
       })
       .parse(req.body);
-    await setBadges(req.userId, id.parse(req.params).id, b.badges, b.note, b.hard);
+    await setBadges(req.userId, id.parse(req.params).id, b.badges, b.note, b.hard, b.extreme);
     return { ok: true };
   });
   app.post('/api/admin/players/:id/tower', async (req) => {

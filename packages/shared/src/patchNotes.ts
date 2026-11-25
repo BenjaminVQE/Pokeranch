@@ -21,6 +21,14 @@ export const PATCH_NOTES: PatchNote[] = [
     items: [
       {
         kind: 'new',
+        text: 'Mode Extrême : quand toutes les Arènes Hard sont terminées, les 112 combats reviennent une troisième fois, avec des ennemis niveau 100 à 6 ★ et des stats bien plus hautes (jusqu’à ×5 à la fin). Onglet « Extrême » dans les Arènes, avec ses propres badges (visibles dans ton profil) et des récompenses encore plus grosses : ×8 de Pokédollars et ×3 de Balls à la première victoire.',
+      },
+      {
+        kind: 'balance',
+        text: 'Éveil : en plus de la jauge et des Baies, chaque rang demande des badges. Rang 1 : finir tout le mode Hard. Rang 2 : Kanto et Johto en Extrême. Rang 3 : Hoenn et Sinnoh en Extrême. Rang 4 : Unys et Kalos en Extrême. Rang 5 : finir tout le mode Extrême. La condition est indiquée sous la jauge dans la fiche du Pokémon.',
+      },
+      {
+        kind: 'new',
         text: 'Éveil : un Pokémon à 6 ★ et niveau 100 ne perd plus son XP, elle remplit une jauge. Quand la jauge est pleine, tu peux l’éveiller contre des Baies : chaque rang (jusqu’à 5) multiplie toutes ses stats par 1,32, et les rangs se cumulent : ×4 au rang 5, de quoi tenir tête aux ennemis de l’étage 200 de la Tour. Ça se passe dans la fiche du Pokémon, dans ta Collection. Seuls les Pokémon à 6 ★ peuvent s’éveiller. Dans le Monde (combats contre les joueurs, camps, boss, classement), l’éveil ne compte que pour moitié, pour que les armées éveillées n’écrasent pas les autres.',
       },
       {

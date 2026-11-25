@@ -1,0 +1,1 @@
+ALTER TABLE "pve_progress" ADD COLUMN "extreme_badges" integer DEFAULT 0 NOT NULL;

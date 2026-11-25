@@ -1,6 +1,7 @@
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import {
   AWAKENING,
+  awakeningBadgeCheck,
   BATTLE,
   baseSpeciesId,
   checkFusion,
@@ -15,7 +16,14 @@ import {
   WEEKLY,
 } from '@pokeranch/shared';
 import { db, type Tx } from '../../db/client';
-import { armies, armyPokemon, buildingPokemon, formItems, pokemonInstances } from '../../db/schema';
+import {
+  armies,
+  armyPokemon,
+  buildingPokemon,
+  formItems,
+  pokemonInstances,
+  pveProgress,
+} from '../../db/schema';
 import { addBaies, addFormItem, addPokedollars, lockWallet } from '../../lib/economy';
 import { GameError } from '../../lib/errors';
 import { gameEvents } from '../../lib/events';
@@ -430,6 +438,13 @@ export async function awaken(userId: string, instanceId: string, idempotencyKey:
     if (m.awakening >= AWAKENING.maxRank) throw new GameError(400, 'Ce Pokémon est déjà au dernier rang.');
     const need = tuning.xp[m.awakening] ?? Infinity;
     if (m.xp < need) throw new GameError(400, 'La jauge d’éveil n’est pas encore pleine.');
+    // The Arenas: each rank also asks for badges (Hard, then Extreme)
+    const [pg] = await tx
+      .select({ hard: pveProgress.hardBadges, extreme: pveProgress.extremeBadges })
+      .from(pveProgress)
+      .where(eq(pveProgress.userId, userId));
+    const badge = awakeningBadgeCheck(m.awakening + 1, pg?.hard ?? 0, pg?.extreme ?? 0);
+    if (!badge.ok) throw new GameError(400, `Il te faut aussi ${badge.need!.label} pour ce rang d’éveil.`);
     const baies = await addBaies(tx, userId, -(tuning.baies[m.awakening] ?? 0));
     const rank = m.awakening + 1;
     await tx
