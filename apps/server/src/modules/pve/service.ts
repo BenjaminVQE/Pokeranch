@@ -230,6 +230,8 @@ export async function fight(
         levelBefore: m.level,
         levelAfter: next.level,
         xp: next.xp,
+        // (its awakening rank: at the maximum level the XP fills the awakening gauge, the recap shows it)
+        awakening: m.awakening,
         ...(evolvedTo ? { evolvedTo } : {}),
       });
     }

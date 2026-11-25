@@ -195,6 +195,8 @@ export interface XpGain {
   levelBefore: number;
   levelAfter: number;
   xp: number;
+  /** Awakening rank of the Pokémon (the XP of a maximum-level 6-star one fills the awakening gauge) */
+  awakening?: number;
   /** The species it evolved into at this level (evolution by level) */
   evolvedTo?: number;
 }

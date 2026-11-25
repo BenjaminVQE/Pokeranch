@@ -261,8 +261,8 @@ export const xpToNext = (level: number) => Math.round(10 * level ** 1.5);
 export const AWAKENING = {
   minStars: 6,
   maxRank: 5,
-  /** Stat bonus per rank (0.03 = +3 % per rank, +15 % at rank 5) */
-  statBonusPerRank: 0.03,
+  /** Stat bonus per rank (0.1 = +10 % per rank, +50 % at rank 5: the climb is long, so it must be felt) */
+  statBonusPerRank: 0.1,
 };
 /**
  * What the awakening costs and gives. Tunable live by the admins: the gauge to fill (XP) and the Baies, index = the rank

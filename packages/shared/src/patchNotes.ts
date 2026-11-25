@@ -21,7 +21,7 @@ export const PATCH_NOTES: PatchNote[] = [
     items: [
       {
         kind: 'new',
-        text: 'Éveil : un Pokémon à 6 ★ et niveau 100 ne perd plus son XP, elle remplit une jauge. Quand la jauge est pleine, tu peux l’éveiller contre des Baies : chaque rang (jusqu’à 5) ajoute +3 % à toutes ses stats. Ça se passe dans la fiche du Pokémon, dans ta Collection. Seuls les Pokémon à 6 ★ peuvent s’éveiller.',
+        text: 'Éveil : un Pokémon à 6 ★ et niveau 100 ne perd plus son XP, elle remplit une jauge. Quand la jauge est pleine, tu peux l’éveiller contre des Baies : chaque rang (jusqu’à 5) ajoute +10 % à toutes ses stats (+50 % au rang 5). Ça se passe dans la fiche du Pokémon, dans ta Collection. Seuls les Pokémon à 6 ★ peuvent s’éveiller.',
       },
       {
         kind: 'fix',
