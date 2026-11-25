@@ -47,6 +47,14 @@ export const PATCH_NOTES: PatchNote[] = [
         kind: 'improved',
         text: 'Choix de Pokémon (équipe, Raid, armées du Monde, partenaire) et Collection : les étoiles s’affichent en pastille chiffrée (6 ★) avec le rang d’éveil en dessous, pour distinguer d’un coup d’œil des Pokémon identiques. Dans le choix du Raid et des armées, les exemplaires identiques sont regroupés en une carte « ×N ». Dans la Collection, les Pokémon à 6 ★ ne se regroupent que s’ils ont le même rang d’éveil, et le bloc Fusion disparaît pour eux. La carte est mieux rangée : étoiles et niveau sur une ligne, éveil dessous, FUSION en bandeau, et une icône en haut à gauche indique si le Pokémon attaque surtout en physique ou en spécial. Le profil du Monde (meilleurs Pokémon d’une ville) et le profil d’un joueur montrent aussi les étoiles et l’éveil. Dans la Tour et les arènes, les étoiles des ennemis s’affichent en pastille, et au-delà du Sommet la Tour indique de combien leurs stats sont multipliées (par exemple ×1,63 à l’étage 121).',
       },
+      {
+        kind: 'balance',
+        text: 'Tour de Combat : au-delà du Sommet, les ennemis ne gagnent plus que +1,2 % de stats par étage au lieu de +3 % (étage 300 : ×3,4 au lieu de ×7), pour que les derniers étages soient atteignables avec l’éveil : environ l’étage 150 avec un éveil de rang 2, l’étage 200 au rang 3, l’étage 250 au rang 4 et l’étage 300 au rang 5. Les gains en Pokédollars suivent la même courbe (étage 300 : environ 77 000 ₽ par étage au lieu de 160 000).',
+      },
+      {
+        kind: 'new',
+        text: 'Succès : deux nouveaux succès de la Tour, « Aux portes du ciel » (étage 250, titre Seigneur du Pilier) et « Le dernier étage » (étage 300, titre Souverain de la Tour), avec leur ornement animé et des récompenses.',
+      },
     ],
   },
   {

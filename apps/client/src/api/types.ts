@@ -613,6 +613,7 @@ export interface RaidMember {
   speciesId: number;
   level: number;
   stars: number;
+  awakening?: number;
   shiny: boolean;
 }
 export type RaidEvent =

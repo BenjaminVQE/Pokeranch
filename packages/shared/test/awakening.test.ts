@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   AWAKENING,
+  ACHIEVEMENT_BY_ID,
   AWAKENING_TUNING_DEFAULT,
+  PVE_REWARDS,
   WORLD,
+  rewardOf,
   computePower,
   computeStats,
   towerFloor,
@@ -39,9 +42,9 @@ describe('awakening ranks are a long climb', () => {
     expect(ranks[5]!).toBeLessThan(4.2);
   });
 
-  it('a 6-star Pokémon at rank 5 matches a Tower opponent of about floor 200 (not floor 125)', () => {
+  it('the Tower asks for awakening as it climbs: rank 3 about floor 200, rank 5 can reach floor 300', () => {
     const sum = (o: Record<string, number>) => Object.values(o).reduce((a, b) => a + b, 0);
-    const mine = sum(computeStats(473, 6, 100, 5) as never);
+    const mine = (rank: number) => sum(computeStats(473, 6, 100, rank) as never);
     const enemy = (floor: number) => {
       const t = towerFloor(floor).team[0]!;
       return sum(
@@ -53,8 +56,15 @@ describe('awakening ranks are a long climb', () => {
         ) as never,
       );
     };
-    expect(mine).toBeGreaterThan(enemy(190));
-    expect(mine).toBeLessThan(enemy(215));
+    // a 6-star Pokémon without awakening is about the Summit (floor 100), each rank takes it further up
+    expect(mine(0)).toBeGreaterThan(enemy(100));
+    expect(mine(0)).toBeLessThan(enemy(125));
+    expect(mine(3)).toBeGreaterThan(enemy(190));
+    expect(mine(3)).toBeLessThan(enemy(230));
+    // the top awakening beats the opponents of the last floors (it used to stop around floor 200)
+    expect(mine(5)).toBeGreaterThan(enemy(299));
+    expect(mine(4)).toBeGreaterThan(enemy(250));
+    expect(mine(4)).toBeLessThan(enemy(299));
   });
 
   it('in the World only part of the awakening counts (the Tower and the Raids use the whole rank)', () => {
@@ -73,5 +83,18 @@ describe('awakening ranks are a long climb', () => {
     expect(worldPower(150, 6, 100, 5)).toBeGreaterThan(worldPower(150, 6, 100, 0));
     // the collection power (and the Tower) still use the whole rank
     expect(computePower(150, 6, 100, 5)).toBeGreaterThan(computePower(150, 6, 100, 5 * w));
+  });
+
+  it('the Tower pays in step with its difficulty and has achievements up to floor 300', () => {
+    // the money of a floor follows the same curve as the stats of its opponents
+    const pay = (f: number) => PVE_REWARDS.towerPokedollars(f);
+    for (let f = 101; f <= 300; f += 25) expect(pay(f + 1)).toBeGreaterThan(pay(f));
+    expect(pay(300) / pay(150)).toBeLessThan(5);
+    const ids = ['tower-150', 'tower-200', 'tower-250', 'tower-300'];
+    for (const id of ids) expect(ACHIEVEMENT_BY_ID[id], id).toBeDefined();
+    expect(ACHIEVEMENT_BY_ID['tower-300']!.target).toBe(300);
+    expect(rewardOf(ACHIEVEMENT_BY_ID['tower-300']!).pokedollars).toBeGreaterThan(
+      rewardOf(ACHIEVEMENT_BY_ID['tower-200']!).pokedollars,
+    );
   });
 });

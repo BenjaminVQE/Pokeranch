@@ -320,7 +320,8 @@ export interface TowerTuning {
   multiplier: number;
   growth: number;
 }
-export const TOWER_TUNING_DEFAULT: TowerTuning = { from: 100, multiplier: 3, growth: 0.03 };
+/** (the growth follows the difficulty of the floors: TOWER_BEYOND_GROWTH in pve/content.ts) */
+export const TOWER_TUNING_DEFAULT: TowerTuning = { from: 100, multiplier: 3, growth: 0.012 };
 
 export function towerPokedollarsOf(floor: number, t: TowerTuning = TOWER_TUNING_DEFAULT) {
   const base = 100 + floor * 25;
@@ -507,6 +508,8 @@ export const ACHIEVEMENT_REWARDS: Record<
   'tower-100': { pokedollars: 40000, balls: { master: 1, ultra: 6 } }, // (100k): needs an endgame team
   'tower-150': { pokedollars: 60000, balls: { master: 1, ultra: 4 } },
   'tower-200': { pokedollars: 120000, balls: { master: 2, ultra: 4 } },
+  'tower-250': { pokedollars: 200000, balls: { master: 3, ultra: 6 } },
+  'tower-300': { pokedollars: 350000, balls: { master: 5, ultra: 10 } },
   // Social
   discord: { pokedollars: 3000, balls: { poke: 10, great: 3 } },
   'chat-50': {},
