@@ -223,7 +223,6 @@ export function CollectionPage() {
 
   return (
     <div className="page collection-page">
-      <FormItemsBar />
       <div className="toolbar">
         <input placeholder="Rechercher…" value={search} onChange={(e) => setSearch(e.target.value)} />
         <select value={rarity} onChange={(e) => setRarity(e.target.value as Rarity | '')}>
@@ -378,23 +377,6 @@ export function CollectionPage() {
       )}
       {current && <GroupDetail group={current} onClose={() => setSelected(null)} onEvolve={setEvolution} />}
     </div>
-  );
-}
-
-/** The form items the player owns (Plates, Orbs, Mega Stones): they only drop from Raids */
-function FormItemsBar() {
-  const { data } = useFormItems();
-  if (!data?.items.length) return null;
-  return (
-    <section className="form-items-bar" aria-label="Objets de forme">
-      <b>Objets de Raid</b>
-      {data.items.map((i) => (
-        <span key={i.slug} title={FORM_ITEM_BY_SLUG[i.slug]?.description}>
-          <ItemIcon slug={i.slug} size={28} />
-          {FORM_ITEM_BY_SLUG[i.slug]?.name} <em>×{i.quantity}</em>
-        </span>
-      ))}
-    </section>
   );
 }
 

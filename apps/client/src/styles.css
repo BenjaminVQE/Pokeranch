@@ -9002,29 +9002,6 @@ main:has(.world-page) {
   color: var(--ink);
 }
 
-.form-items-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 14px;
-  align-items: center;
-  background: var(--navy-2);
-  border: 2px solid var(--navy-3);
-  border-radius: 12px;
-  padding: 6px 12px;
-  margin-bottom: 10px;
-  font-size: 13px;
-}
-.form-items-bar > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-.form-items-bar em {
-  color: #fde68a;
-  font-style: normal;
-  font-weight: 800;
-}
-
 /* Normal / Hard switch of the Arenas */
 .difficulty-switch {
   display: flex;
