@@ -32,6 +32,8 @@ export const users = pgTable(
     starterSpeciesId: smallint('starter_species_id'),
     /** PvE team (up to 3 instance ids); empty = best Pokémon automatically */
     pveTeam: uuid('pve_team').array().notNull().default([]),
+    /** The Professor Chen cinematics already shown to this player (ids of CINEMATIC_IDS) */
+    seenCinematics: text('seen_cinematics').array().notNull().default([]),
     /** Suspended by an admin: cannot sign in */
     bannedAt: timestamp('banned_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -279,7 +281,10 @@ export const pokemonInstances = pgTable(
     stars: smallint('stars').notNull().default(1),
     isShiny: boolean('is_shiny').notNull().default(false),
     level: smallint('level').notNull().default(5),
+    /** At the maximum level of a 6-star Pokémon: the awakening gauge (XP) */
     xp: integer('xp').notNull().default(0),
+    /** Awakening rank, 0 to 5 (needs 6 stars and the maximum level) */
+    awakening: smallint('awakening').notNull().default(0),
     nickname: text('nickname'),
     locked: boolean('locked').notNull().default(false),
     /** Starred by the player (shown first when choosing a partner) */
@@ -380,6 +385,8 @@ export const pveProgress = pgTable('pve_progress', {
   gymBadges: integer('gym_badges').notNull().default(0),
   /** Hard mode (unlocked once every Arena is cleared): how many Hard Arenas are beaten, in order */
   hardBadges: integer('hard_badges').notNull().default(0),
+  /** Extreme mode (unlocked once every Hard Arena is cleared): how many Extreme Arenas are beaten, in order */
+  extremeBadges: integer('extreme_badges').notNull().default(0),
   towerMaxFloor: integer('tower_max_floor').notNull().default(0),
   wildWins: integer('wild_wins').notNull().default(0),
 });

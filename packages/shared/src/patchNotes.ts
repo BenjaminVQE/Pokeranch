@@ -34,6 +34,69 @@ export const PATCH_NOTES: PatchNote[] = [
     ],
   },
   {
+    id: '2026-11-24g',
+    date: '24 novembre 2026',
+    title: 'L’Éveil, historique du chat et filtre Shiny',
+    items: [
+      {
+        kind: 'balance',
+        text: 'Classement hebdomadaire : une fusion rapporte maintenant plus de points selon les étoiles qu’elle donne (+20 vers 2 ★, +100 vers 3 ★, +500 vers 4 ★, +1 000 vers 5 ★, +2 000 vers 6 ★), et le plafond de points des Hautes herbes passe de 2 000 à 25 000 par semaine.',
+      },
+      {
+        kind: 'new',
+        text: 'Puissance des adversaires : les Arènes, la Tour et les Raids affichent la puissance moyenne des adversaires (l’éclair), pour te donner un repère avant de combattre. Compare-la à la puissance de tes Pokémon : les types, les talents et l’ordre du combat comptent aussi.',
+      },
+      {
+        kind: 'new',
+        text: 'Cadeau du Professeur : la page Balls affiche maintenant ce que le cadeau quotidien donne (Pokédollars et Balls), et le délai avant le suivant suit toujours la valeur réglée par l’équipe.',
+      },
+      {
+        kind: 'new',
+        text: 'Mode Extrême : quand tu as battu Alisma en mode Hard, les 112 combats d’Arènes reviennent une troisième fois, avec des ennemis niveau 100 et 6 ★, complètement évolués (en Méga-Évolution quand leur espèce en a une), de plus en plus puissants jusqu’à la Ligue de Paldea. Les premiers combats se battent avec des Pokémon 6 ★ ; ensuite, il faut s’éveiller. Onglet « Extrême » dans les Arènes, avec ses propres badges (visibles dans ton profil) et des récompenses plus grosses que le Hard : de 50 000 ₽ pour le premier combat à plus de 500 000 ₽ pour le dernier, avec ×3 de Balls.',
+      },
+      {
+        kind: 'balance',
+        text: 'Éveil : en plus de la jauge et des Baies, chaque rang demande des badges. Rang 1 : battre Alisma, la dernière dresseuse de Paldea, en mode Hard. Rang 2 : finir Kanto et Johto en mode Extrême. Rang 3 : Hoenn et Sinnoh en Extrême. Rang 4 : Unys et Kalos en Extrême. Rang 5 : battre Alisma en mode Extrême. La condition est indiquée sous la jauge dans la fiche du Pokémon.',
+      },
+      {
+        kind: 'new',
+        text: 'Éveil : un Pokémon à 6 ★ et niveau 100 ne perd plus son XP, elle remplit une jauge. Quand la jauge est pleine, tu peux l’éveiller contre des Baies : chaque rang (jusqu’à 5) multiplie toutes ses stats par 1,32, et les rangs se cumulent : ×4 au rang 5, de quoi tenir tête aux ennemis de l’étage 200 de la Tour. Ça se passe dans la fiche du Pokémon, dans ta Collection. Seuls les Pokémon à 6 ★ peuvent s’éveiller. Dans le Monde (combats contre les joueurs, camps, boss, classement), l’éveil ne compte que pour moitié, pour que les armées éveillées n’écrasent pas les autres.',
+      },
+      {
+        kind: 'fix',
+        text: 'Chat : tes anciens messages ne disparaissent plus (les annonces les repoussaient hors de la liste). Un bouton « Voir les messages précédents » remonte aussi loin que tu veux, et les anciens messages affichent leur date.',
+      },
+      {
+        kind: 'new',
+        text: 'Collection : un filtre « ✦ Shiny » ne garde que les Pokémon chromatiques.',
+      },
+      {
+        kind: 'fix',
+        text: 'Collection : la puissance d’un groupe de Pokémon identiques suit maintenant son meilleur exemplaire, pour qu’un Pokémon niveau 100 ne soit plus classé comme son double de niveau 5.',
+      },
+      {
+        kind: 'improved',
+        text: 'Mobile : meilleure lisibilité (connexion, Monde, classement avec titres, notifications, combat) et le champ du chat n’est plus caché par la barre du bas.',
+      },
+      {
+        kind: 'new',
+        text: 'Classement Hebdo : chaque rang d’éveil atteint rapporte des points (50, 100, 160, 240, puis 350 au rang 5). Et une nouvelle fiche « Comment gagner des points cette semaine ? » dans le classement Hebdo détaille ce que rapporte chaque action (tirages, fusions, éveils, combats, Monde, Raid).',
+      },
+      {
+        kind: 'improved',
+        text: 'Choix de Pokémon (équipe, Raid, armées du Monde, partenaire) et Collection : les étoiles s’affichent en pastille chiffrée (6 ★) avec le rang d’éveil en dessous, pour distinguer d’un coup d’œil des Pokémon identiques. Dans le choix du Raid et des armées, les exemplaires identiques sont regroupés en une carte « ×N ». Dans la Collection, les Pokémon à 6 ★ ne se regroupent que s’ils ont le même rang d’éveil, et le bloc Fusion disparaît pour eux. La carte est mieux rangée : étoiles et niveau sur une ligne, éveil dessous, FUSION en bandeau, et une icône en haut à gauche indique si le Pokémon attaque surtout en physique ou en spécial. Le profil du Monde (meilleurs Pokémon d’une ville) et le profil d’un joueur montrent aussi les étoiles et l’éveil. Dans la Tour et les arènes, les étoiles des ennemis s’affichent en pastille, et au-delà du Sommet la Tour indique de combien leurs stats sont multipliées (par exemple ×1,63 à l’étage 121).',
+      },
+      {
+        kind: 'balance',
+        text: 'Tour de Combat : au-delà du Sommet, les ennemis ne gagnent plus que +0,5 % de stats par étage au lieu de +3 % (étage 300 : ×2 au lieu de ×7), pour que la Tour ne soit plus plus dure que les derniers dresseurs du mode Hard (×1,7). Il faut environ un éveil de rang 1 vers l’étage 150, de rang 2 vers l’étage 250 et de rang 3 pour les derniers étages. Les gains en Pokédollars sont calés sur les dernières arènes du mode Hard : l’étage 300 rapporte environ 126 000 ₽ (au lieu de 160 000), comme une des dernières arènes Hard.',
+      },
+      {
+        kind: 'new',
+        text: 'Succès : deux nouveaux succès de la Tour, « Aux portes du ciel » (étage 250, titre Seigneur du Pilier) et « Le dernier étage » (étage 300, titre Souverain de la Tour), avec leur ornement animé et des récompenses.',
+      },
+    ],
+  },
+  {
     id: '2026-11-24f',
     date: '24 novembre 2026',
     title: 'Statistiques du profil plus claires',

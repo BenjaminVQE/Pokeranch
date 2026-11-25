@@ -1,12 +1,25 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { adminGivePokemonSchema, adminGrantSchema, adminNoteSchema } from '@pokeranch/shared';
+import {
+  DAILY_LIMITS,
+  DAILY_TUNING_DEFAULT,
+  RARITIES,
+  TOWER_ADMIN_MAX_FLOOR,
+  TYPE_SLUGS,
+  adminGivePokemonSchema,
+  adminGrantSchema,
+  adminNoteSchema,
+  adminSetAwakeningSchema,
+} from '@pokeranch/shared';
 import { requireAuth } from '../../lib/session';
 import { GameError } from '../../lib/errors';
 import { requireAdmin, logAdmin } from './access';
 import { randomUUID } from 'node:crypto';
 import { adminLinkReferral } from '../referral/service';
 import {
+  getAwakeningTuning,
+  setAwakeningTuning,
+  resetAwakeningTuning,
   getBallPriceOverrides,
   setBallPriceOverrides,
   getAnnouncements,
@@ -16,12 +29,19 @@ import {
   resetRaidTuning,
   setRaidTuning,
   getTowerTuning,
+  resetDailyTuning,
   resetTowerTuning,
+  getDailyTuning,
+  setDailyTuning,
   setDisabledModes,
   setTowerTuning,
 } from '../../lib/settings';
 import {
+  AWAKENING,
+  AWAKENING_LIMITS,
+  AWAKENING_TUNING_DEFAULT,
   BALL_PRICE_LIMITS,
+  FUSION,
   BALLS,
   SOLD_BALLS,
   ballPricesOf,
@@ -50,8 +70,12 @@ import {
   removePlayer,
   removePokemon,
   removePokemonMany,
+  setAwakening,
+  setTowerFloor,
   setBadges,
   setBanned,
+  gymClears,
+  gymClearPlayers,
   suspects,
   usageStats,
 } from './service';
@@ -106,6 +130,28 @@ export async function adminRoutes(app: FastifyInstance) {
     await setBallPriceOverrides({}, req.userId);
     await logAdmin(req.userId, 'ball_price_settings', null, { reset: true });
     return ballPriceState();
+  });
+  // Live settings: what each awakening rank costs (gauge in XP, Baies)
+  const awakeningBody = z.object({
+    xp: z.array(z.number().int().min(1).max(AWAKENING_LIMITS.maxXp)).length(AWAKENING.maxRank),
+    baies: z.array(z.number().int().min(0).max(AWAKENING_LIMITS.maxBaies)).length(AWAKENING.maxRank),
+    bonusPerRank: z.number().min(0).max(AWAKENING_LIMITS.maxBonusPerRank),
+    minStars: z.number().int().min(1).max(FUSION.maxStars),
+  });
+  app.get('/api/admin/settings/awakening', async () => ({
+    tuning: await getAwakeningTuning(),
+    defaults: AWAKENING_TUNING_DEFAULT,
+  }));
+  app.post('/api/admin/settings/awakening', async (req) => {
+    const b = awakeningBody.parse(req.body);
+    await setAwakeningTuning(b, req.userId);
+    await logAdmin(req.userId, 'awakening_settings', null, b);
+    return { tuning: await getAwakeningTuning(), defaults: AWAKENING_TUNING_DEFAULT };
+  });
+  app.post('/api/admin/settings/awakening/reset', async (req) => {
+    await resetAwakeningTuning();
+    await logAdmin(req.userId, 'awakening_settings', null, { reset: true });
+    return { tuning: await getAwakeningTuning(), defaults: AWAKENING_TUNING_DEFAULT };
   });
   // Pop-up announcements shown to every player
   app.get('/api/admin/announcements', async () => ({ items: await getAnnouncements() }));
@@ -197,6 +243,29 @@ export async function adminRoutes(app: FastifyInstance) {
     await logAdmin(req.userId, 'raid_settings', null, { reset: true });
     return { tuning: RAID_TUNING_DEFAULT, defaults: RAID_TUNING_DEFAULT };
   });
+  // Live settings: the daily gift
+  app.get('/api/admin/settings/daily', async () => ({
+    tuning: await getDailyTuning(),
+    defaults: DAILY_TUNING_DEFAULT,
+  }));
+  app.post('/api/admin/settings/daily', async (req) => {
+    const ball = z.number().int().min(0).max(DAILY_LIMITS.maxBalls);
+    const b = z
+      .object({
+        cooldownHours: z.number().min(DAILY_LIMITS.minCooldownHours).max(DAILY_LIMITS.maxCooldownHours),
+        pokedollars: z.number().int().min(0).max(DAILY_LIMITS.maxPokedollars),
+        balls: z.object({ poke: ball, great: ball, ultra: ball, master: ball }),
+      })
+      .parse(req.body);
+    await setDailyTuning(b, req.userId);
+    await logAdmin(req.userId, 'daily_settings', null, b);
+    return { tuning: b, defaults: DAILY_TUNING_DEFAULT };
+  });
+  app.post('/api/admin/settings/daily/reset', async (req) => {
+    await resetDailyTuning();
+    await logAdmin(req.userId, 'daily_settings', null, { reset: true });
+    return { tuning: DAILY_TUNING_DEFAULT, defaults: DAILY_TUNING_DEFAULT };
+  });
   // Live settings: the Tower's money beyond the first floors
   app.get('/api/admin/settings/tower', async () => ({
     tuning: await getTowerTuning(),
@@ -220,6 +289,31 @@ export async function adminRoutes(app: FastifyInstance) {
     return { tuning: TOWER_TUNING_DEFAULT, defaults: TOWER_TUNING_DEFAULT };
   });
   // What players use (pages opened, actions done), over the last days
+  // How the players beat the Arenas: who won fights, then the teams and partners of the fights of one player
+  app.get('/api/admin/gym-clears/players', async (req) => {
+    const q = z
+      .object({ q: z.string().max(40).optional(), limit: z.coerce.number().int().min(1).max(200).optional() })
+      .parse(req.query);
+    return gymClearPlayers(q);
+  });
+  app.get('/api/admin/gym-clears', async (req) => {
+    const q = z
+      .object({
+        mode: z.enum(['normal', 'hard', 'extreme']).optional(),
+        gym: z.coerce.number().int().min(0).max(199).optional(),
+        firstOnly: z.enum(['true', 'false']).optional(),
+        limit: z.coerce.number().int().min(1).max(300).optional(),
+        userId: z.string().uuid().optional(),
+      })
+      .parse(req.query);
+    return gymClears({
+      mode: q.mode,
+      gym: q.gym,
+      firstOnly: q.firstOnly === 'true',
+      limit: q.limit,
+      userId: q.userId,
+    });
+  });
   app.get('/api/admin/stats', async (req) =>
     usageStats(z.object({ days: z.coerce.number().int().min(1).max(90).default(7) }).parse(req.query).days),
   );
@@ -242,10 +336,26 @@ export async function adminRoutes(app: FastifyInstance) {
         q: z.string().max(40).default(''),
         minLevel: z.coerce.number().int().min(1).max(100).default(1),
         shiny: z.enum(['0', '1']).default('0'),
-        sort: z.enum(['recent', 'level', 'stars', 'dex']).default('recent'),
+        awakened: z.enum(['0', '1']).default('0'),
+        stars: z.coerce.number().int().min(0).max(6).default(0),
+        type: z
+          .enum(TYPE_SLUGS)
+          .optional()
+          .or(z.literal('').transform(() => undefined)),
+        rarity: z
+          .enum(RARITIES)
+          .optional()
+          .or(z.literal('').transform(() => undefined)),
+        sort: z.enum(['recent', 'level', 'stars', 'dex', 'awakening']).default('recent'),
+        limit: z.coerce.number().int().min(20).max(1000).default(60),
       })
       .parse(req.query);
-    return playerDetail(id.parse(req.params).id, { ...f, shiny: f.shiny === '1' });
+    return playerDetail(id.parse(req.params).id, {
+      ...f,
+      shiny: f.shiny === '1',
+      awakened: f.awakened === '1',
+      stars: f.stars || undefined,
+    });
   });
   app.post('/api/admin/players/:id/grant', async (req) => {
     await grant(req.userId, id.parse(req.params).id, adminGrantSchema.parse(req.body));
@@ -304,15 +414,29 @@ export async function adminRoutes(app: FastifyInstance) {
       .object({
         badges: z.number().int().min(0).max(200),
         hard: z.boolean().optional(),
+        extreme: z.boolean().optional(),
         note: z.string().trim().max(200).default(''),
       })
       .parse(req.body);
-    await setBadges(req.userId, id.parse(req.params).id, b.badges, b.note, b.hard);
+    await setBadges(req.userId, id.parse(req.params).id, b.badges, b.note, b.hard, b.extreme);
     return { ok: true };
+  });
+  app.post('/api/admin/players/:id/tower', async (req) => {
+    const b = z
+      .object({
+        floor: z.number().int().min(0).max(TOWER_ADMIN_MAX_FLOOR),
+        note: z.string().trim().max(200).default(''),
+      })
+      .parse(req.body);
+    return setTowerFloor(req.userId, id.parse(req.params).id, b.floor, b.note);
   });
   app.post('/api/admin/players/:id/pokemon', async (req) => {
     await givePokemon(req.userId, id.parse(req.params).id, adminGivePokemonSchema.parse(req.body));
     return { ok: true };
+  });
+  app.post('/api/admin/players/:id/pokemon/awakening', async (req) => {
+    const b = adminSetAwakeningSchema.parse(req.body);
+    return setAwakening(req.userId, id.parse(req.params).id, b.instanceIds, b.rank, b.gauge);
   });
   app.post('/api/admin/players/:id/pokemon/remove', async (req) => {
     const { instanceIds } = z

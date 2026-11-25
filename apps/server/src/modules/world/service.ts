@@ -4,9 +4,10 @@ import {
   CITY,
   WORLD,
   WORLD_NODE_TYPES,
+  computePower,
   worldPower,
   applyXp,
-  BATTLE,
+  gainsXp,
   armyLoad,
   armySlots,
   barracksLevel,
@@ -93,6 +94,7 @@ import { activeBoss, bossCap } from './bossEvents';
 import { activeCrystals } from '../raid/crystals';
 import { readCampFatigue } from '../../lib/campFatigue';
 import { redis } from '../../lib/redis';
+import { getAwakeningTuning } from '../../lib/settings';
 import { isAdminCached } from '../admin/access';
 import { guildBonus } from '../guild/bonus';
 import { cosmeticsOf } from '../achievements/service';
@@ -106,6 +108,8 @@ export interface ArmyMon {
   level: number;
   xp: number;
   stars: number;
+  /** Awakening rank (0 to 5) */
+  awakening: number;
   shiny: boolean;
   position: number;
 }
@@ -518,6 +522,7 @@ export async function loadArmies(tx: Reader, userId: string) {
           level: pokemonInstances.level,
           xp: pokemonInstances.xp,
           stars: pokemonInstances.stars,
+          awakening: pokemonInstances.awakening,
           shiny: pokemonInstances.isShiny,
           position: armyPokemon.position,
         })
@@ -586,6 +591,7 @@ function armyView(a: LoadedArmy, city: CityRow, now: Date, barracks: number) {
       speciesId: m.speciesId,
       level: m.level,
       stars: m.stars,
+      awakening: m.awakening,
       shiny: m.shiny,
     })),
   };
@@ -643,6 +649,7 @@ export interface Resident {
   level: number;
   xp: number;
   stars: number;
+  awakening: number;
   shiny: boolean;
 }
 
@@ -659,6 +666,7 @@ async function loadBuildings(tx: Reader, userId: string, now: Date, persist: boo
           level: pokemonInstances.level,
           xp: pokemonInstances.xp,
           stars: pokemonInstances.stars,
+          awakening: pokemonInstances.awakening,
           shiny: pokemonInstances.isShiny,
         })
         .from(buildingPokemon)
@@ -757,6 +765,7 @@ function buildingViews(
         speciesId: r.speciesId,
         level: r.level,
         stars: r.stars,
+        awakening: r.awakening,
         shiny: r.shiny,
       })),
     };
@@ -1078,11 +1087,12 @@ async function collectOne(
     const each = Math.floor(got.xp / units);
     consumed = each * units;
     out.xp = [];
+    const awakeTuning = await getAwakeningTuning();
     if (each > 0)
       for (const r of mine) {
-        // A Pokémon at the maximum level gains nothing more
-        const got = r.level >= BATTLE.maxLevel ? 0 : each;
-        const after = applyXp(r.level, r.xp, got);
+        // A Pokémon at the maximum level gains nothing more, unless a 6-star one fills its awakening gauge
+        const got = gainsXp(r.level, r.stars, r.awakening) ? each : 0;
+        const after = applyXp(r.level, r.xp, got, { stars: r.stars, rank: r.awakening, tuning: awakeTuning });
         if (got > 0)
           await tx
             .update(pokemonInstances)
@@ -1782,12 +1792,13 @@ export async function worldProfile(viewerId: string, targetId: string) {
       speciesId: pokemonInstances.speciesId,
       stars: pokemonInstances.stars,
       level: pokemonInstances.level,
+      awakening: pokemonInstances.awakening,
       shiny: pokemonInstances.isShiny,
     })
     .from(pokemonInstances)
     .where(eq(pokemonInstances.userId, targetId));
   const ranked = mons
-    .map((m) => ({ ...m, power: worldPower(m.speciesId, m.stars, m.level) }))
+    .map((m) => ({ ...m, power: worldPower(m.speciesId, m.stars, m.level, m.awakening) }))
     .sort((a, b) => b.power - a.power)
     .slice(0, slots * WORLD.armySize);
   const [mine] = await db
@@ -1808,9 +1819,13 @@ export async function worldProfile(viewerId: string, targetId: string) {
     shielded: !!row.shieldUntil && row.shieldUntil.getTime() > now.getTime(),
     armySlots: slots,
     power: ranked.reduce((t, m) => t + m.power, 0),
-    best: ranked
-      .slice(0, 3)
-      .map((m) => ({ speciesId: m.speciesId, stars: m.stars, level: m.level, shiny: m.shiny })),
+    best: ranked.slice(0, 3).map((m) => ({
+      speciesId: m.speciesId,
+      stars: m.stars,
+      level: m.level,
+      awakening: m.awakening,
+      shiny: m.shiny,
+    })),
   };
 }
 
@@ -1836,6 +1851,7 @@ export async function cityDefenders(tx: Tx, defenderId: string, dCity: CityRow, 
           speciesId: pokemonInstances.speciesId,
           level: pokemonInstances.level,
           stars: pokemonInstances.stars,
+          awakening: pokemonInstances.awakening,
           shiny: pokemonInstances.isShiny,
         })
         .from(armyPokemon)
@@ -1848,7 +1864,11 @@ export async function cityDefenders(tx: Tx, defenderId: string, dCity: CityRow, 
         )
     : [];
   const best = guards
-    .sort((x, y) => worldPower(y.speciesId, y.stars, y.level) - worldPower(x.speciesId, x.stars, x.level))
+    .sort(
+      (x, y) =>
+        worldPower(y.speciesId, y.stars, y.level, y.awakening) -
+        worldPower(x.speciesId, x.stars, x.level, x.awakening),
+    )
     .slice(0, WORLD.armySize);
   const buildings = await effectiveBuildings(tx, defenderId, t);
   const wall = rampartBoost(rampartLevel(buildings));
@@ -1857,6 +1877,7 @@ export async function cityDefenders(tx: Tx, defenderId: string, dCity: CityRow, 
         speciesId: g.speciesId,
         level: g.level,
         stars: g.stars,
+        awakening: g.awakening,
         shiny: g.shiny,
         instanceId: g.instanceId,
       }))
@@ -1905,7 +1926,11 @@ export async function scoutCity(userId: string, targetId: string, key: string) {
       militia: def.militia,
       rampart: rampartLevel(def.buildings),
       watchtower: watchtowerLevel(def.buildings),
-      power: def.team.reduce((t, m) => t + worldPower(m.speciesId, m.stars, m.level), 0),
+      // (the team is already prepared for the World: its stat level and its share of awakening are in each Pokémon)
+      power: def.team.reduce(
+        (t, m) => t + computePower(m.speciesId, m.stars, m.statLevel ?? m.level, m.awakening ?? 0),
+        0,
+      ),
       defenders: def.team.map((m) => ({
         speciesId: m.speciesId,
         level: m.level,

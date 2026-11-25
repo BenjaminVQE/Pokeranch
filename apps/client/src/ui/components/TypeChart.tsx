@@ -1,24 +1,19 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { TYPES, TYPE_BY_SLUG, type TypeSlug } from '@pokeranch/shared';
 import { useTypeChart } from '../../stores/typeChart';
-import { useUi } from '../../stores/ui';
-
-/** Pages that belong to the « Pokémon » section: the chart is shown there even when it is not pinned */
-const POKEMON_TABS = ['collection', 'pokedex'];
 
 const ROW = { gridTemplateColumns: `repeat(${TYPES.length + 1}, 1fr)` };
 const label = (m: number) => (m === 0 ? '0' : m >= 2 ? '2' : m <= 0.5 ? '½' : '');
 
 /**
- * Type effectiveness table (attacker in rows, defender in columns). A floating window: it can be moved, resized, and
- * pinned (then it follows the player from page to page) or left unpinned (then it only stays in the Pokémon section).
+ * Type effectiveness table (attacker in rows, defender in columns). A floating window that can be moved and resized: it
+ * shows up as soon as it is opened, on whatever page the player is, and stays until it is closed.
  */
 export function TypeChart() {
-  const tab = useUi((s) => s.tab);
-  const { open, pinned, x, y, w, h, setOpen, setPinned, setBox } = useTypeChart();
+  const { open, x, y, w, h, setOpen, setBox } = useTypeChart();
   const [hover, setHover] = useState<{ a: TypeSlug | null; d: TypeSlug | null }>({ a: null, d: null });
   const ref = useRef<HTMLDivElement>(null);
-  const visible = open && (pinned || POKEMON_TABS.includes(tab));
+  const visible = open;
 
   // Remember the size the player gives it (the browser resizes the box, we only listen)
   useEffect(() => {
@@ -69,17 +64,6 @@ export function TypeChart() {
             ? `${TYPE_BY_SLUG[hover.a].name} → ${TYPE_BY_SLUG[hover.d].name} : ×${TYPE_BY_SLUG[hover.a].attack[hover.d] ?? 1}`
             : 'Attaquant en ligne, défenseur en colonne'}
         </span>
-        <button
-          className={`tc-btn ${pinned ? 'on' : ''}`}
-          title={
-            pinned
-              ? 'Détacher : elle ne reste plus que dans la section Pokémon'
-              : 'Accrocher : elle te suit sur toutes les pages'
-          }
-          onClick={() => setPinned(!pinned)}
-        >
-          {pinned ? 'Accrochée' : 'Accrocher'}
-        </button>
         <button className="tc-btn" title="Fermer" onClick={() => setOpen(false)}>
           ✕
         </button>

@@ -207,12 +207,12 @@ export async function announce(a: Announcement) {
       speciesId = a.speciesId;
       shiny = a.shiny;
       const name = getSpecies(a.speciesId).name;
-      text = `${a.stars >= 6 ? '🌈' : '🌟'} ${who} a fusionné un ${name}${a.shiny ? ' ✦' : ''} en ${'★'.repeat(a.stars)} !`;
+      text = `${a.stars >= 6 ? '🌈' : '🌟'} ${who} a fusionné un ${name}${a.shiny ? ' ✦' : ''} en ${a.stars} ★ !`;
       color = a.stars >= 6 ? 0xec4899 : 0xfb7185;
       parts = {
         before: 'a fusionné un',
         hl: name,
-        after: `en ${'★'.repeat(a.stars)}`,
+        after: `en ${a.stars} ★`,
         hlColor: a.stars >= 6 ? '#f472b6' : '#fb7185',
       };
       break;

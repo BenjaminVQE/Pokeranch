@@ -44,7 +44,12 @@ async function computeScores(userId: string) {
     .from(pokedexEntries)
     .where(and(eq(pokedexEntries.userId, userId), eq(pokedexEntries.caughtShiny, true)));
   const mons = await db
-    .select({ s: pokemonInstances.speciesId, st: pokemonInstances.stars, l: pokemonInstances.level })
+    .select({
+      s: pokemonInstances.speciesId,
+      st: pokemonInstances.stars,
+      l: pokemonInstances.level,
+      a: pokemonInstances.awakening,
+    })
     .from(pokemonInstances)
     .where(eq(pokemonInstances.userId, userId));
   const [pve] = await db
@@ -58,7 +63,7 @@ async function computeScores(userId: string) {
     .where(and(eq(buildings.userId, userId), eq(buildings.type, 'barracks')));
   const held = armySlots(bar?.level ?? 0) * WORLD.armySize;
   const worldPow = mons
-    .map((m) => worldPower(m.s, m.st, m.l))
+    .map((m) => worldPower(m.s, m.st, m.l, m.a))
     .sort((a, b) => b - a)
     .slice(0, held)
     .reduce((t, v) => t + v, 0);
@@ -70,7 +75,7 @@ async function computeScores(userId: string) {
     tower: pve?.tower ?? 0,
     pokedex: dex?.n ?? 0,
     shiny: shiny?.n ?? 0,
-    power: mons.reduce((sum, m) => sum + computePower(m.s, m.st, m.l), 0),
+    power: mons.reduce((sum, m) => sum + computePower(m.s, m.st, m.l, m.a), 0),
   };
 }
 

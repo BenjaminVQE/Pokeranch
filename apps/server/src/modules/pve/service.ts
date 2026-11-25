@@ -2,9 +2,14 @@ import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import {
   BALL_TYPES,
   BATTLE,
+  gainsXp,
   GYMS,
+  EXTREME_GYM,
+  GYMS_BY_MODE,
+  GYMS_EXTREME,
   GYMS_HARD,
   HARD_GYM,
+  type GymMode,
   PVE_REWARDS,
   grassPokedollars,
   WEEKLY,
@@ -28,7 +33,7 @@ import { evolveByLevel } from '../../lib/evolve';
 import { gameEvents } from '../../lib/events';
 import { withIdempotency } from '../../lib/idempotency';
 import { cryptoRandom } from '../../lib/rng';
-import { getTowerTuning } from '../../lib/settings';
+import { getAwakeningTuning, getTowerTuning } from '../../lib/settings';
 import { trackFight } from '../../lib/usage';
 import { capWeeklyPoints } from '../leaderboard/service';
 import { redis } from '../../lib/redis';
@@ -52,7 +57,9 @@ async function loadTeam(tx: Tx | typeof db, userId: string, lock = false) {
   if (!team.length)
     team = [...all]
       .sort(
-        (a, b) => computePower(b.speciesId, b.stars, b.level) - computePower(a.speciesId, a.stars, a.level),
+        (a, b) =>
+          computePower(b.speciesId, b.stars, b.level, b.awakening) -
+          computePower(a.speciesId, a.stars, a.level, a.awakening),
       )
       .slice(0, BATTLE.teamSize);
   if (lock && team.length)
@@ -139,6 +146,19 @@ export async function getPveState(userId: string) {
             }))
           : [],
     },
+    // Extreme mode: a third time, once every Hard Arena is cleared
+    extreme: {
+      unlocked: p.hardBadges >= GYMS.length,
+      badges: p.extremeBadges,
+      gyms:
+        p.hardBadges >= GYMS.length
+          ? GYMS_EXTREME.map((g) => ({
+              ...g,
+              beaten: p.extremeBadges > g.index,
+              unlocked: p.extremeBadges >= g.index,
+            }))
+          : [],
+    },
     nextFloor: towerFloor(p.towerMaxFloor + 1),
     towerTuning: await getTowerTuning(),
     rematch: await rematchesLeft(userId),
@@ -184,6 +204,7 @@ export async function fight(
       speciesId: m.speciesId,
       level: m.level,
       stars: m.stars,
+      awakening: m.awakening,
       shiny: m.isShiny,
       instanceId: m.id,
     }));
@@ -207,10 +228,11 @@ export async function fight(
         xpBonus,
     );
     const xp = [];
+    const awakeTuning = await getAwakeningTuning();
     for (const m of team) {
-      // A Pokémon at the maximum level gains nothing more
-      const mine = m.level >= BATTLE.maxLevel ? 0 : gained;
-      const next = applyXp(m.level, m.xp, mine);
+      // A Pokémon at the maximum level gains nothing more, unless it is a 6-star one that can still awaken (its gauge fills)
+      const mine = gainsXp(m.level, m.stars, m.awakening) ? gained : 0;
+      const next = applyXp(m.level, m.xp, mine, { stars: m.stars, rank: m.awakening, tuning: awakeTuning });
       if (mine > 0)
         await tx
           .update(pokemonInstances)
@@ -225,6 +247,8 @@ export async function fight(
         levelBefore: m.level,
         levelAfter: next.level,
         xp: next.xp,
+        // (its awakening rank: at the maximum level the XP fills the awakening gauge, the recap shows it)
+        awakening: m.awakening,
         ...(evolvedTo ? { evolvedTo } : {}),
       });
     }
@@ -236,7 +260,12 @@ export async function fight(
       pokedollars: 0,
       balls: {},
       partner: partner
-        ? { speciesId: partner.speciesId, talent: partner.talent.slug, weather: talent.weather }
+        ? {
+            speciesId: partner.speciesId,
+            stars: partner.stars,
+            talent: partner.talent.slug,
+            weather: talent.weather,
+          }
         : null,
     };
     if (won) {
@@ -333,8 +362,10 @@ export async function fightGrass(userId: string, zoneId: string, key: string) {
   return r;
 }
 
-export async function fightGym(userId: string, gymIndex: number, key: string, hard = false) {
-  const gym = (hard ? GYMS_HARD : GYMS)[gymIndex];
+export async function fightGym(userId: string, gymIndex: number, key: string, mode: GymMode = 'normal') {
+  const hard = mode === 'hard';
+  const extreme = mode === 'extreme';
+  const gym = GYMS_BY_MODE[mode][gymIndex];
   if (!gym) throw new GameError(400, 'Arène inconnue.');
   let firstClear = false;
   let counted = false;
@@ -343,7 +374,9 @@ export async function fightGym(userId: string, gymIndex: number, key: string, ha
     // Hard mode opens once every Arena is cleared; it has its own progress
     if (hard && p.gymBadges < GYMS.length)
       throw new GameError(400, 'Le mode Hard s’ouvre quand toutes les Arènes sont terminées.');
-    const done = hard ? p.hardBadges : p.gymBadges;
+    if (extreme && p.hardBadges < GYMS.length)
+      throw new GameError(400, 'Le mode Extrême s’ouvre quand toutes les Arènes Hard sont terminées.');
+    const done = extreme ? p.extremeBadges : hard ? p.hardBadges : p.gymBadges;
     // An Arena already cleared is a rematch: limited per day (checked under the player's lock, so two clicks cannot slip by)
     if (gymIndex < done) {
       const k = rematchKey(userId);
@@ -360,35 +393,51 @@ export async function fightGym(userId: string, gymIndex: number, key: string, ha
       const prev = GYMS[done];
       throw new GameError(
         400,
-        hard
-          ? 'Bats d’abord les Arènes Hard précédentes.'
-          : prev && prev.regionIndex < gym.regionIndex
-            ? `Termine d’abord la région ${prev.region} pour débloquer ${gym.region}.`
-            : gym.isLeague
-              ? 'Bats d’abord les membres précédents de la Ligue.'
-              : 'Bats d’abord les Champions précédents.',
+        extreme
+          ? 'Bats d’abord les Arènes Extrême précédentes.'
+          : hard
+            ? 'Bats d’abord les Arènes Hard précédentes.'
+            : prev && prev.regionIndex < gym.regionIndex
+              ? `Termine d’abord la région ${prev.region} pour débloquer ${gym.region}.`
+              : gym.isLeague
+                ? 'Bats d’abord les membres précédents de la Ligue.'
+                : 'Bats d’abord les Champions précédents.',
       );
     }
     firstClear = gymIndex === done;
     return {
       mode: 'gym',
-      ref: hard ? `h${gymIndex}` : String(gymIndex),
+      ref: extreme ? `x${gymIndex}` : hard ? `h${gymIndex}` : String(gymIndex),
       enemy: gym.team,
       trainer: true,
       onWin: async (t) => {
         if (firstClear) {
           await t
             .update(pveProgress)
-            .set(hard ? { hardBadges: gymIndex + 1 } : { gymBadges: gymIndex + 1 })
+            .set(
+              extreme
+                ? { extremeBadges: gymIndex + 1 }
+                : hard
+                  ? { hardBadges: gymIndex + 1 }
+                  : { gymBadges: gymIndex + 1 },
+            )
             .where(eq(pveProgress.userId, userId));
-          return { ...gym.reward, badge: gym.badge, badgeSprite: gym.badgeSprite, firstClear: true, hard };
+          return {
+            ...gym.reward,
+            badge: gym.badge,
+            badgeSprite: gym.badgeSprite,
+            firstClear: true,
+            hard,
+            extreme,
+          };
         }
         const lv = gym.team.reduce((s, m) => s + m.level, 0);
-        const factor = hard ? HARD_GYM.repeatFactor : 1;
+        const factor = extreme ? EXTREME_GYM.repeatFactor : hard ? HARD_GYM.repeatFactor : 1;
         return {
           pokedollars: lv * PVE_REWARDS.gymRepeatPokedollarsPerLevel * factor,
           firstClear: false,
           hard,
+          extreme,
         };
       },
     };
@@ -399,7 +448,7 @@ export async function fightGym(userId: string, gymIndex: number, key: string, ha
   });
   afterBattle(userId, r);
   // A region's Champion is beaten for the first time: announce it
-  if (!r.replayed && r.result.winner === 0 && firstClear && gym.isChampion && !hard)
+  if (!r.replayed && r.result.winner === 0 && firstClear && gym.isChampion && mode === 'normal')
     gameEvents.emit('announce', { kind: 'gym', userId, gymIndex });
   return r;
 }

@@ -1,6 +1,14 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
-import { GAME_MODE_BY_TAB, ballPricesOf, type Announcement, type BallType } from '@pokeranch/shared';
+import {
+  AWAKENING_TUNING_DEFAULT,
+  applyAwakeningLive,
+  GAME_MODE_BY_TAB,
+  ballPricesOf,
+  type Announcement,
+  type AwakeningTuning,
+  type BallType,
+} from '@pokeranch/shared';
 import { api } from './client';
 import { useUi } from '../stores/ui';
 import type { Instance, Me, PlayerState, Pokedex } from './types';
@@ -36,6 +44,19 @@ export function useBallPrices(): Record<BallType, number | null> {
   });
   return data?.prices ?? ballPricesOf();
 }
+/** What each awakening rank costs (gauge in XP, Baies): the admins can change it */
+export function useAwakeningTuning(): AwakeningTuning {
+  const { data } = useQuery({
+    queryKey: ['awakening-tuning'],
+    queryFn: () => api.get<{ tuning: AwakeningTuning }>('/api/collection/awakening'),
+    staleTime: 60_000,
+    refetchInterval: 120_000,
+  });
+  const tuning = data?.tuning ?? AWAKENING_TUNING_DEFAULT;
+  // The power / stats computed on this side read the same live values as the server (bonus per rank, stars needed)
+  applyAwakeningLive(tuning);
+  return tuning;
+}
 /** The pop-up announcements of the admins that are live now */
 export const useAnnouncements = (enabled: boolean) =>
   useQuery({
@@ -51,6 +72,12 @@ export function useModeOff(tab: string): boolean {
   const { data: me } = useMe();
   const mode = GAME_MODE_BY_TAB[tab];
   return !!mode && !!data?.disabled.includes(mode) && !me?.user?.isAdmin;
+}
+/** Is this mode switched off for the player? (admins can still use it) */
+export function useModeDisabled(mode: string): boolean {
+  const { data } = useModes();
+  const { data: me } = useMe();
+  return !!data?.disabled.includes(mode) && !me?.user?.isAdmin;
 }
 export const useCollection = () =>
   useQuery({ queryKey: ['collection'], queryFn: () => api.get<Instance[]>('/api/collection') });

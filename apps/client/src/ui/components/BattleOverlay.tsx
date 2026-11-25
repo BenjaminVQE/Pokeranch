@@ -1,16 +1,27 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { BALLS, evolutionChoices, getSpecies, xpToNext, type BallType } from '@pokeranch/shared';
+import {
+  AWAKENING,
+  BALLS,
+  BATTLE,
+  evolutionChoices,
+  getSpecies,
+  xpToNext,
+  type BallType,
+} from '@pokeranch/shared';
 import { useEffect, useRef, useState } from 'react';
 import type { BattleResponse } from '../../api/types';
 import { sfx } from '../../audio/sfx';
 import { BattleScene } from '../../game/BattleScene';
 import { SCENE_OVERHEAD_MS, battleDurationMs } from '../../game/battleTiming';
 import { PhaserOverlay } from '../../game/PhaserOverlay';
-import { usePatchPlayer } from '../../api/hooks';
+import { useAwakeningTuning, usePatchPlayer } from '../../api/hooks';
 import { useUi } from '../../stores/ui';
 import { badgeUrl } from '../../lib/assets';
 import { setBgTimeout } from '../../lib/bgTimer';
+import { AwakeningPips } from './Awakening';
 import { ItemIcon, PokeSprite } from './common';
+
+const nf = (n: number) => n.toLocaleString('fr-FR');
 
 /** In auto mode the result stays on screen this long (so the loot can be read) before the next fight starts */
 const AUTO_RESULT_MS = 700;
@@ -103,13 +114,35 @@ export function BattleOverlay() {
   );
 }
 
-function XpRow({ g, shiny = false }: { g: BattleResponse['rewards']['xp'][number]; shiny?: boolean }) {
+function XpRow({
+  g,
+  stars,
+  shiny = false,
+}: {
+  g: BattleResponse['rewards']['xp'][number];
+  stars: number;
+  shiny?: boolean;
+}) {
   const s = getSpecies(g.speciesId);
   const up = g.levelAfter > g.levelBefore;
+  const tuning = useAwakeningTuning();
   useEffect(() => {
     if (up) setTimeout(() => sfx.reveal(3), 400);
   }, [up]);
-  const pct = g.levelAfter >= 100 ? 100 : (g.xp / xpToNext(g.levelAfter)) * 100;
+  const atMax = g.levelAfter >= BATTLE.maxLevel;
+  const rank = g.awakening ?? 0;
+  const eligible = stars >= tuning.minStars;
+  // At the maximum level, a 6-star Pokémon (the stars the admins ask for) puts its XP in its awakening gauge
+  const gauge = atMax && eligible && rank < AWAKENING.maxRank;
+  const need = tuning.xp[rank] ?? 0;
+  const full = gauge && g.xp >= need;
+  const pct = gauge
+    ? need > 0
+      ? Math.min(100, (g.xp / need) * 100)
+      : 0
+    : atMax
+      ? 100
+      : (g.xp / xpToNext(g.levelAfter)) * 100;
   return (
     <div className="xp-row">
       <PokeSprite id={g.speciesId} shiny={shiny} size={48} />
@@ -122,16 +155,40 @@ function XpRow({ g, shiny = false }: { g: BattleResponse['rewards']['xp'][number
           </span>
         )}{' '}
         <span>Niv. {g.levelAfter}</span>
+        {atMax && eligible && rank > 0 && <AwakeningPips rank={rank} size={10} />}
         {up && <span className="level-up">Niveau {g.levelAfter} !</span>}
         {!g.evolvedTo && evolutionChoices(g.speciesId, g.levelAfter).length > 0 && (
           <span className="level-up">✨ Peut évoluer : choisis sa forme dans la Collection</span>
         )}
         {g.evolvedTo && <span className="level-up">✨ Évolue en {getSpecies(g.evolvedTo).name} !</span>}
-        <div className="xp-bar">
+        <div className={`xp-bar ${gauge ? 'awaken' : ''}`}>
           <div style={{ width: `${pct}%` }} />
         </div>
+        {gauge && (
+          <small className={`awaken-line ${full ? 'full' : ''}`}>
+            {full
+              ? `✺ Jauge d’éveil pleine : éveille-le dans la Collection (rang ${rank + 1}) !`
+              : `✺ Éveil rang ${rank + 1} : ${nf(g.xp)} / ${nf(need)} XP`}
+          </small>
+        )}
+        {atMax && !eligible && (
+          <small className="awaken-line dim">
+            Éveil : à {tuning.minStars} ★ et niveau {BATTLE.maxLevel}
+          </small>
+        )}
+        {atMax && eligible && rank >= AWAKENING.maxRank && (
+          <small className="awaken-line">✺ Éveil au rang maximum</small>
+        )}
       </div>
-      <span className="xp-gain">{g.levelBefore >= 100 ? 'Niv. max' : `+${g.gained} XP`}</span>
+      <span className="xp-gain">
+        {!atMax || g.levelBefore < BATTLE.maxLevel
+          ? `+${g.gained} XP`
+          : gauge
+            ? full
+              ? 'Prêt !'
+              : `+${nf(g.gained)} XP`
+            : 'Niv. max'}
+      </span>
     </div>
   );
 }
@@ -211,6 +268,7 @@ function BattleResult({
             key={g.instanceId}
             g={g}
             shiny={!!battle.player.find((p) => p.instanceId === g.instanceId)?.shiny}
+            stars={battle.player.find((p) => p.instanceId === g.instanceId)?.stars ?? 1}
           />
         ))}
       </div>

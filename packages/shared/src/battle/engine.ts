@@ -14,6 +14,8 @@ export interface BattleMon {
   speciesId: number;
   level: number;
   stars: number;
+  /** Awakening rank (0 to 5): a few more % on every stat */
+  awakening?: number;
   shiny?: boolean;
   /** Optional extra stat multiplier (tower / late gyms scaling) */
   boost?: number;
@@ -75,7 +77,7 @@ export interface Fighter {
 
 export function makeFighter(mon: BattleMon, mods: SideMods = emptyMods()): Fighter {
   const sp = getSpecies(mon.speciesId);
-  const stats = computeStats(mon.speciesId, mon.stars, mon.statLevel ?? mon.level);
+  const stats = computeStats(mon.speciesId, mon.stars, mon.statLevel ?? mon.level, mon.awakening ?? 0);
   if (mon.boost && mon.boost !== 1)
     for (const k of Object.keys(stats) as (keyof BaseStats)[]) stats[k] = Math.floor(stats[k] * mon.boost);
   for (const [k, v] of Object.entries(mods.stat) as [keyof BaseStats, number][])

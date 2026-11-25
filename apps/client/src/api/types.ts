@@ -5,6 +5,8 @@ export interface Me {
   pseudo: string;
   avatar: string | null;
   starterSpeciesId: number | null;
+  /** The Professor Chen cinematics already shown to this player */
+  seenCinematics?: string[];
   /** E-mail accounts only (Google / Discord players have no password) */
   hasPassword?: boolean;
   /** Listed in ADMIN_IDS on the server */
@@ -17,6 +19,8 @@ export interface PlayerState {
   pity: { counter: number; threshold: number };
   totalOpened: number;
   nextDailyAt: string | null;
+  /** What the daily gift gives right now (the admins can change it) */
+  dailyReward: { pokedollars: number; balls: Record<BallType, number> };
   shinyCharm: boolean;
   shinyOdds: number;
 }
@@ -40,6 +44,10 @@ export interface Instance {
   stars: number;
   isShiny: boolean;
   level: number;
+  /** Awakening gauge (XP) of a 6-star Pokémon at the maximum level */
+  xp: number;
+  /** Awakening rank, 0 to 5 */
+  awakening: number;
   locked: boolean;
   favorite: boolean;
   isNew: boolean;
@@ -114,6 +122,7 @@ export interface ProfileMon {
   stars: number;
   isShiny: boolean;
   level: number;
+  awakening?: number;
   power: number;
 }
 export interface Profile {
@@ -156,6 +165,8 @@ export interface Profile {
     badges: number;
     /** Hard Arenas beaten */
     hardBadges: number;
+    /** Extreme Arenas beaten */
+    extremeBadges: number;
     gyms: {
       index: number;
       region: string;
@@ -191,6 +202,8 @@ export interface XpGain {
   levelBefore: number;
   levelAfter: number;
   xp: number;
+  /** Awakening rank of the Pokémon (the XP of a maximum-level 6-star one fills the awakening gauge) */
+  awakening?: number;
   /** The species it evolved into at this level (evolution by level) */
   evolvedTo?: number;
 }
@@ -231,6 +244,12 @@ export interface PveState {
   gyms: (import('@pokeranch/shared').Gym & { beaten: boolean; unlocked: boolean })[];
   /** Hard mode: the same Arenas, much harder, once every Arena is cleared */
   hard: {
+    unlocked: boolean;
+    badges: number;
+    gyms: (import('@pokeranch/shared').Gym & { beaten: boolean; unlocked: boolean })[];
+  };
+  /** Extreme mode: a third time, once every Hard Arena is cleared */
+  extreme: {
     unlocked: boolean;
     badges: number;
     gyms: (import('@pokeranch/shared').Gym & { beaten: boolean; unlocked: boolean })[];
@@ -293,7 +312,14 @@ export interface WorldArmy {
   gatherStartedAt: string | null;
   gatherEndsAt: string | null;
   load: number;
-  pokemon: { instanceId: string; speciesId: number; level: number; stars: number; shiny: boolean }[];
+  pokemon: {
+    instanceId: string;
+    speciesId: number;
+    level: number;
+    stars: number;
+    awakening: number;
+    shiny: boolean;
+  }[];
 }
 export type CityBuildingType = import('@pokeranch/shared').CityBuildingType;
 export interface CityBuildingView {
@@ -313,7 +339,14 @@ export interface CityBuildingView {
   capacity: number;
   perHour: number;
   slots: number;
-  pokemon: { instanceId: string; speciesId: number; level: number; stars: number; shiny: boolean }[];
+  pokemon: {
+    instanceId: string;
+    speciesId: number;
+    level: number;
+    stars: number;
+    awakening: number;
+    shiny: boolean;
+  }[];
 }
 export interface WorldState {
   serverNow: string;
@@ -592,6 +625,7 @@ export interface RaidMember {
   speciesId: number;
   level: number;
   stars: number;
+  awakening?: number;
   shiny: boolean;
 }
 export type RaidEvent =

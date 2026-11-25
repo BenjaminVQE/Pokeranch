@@ -10,6 +10,7 @@ import { useMe } from '../api/hooks';
 import { useUi, type Tab } from '../stores/ui';
 import { EvolutionOverlay } from './components/EvolutionOverlay';
 import { AchievementPopup } from './components/AchievementPopup';
+import { useAwakeningTuning } from '../api/hooks';
 import { BossEventPopup } from './components/BossEventPopup';
 import { Chat } from './components/Chat';
 import { OpeningOverlay } from './components/OpeningOverlay';
@@ -33,6 +34,7 @@ import { SettingsPage } from './pages/SettingsPage';
 import { BattleOverlay } from './components/BattleOverlay';
 import { AdminPage } from './pages/AdminPage';
 import { GachaPage } from './pages/GachaPage';
+import { CinematicHost } from './components/CinematicHost';
 import { IntroPage } from './pages/IntroPage';
 import { LoginPage } from './pages/LoginPage';
 import { ResetPasswordPage } from './components/EmailAuth';
@@ -250,15 +252,23 @@ export function App() {
       <TypeChart />
       <RaidDock />
       <PatchNotesHost />
+      <CinematicHost />
       <AnnouncementHost />
       <ProfileModal />
       <OpeningOverlay />
       <EvolutionOverlay />
       <BattleOverlay />
+      <AwakeningSync />
       <AchievementPopup />
       <BossEventPopup />
       <Toasts />
       <ConfirmHost />
     </div>
   );
+}
+
+/** Keeps the live awakening values (bonus per rank, stars needed) up to date on every page, not only in the Collection */
+function AwakeningSync() {
+  useAwakeningTuning();
+  return null;
 }

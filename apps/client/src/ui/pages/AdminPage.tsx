@@ -2,6 +2,16 @@ import { AnnouncementIcon } from '../components/AnnouncementIcons';
 import { confirmDialog } from '../../stores/confirm';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  AWAKENING,
+  AWAKENING_LIMITS,
+  FUSION,
+  TOWER_ADMIN_MAX_FLOOR,
+  type AwakeningTuning,
+  RARITIES,
+  RARITY_LABEL,
+  TYPES,
+  type Rarity,
+  type TypeSlug,
   BALL_PRICE_LIMITS,
   ANNOUNCEMENT_KINDS,
   ANNOUNCEMENT_LIMITS,
@@ -26,16 +36,20 @@ import {
   type RaidTuning,
   type BallType,
   type TowerTuning,
+  type DailyTuning,
+  DAILY_LIMITS,
 } from '@pokeranch/shared';
 import { useEffect, useState, type CSSProperties, type FormEvent } from 'react';
 import { api, ApiError } from '../../api/client';
 import type { Bag } from '../../api/types';
 import { useUi } from '../../stores/ui';
 import { BagView } from './BagPage';
+import { AwakeningPips } from '../components/Awakening';
 import { badgeUrl, typeIconUrl } from '../../lib/assets';
 import { ItemIcon, PokeSprite } from '../components/common';
+import { StarChip } from '../components/StarChip';
 
-type View = 'codes' | 'players' | 'world' | 'stats' | 'settings' | 'log';
+type View = 'codes' | 'players' | 'world' | 'gyms' | 'stats' | 'settings' | 'log';
 const nf = (n: number) => n.toLocaleString('fr-FR');
 const when = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '—';
@@ -47,16 +61,18 @@ function BadgePicker({
   count,
   onPick,
   hard = false,
+  extreme = false,
 }: {
   count: number;
   onPick: (n: number) => void;
   hard?: boolean;
+  extreme?: boolean;
 }) {
   const [hover, setHover] = useState<number | null>(null);
   const regions = [...new Set(GYMS.map((g) => g.region))];
   const shown = hover !== null ? GYMS[hover] : count > 0 ? GYMS[count - 1] : null;
   return (
-    <div className={`admin-badges ${hard ? 'hard' : ''}`}>
+    <div className={`admin-badges ${hard ? 'hard' : ''} ${extreme ? 'extreme' : ''}`}>
       {regions.map((r) => (
         <div key={r} className="admin-badge-region">
           <span className="region-name">{r}</span>
@@ -111,6 +127,7 @@ export function AdminPage() {
               ['codes', 'Codes cadeaux'],
               ['players', 'Joueurs'],
               ['world', 'Monde'],
+              ['gyms', 'Arènes'],
               ['stats', 'Stats'],
               ['settings', 'Réglages'],
               ['log', 'Journal'],
@@ -125,6 +142,7 @@ export function AdminPage() {
       {view === 'codes' && <Codes />}
       {view === 'players' && <Players />}
       {view === 'world' && <WorldAdmin />}
+      {view === 'gyms' && <GymClears />}
       {view === 'stats' && <Stats />}
       {view === 'settings' && <Settings />}
       {view === 'log' && <Log />}
@@ -392,9 +410,22 @@ interface PlayerDetail {
   gymBadges: number;
   /** Hard Arenas beaten */
   hardBadges: number;
+  /** Extreme Arenas beaten */
+  extremeBadges: number;
+  /** Last Tower floor beaten */
+  towerFloor: number;
   maxBadges: number;
-  pokemon: { id: string; speciesId: number; level: number; stars: number; shiny: boolean; locked: boolean }[];
-  /** All the player's Pokémon / those matching the search (the list shows 400 at most) */
+  pokemon: {
+    id: string;
+    speciesId: number;
+    level: number;
+    stars: number;
+    awakening: number;
+    xp: number;
+    shiny: boolean;
+    locked: boolean;
+  }[];
+  /** All the player's Pokémon / those matching the search (the list grows with « see more ») */
   pokemonTotal: number;
   pokemonMatching: number;
 }
@@ -476,30 +507,56 @@ function Players() {
 function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
   const qc = useQueryClient();
   const { toast } = useUi();
-  // Search among the player's Pokémon: by name or number, a minimum level, shiny only, and the order
+  // Search among the player's Pokémon: name or number (forms too), type, rarity, stars, level, shiny, awakened, order
   const [mq, setMq] = useState('');
   const [mqTerm, setMqTerm] = useState('');
   const [minLevel, setMinLevel] = useState(1);
   const [onlyShiny, setOnlyShiny] = useState(false);
-  const [monSort, setMonSort] = useState<'recent' | 'level' | 'stars' | 'dex'>('recent');
+  const [onlyAwakened, setOnlyAwakened] = useState(false);
+  const [monType, setMonType] = useState<TypeSlug | ''>('');
+  const [monRarity, setMonRarity] = useState<Rarity | ''>('');
+  const [monStars, setMonStars] = useState(0);
+  const [monSort, setMonSort] = useState<'recent' | 'level' | 'stars' | 'dex' | 'awakening'>('recent');
+  const [monLimit, setMonLimit] = useState(60);
   useEffect(() => {
     const t = setTimeout(() => setMqTerm(mq.trim()), 250);
     return () => clearTimeout(t);
   }, [mq]);
+  // A new search starts again with the first page
+  useEffect(() => {
+    setMonLimit(60);
+  }, [mqTerm, minLevel, onlyShiny, onlyAwakened, monType, monRarity, monStars, monSort]);
   const { data: p } = useQuery({
-    queryKey: ['admin-player', id, mqTerm, minLevel, onlyShiny, monSort],
+    queryKey: [
+      'admin-player',
+      id,
+      mqTerm,
+      minLevel,
+      onlyShiny,
+      onlyAwakened,
+      monType,
+      monRarity,
+      monStars,
+      monSort,
+      monLimit,
+    ],
     queryFn: () =>
       api.get<PlayerDetail>(
-        `/api/admin/players/${id}?q=${encodeURIComponent(mqTerm)}&minLevel=${minLevel}&shiny=${onlyShiny ? 1 : 0}&sort=${monSort}`,
+        `/api/admin/players/${id}?q=${encodeURIComponent(mqTerm)}&minLevel=${minLevel}&shiny=${onlyShiny ? 1 : 0}` +
+          `&awakened=${onlyAwakened ? 1 : 0}&type=${monType}&rarity=${monRarity}&stars=${monStars}&sort=${monSort}&limit=${monLimit}`,
       ),
     placeholderData: (prev) => prev,
   });
   const [badges, setBadges] = useState<number | null>(null);
   const [hardBadges, setHardBadges] = useState<number | null>(null);
+  const [extremeBadges, setExtremeBadges] = useState<number | null>(null);
+  const [tower, setTower] = useState<number | null>(null);
   const [money, setMoney] = useState({ pokedollars: 0, baies: 0, poke: 0, great: 0, ultra: 0, master: 0 });
   const [search, setSearch] = useState('');
   const [pick, setPick] = useState<number | null>(null);
-  const [mon, setMon] = useState({ level: 5, stars: 1, shiny: false, count: 1 });
+  const [mon, setMon] = useState({ level: 5, stars: 1, shiny: false, count: 1, awakening: 0 });
+  // The awakening to put on the selected Pokémon
+  const [setRank, setSetRank] = useState({ rank: 1, gauge: 'keep' as 'keep' | 'full' | 'empty' });
   const [confirmName, setConfirmName] = useState('');
   const [sec, setSec] = useState<'res' | 'prog' | 'mons' | 'bag' | 'ref' | 'mod'>('res');
   const [sel, setSel] = useState<Set<string>>(new Set());
@@ -522,14 +579,16 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
   };
   if (!p) return <div className="settings-card">Chargement…</div>;
 
+  const plain = (x: string) =>
+    x
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
   const matches =
     search.trim().length >= 2
       ? [...SPECIES, ...REGIONAL_FORMS, ...FORMS]
-          .filter(
-            (s) =>
-              s.name.toLowerCase().includes(search.trim().toLowerCase()) || String(s.id) === search.trim(),
-          )
-          .slice(0, 8)
+          .filter((s) => plain(s.name).includes(plain(search.trim())) || String(s.id) === search.trim())
+          .slice(0, 12)
       : [];
 
   return (
@@ -676,6 +735,92 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
             count={Math.min(p.maxBadges, hardBadges ?? p.hardBadges)}
             onPick={setHardBadges}
           />
+
+          <h5>
+            ☠ Badges d'arène Extrême ({p.extremeBadges} / {p.maxBadges})
+          </h5>
+          <p className="hint">
+            Le mode Extrême s'ouvre quand les {p.maxBadges} badges Hard sont obtenus. Il conditionne aussi les
+            rangs d'éveil 2 à 5.
+          </p>
+          <div className="admin-row">
+            <label>
+              Nombre de badges Extrême
+              <input
+                type="number"
+                min={0}
+                max={p.maxBadges}
+                value={extremeBadges ?? p.extremeBadges}
+                onChange={(e) => setExtremeBadges(Number(e.target.value))}
+              />
+            </label>
+            <button
+              className="btn btn-red small"
+              onClick={() =>
+                void act(async () => {
+                  await api.post(`/api/admin/players/${id}/badges`, {
+                    badges: extremeBadges ?? p.extremeBadges,
+                    extreme: true,
+                  });
+                  setExtremeBadges(null);
+                }, 'Fait')
+              }
+            >
+              Appliquer
+            </button>
+            <button className="btn small" onClick={() => setExtremeBadges(p.maxBadges)}>
+              Tous
+            </button>
+            <button className="btn small" onClick={() => setExtremeBadges(0)}>
+              Aucun
+            </button>
+          </div>
+          <BadgePicker
+            extreme
+            count={Math.min(p.maxBadges, extremeBadges ?? p.extremeBadges)}
+            onPick={setExtremeBadges}
+          />
+
+          <h5>Tour de Combat (étage {p.towerFloor})</h5>
+          <p className="hint">
+            Dernier étage battu : le prochain combat sera l’étage {(tower ?? p.towerFloor) + 1}. Remettre 0
+            refait monter la Tour depuis le début ; le classement de la Tour suit.
+          </p>
+          <div className="admin-row">
+            <label>
+              Dernier étage battu
+              <input
+                type="number"
+                min={0}
+                max={TOWER_ADMIN_MAX_FLOOR}
+                value={tower ?? p.towerFloor}
+                onChange={(e) => setTower(Number(e.target.value))}
+              />
+            </label>
+            <button
+              className="btn btn-red small"
+              disabled={
+                tower === null ||
+                !Number.isInteger(tower) ||
+                tower < 0 ||
+                tower > TOWER_ADMIN_MAX_FLOOR ||
+                tower === p.towerFloor
+              }
+              onClick={() =>
+                void act(async () => {
+                  await api.post(`/api/admin/players/${id}/tower`, { floor: tower });
+                  setTower(null);
+                }, `Tour : étage ${tower}`)
+              }
+            >
+              Appliquer
+            </button>
+            {[0, 50, 100, 120, 150, 200, 250, 300].map((f) => (
+              <button key={f} className="btn small" onClick={() => setTower(f)}>
+                {f === 0 ? 'Début' : f}
+              </button>
+            ))}
+          </div>
         </>
       )}
 
@@ -741,6 +886,19 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
               />{' '}
               Chromatique
             </label>
+            <label>
+              Éveil (rang)
+              <select
+                value={mon.awakening}
+                onChange={(e) => setMon({ ...mon, awakening: Number(e.target.value) })}
+              >
+                {Array.from({ length: AWAKENING.maxRank + 1 }, (_, r) => (
+                  <option key={r} value={r}>
+                    {r === 0 ? 'Aucun' : `Rang ${r}`}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
           <button
             className="btn btn-red small"
@@ -764,10 +922,34 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
           </h5>
           <div className="admin-actions admin-mon-search">
             <input
-              placeholder="Chercher un Pokémon du joueur (nom ou n°)"
+              placeholder="Chercher un Pokémon du joueur (nom ou n°, formes comprises)"
               value={mq}
               onChange={(e) => setMq(e.target.value)}
             />
+            <select value={monType} onChange={(e) => setMonType(e.target.value as TypeSlug | '')}>
+              <option value="">Tous types</option>
+              {TYPES.map((t) => (
+                <option key={t.slug} value={t.slug}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+            <select value={monRarity} onChange={(e) => setMonRarity(e.target.value as Rarity | '')}>
+              <option value="">Toutes raretés</option>
+              {[...RARITIES].reverse().map((r) => (
+                <option key={r} value={r}>
+                  {RARITY_LABEL[r]}
+                </option>
+              ))}
+            </select>
+            <select value={monStars} onChange={(e) => setMonStars(Number(e.target.value))}>
+              <option value={0}>Toutes étoiles</option>
+              {[1, 2, 3, 4, 5, 6].map((n) => (
+                <option key={n} value={n}>
+                  {n} ★
+                </option>
+              ))}
+            </select>
             <select value={minLevel} onChange={(e) => setMinLevel(Number(e.target.value))}>
               {[1, 5, 10, 20, 30, 50, 70, 100].map((l) => (
                 <option key={l} value={l}>
@@ -779,24 +961,69 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
               <option value="recent">Tri : récents</option>
               <option value="level">Tri : niveau</option>
               <option value="stars">Tri : étoiles</option>
+              <option value="awakening">Tri : éveil</option>
               <option value="dex">Tri : n° Pokédex</option>
             </select>
             <label className="check">
               <input type="checkbox" checked={onlyShiny} onChange={(e) => setOnlyShiny(e.target.checked)} /> ✦
               Chromatiques
             </label>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={onlyAwakened}
+                onChange={(e) => setOnlyAwakened(e.target.checked)}
+              />{' '}
+              ✺ Éveillés
+            </label>
+            {(mq || monType || monRarity || monStars || minLevel > 1 || onlyShiny || onlyAwakened) && (
+              <button
+                type="button"
+                className="btn btn-ghost small"
+                onClick={() => {
+                  setMq('');
+                  setMonType('');
+                  setMonRarity('');
+                  setMonStars(0);
+                  setMinLevel(1);
+                  setOnlyShiny(false);
+                  setOnlyAwakened(false);
+                }}
+              >
+                Effacer les filtres
+              </button>
+            )}
           </div>
-          {p.pokemonMatching > p.pokemon.length && (
-            <p className="hint">
-              {p.pokemon.length} affichés sur {p.pokemonMatching} : précise ta recherche pour voir les autres.
-            </p>
-          )}
+          <p className="hint">
+            {p.pokemon.length} affichés sur {p.pokemonMatching}
+            {p.pokemonMatching !== p.pokemonTotal ? ` (${p.pokemonTotal} au total)` : ''}.
+          </p>
+          <p className="hint">
+            Clique sur les cartes pour les sélectionner (coche rouge), puis « Retirer la sélection » en enlève
+            plusieurs d’un coup. Le lien « retirer » d’une carte n’enlève que celle-ci.
+          </p>
           <div className="admin-actions">
             <button
               className="btn btn-ghost small"
               onClick={() => setSel(new Set(p.pokemon.map((m) => m.id)))}
             >
-              Tout sélectionner
+              Tout sélectionner ({p.pokemon.length})
+            </button>
+            <button
+              className="btn btn-ghost small"
+              disabled={!p.pokemon.some((m) => m.shiny)}
+              onClick={() => setSel(new Set(p.pokemon.filter((m) => m.shiny).map((m) => m.id)))}
+            >
+              Les chromatiques ✦
+            </button>
+            <button
+              className="btn btn-ghost small"
+              disabled={!p.pokemon.length}
+              onClick={() =>
+                setSel((cur) => new Set(p.pokemon.filter((m) => !cur.has(m.id)).map((m) => m.id)))
+              }
+            >
+              Inverser
             </button>
             <button className="btn btn-ghost small" disabled={!sel.size} onClick={() => setSel(new Set())}>
               Désélectionner
@@ -805,7 +1032,7 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
               className="btn btn-red small"
               disabled={!sel.size}
               onClick={async () => {
-                const ids = [...sel].slice(0, 500);
+                const ids = [...sel];
                 if (
                   await confirmDialog(`Retirer ${ids.length} Pokémon de ${p.pseudo} ? C’est définitif.`, {
                     confirmLabel: `Retirer ${ids.length}`,
@@ -813,12 +1040,55 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
                   })
                 )
                   void act(async () => {
-                    await api.post(`/api/admin/players/${id}/pokemon/remove`, { instanceIds: ids });
+                    // The server takes 500 at a time
+                    for (let i = 0; i < ids.length; i += 500)
+                      await api.post(`/api/admin/players/${id}/pokemon/remove`, {
+                        instanceIds: ids.slice(i, i + 500),
+                      });
                     setSel(new Set());
                   }, `${ids.length} Pokémon retirés`);
               }}
             >
               Retirer la sélection ({sel.size})
+            </button>
+          </div>
+          <div className="admin-actions admin-awaken-set">
+            <b>✺ Éveil de la sélection</b>
+            <select
+              value={setRank.rank}
+              onChange={(e) => setSetRank({ ...setRank, rank: Number(e.target.value) })}
+            >
+              {Array.from({ length: AWAKENING.maxRank + 1 }, (_, r) => (
+                <option key={r} value={r}>
+                  {r === 0 ? 'Rang 0 (aucun)' : `Rang ${r}`}
+                </option>
+              ))}
+            </select>
+            <select
+              value={setRank.gauge}
+              onChange={(e) => setSetRank({ ...setRank, gauge: e.target.value as 'keep' | 'full' | 'empty' })}
+            >
+              <option value="keep">Jauge : inchangée</option>
+              <option value="full">Jauge : pleine (prêt à éveiller)</option>
+              <option value="empty">Jauge : vide</option>
+            </select>
+            <button
+              className="btn btn-blue small"
+              disabled={!sel.size}
+              onClick={() =>
+                void act(
+                  async () => {
+                    await api.post(`/api/admin/players/${id}/pokemon/awakening`, {
+                      instanceIds: [...sel].slice(0, 500),
+                      rank: setRank.rank,
+                      gauge: setRank.gauge,
+                    });
+                  },
+                  `Éveil appliqué à ${Math.min(sel.size, 500)} Pokémon`,
+                )
+              }
+            >
+              Appliquer à la sélection ({sel.size})
             </button>
           </div>
           <div className="admin-mons">
@@ -835,11 +1105,13 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
                   })
                 }
               >
+                {sel.has(m.id) && <span className="admin-mon-check">✓</span>}
                 <PokeSprite id={m.speciesId} shiny={m.shiny} size={44} />
                 <b className="admin-mon-name">{getSpecies(m.speciesId).name}</b>
                 <small>
                   {m.shiny ? '✦ ' : ''}Niv. {m.level} · {m.stars}★
                 </small>
+                {m.awakening > 0 && <AwakeningPips rank={m.awakening} size={9} />}
                 <button
                   className="link-btn"
                   onClick={async (e) => {
@@ -861,6 +1133,18 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
               </div>
             ))}
           </div>
+          {p.pokemon.length < p.pokemonMatching && (
+            <div className="admin-actions">
+              <button
+                className="btn btn-ghost small"
+                onClick={() => setMonLimit((l) => Math.min(1000, l + 120))}
+                disabled={monLimit >= 1000}
+              >
+                Voir plus (+120)
+              </button>
+              {monLimit >= 1000 && <small className="hint">1 000 maximum : affine la recherche.</small>}
+            </div>
+          )}
         </>
       )}
 
@@ -1425,10 +1709,155 @@ function Settings() {
     <>
       <AnnouncementsCard />
       <BallPricesCard />
+      <DailyCard />
+      <AwakeningCard />
       <ModesCard />
       <RaidCard />
       <TowerCard />
     </>
+  );
+}
+
+/** What each awakening rank costs (the gauge to fill in XP, and the Baies), editable live */
+function AwakeningCard() {
+  const qc = useQueryClient();
+  const toast = useUi((s) => s.toast);
+  const { data } = useQuery({
+    queryKey: ['admin-settings-awakening'],
+    queryFn: () =>
+      api.get<{ tuning: AwakeningTuning; defaults: AwakeningTuning }>('/api/admin/settings/awakening'),
+  });
+  const [draft, setDraft] = useState<AwakeningTuning | null>(null);
+  useEffect(() => {
+    if (data && !draft) setDraft(data.tuning);
+  }, [data, draft]);
+  if (!data || !draft) return <div className="settings-card">Chargement…</div>;
+  const dirty = JSON.stringify(draft) !== JSON.stringify(data.tuning);
+  const invalid =
+    [...draft.xp, ...draft.baies].some((n) => !Number.isInteger(n) || n < 0) ||
+    draft.xp.some((n) => n < 1 || n > AWAKENING_LIMITS.maxXp) ||
+    draft.baies.some((n) => n > AWAKENING_LIMITS.maxBaies) ||
+    !Number.isInteger(draft.minStars) ||
+    draft.minStars < 1 ||
+    draft.minStars > FUSION.maxStars ||
+    !(draft.bonusPerRank >= 0 && draft.bonusPerRank <= AWAKENING_LIMITS.maxBonusPerRank);
+  const send = async (path: string, body?: object) => {
+    try {
+      const r = await api.post<{ tuning: AwakeningTuning }>(path, body ?? {});
+      setDraft(r.tuning);
+      toast('Réglage enregistré : actif tout de suite pour les joueurs.', 'success');
+      await qc.invalidateQueries({ queryKey: ['admin-settings-awakening'] });
+      await qc.invalidateQueries({ queryKey: ['awakening-tuning'] });
+      await qc.invalidateQueries({ queryKey: ['admin-log'] });
+    } catch (e) {
+      toast(err(e), 'error');
+    }
+  };
+  const set = (key: 'xp' | 'baies', i: number, v: number) =>
+    setDraft({ ...draft, [key]: draft[key].map((x, j) => (j === i ? v : x)) });
+  return (
+    <div className="settings-card admin-panel">
+      <h4>✺ Éveil : étoiles, bonus de stats, jauge et coût des rangs</h4>
+      <p className="hint">
+        Un Pokémon avec assez d’étoiles et niveau 100 remplit une jauge avec l’XP qu’il gagne ; quand elle est
+        pleine, le joueur peut l’éveiller contre des Baies ({AWAKENING.maxRank} rangs). Une jauge déjà
+        commencée garde ses points si tu changes le coût.
+      </p>
+      <div className="admin-row">
+        <label>
+          Étoiles nécessaires (1 à {FUSION.maxStars})
+          <input
+            type="number"
+            min={1}
+            max={FUSION.maxStars}
+            step={1}
+            value={draft.minStars}
+            onChange={(e) => setDraft({ ...draft, minStars: Number(e.target.value) })}
+          />
+        </label>
+        <label>
+          Bonus de stats par rang (en %)
+          <input
+            type="number"
+            min={0}
+            max={AWAKENING_LIMITS.maxBonusPerRank * 100}
+            step={0.5}
+            value={Math.round(draft.bonusPerRank * 1000) / 10}
+            onChange={(e) => setDraft({ ...draft, bonusPerRank: Number(e.target.value) / 100 })}
+          />
+        </label>
+      </div>
+      <p className="hint">
+        Chaque rang multiplie les stats par {Math.round((1 + draft.bonusPerRank) * 100) / 100} (les rangs se
+        cumulent) : au rang {AWAKENING.maxRank}, ×
+        {Math.round((1 + draft.bonusPerRank) ** AWAKENING.maxRank * 100) / 100} les stats, en plus du bonus
+        des étoiles. Le bonus s’applique tout de suite à la puissance et aux combats, pour tous les joueurs.
+      </p>
+      <div className="admin-awaken-grid">
+        <div className="admin-awaken-line head">
+          <span />
+          <b>Jauge à remplir (XP)</b>
+          <b>Coût (Baies)</b>
+        </div>
+        {draft.xp.map((_, i) => (
+          <div key={i} className="admin-awaken-line">
+            <span>Rang {i + 1}</span>
+            <input
+              type="number"
+              min={1}
+              max={AWAKENING_LIMITS.maxXp}
+              step={1000}
+              value={draft.xp[i]}
+              aria-invalid={!(draft.xp[i]! >= 1 && draft.xp[i]! <= AWAKENING_LIMITS.maxXp)}
+              onChange={(e) => set('xp', i, Number(e.target.value))}
+            />
+            <input
+              type="number"
+              min={0}
+              max={AWAKENING_LIMITS.maxBaies}
+              step={100}
+              value={draft.baies[i]}
+              aria-invalid={!(draft.baies[i]! >= 0 && draft.baies[i]! <= AWAKENING_LIMITS.maxBaies)}
+              onChange={(e) => set('baies', i, Number(e.target.value))}
+            />
+            {(draft.xp[i]! > AWAKENING_LIMITS.maxXp || draft.baies[i]! > AWAKENING_LIMITS.maxBaies) && (
+              <small className="admin-awaken-error">
+                Trop grand : {draft.xp[i]! > AWAKENING_LIMITS.maxXp ? 'XP' : 'Baies'} à{' '}
+                {(draft.xp[i]! > AWAKENING_LIMITS.maxXp
+                  ? AWAKENING_LIMITS.maxXp
+                  : AWAKENING_LIMITS.maxBaies
+                ).toLocaleString('fr-FR')}{' '}
+                au maximum.
+              </small>
+            )}
+            {(draft.xp[i] !== data.tuning.xp[i] || draft.baies[i] !== data.tuning.baies[i]) && (
+              <small className="hint">
+                avant : {data.tuning.xp[i]!.toLocaleString('fr-FR')} XP ·{' '}
+                {data.tuning.baies[i]!.toLocaleString('fr-FR')} Baies
+              </small>
+            )}
+          </div>
+        ))}
+      </div>
+      <div className="admin-actions">
+        <button
+          className="btn btn-red small"
+          disabled={!dirty || invalid}
+          onClick={() => void send('/api/admin/settings/awakening', draft)}
+        >
+          Enregistrer
+        </button>
+        <button className="btn btn-ghost small" disabled={!dirty} onClick={() => setDraft(data.tuning)}>
+          Annuler
+        </button>
+        <button
+          className="btn btn-ghost small"
+          onClick={() => void send('/api/admin/settings/awakening/reset')}
+        >
+          Valeurs par défaut
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -1917,6 +2346,96 @@ function RaidCard() {
   );
 }
 
+function DailyCard() {
+  const qc = useQueryClient();
+  const toast = useUi((s) => s.toast);
+  const { data } = useQuery({
+    queryKey: ['admin-settings-daily'],
+    queryFn: () => api.get<{ tuning: DailyTuning; defaults: DailyTuning }>('/api/admin/settings/daily'),
+  });
+  const [draft, setDraft] = useState<DailyTuning | null>(null);
+  useEffect(() => {
+    if (data && !draft) setDraft(data.tuning);
+  }, [data, draft]);
+  if (!data || !draft) return <div className="settings-card">Chargement…</div>;
+  const dirty = JSON.stringify(draft) !== JSON.stringify(data.tuning);
+  const send = async (path: string, body?: object) => {
+    try {
+      const r = await api.post<{ tuning: DailyTuning }>(path, body ?? {});
+      setDraft(r.tuning);
+      toast('Réglage enregistré : actif tout de suite pour les joueurs.', 'success');
+      await qc.invalidateQueries({ queryKey: ['admin-settings-daily'] });
+      await qc.invalidateQueries({ queryKey: ['admin-log'] });
+    } catch (e) {
+      toast(err(e), 'error');
+    }
+  };
+  return (
+    <div className="settings-card admin-panel">
+      <h4>🎁 Récompense quotidienne (Cadeau du Professeur)</h4>
+      <p className="hint">
+        Ce que reçoit un joueur quand il récupère son cadeau, et le délai avant le suivant. Les changements
+        s’appliquent dès la prochaine récupération ; le compte à rebours d’un joueur qui attend déjà suit le
+        nouveau délai.
+      </p>
+      <div className="admin-row">
+        <label>
+          Délai entre deux cadeaux (heures)
+          <input
+            type="number"
+            min={DAILY_LIMITS.minCooldownHours}
+            max={DAILY_LIMITS.maxCooldownHours}
+            step={1}
+            value={draft.cooldownHours}
+            onChange={(e) => setDraft({ ...draft, cooldownHours: Number(e.target.value) })}
+          />
+        </label>
+        <label>
+          Pokédollars
+          <input
+            type="number"
+            min={0}
+            max={DAILY_LIMITS.maxPokedollars}
+            step={100}
+            value={draft.pokedollars}
+            onChange={(e) => setDraft({ ...draft, pokedollars: Number(e.target.value) })}
+          />
+        </label>
+      </div>
+      <div className="admin-row">
+        {BALL_TYPES.map((b) => (
+          <label key={b}>
+            {BALLS[b].label}
+            <input
+              type="number"
+              min={0}
+              max={DAILY_LIMITS.maxBalls}
+              step={1}
+              value={draft.balls[b]}
+              onChange={(e) => setDraft({ ...draft, balls: { ...draft.balls, [b]: Number(e.target.value) } })}
+            />
+          </label>
+        ))}
+      </div>
+      <div className="admin-actions">
+        <button
+          className="btn btn-red small"
+          disabled={!dirty}
+          onClick={() => void send('/api/admin/settings/daily', draft)}
+        >
+          Enregistrer
+        </button>
+        <button className="btn btn-ghost small" disabled={!dirty} onClick={() => setDraft(data.tuning)}>
+          Annuler
+        </button>
+        <button className="btn btn-ghost small" onClick={() => void send('/api/admin/settings/daily/reset')}>
+          Valeurs par défaut
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function TowerCard() {
   const qc = useQueryClient();
   const toast = useUi((s) => s.toast);
@@ -1999,20 +2518,300 @@ function TowerCard() {
   );
 }
 
+// ---- How the players beat the Arenas -------------------------------------------------------------------------------
+interface GymClearMon {
+  speciesId: number;
+  stars: number;
+  level: number;
+  awakening: number;
+  shiny: boolean;
+}
+interface GymClearRow {
+  id: number;
+  at: string;
+  userId: string;
+  pseudo: string;
+  mode: 'normal' | 'hard' | 'extreme';
+  gymIndex: number;
+  leader: string;
+  region: string;
+  team: GymClearMon[];
+  partner: { speciesId: number; stars?: number; talent: string } | null;
+  firstClear: boolean;
+}
+interface GymClears {
+  total: number;
+  rows: GymClearRow[];
+  summary: {
+    sample: number;
+    avgStars: number;
+    avgAwakening: number;
+    withoutPartner: number;
+    species: { speciesId: number; n: number }[];
+    partners: { speciesId: number; talent: string; n: number }[];
+  };
+}
+const MODE_LABEL = { normal: 'Normal', hard: 'Hard', extreme: 'Extrême' } as const;
+
+interface GymClearPlayer {
+  userId: string;
+  pseudo: string;
+  wins: number;
+  firstClears: number;
+  lastAt: string;
+  progress: { normal: number; hard: number; extreme: number };
+}
+
+/**
+ * How the players beat the Arenas, one player at a time: the list of the players who won fights (how far they got in each
+ * difficulty), then, for the one picked, the team and the partner of each fight they won.
+ */
+function GymClears() {
+  const [player, setPlayer] = useState<{ id: string; pseudo: string } | null>(null);
+  return (
+    <div className="settings-card admin-panel gym-clears">
+      <h4>⚔ Comment les joueurs passent les Arènes</h4>
+      {player ? (
+        <GymClearsOfPlayer player={player} onBack={() => setPlayer(null)} />
+      ) : (
+        <GymClearPlayers onPick={(id, pseudo) => setPlayer({ id, pseudo })} />
+      )}
+    </div>
+  );
+}
+
+function GymClearPlayers({ onPick }: { onPick: (id: string, pseudo: string) => void }) {
+  const [q, setQ] = useState('');
+  const { data, isFetching } = useQuery({
+    queryKey: ['admin-gym-clear-players', q],
+    queryFn: () =>
+      api.get<{ players: GymClearPlayer[] }>(
+        `/api/admin/gym-clears/players?q=${encodeURIComponent(q.trim())}&limit=60`,
+      ),
+    placeholderData: (prev) => prev,
+  });
+  return (
+    <>
+      <p className="hint">
+        Choisis un joueur pour voir, combat par combat, l’équipe et le partenaire avec lesquels il a gagné ses
+        Arènes.
+      </p>
+      <div className="admin-row">
+        <label>
+          Chercher un joueur
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Pseudo…" />
+        </label>
+      </div>
+      <div className="gc-players">
+        {data?.players.map((p) => (
+          <button key={p.userId} className="gc-player" onClick={() => onPick(p.userId, p.pseudo)}>
+            <b>{p.pseudo}</b>
+            <small>
+              {p.wins} victoire{p.wins > 1 ? 's' : ''} · dernière le{' '}
+              {new Date(p.lastAt).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })}
+            </small>
+            <span className="gc-progress">
+              <span className="normal">
+                Normal {p.progress.normal}/{GYMS.length}
+              </span>
+              <span className="hard">
+                Hard {p.progress.hard}/{GYMS.length}
+              </span>
+              <span className="extreme">
+                Extrême {p.progress.extreme}/{GYMS.length}
+              </span>
+            </span>
+          </button>
+        ))}
+        {data && !data.players.length && <p className="hint">Aucun joueur{q ? ' avec ce pseudo' : ''}.</p>}
+        {isFetching && !data && <p className="hint">Chargement…</p>}
+      </div>
+    </>
+  );
+}
+
+function GymClearsOfPlayer({
+  player,
+  onBack,
+}: {
+  player: { id: string; pseudo: string };
+  onBack: () => void;
+}) {
+  const [mode, setMode] = useState<'' | 'normal' | 'hard' | 'extreme'>('');
+  const [gym, setGym] = useState('');
+  const [firstOnly, setFirstOnly] = useState(true);
+  const [limit, setLimit] = useState(60);
+  const params = new URLSearchParams({ userId: player.id, limit: String(limit) });
+  if (mode) params.set('mode', mode);
+  if (gym !== '') params.set('gym', gym);
+  if (firstOnly) params.set('firstOnly', 'true');
+  const { data, isFetching } = useQuery({
+    queryKey: ['admin-gym-clears', player.id, mode, gym, firstOnly, limit],
+    queryFn: () => api.get<GymClears>(`/api/admin/gym-clears?${params.toString()}`),
+    placeholderData: (prev) => prev,
+  });
+  const pct = (n: number, of: number) => (of ? Math.round((n / of) * 100) : 0);
+  const s = data?.summary;
+  return (
+    <>
+      <div className="admin-actions">
+        <button className="btn btn-ghost small" onClick={onBack}>
+          ← Tous les joueurs
+        </button>
+        <b className="gc-title">{player.pseudo}</b>
+      </div>
+      <div className="admin-row">
+        <label>
+          Difficulté
+          <select value={mode} onChange={(e) => setMode(e.target.value as typeof mode)}>
+            <option value="">Toutes</option>
+            <option value="normal">Normal</option>
+            <option value="hard">Hard</option>
+            <option value="extreme">Extrême</option>
+          </select>
+        </label>
+        <label>
+          Arène
+          <select value={gym} onChange={(e) => setGym(e.target.value)}>
+            <option value="">Toutes</option>
+            {GYMS.map((g) => (
+              <option key={g.index} value={g.index}>
+                n° {g.index + 1} · {g.leader} ({g.region})
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={firstOnly} onChange={(e) => setFirstOnly(e.target.checked)} />
+          Premières victoires seulement
+        </label>
+      </div>
+      {data && (
+        <p className="hint">
+          {data.total.toLocaleString('fr-FR')} combat{data.total > 1 ? 's' : ''} gagné
+          {data.total > 1 ? 's' : ''}
+          {isFetching ? ' …' : ''}
+        </p>
+      )}
+      {s && s.sample > 0 && (
+        <div className="gc-summary">
+          <div>
+            <h5>Ses Pokémon les plus utilisés</h5>
+            <div className="gc-top">
+              {s.species.map((x) => (
+                <span
+                  key={x.speciesId}
+                  title={`${getSpecies(x.speciesId).name} : ${pct(x.n, s.sample)} % des combats`}
+                >
+                  <PokeSprite id={x.speciesId} size={36} />
+                  <b>{pct(x.n, s.sample)} %</b>
+                </span>
+              ))}
+            </div>
+          </div>
+          <div>
+            <h5>Ses partenaires (talent)</h5>
+            <div className="gc-top">
+              {s.partners.map((x) => (
+                <span
+                  key={`${x.speciesId}${x.talent}`}
+                  title={`${getSpecies(x.speciesId).name} · ${talentName(x.talent)}`}
+                >
+                  <PokeSprite id={x.speciesId} size={36} />
+                  <b>{pct(x.n, s.sample)} %</b>
+                  <small>{talentName(x.talent)}</small>
+                </span>
+              ))}
+              {!s.partners.length && <small className="hint">Aucun partenaire noté.</small>}
+            </div>
+            <small className="hint">
+              Sans partenaire : {pct(s.withoutPartner, s.sample)} % · étoiles moyennes{' '}
+              {s.avgStars.toLocaleString('fr-FR')} · éveil moyen {s.avgAwakening.toLocaleString('fr-FR')}
+            </small>
+          </div>
+        </div>
+      )}
+      <div className="gc-list">
+        {data?.rows.map((r) => (
+          <div key={r.id} className={`gc-row ${r.mode}`}>
+            <div className="gc-who">
+              <b>{new Date(r.at).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })}</b>
+              <small>
+                {new Date(r.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
+              </small>
+            </div>
+            <div className="gc-gym">
+              <span className={`gc-mode ${r.mode}`}>{MODE_LABEL[r.mode]}</span>
+              <b>
+                n° {r.gymIndex + 1} · {r.leader}
+              </b>
+              <small>
+                {r.region}
+                {r.firstClear ? ' · 1ʳᵉ victoire' : ' · revanche'}
+              </small>
+            </div>
+            <div className="gc-team">
+              {r.team.map((m, i) => (
+                <span
+                  key={i}
+                  title={`${getSpecies(m.speciesId).name} niv. ${m.level} · ${m.stars}★ · éveil ${m.awakening}`}
+                >
+                  <PokeSprite id={m.speciesId} shiny={m.shiny} size={40} />
+                  <StarChip n={m.stars} />
+                  <small>Niv. {m.level}</small>
+                  {m.awakening > 0 && <AwakeningPips rank={m.awakening} size={8} />}
+                </span>
+              ))}
+            </div>
+            <div className="gc-partner">
+              {r.partner ? (
+                <span title={`${getSpecies(r.partner.speciesId).name} · ${talentName(r.partner.talent)}`}>
+                  <PokeSprite id={r.partner.speciesId} size={34} />
+                  <small>{talentName(r.partner.talent)}</small>
+                  {r.partner.stars ? <StarChip n={r.partner.stars} /> : null}
+                </span>
+              ) : (
+                <small className="hint">pas de partenaire</small>
+              )}
+            </div>
+          </div>
+        ))}
+        {data && !data.rows.length && <p className="hint">Aucun combat gagné avec ces filtres.</p>}
+      </div>
+      {data && data.rows.length < data.total && (
+        <div className="admin-actions">
+          <button
+            className="btn btn-ghost small"
+            onClick={() => setLimit((l) => Math.min(300, l + 60))}
+            disabled={limit >= 300}
+          >
+            Voir plus (+60)
+          </button>
+          {limit >= 300 && <small className="hint">300 maximum : affine les filtres.</small>}
+        </div>
+      )}
+    </>
+  );
+}
+
 const ACTIONS: Record<string, string> = {
   grant: 'a donné / repris des ressources à',
   give_pokemon: 'a donné des Pokémon à',
   remove_pokemon: 'a retiré un Pokémon à',
+  set_awakening: 'a modifié l’éveil de Pokémon de',
   ban: 'a suspendu',
   unban: 'a réintégré',
   delete_player: 'a supprimé',
   set_badges: 'a réglé les badges de',
+  set_tower: 'a réglé l’étage de la Tour de',
   spawn_boss: 'a fait apparaître un boss',
   end_boss: 'a retiré le boss',
   tower_settings: 'a réglé les gains de la Tour',
+  daily_settings: 'a réglé la récompense quotidienne',
   mode_settings: 'a changé les modes de jeu',
   announcement: 'a géré les annonces pop-up',
   ball_price_settings: 'a changé le prix des Balls',
+  awakening_settings: 'a réglé le coût de l’Éveil',
   raid_settings: 'a réglé les récompenses du Raid',
   grant_form_item: 'a donné / repris un objet de forme à',
 };

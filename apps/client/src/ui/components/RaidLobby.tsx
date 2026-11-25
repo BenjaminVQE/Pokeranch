@@ -5,7 +5,8 @@ import { useCollection } from '../../api/hooks';
 import type { Instance, RaidState } from '../../api/types';
 import { sfx } from '../../audio/sfx';
 import { useUi } from '../../stores/ui';
-import { PokeSprite, Stars } from './common';
+import { PokeSprite } from './common';
+import { RankBadge } from './StarChip';
 import { PokemonPicker } from './PokemonPicker';
 import { RaidReplay } from './RaidReplay';
 
@@ -108,7 +109,7 @@ export function RaidLobby({ data, crystalId }: { data: RaidState; crystalId?: st
                         {m.pseudo} {m.userId === lobby.leader && '👑'}
                       </b>
                       <small>Niv. {m.level}</small>
-                      <Stars n={m.stars} />
+                      <RankBadge stars={m.stars} awakening={m.awakening} />
                       {m.userId === me && (
                         <button className="btn btn-ghost small" onClick={() => setPicking({ kind: 'pick' })}>
                           Changer

@@ -1,10 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { GYMS, GYMS_HARD, HARD_GYM, PVE_REWARDS } from '@pokeranch/shared';
+import { GYMS, GYMS_EXTREME, GYMS_HARD, HARD_GYM, PVE_REWARDS } from '@pokeranch/shared';
 import { db, sql } from '../src/db/client';
 import { pokemonInstances, pveProgress } from '../src/db/schema';
 import { redis } from '../src/lib/redis';
+import { assertModeOpen } from '../src/lib/modes';
+import { gymClearPlayers, gymClears } from '../src/modules/admin/service';
+import { resetModes, setDisabledModes } from '../src/lib/settings';
 import { upsertUser } from '../src/modules/auth/service';
 import { fightGrass, fightGym, fightTower, getPveState, setTeam } from '../src/modules/pve/service';
 
@@ -185,7 +188,7 @@ describe('PvE: hard Arenas', () => {
   it('stay closed until every Arena is cleared, then have their own progress and pay more', async () => {
     const u = await newUser();
     await strongTeam(u);
-    await expect(fightGym(u, 0, key(), true)).rejects.toThrow(/s’ouvre quand toutes les Arènes/);
+    await expect(fightGym(u, 0, key(), 'hard')).rejects.toThrow(/s’ouvre quand toutes les Arènes/);
     expect((await getPveState(u)).hard).toMatchObject({ unlocked: false, badges: 0, gyms: [] });
     await db
       .insert(pveProgress)
@@ -198,8 +201,8 @@ describe('PvE: hard Arenas', () => {
     expect(state.hard.unlocked).toBe(true);
     expect(state.hard.gyms).toHaveLength(GYMS.length);
     // In order: the second one is not open yet
-    await expect(fightGym(u, 1, key(), true)).rejects.toThrow(/Hard précédentes/);
-    const r = await fightGym(u, 0, key(), true);
+    await expect(fightGym(u, 1, key(), 'hard')).rejects.toThrow(/Hard précédentes/);
+    const r = await fightGym(u, 0, key(), 'hard');
     expect(r.result.winner).toBe(0);
     expect(r.rewards).toMatchObject({ firstClear: true, hard: true });
     expect(r.rewards.pokedollars).toBe(GYMS_HARD[0]!.reward.pokedollars);
@@ -207,12 +210,91 @@ describe('PvE: hard Arenas', () => {
     expect(after.hard.badges).toBe(1);
     expect(after.badges).toBe(GYMS.length); // the normal progress is untouched
     // A rematch of a hard Arena pays more than the normal rematch
-    const again = await fightGym(u, 0, key(), true);
+    const again = await fightGym(u, 0, key(), 'hard');
     expect(again.rewards).toMatchObject({ firstClear: false, hard: true });
     expect(again.rewards.pokedollars).toBe(
       GYMS_HARD[0]!.team.reduce((s, m) => s + m.level, 0) *
         PVE_REWARDS.gymRepeatPokedollarsPerLevel *
         HARD_GYM.repeatFactor,
     );
+  });
+});
+
+describe('PvE: extreme Arenas', () => {
+  it('stay closed until every Hard Arena is cleared, then have their own progress and pay the most', async () => {
+    const u = await newUser();
+    await db
+      .insert(pokemonInstances)
+      .values([150, 149, 384].map((speciesId) => ({ userId: u, speciesId, level: 100, stars: 6 })));
+    await db
+      .insert(pveProgress)
+      .values({ userId: u, gymBadges: GYMS.length, hardBadges: GYMS.length - 1 })
+      .onConflictDoUpdate({
+        target: pveProgress.userId,
+        set: { gymBadges: GYMS.length, hardBadges: GYMS.length - 1 },
+      });
+    await expect(fightGym(u, 0, key(), 'extreme')).rejects.toThrow(/Arènes Hard sont terminées/);
+    expect((await getPveState(u)).extreme).toMatchObject({ unlocked: false, badges: 0, gyms: [] });
+    await db.update(pveProgress).set({ hardBadges: GYMS.length }).where(eq(pveProgress.userId, u));
+    const state = await getPveState(u);
+    expect(state.extreme.unlocked).toBe(true);
+    expect(state.extreme.gyms).toHaveLength(GYMS.length);
+    await expect(fightGym(u, 1, key(), 'extreme')).rejects.toThrow(/Extrême précédentes/);
+    const r = await fightGym(u, 0, key(), 'extreme');
+    if (r.result.winner === 0) {
+      expect(r.rewards).toMatchObject({ extreme: true });
+      expect(r.rewards.pokedollars).toBe(GYMS_EXTREME[0]!.reward.pokedollars);
+      expect((await getPveState(u)).extreme.badges).toBe(1);
+    }
+    // the normal and Hard progress are untouched
+    const after = await getPveState(u);
+    expect(after.badges).toBe(GYMS.length);
+    expect(after.hard.badges).toBe(GYMS.length);
+  });
+});
+
+describe('Arenas: each difficulty can be switched off on its own', () => {
+  it('refuses the switched-off difficulty and leaves the others open', async () => {
+    const u = await newUser();
+    try {
+      await setDisabledModes(['gyms-extreme'], u);
+      await expect(assertModeOpen(u, 'gyms-extreme')).rejects.toThrow(/Extrême.*maintenance/);
+      await expect(assertModeOpen(u, 'gyms')).resolves.toBeUndefined();
+      await expect(assertModeOpen(u, 'gyms-hard')).resolves.toBeUndefined();
+      await setDisabledModes(['gyms'], u);
+      await expect(assertModeOpen(u, 'gyms')).rejects.toThrow(/Normal.*maintenance/);
+      await expect(assertModeOpen(u, 'gyms-extreme')).resolves.toBeUndefined();
+    } finally {
+      await resetModes();
+    }
+  });
+});
+
+describe('Admin: how the players beat the Arenas', () => {
+  it('lists the won Arena fights with the team of the player, and sums up what is used', async () => {
+    const u = await newUser();
+    await db
+      .insert(pokemonInstances)
+      .values([150, 149, 384].map((speciesId) => ({ userId: u, speciesId, level: 100, stars: 6 })));
+    const r = await fightGym(u, 0, key(), 'normal');
+    expect(r.result.winner).toBe(0);
+    const clears = await gymClears({ mode: 'normal', gym: 0, limit: 200 });
+    const mine = clears.rows.find((x) => x.userId === u);
+    expect(mine).toMatchObject({ mode: 'normal', gymIndex: 0, firstClear: true });
+    expect(mine!.team.map((m) => m.speciesId).sort()).toEqual([149, 150, 384]);
+    expect(mine!.team.every((m) => m.stars === 6 && m.level === 100)).toBe(true);
+    expect(clears.total).toBeGreaterThan(0);
+    expect(clears.summary.species.length).toBeGreaterThan(0);
+    // by player: the list has this player with the number of wins, and the fights of another player are not mixed in
+    const players = await gymClearPlayers({ limit: 200 });
+    const me = players.players.find((x) => x.userId === u);
+    expect(me).toMatchObject({ wins: 1, firstClears: 1 });
+    expect(me!.progress.normal).toBeGreaterThanOrEqual(1);
+    const only = await gymClears({ userId: u, limit: 50 });
+    expect(only.rows.every((x) => x.userId === u)).toBe(true);
+    expect(only.total).toBe(1);
+    // the other difficulties do not show a fight of the normal mode
+    const hard = await gymClears({ mode: 'hard', gym: 0, limit: 200 });
+    expect(hard.rows.find((x) => x.userId === u)).toBeUndefined();
   });
 });

@@ -45,6 +45,7 @@ export const formAttachSchema = z.object({
 export const formDetachSchema = z.object({ instanceId: z.string().uuid() });
 export const favoriteSchema = z.object({ instanceId: z.string().uuid(), favorite: z.boolean() });
 
+export const awakenSchema = z.object({ instanceId: z.string().uuid(), idempotencyKey: idempotencyKeySchema });
 export const claimSchema = z.object({ idempotencyKey: idempotencyKeySchema });
 
 export const devLoginSchema = z.object({
@@ -72,6 +73,7 @@ export const grassSchema = z.object({ zoneId: z.string().max(40), idempotencyKey
 export const gymSchema = z.object({
   gymIndex: z.number().int().min(0).max(199),
   hard: z.boolean().optional(),
+  extreme: z.boolean().optional(),
   idempotencyKey: idempotencyKeySchema,
 });
 export const towerSchema = z.object({ idempotencyKey: idempotencyKeySchema });
@@ -287,7 +289,15 @@ export const adminGivePokemonSchema = z.object({
   stars: z.number().int().min(1).max(6).default(1),
   shiny: z.boolean().default(false),
   count: z.number().int().min(1).max(50).default(1),
+  /** Awakening rank given with the Pokémon (0 to 5) */
+  awakening: z.number().int().min(0).max(5).default(0),
   note: z.string().trim().max(200).default(''),
+});
+/** Sets the awakening rank of several Pokémon at once, and what is in their gauge */
+export const adminSetAwakeningSchema = z.object({
+  instanceIds: z.array(z.string().uuid()).min(1).max(500),
+  rank: z.number().int().min(0).max(5),
+  gauge: z.enum(['keep', 'full', 'empty']).default('keep'),
 });
 export const adminNoteSchema = z.object({ note: z.string().trim().max(200).default('') });
 

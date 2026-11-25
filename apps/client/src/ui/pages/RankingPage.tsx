@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { LEADERBOARDS, type LeaderboardId } from '@pokeranch/shared';
+import { LEADERBOARDS, weeklyPointsTable, type LeaderboardId } from '@pokeranch/shared';
 import { useState } from 'react';
 import { api } from '../../api/client';
 import { useMe } from '../../api/hooks';
@@ -11,15 +11,16 @@ import { TitleBanner } from '../components/TitleBanner';
 
 /** The boards, grouped so that the World ones are not mixed up with the collection ones */
 const GROUPS: { label: string; boards: LeaderboardId[] }[] = [
+  // The weekly ranking comes first, and is the one shown when the page opens
+  { label: 'Semaine', boards: ['weekly'] },
   { label: 'Collection', boards: ['pokedex', 'shiny', 'power'] },
   { label: 'Combat', boards: ['tower'] },
   { label: '🌍 Mode Monde', boards: ['worldPower', 'kills'] },
-  { label: 'Semaine', boards: ['weekly'] },
 ];
 const MEDALS = ['🥇', '🥈', '🥉'];
 
 export function RankingPage() {
-  const [board, setBoard] = useState<LeaderboardId>('pokedex');
+  const [board, setBoard] = useState<LeaderboardId>('weekly');
   /** The board whose description is shown (hover, focus or tap on its « i ») */
   const [info, setInfo] = useState<LeaderboardId | null>(null);
   const { data: me } = useMe();
@@ -74,6 +75,7 @@ export function RankingPage() {
           </div>
         ))}
       </div>
+      {board === 'weekly' && <WeeklyPoints />}
       {data && (
         <ol className="ranking">
           {data.entries.length === 0 && <li className="empty">Personne pour l’instant…</li>}
@@ -105,5 +107,31 @@ export function RankingPage() {
         </div>
       )}
     </div>
+  );
+}
+
+/** How the points of the weekly ranking are earned (from the real values of the game) */
+function WeeklyPoints() {
+  const sections = weeklyPointsTable();
+  return (
+    <details className="weekly-points" open>
+      <summary>Comment gagner des points cette semaine ?</summary>
+      <div className="weekly-points-grid">
+        {sections.map((sec) => (
+          <section key={sec.title}>
+            <h4>{sec.title}</h4>
+            <dl>
+              {sec.rows.map((r) => (
+                <div key={r.label}>
+                  <dt>{r.label}</dt>
+                  <dd>{r.pts}</dd>
+                </div>
+              ))}
+            </dl>
+            {sec.note && <small>{sec.note}</small>}
+          </section>
+        ))}
+      </div>
+    </details>
   );
 }

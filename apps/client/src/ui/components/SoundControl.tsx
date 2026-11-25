@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { syncMusicMute } from '../../audio/music';
 import { getVolumes, isMuted, setMuted, setVolume, sfx } from '../../audio/sfx';
 
 /** Mute toggle + volume sliders (effects / cries), shown in the account menu */
@@ -15,6 +16,7 @@ export function SoundSettings() {
         className={`btn small ${muted ? 'btn-red' : 'btn-ghost'}`}
         onClick={() => {
           setMuted(!muted);
+          syncMusicMute();
           setM(!muted);
         }}
       >

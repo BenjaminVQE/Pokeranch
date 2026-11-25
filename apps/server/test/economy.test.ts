@@ -2,10 +2,20 @@ import { gameEvents } from '../src/lib/events';
 import { randomUUID } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { BALLS, GACHA, STARTING, mulberry32 } from '@pokeranch/shared';
+import {
+  BALLS,
+  DAILY,
+  DAILY_TUNING_DEFAULT,
+  GACHA,
+  STARTING,
+  WEEKLY,
+  fusionPoints,
+  mulberry32,
+} from '@pokeranch/shared';
 import { db, sql } from '../src/db/client';
 import { ballsInventory, gachaLogs, pokemonInstances, wallets } from '../src/db/schema';
 import { redis } from '../src/lib/redis';
+import { resetDailyTuning, setDailyTuning } from '../src/lib/settings';
 import { upsertUser } from '../src/modules/auth/service';
 import { openBalls } from '../src/modules/gacha/service';
 import { buyBalls, claimDaily, getPlayerState } from '../src/modules/player/service';
@@ -145,6 +155,33 @@ describe('shop & daily', () => {
     expect(rs.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
   });
 
+  it('the daily gift follows what the admins set, and the default comes back on reset', async () => {
+    const u = await newUser();
+    const before = (await getPlayerState(u)).pokedollars;
+    expect((await getPlayerState(u)).dailyReward.pokedollars).toBe(DAILY.pokedollars);
+    try {
+      await setDailyTuning(
+        { cooldownHours: 5, pokedollars: 12_345, balls: { poke: 0, great: 2, ultra: 1, master: 0 } },
+        u,
+      );
+      expect((await getPlayerState(u)).dailyReward).toMatchObject({ pokedollars: 12_345 });
+      const r = await claimDaily(u, key());
+      expect(r.reward.pokedollars).toBe(12_345);
+      expect(r.pokedollars).toBe(before + 12_345);
+      expect(r.balls.ultra).toBe(1);
+      // the next gift is 5 hours away, not 20
+      const wait = new Date(r.nextDailyAt).getTime() - Date.now();
+      expect(wait).toBeGreaterThan(4.9 * 3600_000);
+      expect(wait).toBeLessThanOrEqual(5 * 3600_000);
+      expect((await getPlayerState(u)).nextDailyAt).toBe(r.nextDailyAt);
+    } finally {
+      await resetDailyTuning();
+    }
+    expect((await getPlayerState(u)).dailyReward).toMatchObject({
+      pokedollars: DAILY_TUNING_DEFAULT.pokedollars,
+    });
+  });
+
   it('cannot buy non-purchasable balls', async () => {
     const u = await newUser();
     await expect(buyBalls(u, 'master', 1, key())).rejects.toThrow();
@@ -173,6 +210,25 @@ describe('fusion', () => {
       expect(seen.filter((a) => a.kind === 'fusion').map((a) => a.stars)).toEqual([5, 6]);
     } finally {
       gameEvents.off('announce', on);
+    }
+  });
+
+  it('a fusion pays weekly points by the stars it reaches, one by one or with the auto fusion', async () => {
+    const got: { userId: string; weeklyPoints: number }[] = [];
+    const on = (p: { userId: string; weeklyPoints: number }) => void got.push(p);
+    gameEvents.on('progress', on);
+    try {
+      const u = await newUser();
+      const mine = () => got.filter((p) => p.userId === u).map((p) => p.weeklyPoints);
+      // (a new species adds its own points: the species 1 is not new for the Pokédex entry made by `give`, so none here)
+      for (const stars of [1, 2, 3, 4, 5]) await fuse(u, await give(u, 1, stars, 3), key());
+      const extra = (p: number) => p - WEEKLY.pointsPerNewSpecies;
+      const pts = mine().map((p) => (WEEKLY.pointsPerFusion.includes(p) ? p : extra(p)));
+      expect(pts).toEqual([2, 3, 4, 5, 6].map(fusionPoints));
+      // the points grow with the stars
+      expect(pts.every((p, i) => i === 0 || p > pts[i - 1]!)).toBe(true);
+    } finally {
+      gameEvents.off('progress', on);
     }
   });
 

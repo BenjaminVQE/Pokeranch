@@ -1,4 +1,4 @@
-import { and, count, eq, inArray, sql } from 'drizzle-orm';
+import { and, count, eq, inArray } from 'drizzle-orm';
 import {
   ACHIEVEMENTS,
   GYMS,
@@ -30,13 +30,21 @@ import { getRanks } from '../leaderboard/service';
 
 const GEN_REGION = ['', 'Kanto', 'Johto', 'Hoenn', 'Sinnoh', 'Unys', 'Kalos', 'Alola', 'Galar', 'Paldea'];
 
-const view = (m: { id: string; speciesId: number; stars: number; isShiny: boolean; level: number }) => ({
+const view = (m: {
+  id: string;
+  speciesId: number;
+  stars: number;
+  isShiny: boolean;
+  level: number;
+  awakening: number;
+}) => ({
   id: m.id,
   speciesId: m.speciesId,
   stars: m.stars,
   isShiny: m.isShiny,
   level: m.level,
-  power: computePower(m.speciesId, m.stars, m.level),
+  awakening: m.awakening,
+  power: computePower(m.speciesId, m.stars, m.level, m.awakening),
 });
 
 export async function getProfile(userId: string) {
@@ -110,6 +118,7 @@ export async function getProfile(userId: string) {
   const ballsOpened: Record<string, number> = Object.fromEntries(ballRows.map((r) => [r.ball, r.n]));
   const badges = pve?.gymBadges ?? 0;
   const hardBadges = pve?.hardBadges ?? 0;
+  const extremeBadges = pve?.extremeBadges ?? 0;
   const partner = u.partnerInstanceId ? byId.get(u.partnerInstanceId) : undefined;
 
   return {
@@ -152,6 +161,7 @@ export async function getProfile(userId: string) {
     pve: {
       badges,
       hardBadges,
+      extremeBadges,
       gyms: GYMS.map((g) => ({
         index: g.index,
         region: g.region,

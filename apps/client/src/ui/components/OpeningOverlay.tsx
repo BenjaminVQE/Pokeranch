@@ -18,7 +18,7 @@ export function OpeningOverlay() {
   if (!opening) return null;
   // Only the pulls the player wants to watch are animated: below their threshold the result is shown straight away,
   // and in a batch the animation is played for the ones that reach it (all of them are listed in the summary)
-  const animated = pullsToAnimate(opening.pulls, skipBelow);
+  const animated = opening.always ? opening.pulls : pullsToAnimate(opening.pulls, skipBelow);
   const multi = opening.pulls.length > 1;
   // Watched to the end: a single pull was already seen, so just close
   const finish = () => (multi ? setPhase('summary') : setOpening(null));

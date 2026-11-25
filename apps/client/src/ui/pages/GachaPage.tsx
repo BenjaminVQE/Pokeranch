@@ -115,13 +115,14 @@ export function GachaPage() {
         pokedollars: number;
         balls: PlayerState['balls'];
         reward: Record<string, never>;
+        nextDailyAt: string;
       }>('/api/player/daily', {
         idempotencyKey: newIdempotencyKey(),
       });
       patch({
         pokedollars: r.pokedollars,
         balls: r.balls,
-        nextDailyAt: new Date(Date.now() + 20 * 3600_000).toISOString(),
+        nextDailyAt: r.nextDailyAt,
       });
       [0, 2, 4, 7].forEach((s, i) => setTimeout(() => sfx.coin(s), i * 120));
       toast(`Récompense quotidienne récupérée !`, 'success');
@@ -139,6 +140,12 @@ export function GachaPage() {
         <div>
           <h3>Cadeau du Professeur</h3>
           <p>{countdown ? `Prochain cadeau dans ${countdown}` : 'Ton cadeau quotidien t’attend !'}</p>
+          <small className="daily-gift">
+            {player.dailyReward.pokedollars.toLocaleString('fr-FR')} ₽
+            {BALL_TYPES.filter((b) => player.dailyReward.balls[b] > 0).map(
+              (b) => ` · +${player.dailyReward.balls[b]} ${BALLS[b].label}`,
+            )}
+          </small>
         </div>
         <button className="btn btn-gold" disabled={!!countdown || busy} onClick={daily}>
           Récupérer

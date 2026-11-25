@@ -10,10 +10,13 @@ import {
   type TypeSlug,
 } from '@pokeranch/shared';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { useCollection } from '../../api/hooks';
+import { useAwakeningTuning, useCollection } from '../../api/hooks';
 import type { Instance } from '../../api/types';
-import { Modal, PokeSprite, Stars } from './common';
+import { Modal, PokeSprite } from './common';
 import { PowerTag } from './PowerTag';
+import { AttackStyleIcon } from './AttackStyle';
+import { RankBadge } from './StarChip';
+import { plain } from '../../lib/text';
 
 type Sort = 'power' | 'level' | 'stars' | 'dex' | 'rarity';
 const LEVEL_STEPS = [1, 10, 20, 30, 50, 70, 100];
@@ -32,7 +35,7 @@ export function usePokemonFilters(list: Instance[] | undefined, exclude: string[
     // Power is computed once per Pokémon (not once per comparison): sorting hundreds of entries stays instant
     const powers = new Map<string, number>();
     for (const m of list ?? [])
-      powers.set(m.id, (world ? worldPower : computePower)(m.speciesId, m.stars, m.level));
+      powers.set(m.id, (world ? worldPower : computePower)(m.speciesId, m.stars, m.level, m.awakening ?? 0));
     const power = (m: Instance) => powers.get(m.id) ?? 0;
     const rank = (m: Instance) => RARITIES.indexOf(getSpecies(m.speciesId).rarity);
     const cmp: Record<Sort, (a: Instance, b: Instance) => number> = {
@@ -45,7 +48,7 @@ export function usePokemonFilters(list: Instance[] | undefined, exclude: string[
     return (
       [...(list ?? [])]
         .filter((m) => !exclude.includes(m.id))
-        .filter((m) => !q || getSpecies(m.speciesId).name.toLowerCase().includes(q.toLowerCase()))
+        .filter((m) => !q || plain(getSpecies(m.speciesId).name).includes(plain(q)))
         .filter((m) => !rarity || getSpecies(m.speciesId).rarity === rarity)
         .filter((m) => !type || getSpecies(m.speciesId).types.includes(type))
         .filter((m) => m.level >= minLevel)
@@ -168,18 +171,28 @@ export function PokemonPicker({
   onClose: () => void;
 }) {
   const { data: list } = useCollection();
-  // One entry per species / star level / shiny: the best copy (highest level), duplicates are hidden
-  const entries = useMemo(() => {
+  const { minStars } = useAwakeningTuning();
+  // `unique`: one entry per species / star level / shiny, the best copy (duplicates are hidden).
+  // Otherwise identical copies (same species, stars, level, awakening and shininess) are stacked in one card with a
+  // « ×N » count: picking it takes one of them, and the stack shrinks since the picked one is excluded.
+  const { entries, counts } = useMemo(() => {
     const best = new Map<string, Instance>();
+    const n = new Map<string, number>();
     for (const m of list ?? []) {
       if (exclude.includes(m.id)) continue;
-      const k = unique ? `${m.speciesId}-${m.stars}-${m.isShiny}` : m.id;
+      // (a Pokémon that can awaken is told apart by its rank too: copies of two ranks never share an entry)
+      const k = unique
+        ? `${m.speciesId}-${m.stars}-${m.isShiny}${m.stars >= minStars ? `-r${m.awakening ?? 0}` : ''}`
+        : `${m.speciesId}-${m.stars}-${m.level}-${m.awakening ?? 0}-${m.isShiny}`;
+      n.set(k, (n.get(k) ?? 0) + 1);
       const cur = best.get(k);
       if (!cur || (m.favorite && !cur.favorite) || (m.favorite === cur.favorite && m.level > cur.level))
         best.set(k, m);
     }
-    return [...best.values()];
-  }, [list, exclude.join(','), unique]);
+    const counts = new Map<string, number>();
+    for (const [k, m] of best) counts.set(m.id, n.get(k) ?? 1);
+    return { entries: [...best.values()], counts };
+  }, [list, exclude.join(','), unique, minStars]);
   const { sorted, bar } = usePokemonFilters(entries, [], world);
   const { visible, sentinel } = useProgressive(sorted);
 
@@ -197,6 +210,12 @@ export function PokemonPicker({
               style={{ '--rc': RARITY_COLOR[s.rarity] } as CSSProperties}
               onClick={() => onPick(m)}
             >
+              <AttackStyleIcon speciesId={m.speciesId} />
+              {!unique && (counts.get(m.id) ?? 1) > 1 && (
+                <span className="pick-count" title="Exemplaires identiques">
+                  ×{counts.get(m.id)}
+                </span>
+              )}
               {m.isShiny && <span className="shiny-mark corner">✦</span>}
               {m.favorite && (
                 <span className="fav-badge" title="Favori">
@@ -208,8 +227,8 @@ export function PokemonPicker({
               <small>
                 Niv. {m.level} · {RARITY_LABEL[s.rarity]}
               </small>
-              {world && <PowerTag value={worldPower(m.speciesId, m.stars, m.level)} />}
-              <Stars n={m.stars} />
+              {world && <PowerTag value={worldPower(m.speciesId, m.stars, m.level, m.awakening ?? 0)} />}
+              <RankBadge stars={m.stars} awakening={m.awakening ?? 0} />
             </button>
           );
         })}

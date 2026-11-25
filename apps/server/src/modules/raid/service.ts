@@ -107,6 +107,8 @@ export interface LobbyMember {
   speciesId: number;
   level: number;
   stars: number;
+  /** Awakening rank (a lobby saved before it existed has none) */
+  awakening?: number;
   shiny: boolean;
 }
 interface Lobby {
@@ -156,6 +158,7 @@ async function memberOf(userId: string, instanceId: string): Promise<LobbyMember
       speciesId: pokemonInstances.speciesId,
       level: pokemonInstances.level,
       stars: pokemonInstances.stars,
+      awakening: pokemonInstances.awakening,
       shiny: pokemonInstances.isShiny,
       pseudo: users.pseudo,
     })
@@ -170,6 +173,7 @@ async function memberOf(userId: string, instanceId: string): Promise<LobbyMember
     speciesId: row.speciesId,
     level: row.level,
     stars: row.stars,
+    awakening: row.awakening,
     shiny: row.shiny,
   };
 }
@@ -451,6 +455,7 @@ export async function launchLobby(userId: string) {
           speciesId: r.speciesId,
           level: r.level,
           stars: r.stars,
+          awakening: r.awakening,
           shiny: r.isShiny,
           instanceId: r.id,
         };
@@ -514,6 +519,7 @@ export async function launchLobby(userId: string) {
         speciesId: out.mons[i]!.speciesId,
         level: out.mons[i]!.level,
         stars: out.mons[i]!.stars,
+        awakening: out.mons[i]!.awakening ?? 0,
         shiny: !!out.mons[i]!.shiny,
       })),
       result: out.result,

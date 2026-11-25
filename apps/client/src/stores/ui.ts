@@ -44,10 +44,14 @@ interface UiState {
   setPatchNotes: (m: UiState['patchNotes']) => void;
   tab: Tab;
   setTab: (t: Tab) => void;
-  opening: { ball: BallType; pulls: Pull[] } | null;
+  /** `always`: the animation is played whatever the player's setting (the starter's first Ball) */
+  opening: { ball: BallType; pulls: Pull[]; always?: boolean } | null;
   setOpening: (o: UiState['opening']) => void;
   evolution: { from: number; to: number; shiny: boolean; stars: number } | null;
   setEvolution: (e: UiState['evolution']) => void;
+  /** A Raid fight is being replayed (it is not in `battle`: the Raid has its own scene) */
+  raidReplay: boolean;
+  setRaidReplay: (v: boolean) => void;
   battle: { data: BattleResponse; intro: string; enemyName: string } | null;
   setBattle: (b: UiState['battle']) => void;
   /** Auto mode of the tall grass: fights follow one another like by hand (you watch each one), only while the page is open and in front */
@@ -112,6 +116,8 @@ export const useUi = create<UiState>((set) => ({
   },
   opening: null,
   setOpening: (opening) => set({ opening }),
+  raidReplay: false,
+  setRaidReplay: (raidReplay) => set({ raidReplay }),
   evolution: null,
   setEvolution: (evolution) => set({ evolution }),
   battle: null,

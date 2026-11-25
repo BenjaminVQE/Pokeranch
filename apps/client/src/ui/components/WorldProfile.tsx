@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { getSpecies } from '@pokeranch/shared';
 import { api } from '../../api/client';
-import { PokeSprite, Stars } from './common';
+import { PokeSprite } from './common';
+import { RankBadge } from './StarChip';
 import { PowerTag } from './PowerTag';
 
 export interface WorldProfileData {
@@ -18,7 +19,7 @@ export interface WorldProfileData {
   shielded: boolean;
   armySlots: number;
   power: number;
-  best: { speciesId: number; stars: number; level: number; shiny: boolean }[];
+  best: { speciesId: number; stars: number; level: number; awakening: number; shiny: boolean }[];
 }
 
 const nf = (n: number) => n.toLocaleString('fr-FR');
@@ -66,9 +67,12 @@ export function WorldProfileBody({ p }: { p: WorldProfileData }) {
       {p.guild && <small>Guilde : {p.guild.name}</small>}
       <div className="wprofile-best">
         {p.best.map((m, i) => (
-          <div key={i} title={`${getSpecies(m.speciesId).name} · niv. ${m.level}`}>
+          <div
+            key={i}
+            title={`${getSpecies(m.speciesId).name} · niv. ${m.level}${m.awakening ? ` · éveil rang ${m.awakening}` : ''}`}
+          >
             <PokeSprite id={m.speciesId} shiny={m.shiny} size={44} />
-            <Stars n={m.stars} />
+            <RankBadge stars={m.stars} awakening={m.awakening} />
           </div>
         ))}
       </div>

@@ -1,6 +1,7 @@
 import { confirmDialog } from '../../stores/confirm';
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  BATTLE,
   FUSION,
   SOCIAL,
   RARITIES,
@@ -20,17 +21,21 @@ import {
   type StatKey,
   type TypeSlug,
 } from '@pokeranch/shared';
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { api, ApiError, newIdempotencyKey } from '../../api/client';
-import { useCollection, useFormItems, usePatchPlayer } from '../../api/hooks';
+import { useAwakeningTuning, useCollection, useFormItems, usePatchPlayer } from '../../api/hooks';
 import type { EvolveResult, FuseResult, Instance } from '../../api/types';
 import { sfx } from '../../audio/sfx';
 import { useUi } from '../../stores/ui';
 import { useMarkSeenOnLeave } from '../../lib/useMarkSeenOnLeave';
-import { ItemIcon, Modal, PokeSprite, Stars, TypeDots } from '../components/common';
+import { ItemIcon, Modal, PokeSprite, TypeDots } from '../components/common';
 import { IconLock, IconMedal, IconStar } from '../components/ActionIcons';
 import { SpeciesDetail } from '../components/SpeciesDetail';
+import { AwakeningPips, AwakeningRow } from '../components/Awakening';
+import { AttackStyleIcon } from '../components/AttackStyle';
+import { RankBadge, StarChip } from '../components/StarChip';
 import { useProgressive } from '../components/PokemonPicker';
+import { plain } from '../../lib/text';
 
 interface Group {
   key: string;
@@ -45,6 +50,8 @@ interface Group {
   power: number;
   /** Highest level in the group (the card shows the best copy) */
   maxLevel: number;
+  /** Awakening rank of the best copy */
+  awakening: number;
   /** Stats of the best copy */
   stats: Record<StatKey, number>;
 }
@@ -64,10 +71,14 @@ const METRICS: { key: Metric; label: string }[] = [
 ];
 const valueOf = (g: Group, m: Metric) => (m === 'power' ? g.power : m === 'level' ? g.maxLevel : g.stats[m]);
 
-function buildGroups(list: Instance[]): Group[] {
+/**
+ * Copies of the same Pokémon with the same stars share a card. Once a Pokémon has the stars to awaken, the awakening rank
+ * sets copies apart too: they only stack with the ones of the same rank.
+ */
+function buildGroups(list: Instance[], minAwakeningStars: number): Group[] {
   const map = new Map<string, Instance[]>();
   for (const i of list) {
-    const k = `${i.speciesId}-${i.stars}`;
+    const k = `${i.speciesId}-${i.stars}${i.stars >= minAwakeningStars ? `-r${i.awakening}` : ''}`;
     map.set(k, [...(map.get(k) ?? []), i]);
   }
   return [...map.entries()].map(([key, items]) => {
@@ -75,6 +86,7 @@ function buildGroups(list: Instance[]): Group[] {
     const first = items[0]!;
     // The card shows the best copy of the group: its level gives the power and the stats (not the first one in the list)
     const maxLevel = Math.max(...items.map((i) => i.level));
+    const awakening = Math.max(...items.filter((i) => i.level === maxLevel).map((i) => i.awakening));
     return {
       key,
       items,
@@ -85,9 +97,10 @@ function buildGroups(list: Instance[]): Group[] {
       isNew: items.some((i) => i.isNew),
       hasFavorite: items.some((i) => i.favorite),
       canFuse: unlocked.length >= FUSION.copiesRequired && first.stars < FUSION.maxStars,
-      power: computePower(first.speciesId, first.stars, maxLevel),
+      power: computePower(first.speciesId, first.stars, maxLevel, awakening),
       maxLevel,
-      stats: computeStats(first.speciesId, first.stars, maxLevel),
+      awakening,
+      stats: computeStats(first.speciesId, first.stars, maxLevel, awakening),
     };
   });
 }
@@ -123,13 +136,17 @@ export function CollectionPage() {
 
   useMarkSeenOnLeave('/api/collection/seen', 'collection');
 
-  const groups = useMemo(() => buildGroups(list ?? []), [list]);
+  const awakeningTuning = useAwakeningTuning();
+  const groups = useMemo(
+    () => buildGroups(list ?? [], awakeningTuning.minStars),
+    [list, awakeningTuning.minStars],
+  );
   const shown = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = plain(search);
     const out = groups.filter((g) => {
       const s = getSpecies(g.speciesId);
       return (
-        (!q || s.name.toLowerCase().includes(q) || String(s.id) === q) &&
+        (!q || plain(s.name).includes(q) || String(s.id) === q) &&
         (!rarity || s.rarity === rarity) &&
         (!type || s.types.includes(type)) &&
         (!onlyFusable || g.canFuse) &&
@@ -160,7 +177,22 @@ export function CollectionPage() {
   const { visible: visibleGroups, sentinel } = useProgressive(shown, 60);
 
   const fusable = groups.filter((g) => g.canFuse);
-  const current = groups.find((g) => g.key === selected) ?? null;
+  // Awakening a Pokémon moves it to the card of its new rank: the open window follows the Pokémon of that card there
+  // (the card whose copies are the ones we were looking at, not another rank of the same species)
+  const lastIds = useRef<Set<string>>(new Set());
+  const byKey = groups.find((g) => g.key === selected) ?? null;
+  const moved =
+    !byKey && selected && lastIds.current.size
+      ? ([...groups]
+          .map((g) => ({ g, n: g.items.filter((i) => lastIds.current.has(i.id)).length }))
+          .filter((x) => x.n > 0)
+          .sort((x, y) => y.n - x.n)[0]?.g ?? null)
+      : null;
+  const current = byKey ?? moved;
+  useEffect(() => {
+    if (current) lastIds.current = new Set(current.items.map((i) => i.id));
+    if (moved) setSelected(moved.key);
+  }, [current, moved]);
 
   /** Fuse every group that does not need a player choice (no shiny consumed, nothing locked): the server does it all in one request. */
   const autoFuse = async () => {
@@ -180,6 +212,8 @@ export function CollectionPage() {
         r.fusions ? 'success' : 'info',
       );
       await qc.invalidateQueries({ queryKey: ['collection'] });
+      // Pokémon fused away may have been in the team or were the partner: the team and the partner are read again
+      void qc.invalidateQueries({ queryKey: ['pve'] });
     } catch (e) {
       toast(e instanceof ApiError ? e.message : 'Erreur', 'error');
     } finally {
@@ -192,7 +226,6 @@ export function CollectionPage() {
 
   return (
     <div className="page collection-page">
-      <FormItemsBar />
       <div className="toolbar">
         <input placeholder="Rechercher…" value={search} onChange={(e) => setSearch(e.target.value)} />
         <select value={rarity} onChange={(e) => setRarity(e.target.value as Rarity | '')}>
@@ -316,19 +349,29 @@ export function CollectionPage() {
                     ★
                   </span>
                 )}
+                <AttackStyleIcon speciesId={g.speciesId} />
                 {g.isNew && <span className="new-badge">NEW</span>}
-                {g.canFuse && <span className="fuse-badge">FUSION</span>}
-                <PokeSprite id={g.speciesId} shiny={g.shinyCount > 0} size={84} />
-                <span className="name">{s.name}</span>
-                <TypeDots types={s.types} />
-                <Stars n={g.stars} />
-                <span className="qty-level" title="Niveau de la meilleure copie">
-                  Niv.{g.maxLevel}
-                </span>
-                <span className="qty">
+                <span className="qty" title="Exemplaires">
                   ×{g.items.length}
                   {g.shinyCount > 0 && <span className="shiny-mark"> ✦{g.shinyCount}</span>}
                 </span>
+                <PokeSprite id={g.speciesId} shiny={g.shinyCount > 0} size={84} />
+                <span className="name">{s.name}</span>
+                <TypeDots types={s.types} />
+                {/* what sets the copies apart, on one line: the stars, the level of the best copy, then the awakening rank */}
+                <span className="card-foot">
+                  <StarChip n={g.stars} />
+                  <span className="foot-level" title="Niveau de la meilleure copie">
+                    Niv. {g.maxLevel}
+                  </span>
+                </span>
+                {/* the awakening row keeps its place on every card, so that the cards of a row line up */}
+                {g.awakening > 0 ? (
+                  <AwakeningPips rank={g.awakening} size={9} />
+                ) : (
+                  <span className="awaken-pips awaken-pips-slot" aria-hidden />
+                )}
+                {g.canFuse && <span className="fuse-badge">FUSION</span>}
               </button>
             );
           })}
@@ -337,23 +380,6 @@ export function CollectionPage() {
       )}
       {current && <GroupDetail group={current} onClose={() => setSelected(null)} onEvolve={setEvolution} />}
     </div>
-  );
-}
-
-/** The form items the player owns (Plates, Orbs, Mega Stones): they only drop from Raids */
-function FormItemsBar() {
-  const { data } = useFormItems();
-  if (!data?.items.length) return null;
-  return (
-    <section className="form-items-bar" aria-label="Objets de forme">
-      <b>Objets de Raid</b>
-      {data.items.map((i) => (
-        <span key={i.slug} title={FORM_ITEM_BY_SLUG[i.slug]?.description}>
-          <ItemIcon slug={i.slug} size={28} />
-          {FORM_ITEM_BY_SLUG[i.slug]?.name} <em>×{i.quantity}</em>
-        </span>
-      ))}
-    </section>
   );
 }
 
@@ -369,6 +395,7 @@ function GroupDetail({
   const s = getSpecies(group.speciesId);
   const qc = useQueryClient();
   const patch = usePatchPlayer();
+  const awakeningTuning = useAwakeningTuning();
   const { toast, setTab, setPokedexTarget } = useUi();
   const [busy, setBusy] = useState(false);
   /** The Pokémon being evolved and the evolutions it can take */
@@ -418,6 +445,8 @@ function GroupDetail({
       });
       await qc.invalidateQueries({ queryKey: ['collection'] });
       void qc.invalidateQueries({ queryKey: ['pokedex'] });
+      // the copies fused away may have been in the team (or the partner): read them again, or the team keeps invisible places
+      void qc.invalidateQueries({ queryKey: ['pve'] });
       sfx.shiny();
       toast(`${s.name} passe à ${'★'.repeat(r.instance.stars)} !`, 'success');
       onClose();
@@ -446,12 +475,17 @@ function GroupDetail({
   const release = (inst: Instance) =>
     act(async () => {
       if (
-        inst.isShiny &&
-        !(await confirmDialog('Relâcher ce Pokémon Chromatique ?', {
-          title: 'Relâcher',
-          confirmLabel: 'Relâcher',
-          danger: true,
-        }))
+        (inst.isShiny || inst.awakening > 0) &&
+        !(await confirmDialog(
+          inst.awakening > 0
+            ? `Relâcher ce Pokémon éveillé (rang ${inst.awakening}) ? Son éveil sera perdu.`
+            : 'Relâcher ce Pokémon Chromatique ?',
+          {
+            title: 'Relâcher',
+            confirmLabel: 'Relâcher',
+            danger: true,
+          },
+        ))
       )
         return;
       const r = await api.post<{ gain: number; pokedollars: number }>('/api/collection/release', {
@@ -462,6 +496,7 @@ function GroupDetail({
       sfx.coin(3);
       toast(`${s.name} a été confié au Professeur. +${r.gain} ₽`, 'success');
       await qc.invalidateQueries({ queryKey: ['collection'] });
+      void qc.invalidateQueries({ queryKey: ['pve'] });
       if (group.items.length <= 1) onClose();
     });
 
@@ -527,35 +562,36 @@ function GroupDetail({
         </button>
       </div>
 
-      <div className="fusion-box">
-        <h4>Fusion</h4>
-        <p>
-          {group.stars >= FUSION.maxStars
-            ? 'Étoiles maximum atteintes !'
-            : `${FUSION.copiesRequired} × ${s.name} ${'★'.repeat(group.stars)} → ${'★'.repeat(group.stars + 1)} (plus de stats : l’évolution se fait par niveau)`}
-        </p>
-        <div className="fusion-progress">
-          {Array.from({ length: FUSION.copiesRequired }, (_, i) => (
-            <span key={i} className={i < group.unlocked.length ? 'filled' : ''}>
-              <PokeSprite id={s.id} size={40} silhouette={i >= group.unlocked.length} />
-            </span>
-          ))}
-        </div>
-        {group.items.length > group.unlocked.length && group.stars < FUSION.maxStars && (
-          <p className="fusion-locked-note">
-            🔒 {group.items.length - group.unlocked.length} exemplaire
-            {group.items.length - group.unlocked.length > 1
-              ? 's verrouillés ne sont'
-              : ' verrouillé n’est'}{' '}
-            pas compté{group.items.length - group.unlocked.length > 1 ? 's' : ''} pour la fusion : clique sur
-            le cadenas de la liste ci-dessous pour{' '}
-            {group.items.length - group.unlocked.length > 1 ? 'les' : 'le'} déverrouiller.
+      {/* A Pokémon at the maximum of stars cannot be fused any more: no fusion box (its awakening is below) */}
+      {group.stars < FUSION.maxStars && (
+        <div className="fusion-box">
+          <h4>Fusion</h4>
+          <p>
+            {`${FUSION.copiesRequired} × ${s.name} ${'★'.repeat(group.stars)} → ${'★'.repeat(group.stars + 1)} (plus de stats : l’évolution se fait par niveau)`}
           </p>
-        )}
-        <button className="btn btn-gold big" disabled={!group.canFuse || busy} onClick={() => fuse()}>
-          ✦ Fusionner ✦
-        </button>
-      </div>
+          <div className="fusion-progress">
+            {Array.from({ length: FUSION.copiesRequired }, (_, i) => (
+              <span key={i} className={i < group.unlocked.length ? 'filled' : ''}>
+                <PokeSprite id={s.id} size={40} silhouette={i >= group.unlocked.length} />
+              </span>
+            ))}
+          </div>
+          {group.items.length > group.unlocked.length && (
+            <p className="fusion-locked-note">
+              🔒 {group.items.length - group.unlocked.length} exemplaire
+              {group.items.length - group.unlocked.length > 1
+                ? 's verrouillés ne sont'
+                : ' verrouillé n’est'}{' '}
+              pas compté{group.items.length - group.unlocked.length > 1 ? 's' : ''} pour la fusion : clique
+              sur le cadenas de la liste ci-dessous pour{' '}
+              {group.items.length - group.unlocked.length > 1 ? 'les' : 'le'} déverrouiller.
+            </p>
+          )}
+          <button className="btn btn-gold big" disabled={!group.canFuse || busy} onClick={() => fuse()}>
+            ✦ Fusionner ✦
+          </button>
+        </div>
+      )}
 
       {forms.length > 0 && (
         <div className="forms-box">
@@ -611,12 +647,20 @@ function GroupDetail({
 
       <div className="instances">
         <h4>Exemplaires ({group.items.length})</h4>
+        {group.stars < awakeningTuning.minStars && (
+          <p className="awaken-hint">
+            Éveil : à {awakeningTuning.minStars} ★ et niveau {BATTLE.maxLevel}, l’XP remplit une jauge qui
+            donne des rangs d’éveil (×{Math.round((1 + awakeningTuning.bonusPerRank) * 100) / 100} de stats
+            par rang).
+          </p>
+        )}
         {group.items.map((i) => (
           <div key={i.id} className="instance-row">
             <PokeSprite id={i.speciesId} shiny={i.isShiny} size={40} />
             <span>
               {i.isShiny ? '✦ Chromatique' : 'Normal'} · Niv. {i.level}
             </span>
+            <RankBadge stars={i.stars} awakening={i.awakening} />
             <span className="date">{new Date(i.obtainedAt).toLocaleDateString('fr-FR')}</span>
             {evolutionChoices(i.speciesId, i.level).length > 0 && (
               <button
@@ -677,6 +721,7 @@ function GroupDetail({
             <button className="btn btn-ghost small" disabled={busy || i.locked} onClick={() => release(i)}>
               Relâcher
             </button>
+            <AwakeningRow inst={i} name={s.name} />
             {formFor === i.id && (
               <div className="form-chooser">
                 {forms

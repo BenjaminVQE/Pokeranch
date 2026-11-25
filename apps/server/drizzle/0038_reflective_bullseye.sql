@@ -1,0 +1,1 @@
+ALTER TABLE "pokemon_instances" ADD COLUMN "awakening" smallint DEFAULT 0 NOT NULL;

@@ -5,7 +5,10 @@
  */
 export const GAME_MODES = [
   { id: 'grass', label: 'Hautes herbes', tab: 'grass' },
-  { id: 'gyms', label: 'Arènes (et Hard)', tab: 'gyms' },
+  // The three difficulties of the Arenas can be switched off one by one (they are not tabs of their own: the page stays open)
+  { id: 'gyms', label: 'Arènes : Normal', tab: 'gyms-normal' },
+  { id: 'gyms-hard', label: 'Arènes : Hard', tab: 'gyms-hard' },
+  { id: 'gyms-extreme', label: 'Arènes : Extrême', tab: 'gyms-extreme' },
   { id: 'tower', label: 'Tour de Combat', tab: 'tower' },
   { id: 'raid', label: 'Raid', tab: 'raid' },
   { id: 'world', label: 'Monde', tab: 'world' },

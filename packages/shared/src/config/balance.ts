@@ -129,12 +129,28 @@ export const STARTING = {
   balls: { poke: 10, great: 0, ultra: 0, master: 0 } as Record<BallType, number>,
 };
 
-export const DAILY = {
+/**
+ * The daily gift. Tunable live by the admins (the server keeps the current values; these are the defaults).
+ */
+export interface DailyTuning {
   /** Claimable every N hours */
+  cooldownHours: number;
+  pokedollars: number;
+  balls: Record<BallType, number>;
+}
+export const DAILY: DailyTuning = {
   cooldownHours: 20,
   /** 3 000 ₽ = 30 Poké Balls or a little over 4 Super Balls (100 / 700 ₽ in the shop) */
   pokedollars: 3000,
-  balls: { poke: 3, great: 1, ultra: 0, master: 0 } as Record<BallType, number>,
+  balls: { poke: 3, great: 1, ultra: 0, master: 0 },
+};
+export const DAILY_TUNING_DEFAULT: DailyTuning = DAILY;
+/** Limits the admins can set (checked by the server, used by the form) */
+export const DAILY_LIMITS = {
+  minCooldownHours: 1,
+  maxCooldownHours: 168,
+  maxPokedollars: 10_000_000,
+  maxBalls: 10_000,
 };
 
 /** Pokédex completion milestones (percent of every Pokémon of the Pokédex, regional forms included) and their rewards */
@@ -180,13 +196,16 @@ export const WEEKLY = {
   >,
   pointsPerShiny: 200,
   pointsPerNewSpecies: 10,
-  pointsPerFusion: 3,
+  /** Fusion: points by the number of stars the result reaches, index = stars − 2 (a fusion to ★6 needs 243 copies: it pays much more) */
+  pointsPerFusion: [20, 100, 500, 1000, 2000] as number[],
+  /** Awakening: points when a rank is reached, index = the rank reached minus 1 (a long climb, so it pays more with each rank) */
+  pointsPerAwakening: [50, 100, 160, 240, 350] as number[],
   pointsPerWin: { grass: 2, gym: 40, tower: 25 } as Record<'grass' | 'gym' | 'tower', number>,
   /**
    * Weekly ceilings of the points that can be farmed: opening Balls (captures) and the tall grass stop counting after
    * these many points a week, so that they cannot take over the board. Fights that are harder to repeat are not capped.
    */
-  caps: { pulls: 25_000, grass: 2000 },
+  caps: { pulls: 25_000, grass: 25_000 },
   /**
    * The World counts too, so that its hour of play weighs about as much as an hour of fights. Gathering and camps
    * are partly idle income: together they stop counting after `farmCap` points a week. Fights between players
@@ -257,6 +276,63 @@ export const BATTLE = {
 export const xpToNext = (level: number) => Math.round(10 * level ** 1.5);
 
 /**
+ * Awakening (Éveil): the XP a Pokémon can no longer use at the maximum level fills a gauge instead, and each full gauge
+ * (plus some Baies) raises its awakening rank. Only a 6-star Pokémon at the maximum level can awaken, so the stars
+ * still matter: they are the entrance. Each rank adds `statBonusPerRank` to every stat (on top of the stars' bonus).
+ */
+export const AWAKENING = {
+  minStars: 6,
+  maxRank: 5,
+  /** Stat bonus of each rank, compounding (0.32: ×1.32 per rank, ×4 at rank 5 — about a Tower enemy of floor 200 for a 6-star one) */
+  statBonusPerRank: 0.32,
+};
+/**
+ * What the awakening costs and gives. Tunable live by the admins: the gauge to fill (XP) and the Baies, index = the rank
+ * being reached minus 1; the stat bonus of each rank; the stars needed to be allowed to awaken.
+ */
+export interface AwakeningTuning {
+  xp: number[];
+  baies: number[];
+  /** Stat bonus of each rank, compounding (0.32 = ×1.32 per rank) */
+  bonusPerRank: number;
+  /** Stars needed to fill the gauge and awaken */
+  minStars: number;
+}
+export const AWAKENING_TUNING_DEFAULT: AwakeningTuning = {
+  xp: [1_000_000, 2_000_000, 4_000_000, 7_000_000, 12_000_000],
+  baies: [1_000, 2_500, 5_000, 9_000, 15_000],
+  bonusPerRank: AWAKENING.statBonusPerRank,
+  minStars: AWAKENING.minStars,
+};
+/** Limits the admins can set (checked by the server, used by the form) */
+export const AWAKENING_LIMITS = {
+  maxBonusPerRank: 1,
+  /** The XP of a gauge (the XP column of a Pokémon holds up to about 2.1 billion) */
+  maxXp: 1_000_000_000,
+  maxBaies: 100_000_000,
+};
+/**
+ * The values of the tuning that stats and rules read everywhere (computeStats, canAwaken…): the server loads them from the
+ * admin settings, the client from the server. One place to set them, instead of passing the tuning through every call.
+ */
+export const awakeningLive = {
+  bonusPerRank: AWAKENING.statBonusPerRank,
+  minStars: AWAKENING.minStars,
+};
+export function applyAwakeningLive(t: Partial<Pick<AwakeningTuning, 'bonusPerRank' | 'minStars'>>) {
+  if (typeof t.bonusPerRank === 'number' && Number.isFinite(t.bonusPerRank))
+    awakeningLive.bonusPerRank = Math.max(0, Math.min(AWAKENING_LIMITS.maxBonusPerRank, t.bonusPerRank));
+  if (typeof t.minStars === 'number' && Number.isInteger(t.minStars))
+    awakeningLive.minStars = Math.max(1, Math.min(6, t.minStars));
+}
+/** Can this Pokémon still fill its awakening gauge (enough stars, maximum level, not at the last rank)? */
+export const canAwaken = (level: number, stars: number, rank = 0) =>
+  level >= BATTLE.maxLevel && stars >= awakeningLive.minStars && rank < AWAKENING.maxRank;
+/** Does this Pokémon still gain XP (a level to climb, or a gauge to fill)? */
+export const gainsXp = (level: number, stars: number, rank = 0) =>
+  level < BATTLE.maxLevel || canAwaken(level, stars, rank);
+
+/**
  * Tower money beyond the first hundred floors. Tunable live from the admin panel (the server keeps the current values;
  * these are the defaults): from floor `from` on, the base reward is multiplied by `multiplier`, and by `growth` more for
  * every floor above `from`.
@@ -266,7 +342,12 @@ export interface TowerTuning {
   multiplier: number;
   growth: number;
 }
-export const TOWER_TUNING_DEFAULT: TowerTuning = { from: 100, multiplier: 3, growth: 0.03 };
+/**
+ * The last floor (300) pays about what the last Hard Arenas pay for a first victory (~125 000 ₽: the average of the last
+ * eight is ~129 000), so that the top of the Tower is worth the same as the top of the Arenas. The money climbs on its own
+ * curve (+2.25 % per floor beyond the Summit), not on the difficulty one.
+ */
+export const TOWER_TUNING_DEFAULT: TowerTuning = { from: 100, multiplier: 3, growth: 0.0225 };
 
 export function towerPokedollarsOf(floor: number, t: TowerTuning = TOWER_TUNING_DEFAULT) {
   const base = 100 + floor * 25;
@@ -453,6 +534,8 @@ export const ACHIEVEMENT_REWARDS: Record<
   'tower-100': { pokedollars: 40000, balls: { master: 1, ultra: 6 } }, // (100k): needs an endgame team
   'tower-150': { pokedollars: 60000, balls: { master: 1, ultra: 4 } },
   'tower-200': { pokedollars: 120000, balls: { master: 2, ultra: 4 } },
+  'tower-250': { pokedollars: 200000, balls: { master: 3, ultra: 6 } },
+  'tower-300': { pokedollars: 350000, balls: { master: 5, ultra: 10 } },
   // Social
   discord: { pokedollars: 3000, balls: { poke: 10, great: 3 } },
   'chat-50': {},
@@ -553,7 +636,15 @@ export const WORLD = {
    * only moves the stats a quarter as much as in the other modes (it is still shown, still earned, still counts).
    * `statLevel = refLevel + (level − refLevel) × levelWeight`, used for both sides of every World fight.
    */
-  power: { refLevel: 50, levelWeight: 0.25 },
+  power: {
+    refLevel: 50,
+    levelWeight: 0.25,
+    /**
+     * How much of its awakening a Pokémon brings into the World (fights against players, camps, bosses, ranking): half of its
+     * ranks, so that an awakened army does not crush the others there (the Tower and the Raids use the full rank)
+     */
+    awakeningWeight: 0.5,
+  },
   /** Scouting a city: what it costs and how often the same city can be scouted */
   scout: { cost: 150, cooldownSeconds: 60 },
   /** Guild rallies: the leader or an officer calls, the members commit an army each, and they march as one */
@@ -992,3 +1083,10 @@ export const RAID = {
   /** Weekly points for an attempt, by tier index */
   weeklyPoints: [2, 5, 10, 20, 40, 70] as number[],
 };
+
+/** The highest Tower floor an admin can set for a player (the Tower itself has no end, the form needs a limit) */
+export const TOWER_ADMIN_MAX_FLOOR = 999;
+
+/** Weekly points of a fusion that gives a Pokémon `stars` stars (2 to 6) */
+export const fusionPoints = (stars: number) =>
+  WEEKLY.pointsPerFusion[Math.max(0, Math.min(WEEKLY.pointsPerFusion.length - 1, stars - 2))]!;

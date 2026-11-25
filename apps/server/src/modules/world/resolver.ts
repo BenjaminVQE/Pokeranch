@@ -9,6 +9,7 @@ import {
   routeSeconds,
   WORLD,
   applyXp,
+  gainsXp,
   armyLoad,
   barracksLevel,
   campTeam,
@@ -52,6 +53,7 @@ import { isAdminCached } from '../admin/access';
 import { redis } from '../../lib/redis';
 import { addBalls, addBaies, addPokedollars, lockWallet } from '../../lib/economy';
 import { gameEvents } from '../../lib/events';
+import { getAwakeningTuning } from '../../lib/settings';
 import { getIo } from '../chat/service';
 import { grantWorldPoints } from '../leaderboard/service';
 import { guildBonus } from '../guild/bonus';
@@ -101,6 +103,7 @@ const toBattleMon = (m: ArmyMon): BattleMon => ({
   speciesId: m.speciesId,
   level: m.level,
   stars: m.stars,
+  awakening: m.awakening,
   shiny: m.shiny,
   instanceId: m.instanceId,
 });
@@ -152,10 +155,11 @@ async function grantXp(tx: Tx, mons: ArmyMon[], gained: number) {
     levelAfter: number;
     evolvedTo?: number;
   }[] = [];
+  const awakeTuning = await getAwakeningTuning();
   for (const m of mons) {
-    // A Pokémon at the maximum level gains nothing more
-    const mine = m.level >= BATTLE.maxLevel ? 0 : gained;
-    const next = applyXp(m.level, m.xp, mine);
+    // A Pokémon at the maximum level gains nothing more, unless a 6-star one fills its awakening gauge
+    const mine = gainsXp(m.level, m.stars, m.awakening) ? gained : 0;
+    const next = applyXp(m.level, m.xp, mine, { stars: m.stars, rank: m.awakening, tuning: awakeTuning });
     if (mine > 0)
       await tx
         .update(pokemonInstances)
@@ -1124,7 +1128,8 @@ async function onArriveRally(tx: Tx, a: ArmyRow, home: Point, t: Date): Promise<
     .flatMap((p) => p.mons.map((m) => ({ m, userId: p.userId })))
     .sort(
       (x, y) =>
-        worldPower(y.m.speciesId, y.m.stars, y.m.level) - worldPower(x.m.speciesId, x.m.stars, x.m.level),
+        worldPower(y.m.speciesId, y.m.stars, y.m.level, y.m.awakening) -
+        worldPower(x.m.speciesId, x.m.stars, x.m.level, x.m.awakening),
     )
     .slice(0, WORLD.rally.maxTeam);
   const player = worldTeam(pool.map((x) => toBattleMon(x.m)));

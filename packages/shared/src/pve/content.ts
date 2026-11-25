@@ -249,6 +249,13 @@ export interface TowerFloor {
 /** The Tower goes on after its Summit (floor 100): from the next floor on, « beyond the Summit », it gets much harder */
 export const TOWER_SUMMIT = 100;
 
+/**
+ * Stats of the opponents above the Summit: +0.5 % per floor, so floor 300 is ×2.0 (it was +3 %, ×7: far above the last Hard
+ * Arenas, whose 6-star trainers are at ×1.7). The top of the Tower is now about the top of the Hard Arenas, a little harder:
+ * a 6-star team needs awakening rank 1 around floor 150, rank 2 around floor 250 and rank 3 for the last floors.
+ */
+export const TOWER_BEYOND_GROWTH = 0.005;
+
 /** Deterministic floor generator: everybody faces the same team on the same floor. */
 export function towerFloor(floor: number): TowerFloor {
   const rng = mulberry32(Math.imul(floor, 2654435761) ^ 0x5eed);
@@ -257,8 +264,8 @@ export function towerFloor(floor: number): TowerFloor {
   const level = Math.min(100, 4 + Math.floor(floor * 0.9));
   const stars = Math.min(6, 1 + Math.floor(floor / 30) + (boss && floor >= 20 ? 1 : 0));
   const beyond = floor > TOWER_SUMMIT;
-  // Beyond the Summit the enemies' stats grow twice as fast with each floor
-  const boost = 1 + Math.max(0, floor - TOWER_SUMMIT) * (beyond ? 0.03 : 0.015);
+  // Beyond the Summit the enemies' stats grow with each floor (see TOWER_BEYOND_GROWTH)
+  const boost = 1 + Math.max(0, floor - TOWER_SUMMIT) * TOWER_BEYOND_GROWTH;
   const weights: Record<Rarity, number> = {
     common: Math.max(0, 60 - floor),
     uncommon: Math.max(5, 40 - floor / 3),

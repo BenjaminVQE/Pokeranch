@@ -20,11 +20,12 @@ import { sfx } from '../../audio/sfx';
 import { artworkUrl, badgeUrl, typeIconUrl } from '../../lib/assets';
 import { useAnimatedNumber } from '../../lib/useAnimatedNumber';
 import { useUi } from '../../stores/ui';
-import { CloseButton, ItemIcon, PokeSprite, Stars } from './common';
+import { CloseButton, ItemIcon, PokeSprite } from './common';
+import { RankBadge } from './StarChip';
 import { PokemonPicker } from './PokemonPicker';
 import { AchievementsPanel, AchievementsSummary } from './AchievementsPanel';
 import { TitleBanner } from './TitleBanner';
-import { HardIcon } from './TitleEmblem';
+import { ExtremeIcon, HardIcon } from './TitleEmblem';
 
 const fmt = (n: number) => n.toLocaleString('fr-FR');
 
@@ -128,7 +129,7 @@ function MonCard({ m, caption }: { m: ProfileMon; caption?: string }) {
       <small>
         Niv. {m.level} · {fmt(m.power)} pts
       </small>
-      <Stars n={m.stars} />
+      <RankBadge stars={m.stars} awakening={m.awakening} />
     </div>
   );
 }
@@ -149,7 +150,7 @@ export function ProfileView({ data, editable }: { data: Profile; editable: boole
   const { toast } = useUi();
   const [picker, setPicker] = useState<{ kind: 'showcase'; slot: number } | { kind: 'partner' } | null>(null);
   // Badges: the normal ones, or the ones of the Hard Arenas
-  const [badgeMode, setBadgeMode] = useState<'normal' | 'hard'>('normal');
+  const [badgeMode, setBadgeMode] = useState<'normal' | 'hard' | 'extreme'>('normal');
   const refresh = () => qc.invalidateQueries({ queryKey: ['profile'] });
   const showcase = data.showcase;
 
@@ -226,7 +227,7 @@ export function ProfileView({ data, editable }: { data: Profile; editable: boole
                 {getSpecies(partner.speciesId).name}
                 {partner.isShiny && <span className="shiny-mark"> ✦</span>}
               </b>
-              <Stars n={partner.stars} />
+              <RankBadge stars={partner.stars} awakening={partner.awakening} />
               <PartnerTalent speciesId={partner.speciesId} stars={partner.stars} />
             </div>
           ) : (
@@ -401,6 +402,7 @@ export function ProfileView({ data, editable }: { data: Profile; editable: boole
             rows={[
               { label: 'Badges', value: p.badges, total: p.gyms.length, hint: 'mode Normal' },
               { label: 'Badges Hard', value: p.hardBadges, total: p.gyms.length, hint: 'mode Hard' },
+              { label: 'Badges Extrême', value: p.extremeBadges, total: p.gyms.length, hint: 'mode Extrême' },
               ...fights('gym'),
             ]}
           />
@@ -446,7 +448,8 @@ export function ProfileView({ data, editable }: { data: Profile; editable: boole
         <h3>
           Badges{' '}
           <small>
-            {badgeMode === 'hard' ? p.hardBadges : p.badges}/{p.gyms.length} victoires
+            {badgeMode === 'extreme' ? p.extremeBadges : badgeMode === 'hard' ? p.hardBadges : p.badges}/
+            {p.gyms.length} victoires
           </small>
         </h3>
         <div className="gen-tabs badge-modes">
@@ -465,12 +468,25 @@ export function ProfileView({ data, editable }: { data: Profile; editable: boole
               {p.hardBadges}/{p.gyms.length}
             </small>
           </button>
+          <button
+            className={`extreme ${badgeMode === 'extreme' ? 'active' : ''}`}
+            onClick={() => setBadgeMode('extreme')}
+          >
+            <ExtremeIcon /> Extrême{' '}
+            <small>
+              {p.extremeBadges}/{p.gyms.length}
+            </small>
+          </button>
         </div>
         <div className="badge-regions">
           {REGION_NAMES.map((region) => {
             const gyms = p.gyms.filter((g) => g.region === region);
             const done = (g: { index: number; beaten: boolean }) =>
-              badgeMode === 'hard' ? p.hardBadges > g.index : g.beaten;
+              badgeMode === 'extreme'
+                ? p.extremeBadges > g.index
+                : badgeMode === 'hard'
+                  ? p.hardBadges > g.index
+                  : g.beaten;
             const league = gyms.filter((g) => g.isLeague);
             const leagueDone = league.length > 0 && league.every(done);
             return (
@@ -484,7 +500,7 @@ export function ProfileView({ data, editable }: { data: Profile; editable: boole
                     .map((g) => (
                       <img
                         key={g.index}
-                        className={`badge-img ${done(g) ? 'won' : ''} ${badgeMode === 'hard' ? 'hard' : ''} ${g.badgeSprite ? '' : 'round'}`}
+                        className={`badge-img ${done(g) ? 'won' : ''} ${badgeMode === 'hard' ? 'hard' : ''} ${badgeMode === 'extreme' ? 'extreme' : ''} ${g.badgeSprite ? '' : 'round'}`}
                         src={g.badgeSprite ? badgeUrl(g.badgeSprite) : typeIconUrl(g.type)}
                         style={{ '--tc': TYPE_BY_SLUG[g.type].color } as CSSProperties}
                         title={`${g.badge} — ${g.leader}`}

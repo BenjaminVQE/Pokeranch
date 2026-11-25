@@ -1403,7 +1403,10 @@ function ArmiesPanel({
                   )}
                 </small>
                 <PowerTag
-                  value={a.pokemon.reduce((t, m) => t + worldPower(m.speciesId, m.stars, m.level), 0)}
+                  value={a.pokemon.reduce(
+                    (t, m) => t + worldPower(m.speciesId, m.stars, m.level, m.awakening),
+                    0,
+                  )}
                   label="Puissance"
                 />
               </div>
@@ -1874,7 +1877,14 @@ function ArmyEditor({
             setPicking(false);
             setMons((cur) => [
               ...cur,
-              { instanceId: m.id, speciesId: m.speciesId, level: m.level, stars: m.stars, shiny: m.isShiny },
+              {
+                instanceId: m.id,
+                speciesId: m.speciesId,
+                level: m.level,
+                stars: m.stars,
+                awakening: m.awakening ?? 0,
+                shiny: m.isShiny,
+              },
             ]);
           }}
         />

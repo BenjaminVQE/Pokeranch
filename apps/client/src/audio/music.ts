@@ -80,20 +80,28 @@ function schedule() {
 }
 
 let running = false;
+/** Each start / stop gets a number, so that a start that is still waiting (for its file) when the music is stopped and started again
+ * does not go on to create a second player that nothing could stop */
+let session = 0;
 /** Final level of the background music: a recorded track is mastered louder than the synthesised loop */
 const LEVEL_FILE = 0.03;
 const LEVEL_SYNTH = 0.12;
-export function startMusic() {
+/** `file`: a track to play instead of the introduction's one, with its own level (`level`, to match the loudness of the others) */
+export function startMusic(file?: { url: string; level: number }) {
   if (running) return;
   running = true;
+  const mine = ++session;
   const { ctx, out } = audioOut();
   void ctx.resume().catch(() => {});
   // Which music it is decides the level, so the fade-in goes straight to the right one (no loud start)
-  void findFile().then((url) => {
-    if (!running) return;
+  void (file ? Promise.resolve(file.url) : findFile()).then((url) => {
+    if (!running || mine !== session) return;
     gain = ctx.createGain();
     gain.gain.setValueAtTime(0.0001, ctx.currentTime);
-    gain.gain.linearRampToValueAtTime(url ? LEVEL_FILE : LEVEL_SYNTH, ctx.currentTime + 2.5); // slow fade in
+    gain.gain.linearRampToValueAtTime(
+      file ? file.level : url ? LEVEL_FILE : LEVEL_SYNTH,
+      ctx.currentTime + 2.5,
+    ); // slow fade in
     gain.connect(out);
     if (url) {
       el = new Audio(url);
@@ -112,10 +120,24 @@ function startSynth(ctx: AudioContext) {
   timer = window.setInterval(schedule, 100);
 }
 
+/**
+ * To call when the mute switch changes: a recorded track is paused when the sound is cut and (re)started when it comes back, which
+ * covers the player who had cut the sound before the music began (the synthesised loop follows the switch by itself)
+ */
+export function syncMusicMute() {
+  if (!el || !running) return;
+  if (isMuted()) el.pause();
+  else
+    void audioOut()
+      .ctx.resume()
+      .then(() => el?.play().catch(() => {}));
+}
+
 /** Fades the music out, then stops it */
 export function stopMusic(fadeSeconds = 1) {
   if (!running) return;
   running = false;
+  session++;
   if (timer !== null) window.clearInterval(timer);
   timer = null;
   const file = el;

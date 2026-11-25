@@ -1,10 +1,15 @@
 import { eq } from 'drizzle-orm';
 import {
+  DAILY_TUNING_DEFAULT,
   GAME_MODES,
   RAID_TUNING_DEFAULT,
   TOWER_TUNING_DEFAULT,
   type Announcement,
+  AWAKENING_TUNING_DEFAULT,
+  applyAwakeningLive,
+  type AwakeningTuning,
   type BallPrices,
+  type DailyTuning,
   ballPricesOf,
   type GameModeId,
   type RaidTuning,
@@ -49,6 +54,11 @@ export async function getDisabledModes(): Promise<GameModeId[]> {
   return v.disabled.filter((m): m is GameModeId => known.has(m));
 }
 export const setDisabledModes = (disabled: GameModeId[], by: string) => write('modes', { disabled }, by);
+/** Every mode open again */
+export async function resetModes() {
+  await db.delete(gameSettings).where(eq(gameSettings.key, 'modes'));
+  cache.delete('modes');
+}
 
 /** The Raid's tiers and rewards (the defaults of the game, or what an admin set) */
 export const getRaidTuning = () => read<RaidTuning>('raid', RAID_TUNING_DEFAULT);
@@ -71,4 +81,33 @@ export const setBallPriceOverrides = (prices: BallPrices, by: string) => write('
 /** The price of each Ball in the shop right now */
 export async function getBallPrices() {
   return ballPricesOf(await getBallPriceOverrides());
+}
+
+/** What the awakening ranks cost (gauge in XP, Baies): the defaults of the game, or what an admin set */
+export async function getAwakeningTuning(): Promise<AwakeningTuning> {
+  // (a setting saved before the bonus and the stars could be tuned has only the gauge and the cost: the rest is the default)
+  const t = { ...AWAKENING_TUNING_DEFAULT, ...(await read<Partial<AwakeningTuning>>('awakening', {})) };
+  // The stats and rules of the server read the live values: keep them in step with the setting
+  applyAwakeningLive(t);
+  return t;
+}
+export async function setAwakeningTuning(t: AwakeningTuning, by: string) {
+  await write('awakening', t, by);
+  applyAwakeningLive(t);
+}
+export async function resetAwakeningTuning() {
+  await db.delete(gameSettings).where(eq(gameSettings.key, 'awakening'));
+  cache.delete('awakening');
+  applyAwakeningLive(AWAKENING_TUNING_DEFAULT);
+}
+
+/** The daily gift (cooldown, Pokédollars, Balls): the defaults of the game, or what an admin set */
+export async function getDailyTuning(): Promise<DailyTuning> {
+  const t = await read<Partial<DailyTuning>>('daily', {});
+  return { ...DAILY_TUNING_DEFAULT, ...t, balls: { ...DAILY_TUNING_DEFAULT.balls, ...(t.balls ?? {}) } };
+}
+export const setDailyTuning = (t: DailyTuning, by: string) => write('daily', t, by);
+export async function resetDailyTuning() {
+  await db.delete(gameSettings).where(eq(gameSettings.key, 'daily'));
+  cache.delete('daily');
 }
