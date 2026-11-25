@@ -45,7 +45,7 @@ export const PATCH_NOTES: PatchNote[] = [
       },
       {
         kind: 'improved',
-        text: 'Choix de Pokémon (équipe, Raid, armées du Monde, partenaire) et Collection : les étoiles s’affichent en pastille chiffrée (6 ★) avec le rang d’éveil en dessous, pour distinguer d’un coup d’œil des Pokémon identiques. Dans le choix du Raid et des armées, les exemplaires identiques sont regroupés en une carte « ×N ». La carte de la Collection est aussi mieux rangée : étoiles et niveau sur une ligne, éveil dessous, FUSION en bandeau.',
+        text: 'Choix de Pokémon (équipe, Raid, armées du Monde, partenaire) et Collection : les étoiles s’affichent en pastille chiffrée (6 ★) avec le rang d’éveil en dessous, pour distinguer d’un coup d’œil des Pokémon identiques. Dans le choix du Raid et des armées, les exemplaires identiques sont regroupés en une carte « ×N ». Dans la Collection, les Pokémon à 6 ★ ne se regroupent que s’ils ont le même rang d’éveil, et la carte est mieux rangée : étoiles et niveau sur une ligne, éveil dessous, FUSION en bandeau.',
       },
     ],
   },

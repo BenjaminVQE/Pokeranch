@@ -21,7 +21,7 @@ import {
   type StatKey,
   type TypeSlug,
 } from '@pokeranch/shared';
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { api, ApiError, newIdempotencyKey } from '../../api/client';
 import { useAwakeningTuning, useCollection, useFormItems, usePatchPlayer } from '../../api/hooks';
 import type { EvolveResult, FuseResult, Instance } from '../../api/types';
@@ -69,10 +69,14 @@ const METRICS: { key: Metric; label: string }[] = [
 ];
 const valueOf = (g: Group, m: Metric) => (m === 'power' ? g.power : m === 'level' ? g.maxLevel : g.stats[m]);
 
-function buildGroups(list: Instance[]): Group[] {
+/**
+ * Copies of the same Pokémon with the same stars share a card. Once a Pokémon has the stars to awaken, the awakening rank
+ * sets copies apart too: they only stack with the ones of the same rank.
+ */
+function buildGroups(list: Instance[], minAwakeningStars: number): Group[] {
   const map = new Map<string, Instance[]>();
   for (const i of list) {
-    const k = `${i.speciesId}-${i.stars}`;
+    const k = `${i.speciesId}-${i.stars}${i.stars >= minAwakeningStars ? `-r${i.awakening}` : ''}`;
     map.set(k, [...(map.get(k) ?? []), i]);
   }
   return [...map.entries()].map(([key, items]) => {
@@ -130,7 +134,11 @@ export function CollectionPage() {
 
   useMarkSeenOnLeave('/api/collection/seen', 'collection');
 
-  const groups = useMemo(() => buildGroups(list ?? []), [list]);
+  const awakeningTuning = useAwakeningTuning();
+  const groups = useMemo(
+    () => buildGroups(list ?? [], awakeningTuning.minStars),
+    [list, awakeningTuning.minStars],
+  );
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase();
     const out = groups.filter((g) => {
@@ -167,7 +175,22 @@ export function CollectionPage() {
   const { visible: visibleGroups, sentinel } = useProgressive(shown, 60);
 
   const fusable = groups.filter((g) => g.canFuse);
-  const current = groups.find((g) => g.key === selected) ?? null;
+  // Awakening a Pokémon moves it to the card of its new rank: the open window follows the Pokémon of that card there
+  // (the card whose copies are the ones we were looking at, not another rank of the same species)
+  const lastIds = useRef<Set<string>>(new Set());
+  const byKey = groups.find((g) => g.key === selected) ?? null;
+  const moved =
+    !byKey && selected && lastIds.current.size
+      ? ([...groups]
+          .map((g) => ({ g, n: g.items.filter((i) => lastIds.current.has(i.id)).length }))
+          .filter((x) => x.n > 0)
+          .sort((x, y) => y.n - x.n)[0]?.g ?? null)
+      : null;
+  const current = byKey ?? moved;
+  useEffect(() => {
+    if (current) lastIds.current = new Set(current.items.map((i) => i.id));
+    if (moved) setSelected(moved.key);
+  }, [current, moved]);
 
   /** Fuse every group that does not need a player choice (no shiny consumed, nothing locked): the server does it all in one request. */
   const autoFuse = async () => {

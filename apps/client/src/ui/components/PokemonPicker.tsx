@@ -10,7 +10,7 @@ import {
   type TypeSlug,
 } from '@pokeranch/shared';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { useCollection } from '../../api/hooks';
+import { useAwakeningTuning, useCollection } from '../../api/hooks';
 import type { Instance } from '../../api/types';
 import { Modal, PokeSprite } from './common';
 import { PowerTag } from './PowerTag';
@@ -169,6 +169,7 @@ export function PokemonPicker({
   onClose: () => void;
 }) {
   const { data: list } = useCollection();
+  const { minStars } = useAwakeningTuning();
   // `unique`: one entry per species / star level / shiny, the best copy (duplicates are hidden).
   // Otherwise identical copies (same species, stars, level, awakening and shininess) are stacked in one card with a
   // « ×N » count: picking it takes one of them, and the stack shrinks since the picked one is excluded.
@@ -177,8 +178,9 @@ export function PokemonPicker({
     const n = new Map<string, number>();
     for (const m of list ?? []) {
       if (exclude.includes(m.id)) continue;
+      // (a Pokémon that can awaken is told apart by its rank too: copies of two ranks never share an entry)
       const k = unique
-        ? `${m.speciesId}-${m.stars}-${m.isShiny}`
+        ? `${m.speciesId}-${m.stars}-${m.isShiny}${m.stars >= minStars ? `-r${m.awakening ?? 0}` : ''}`
         : `${m.speciesId}-${m.stars}-${m.level}-${m.awakening ?? 0}-${m.isShiny}`;
       n.set(k, (n.get(k) ?? 0) + 1);
       const cur = best.get(k);
@@ -188,7 +190,7 @@ export function PokemonPicker({
     const counts = new Map<string, number>();
     for (const [k, m] of best) counts.set(m.id, n.get(k) ?? 1);
     return { entries: [...best.values()], counts };
-  }, [list, exclude.join(','), unique]);
+  }, [list, exclude.join(','), unique, minStars]);
   const { sorted, bar } = usePokemonFilters(entries, [], world);
   const { visible, sentinel } = useProgressive(sorted);
 
