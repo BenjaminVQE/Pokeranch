@@ -206,6 +206,38 @@ const FLOURISH: Record<FlourishId, ReactNode> = {
       <circle cx="14" cy="31" r="2.4" className="e-w" />
     </>
   ),
+  /** Flowing ribbons of light, the northern lights of the awakening (the lower ones are the upper ones seen in a mirror) */
+  aurora: (
+    <>
+      {[false, true].map((flip) => (
+        <g
+          key={String(flip)}
+          transform={flip ? 'translate(0 64) scale(1 -1)' : undefined}
+          className="awk-wave"
+        >
+          <path
+            d="M100 30C85 29 80 13 63 13C50 13 44 24 30 22C20 20.5 14 12 3 6L5 13C15 19 22 29.5 32 31C46 33 52 22 63 22C76 22 84 36 100 34z"
+            className="e-k"
+          />
+          <path
+            d="M100 30.6C86 29.6 81 15 63 15C51 15 45 25.5 30 23.4C21 22 15 14.6 7 10.2C14 17 22 27.4 32 29.2C46 31.4 52 20 63 20C76 20 84 34 100 32.8z"
+            className={flip ? 'e-b' : 'e-a'}
+          />
+          <path
+            d="M100 32C80 31 66 22 52 22C40 22 30 28 14 18"
+            className="e-sw"
+            strokeWidth="1"
+            opacity=".75"
+            fill="none"
+          />
+        </g>
+      ))}
+      <path d="M8 6l1.4 3.6 3.6 1.4-3.6 1.4L8 16l-1.4-3.6L3 11l3.6-1.4z" className="e-w awk-twinkle" />
+      <path d="M8 54l1.4 3.6 3.6 1.4-3.6 1.4L8 64l-1.4-3.6L3 59l3.6-1.4z" className="e-w awk-twinkle b" />
+      <circle cx="26" cy="31" r="1.8" className="e-w" />
+      <circle cx="44" cy="30" r="1.3" className="e-w awk-twinkle" />
+    </>
+  ),
 };
 
 export function TitleFlourish({ id, side }: { id: FlourishId; side: 'left' | 'right' }) {

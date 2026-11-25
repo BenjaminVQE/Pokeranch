@@ -303,10 +303,15 @@ describe('Extreme mode and awakening achievements', () => {
     const more = (await syncAchievements(u)).unlocked;
     expect(more).toContain('awaken-team');
     expect(more).not.toContain('awaken-team-5');
-    // three at the last rank, one at the last rank is not enough for the team one
+    // the legendary pack asks for nine Pokémon at the last rank (three whole teams): eight are not enough
     const v = await newUser();
-    await seed(v, [5, 5, 5], 0);
-    const all = (await syncAchievements(v)).unlocked;
-    expect(all).toEqual(expect.arrayContaining(['awaken-5', 'awaken-team', 'awaken-team-5']));
+    await seed(v, [5, 5, 5, 5, 5, 5, 5, 5], 0);
+    const eight = (await syncAchievements(v)).unlocked;
+    expect(eight).toEqual(expect.arrayContaining(['awaken-5', 'awaken-team']));
+    expect(eight).not.toContain('awaken-team-5');
+    await db
+      .insert(pokemonInstances)
+      .values({ userId: v, speciesId: 150, level: 100, stars: 6, awakening: 5 });
+    expect((await syncAchievements(v)).unlocked).toContain('awaken-team-5');
   });
 });

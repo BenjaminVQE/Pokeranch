@@ -1361,3 +1361,187 @@
 .chat-panel .chat-msg:hover .title-banner *::after {
   animation-play-state: running;
 }
+
+/* ---- Awakening titles: the colours of the gauge, drawn emblems that live, and the rank as lit diamonds ---- */
+.tb-ranks {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  bottom: -0.72em;
+  translate: -50% 0;
+  display: flex;
+  gap: 0.3em;
+  pointer-events: none;
+}
+.tb-ranks i {
+  width: 0.5em;
+  height: 0.5em;
+  rotate: 45deg;
+  border: 0.08em solid color-mix(in srgb, var(--c1) 70%, #fff);
+  background: rgba(8, 6, 28, 0.85);
+  opacity: 0.75;
+}
+.tb-ranks i.on {
+  opacity: 1;
+  border-color: #fff;
+  background: linear-gradient(135deg, #fff, var(--c1));
+  box-shadow: 0 0 0.5em var(--c1);
+  animation: awk-pip 2.6s ease-in-out infinite;
+}
+.tb-ranks i.on:nth-child(2) {
+  animation-delay: 0.25s;
+}
+.tb-ranks i.on:nth-child(3) {
+  animation-delay: 0.5s;
+}
+.tb-ranks i.on:nth-child(4) {
+  animation-delay: 0.75s;
+}
+.tb-ranks i.on:nth-child(5) {
+  animation-delay: 1s;
+}
+.sz-sm .tb-ranks {
+  display: none;
+}
+@keyframes awk-pip {
+  50% {
+    box-shadow: 0 0 0.9em var(--c1);
+    filter: brightness(1.25);
+  }
+}
+.awk-pulse {
+  animation: awk-pulse 2.6s ease-in-out infinite;
+}
+@keyframes awk-pulse {
+  50% {
+    scale: 1.08;
+    filter: brightness(1.2);
+  }
+}
+.awk-twinkle {
+  animation: awk-twinkle 2.2s ease-in-out infinite;
+}
+.awk-twinkle.b {
+  animation-delay: 1.1s;
+}
+@keyframes awk-twinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+    scale: 0.6;
+  }
+  50% {
+    opacity: 1;
+    scale: 1.15;
+  }
+}
+.awk-ring {
+  animation: awk-dash 8s linear infinite;
+}
+@keyframes awk-dash {
+  to {
+    stroke-dashoffset: -60;
+  }
+}
+.awk-link {
+  animation: awk-sway 5s ease-in-out infinite alternate;
+}
+@keyframes awk-sway {
+  from {
+    rotate: -9deg;
+  }
+  to {
+    rotate: 9deg;
+  }
+}
+.awk-ribbon {
+  animation: awk-ribbon 3.4s ease-in-out infinite alternate;
+}
+.awk-ribbon.b {
+  animation-delay: 1.2s;
+}
+@keyframes awk-ribbon {
+  from {
+    translate: 0 -1.2px;
+  }
+  to {
+    translate: 0 1.6px;
+  }
+}
+.awk-wave {
+  animation: awk-wave 3.6s ease-in-out infinite alternate;
+}
+@keyframes awk-wave {
+  from {
+    translate: 0 -0.8px;
+    opacity: 0.85;
+  }
+  to {
+    translate: 0 1.2px;
+    opacity: 1;
+  }
+}
+.awk-rays {
+  animation: awk-spin 36s linear infinite;
+}
+.awk-orbit {
+  animation: awk-spin 48s linear infinite reverse;
+}
+@keyframes awk-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+.awk-diamond {
+  animation: awk-pulse 3s ease-in-out infinite;
+}
+.awk-diamond.b {
+  animation-delay: 0.7s;
+}
+.awk-diamond.c {
+  animation-delay: 1.4s;
+}
+/* the northern lights shimmer through the colours */
+.orn-awakening-4 .tb-medal .tb-emblem {
+  animation: awk-aurora 7s ease-in-out infinite;
+}
+@keyframes awk-aurora {
+  50% {
+    filter: hue-rotate(55deg) brightness(1.15);
+  }
+}
+/* the sun of the last rank breathes */
+.orn-awakening-5 .tb-medal .tb-emblem,
+.orn-awakening-team .tb-medal .tb-emblem {
+  animation: awk-glow 3.2s ease-in-out infinite;
+}
+@keyframes awk-glow {
+  50% {
+    filter: drop-shadow(0 0 0.45em var(--c1)) brightness(1.12);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .awk-pulse,
+  .awk-twinkle,
+  .awk-ring,
+  .awk-link,
+  .awk-ribbon,
+  .awk-wave,
+  .awk-rays,
+  .awk-orbit,
+  .awk-diamond,
+  .tb-ranks i.on,
+  [class*='orn-awakening-'] .tb-medal .tb-emblem {
+    animation: none;
+  }
+}
+
+/* The drawn emblems of the awakening fill their medallion (they were lost in it) */
+[class*='orn-awakening-'] .tb-medal .tb-emblem {
+  width: 2.6em;
+  height: 2.6em;
+}
+.title-banner.lv-5[class*='orn-awakening-'] .tb-medal .tb-emblem {
+  width: 3.2em;
+  height: 3.2em;
+}

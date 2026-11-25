@@ -135,6 +135,17 @@ export const ORNAMENTS = {
 } as const;
 export type OrnamentId = keyof typeof ORNAMENTS;
 
+/** The awakening titles show the rank they stand for as lit diamonds under the plaque (of 5): the rank, or 3 / 5 for the team ones */
+export const AWAKENING_ORNAMENT_PIPS: Partial<Record<OrnamentId, number>> = {
+  'awakening-1': 1,
+  'awakening-2': 2,
+  'awakening-3': 3,
+  'awakening-4': 4,
+  'awakening-5': 5,
+  'awakening-pack': 3,
+  'awakening-team': 5,
+};
+
 /** Particle families used by the title plaques */
 export type OrnamentFx =
   | 'sparkle'
@@ -215,6 +226,14 @@ export const EMBLEMS = [
   'dna',
   'beasts',
   'pokedex',
+  // Awakening: one drawing for each rank, then the team ones
+  'awaken-spark',
+  'awaken-link',
+  'awaken-crystal',
+  'awaken-aurora',
+  'awaken-sun',
+  'awaken-pack',
+  'awaken-legend',
 ] as const;
 export type EmblemId = (typeof EMBLEMS)[number];
 
@@ -228,6 +247,7 @@ export const FLOURISHES = [
   'arcs',
   'bolts',
   'waves',
+  'aurora',
 ] as const;
 export type FlourishId = (typeof FLOURISHES)[number];
 
@@ -524,59 +544,65 @@ export const ORNAMENT_STYLE: Record<OrnamentId, OrnamentStyle> = {
     fx: 'ember',
   },
   'awakening-1': {
-    glyph: 'emblem:sparkle',
-    emblem: 'sparkle',
-    flourish: 'arcs',
-    c1: '#a5f3fc',
-    c2: '#7c3aed',
+    glyph: 'emblem:awaken-spark',
+    emblem: 'awaken-spark',
+    flourish: 'aurora',
+    c1: '#99f6e4',
+    c2: '#0f766e',
     fx: 'sparkle',
   },
+
   'awakening-2': {
-    glyph: 'emblem:ring',
-    emblem: 'ring',
-    flourish: 'arcs',
-    c1: '#67e8f9',
-    c2: '#6d28d9',
+    glyph: 'emblem:awaken-link',
+    emblem: 'awaken-link',
+    flourish: 'aurora',
+    c1: '#7dd3fc',
+    c2: '#1d4ed8',
     fx: 'orbit',
   },
+
   'awakening-3': {
-    glyph: 'emblem:crystal',
-    emblem: 'crystal',
-    flourish: 'arcs',
-    c1: '#67e8f9',
-    c2: '#4c1d95',
-    fx: 'orbit',
-  },
-  'awakening-4': {
-    glyph: 'emblem:nebula',
-    emblem: 'nebula',
-    flourish: 'feathers',
-    c1: '#a5f3fc',
-    c2: '#5b21b6',
+    glyph: 'emblem:awaken-crystal',
+    emblem: 'awaken-crystal',
+    flourish: 'aurora',
+    c1: '#a5b4fc',
+    c2: '#4338ca',
     fx: 'star',
   },
+
+  'awakening-4': {
+    glyph: 'emblem:awaken-aurora',
+    emblem: 'awaken-aurora',
+    flourish: 'aurora',
+    c1: '#5eead4',
+    c2: '#7c3aed',
+    fx: 'wind',
+  },
+
   'awakening-5': {
-    glyph: 'emblem:eternamax',
-    emblem: 'eternamax',
-    flourish: 'horns',
-    c1: '#fef08a',
-    c2: '#6d28d9',
+    glyph: 'emblem:awaken-sun',
+    emblem: 'awaken-sun',
+    flourish: 'aurora',
+    c1: '#fde68a',
+    c2: '#7c3aed',
     fx: 'sparkle',
   },
+
   'awakening-pack': {
-    glyph: 'emblem:paw',
-    emblem: 'paw',
-    flourish: 'feathers',
-    c1: '#bae6fd',
-    c2: '#7c3aed',
+    glyph: 'emblem:awaken-pack',
+    emblem: 'awaken-pack',
+    flourish: 'aurora',
+    c1: '#67e8f9',
+    c2: '#6d28d9',
     fx: 'rune',
   },
+
   'awakening-team': {
-    glyph: 'emblem:beasts',
-    emblem: 'beasts',
-    flourish: 'horns',
-    c1: '#fde68a',
-    c2: '#5b21b6',
+    glyph: 'emblem:awaken-legend',
+    emblem: 'awaken-legend',
+    flourish: 'aurora',
+    c1: '#fef3c7',
+    c2: '#6d28d9',
     fx: 'star',
   },
 
@@ -1732,14 +1758,14 @@ export const ACHIEVEMENTS: Achievement[] = [
   a({
     id: 'awaken-team-5',
     name: 'Meute de légende',
-    description: 'Avoir 3 Pokémon au rang 5 d’éveil',
+    description: 'Avoir 9 Pokémon au rang 5 d’éveil (3 équipes complètes)',
     category: 'Éveil',
     tier: 'legendary',
     elite: true,
     title: 'Légende vivante',
     ornament: 'awakening-team',
     stat: 'awakenedMax',
-    target: 3,
+    target: 9,
   }),
   a({
     id: 'leagues-3',

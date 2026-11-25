@@ -29,7 +29,7 @@ export const PATCH_NOTES: PatchNote[] = [
       },
       {
         kind: 'new',
-        text: '18 nouveaux succès avec leur titre et leur ornement : « Éveil » (du rang 1 au rang 5, puis 3 Pokémon éveillés et 3 au rang 5) et le mode Extrême (première Arène, la Ligue de chaque région, puis tout le mode : « Maître de l’Extrême »).',
+        text: '18 nouveaux succès avec leur titre et leur ornement : « Éveil » (du rang 1 au rang 5, puis 3 Pokémon éveillés et 9 au rang 5) et le mode Extrême (première Arène, la Ligue de chaque région, puis tout le mode : « Maître de l’Extrême »).',
       },
       {
         kind: 'new',

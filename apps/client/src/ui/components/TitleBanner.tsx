@@ -1,4 +1,11 @@
-import { BALLS, ORNAMENT_STYLE, type BallType, type EmblemId, type OrnamentId } from '@pokeranch/shared';
+import {
+  AWAKENING_ORNAMENT_PIPS,
+  BALLS,
+  ORNAMENT_STYLE,
+  type BallType,
+  type EmblemId,
+  type OrnamentId,
+} from '@pokeranch/shared';
 import type { CSSProperties } from 'react';
 import { itemUrl } from '../../lib/assets';
 import { TitleEmblem } from './TitleEmblem';
@@ -109,6 +116,17 @@ export function TitleBanner({ title, size = 'md' }: { title?: TitleData | null; 
             </>
           )}
           {title.ornament?.startsWith('hard-') && <span className="tb-flames" aria-hidden />}
+          {/* the awakening titles: the rank they stand for, as lit diamonds under the plaque */}
+          {AWAKENING_ORNAMENT_PIPS[title.ornament as OrnamentId] !== undefined && (
+            <span className="tb-ranks" aria-hidden>
+              {[0, 1, 2, 3, 4].map((i) => (
+                <i
+                  key={i}
+                  className={i < (AWAKENING_ORNAMENT_PIPS[title.ornament as OrnamentId] ?? 0) ? 'on' : ''}
+                />
+              ))}
+            </span>
+          )}
           <span className="tb-fx" aria-hidden>
             {(lv >= 5 ? FX_ELITE : FX).map((i) => (
               <i key={i} />

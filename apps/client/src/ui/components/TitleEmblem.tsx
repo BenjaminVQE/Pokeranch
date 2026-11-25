@@ -15,6 +15,13 @@ const Out = ({ d }: { d: string }) => (
   <path d={d} className="e-k" stroke="#0b0820" strokeWidth="5" strokeLinejoin="round" strokeLinecap="round" />
 );
 
+/** A four-pointed spark (concave star) centred on (x, y) */
+const spark = (x: number, y: number, r: number) =>
+  `M${x} ${y - r}Q${x} ${y} ${x + r} ${y}Q${x} ${y} ${x} ${y + r}Q${x} ${y} ${x - r} ${y}Q${x} ${y} ${x} ${y - r}z`;
+/** A diamond (the awakening rank marker) centred on (x, y) */
+const diamond = (x: number, y: number, w: number, h: number) =>
+  `M${x} ${y - h}L${x + w} ${y}L${x} ${y + h}L${x - w} ${y}z`;
+
 const EMBLEM: Record<EmblemId, ReactNode> = {
   // Hard mode: a horned skull whose eyes burn in the colour of the region
   skull: (
@@ -1104,6 +1111,264 @@ const EMBLEM: Record<EmblemId, ReactNode> = {
       <circle cx="32" cy="32" r="12" className="e-k" />
       <circle cx="32" cy="32" r="9.4" className="e-w" />
       <circle cx="32" cy="32" r="5" className="e-a" />
+    </>
+  ),
+  // ---- Awakening: one drawing for each rank, in the colours of the awakening gauge ----
+  // Rank 1: the spark, the first light of the bond between the trainer and the Pokémon
+  'awaken-spark': (
+    <>
+      <circle cx="32" cy="32" r="31" className="e-k" opacity=".9" />
+      <circle cx="32" cy="32" r="24.5" className="e-sa awk-ring" strokeWidth="1.6" strokeDasharray="2 4" />
+      <g className="awk-pulse">
+        <Out d={spark(32, 32, 22)} />
+        <path d={spark(32, 32, 20)} className="e-a" />
+        <path d={spark(32, 32, 10.5)} className="e-w" />
+      </g>
+      <circle cx="32" cy="32" r="3" className="e-b" />
+      <circle cx="32" cy="32" r="1.6" className="e-w" />
+      <path d={spark(13, 14, 4.2)} className="e-w awk-twinkle" />
+      <path d={spark(51, 50, 3.6)} className="e-w awk-twinkle b" />
+    </>
+  ),
+  // Rank 2: two rings linked by a spark, the synergy
+  'awaken-link': (
+    <>
+      <circle cx="32" cy="32" r="31" className="e-k" opacity=".9" />
+      <g className="awk-link">
+        <circle cx="21" cy="32" r="15" className="e-sk" strokeWidth="9" />
+        <circle cx="21" cy="32" r="15" className="e-sa" strokeWidth="5.4" />
+        <circle cx="43" cy="32" r="15" className="e-sk" strokeWidth="9" />
+        <circle cx="43" cy="32" r="15" className="e-sb" strokeWidth="5.4" />
+        <circle cx="43" cy="32" r="15" className="e-sw" strokeWidth="1.2" opacity=".55" />
+        <circle cx="21" cy="32" r="15" className="e-sw" strokeWidth="1.2" opacity=".55" />
+        {/* the rings pass over and under each other */}
+        <path
+          d="M28.95 19.28A15 15 0 0 1 34.24 24.96"
+          className="e-sk"
+          strokeWidth="9"
+          strokeLinecap="butt"
+        />
+        <path
+          d="M28.95 19.28A15 15 0 0 1 34.24 24.96"
+          className="e-sa"
+          strokeWidth="5.4"
+          strokeLinecap="butt"
+        />
+        <path
+          d="M35.05 44.72A15 15 0 0 1 29.76 39.04"
+          className="e-sk"
+          strokeWidth="9"
+          strokeLinecap="butt"
+        />
+        <path
+          d="M35.05 44.72A15 15 0 0 1 29.76 39.04"
+          className="e-sb"
+          strokeWidth="5.4"
+          strokeLinecap="butt"
+        />
+      </g>
+      <path d={spark(32, 32, 7.5)} className="e-w awk-pulse" />
+      <path d={spark(32, 8, 3.6)} className="e-w awk-twinkle" />
+      <path d={spark(32, 56, 3.6)} className="e-w awk-twinkle b" />
+    </>
+  ),
+  // Rank 3: the crystal that breaks the limits
+  'awaken-crystal': (
+    <>
+      <circle cx="32" cy="32" r="31" className="e-k" opacity=".9" />
+      <path d="M7 38A26 26 0 0 1 13 14" className="e-sa awk-ring" strokeWidth="2" strokeLinecap="round" />
+      <path d="M57 26A26 26 0 0 1 51 50" className="e-sa awk-ring" strokeWidth="2" strokeLinecap="round" />
+      <Out d="M32 4L47 21L40 52L32 60L24 52L17 21z" />
+      <path d="M32 4L47 21L40 52L32 60L24 52L17 21z" className="e-a" />
+      <path d="M32 4L17 21L24 52L32 60z" className="e-b" />
+      <path d="M32 7L40 21H24z" className="e-w" opacity=".92" />
+      <path d="M17 21H47M24 52L32 21L40 52" className="e-sw" strokeWidth="1" opacity=".55" fill="none" />
+      <path d="M32 21V60" className="e-sw" strokeWidth="1" opacity=".35" fill="none" />
+      <path d={spark(25, 15, 4.6)} className="e-w awk-twinkle" />
+      <path d={spark(41, 40, 3.2)} className="e-w awk-twinkle b" />
+    </>
+  ),
+  // Rank 4: the energy of the North, northern lights over a peak
+  'awaken-aurora': (
+    <>
+      <clipPath id="awk-aurora-clip">
+        <circle cx="32" cy="32" r="30" />
+      </clipPath>
+      <circle cx="32" cy="32" r="31" className="e-k" opacity=".94" />
+      <circle cx="13" cy="15" r="1.5" className="e-w awk-twinkle" />
+      <circle cx="51" cy="12" r="1.3" className="e-w awk-twinkle b" />
+      <circle cx="55" cy="49" r="1.2" className="e-w awk-twinkle" />
+      <circle cx="11" cy="48" r="1.1" className="e-w awk-twinkle b" />
+      <g clipPath="url(#awk-aurora-clip)">
+        <path
+          d="M4 26C15 2 27 36 35 9S54 7 61 18"
+          className="e-sk awk-ribbon"
+          strokeWidth="10.5"
+          strokeLinecap="round"
+        />
+        <path
+          d="M4 26C15 2 27 36 35 9S54 7 61 18"
+          className="e-sa awk-ribbon"
+          strokeWidth="7"
+          strokeLinecap="round"
+        />
+        <path
+          d="M3 41C15 17 27 46 38 23S54 22 62 32"
+          className="e-sk awk-ribbon b"
+          strokeWidth="9.5"
+          strokeLinecap="round"
+        />
+        <path
+          d="M3 41C15 17 27 46 38 23S54 22 62 32"
+          className="e-sb awk-ribbon b"
+          strokeWidth="6"
+          strokeLinecap="round"
+        />
+        <path
+          d="M2 56C14 33 27 60 39 38S55 38 63 48"
+          className="e-sk awk-ribbon"
+          strokeWidth="8.5"
+          strokeLinecap="round"
+        />
+        <path
+          d="M2 56C14 33 27 60 39 38S55 38 63 48"
+          className="e-sa awk-ribbon"
+          strokeWidth="5"
+          strokeLinecap="round"
+          opacity=".9"
+        />
+        <path
+          d="M6 23C16 4 28 33 35 11S53 10 58 18"
+          className="e-sw awk-ribbon"
+          strokeWidth="1.6"
+          opacity=".85"
+        />
+        <path
+          d="M5 38C16 20 28 43 38 25S53 25 60 32"
+          className="e-sw awk-ribbon b"
+          strokeWidth="1.3"
+          opacity=".7"
+        />
+      </g>
+    </>
+  ),
+  // Rank 5: the awakening at its peak, a sun with the five rank diamonds around it
+  'awaken-sun': (
+    <>
+      <g className="awk-rays">
+        {[0, 45, 90, 135, 180, 225, 270, 315].map((r) => (
+          <g key={r} style={ROT} transform={`rotate(${r} 32 32)`}>
+            <Out d="M32 1L35.4 19L32 25L28.6 19z" />
+            <path d="M32 3L34.4 18.6L32 22.6L29.6 18.6z" className={r % 90 ? 'e-b' : 'e-a'} />
+          </g>
+        ))}
+      </g>
+      <circle cx="32" cy="32" r="16" className="e-k" />
+      <circle cx="32" cy="32" r="13.4" className="e-w" />
+      <circle cx="32" cy="32" r="9.6" className="e-a" />
+      <circle cx="32" cy="32" r="4.6" className="e-b" />
+      <circle cx="32" cy="32" r="2" className="e-w" />
+      <g className="awk-orbit">
+        {[0, 1, 2, 3, 4].map((k) => {
+          const a = ((-90 + k * 72) * Math.PI) / 180;
+          const x = 32 + 24.5 * Math.cos(a);
+          const y = 32 + 24.5 * Math.sin(a);
+          return (
+            <g key={k}>
+              <path
+                d={diamond(x, y, 4.6, 6.4)}
+                className="e-k"
+                stroke="#0b0820"
+                strokeWidth="2.4"
+                strokeLinejoin="round"
+              />
+              <path d={diamond(x, y, 3.4, 5)} className="e-w" />
+              <path d={diamond(x, y, 1.7, 2.6)} className="e-a" />
+            </g>
+          );
+        })}
+      </g>
+    </>
+  ),
+  // Team, gold: three diamonds bound together, the pack
+  'awaken-pack': (
+    <>
+      <circle cx="32" cy="32" r="31" className="e-k" opacity=".9" />
+      <circle cx="32" cy="32" r="24.5" className="e-sa awk-ring" strokeWidth="1.4" strokeDasharray="2 4" />
+      <path
+        d="M32 15L15 45H49z"
+        className="e-sa"
+        strokeWidth="2"
+        strokeLinejoin="round"
+        fill="none"
+        opacity=".85"
+      />
+      {[
+        [32, 15, ''],
+        [15, 45, 'b'],
+        [49, 45, 'c'],
+      ].map(([x, y, d]) => (
+        <g key={`${x}`} className={`awk-diamond ${d}`}>
+          <path
+            d={diamond(x as number, y as number, 8.4, 11.6)}
+            className="e-k"
+            stroke="#0b0820"
+            strokeWidth="3"
+            strokeLinejoin="round"
+          />
+          <path d={diamond(x as number, y as number, 7, 10)} className="e-a" />
+          <path
+            d={`M${x} ${(y as number) - 10}L${(x as number) + 7} ${y}H${x}z`}
+            className="e-w"
+            opacity=".55"
+          />
+          <path d={diamond(x as number, y as number, 3, 4.4)} className="e-w" />
+        </g>
+      ))}
+      <path d={spark(32, 36, 5.6)} className="e-w awk-pulse" />
+    </>
+  ),
+  // Team, legendary: a golden sunburst behind a crowned trio of diamonds
+  'awaken-legend': (
+    <>
+      <g className="awk-rays">
+        {Array.from({ length: 12 }, (_, k) => (
+          <g key={k} style={ROT} transform={`rotate(${k * 30} 32 32)`}>
+            <path d="M32 2V13" className="e-sa" strokeWidth="2.6" strokeLinecap="round" />
+          </g>
+        ))}
+      </g>
+      <circle cx="32" cy="32" r="21" className="e-k" />
+      <circle cx="32" cy="32" r="18.6" className="e-b" />
+      <path
+        d={`M20 22L26 28L32 17L38 28L44 22L41 36H23z`}
+        className="e-k"
+        stroke="#0b0820"
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+      <path d={`M21.4 24L26.4 29.4L32 19.4L37.6 29.4L42.6 24L40 34.6H24z`} className="e-a" />
+      {[
+        [16, 43, 5.4, 8, 'e-a'],
+        [48, 43, 5.4, 8, 'e-a'],
+        [32, 45, 7.4, 11, 'e-w'],
+      ].map(([x, y, w, h, c], i) => (
+        <g key={i}>
+          <path
+            d={diamond(x as number, y as number, (w as number) + 1.4, (h as number) + 1.8)}
+            className="e-k"
+            stroke="#0b0820"
+            strokeWidth="2.4"
+            strokeLinejoin="round"
+          />
+          <path d={diamond(x as number, y as number, w as number, h as number)} className={c as string} />
+          <path
+            d={diamond(x as number, y as number, (w as number) * 0.42, (h as number) * 0.5)}
+            className={i === 2 ? 'e-a' : 'e-w'}
+          />
+        </g>
+      ))}
+      <path d={spark(32, 8, 4)} className="e-w awk-twinkle" />
     </>
   ),
   // Legend of Paldea: a flame and a lightning bolt facing each other (Koraidon and Miraidon)
