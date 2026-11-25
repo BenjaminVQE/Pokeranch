@@ -68,6 +68,26 @@ export const ORNAMENTS = {
   'hard-galar': 'Sceau Hard de Galar',
   'hard-paldea': 'Sceau Hard de Paldea',
   'hard-all': 'Couronne du Hard',
+  // Extreme mode: one seal per region, and one for all of them
+  'extreme-kanto': 'Sceau Extrême de Kanto',
+  'extreme-johto': 'Sceau Extrême de Johto',
+  'extreme-hoenn': 'Sceau Extrême de Hoenn',
+  'extreme-sinnoh': 'Sceau Extrême de Sinnoh',
+  'extreme-unys': 'Sceau Extrême d’Unys',
+  'extreme-kalos': 'Sceau Extrême de Kalos',
+  'extreme-alola': 'Sceau Extrême d’Alola',
+  'extreme-galar': 'Sceau Extrême de Galar',
+  'extreme-paldea': 'Sceau Extrême de Paldea',
+  'extreme-all': 'Couronne de l’Extrême',
+  // Awakening
+  'extreme-first': 'Marque de l’Extrême',
+  'awakening-1': 'Étincelle d’éveil',
+  'awakening-2': 'Lien d’éveil',
+  'awakening-3': 'Cristal d’éveil',
+  'awakening-4': 'Énergie du Nord',
+  'awakening-5': 'Éveil ultime',
+  'awakening-pack': 'Meute éveillée',
+  'awakening-team': 'Meute de légende',
   'league-johto': 'Cloches de Johto',
   'league-hoenn': 'Marées de Hoenn',
   'league-sinnoh': 'Neiges de Sinnoh',
@@ -210,6 +230,44 @@ export const FLOURISHES = [
   'waves',
 ] as const;
 export type FlourishId = (typeof FLOURISHES)[number];
+
+/** Extreme mode: the crowned skull in purple, each region with its own shade and particles */
+const EXTREME_STYLES = Object.fromEntries(
+  (
+    [
+      ['kanto', '#e9d5ff', '#581c87', 'ember'],
+      ['johto', '#d8b4fe', '#4c1d95', 'star'],
+      ['hoenn', '#c4b5fd', '#3b0764', 'wave'],
+      ['sinnoh', '#a5b4fc', '#312e81', 'cloud'],
+      ['unys', '#f0abfc', '#701a75', 'bolt'],
+      ['kalos', '#f5d0fe', '#6b21a8', 'petal'],
+      ['alola', '#ddd6fe', '#4338ca', 'sparkle'],
+      ['galar', '#e879f9', '#86198f', 'flame'],
+      ['paldea', '#c084fc', '#4c1d95', 'rune'],
+    ] as const
+  ).map(([key, c1, c2, fx]) => [
+    `extreme-${key}`,
+    {
+      glyph: 'emblem:skullcrown',
+      emblem: 'skullcrown',
+      flourish: 'horns',
+      c1,
+      c2,
+      fx,
+    } satisfies OrnamentStyle,
+  ]),
+) as Record<
+  | 'extreme-kanto'
+  | 'extreme-johto'
+  | 'extreme-hoenn'
+  | 'extreme-sinnoh'
+  | 'extreme-unys'
+  | 'extreme-kalos'
+  | 'extreme-alola'
+  | 'extreme-galar'
+  | 'extreme-paldea',
+  OrnamentStyle
+>;
 
 export interface OrnamentStyle {
   /** Symbol drawn in the medallion above the plaque (or "item:<slug>" for an official item sprite) */
@@ -446,6 +504,82 @@ export const ORNAMENT_STYLE: Record<OrnamentId, OrnamentStyle> = {
     c2: '#7f1d1d',
     fx: 'ember',
   },
+  // Extreme mode: the crowned skull in purple, each region with its own shade and particles
+  ...EXTREME_STYLES,
+  'extreme-all': {
+    glyph: 'emblem:skullcrown',
+    emblem: 'skullcrown',
+    flourish: 'blades',
+    c1: '#fae8ff',
+    c2: '#581c87',
+    fx: 'star',
+  },
+  // Awakening: the colours of the awakening gauge (cyan to violet)
+  'extreme-first': {
+    glyph: 'emblem:skull',
+    emblem: 'skull',
+    flourish: 'blades',
+    c1: '#e9d5ff',
+    c2: '#6b21a8',
+    fx: 'ember',
+  },
+  'awakening-1': {
+    glyph: 'emblem:sparkle',
+    emblem: 'sparkle',
+    flourish: 'arcs',
+    c1: '#a5f3fc',
+    c2: '#7c3aed',
+    fx: 'sparkle',
+  },
+  'awakening-2': {
+    glyph: 'emblem:ring',
+    emblem: 'ring',
+    flourish: 'arcs',
+    c1: '#67e8f9',
+    c2: '#6d28d9',
+    fx: 'orbit',
+  },
+  'awakening-3': {
+    glyph: 'emblem:crystal',
+    emblem: 'crystal',
+    flourish: 'arcs',
+    c1: '#67e8f9',
+    c2: '#4c1d95',
+    fx: 'orbit',
+  },
+  'awakening-4': {
+    glyph: 'emblem:nebula',
+    emblem: 'nebula',
+    flourish: 'feathers',
+    c1: '#a5f3fc',
+    c2: '#5b21b6',
+    fx: 'star',
+  },
+  'awakening-5': {
+    glyph: 'emblem:eternamax',
+    emblem: 'eternamax',
+    flourish: 'horns',
+    c1: '#fef08a',
+    c2: '#6d28d9',
+    fx: 'sparkle',
+  },
+  'awakening-pack': {
+    glyph: 'emblem:paw',
+    emblem: 'paw',
+    flourish: 'feathers',
+    c1: '#bae6fd',
+    c2: '#7c3aed',
+    fx: 'rune',
+  },
+  'awakening-team': {
+    glyph: 'emblem:beasts',
+    emblem: 'beasts',
+    flourish: 'horns',
+    c1: '#fde68a',
+    c2: '#5b21b6',
+    fx: 'star',
+  },
+
   'league-johto': {
     glyph: '✧',
     emblem: 'feather',
@@ -814,6 +948,13 @@ export interface AchievementStats {
   badges: number;
   /** Hard Arenas beaten */
   hardBadges: number;
+  /** Extreme Arenas beaten */
+  extremeBadges: number;
+  /** The highest awakening rank of a Pokémon of the player (0 to 5) */
+  awakening: number;
+  /** How many Pokémon are awakened (rank 1 or more), and how many are at the last rank */
+  awakened: number;
+  awakenedMax: number;
   tower: number;
   chatMessages: number;
   /** The account was created through Discord (not a development login) */
@@ -825,7 +966,15 @@ export interface AchievementStats {
 export type AchievementStat = Exclude<keyof AchievementStats, 'groups'> | `group:${string}`;
 
 export type AchievementCategory =
-  'Pokédex' | 'Chromatiques' | 'Balls' | 'Légendes' | 'Fusion' | 'Combat' | 'Tour de Combat' | 'Social';
+  | 'Pokédex'
+  | 'Chromatiques'
+  | 'Balls'
+  | 'Légendes'
+  | 'Fusion'
+  | 'Éveil'
+  | 'Combat'
+  | 'Tour de Combat'
+  | 'Social';
 
 export interface Achievement {
   id: string;
@@ -1472,6 +1621,125 @@ export const ACHIEVEMENTS: Achievement[] = [
     ornament: 'hard-all',
     stat: 'hardBadges',
     target: GYMS.length,
+  }),
+  // Extreme mode: the first Arena, the League of each region, then all of them
+  a({
+    id: 'extreme-1',
+    name: 'Entrée dans l’Extrême',
+    description: 'Battre la première Arène en mode Extrême',
+    category: 'Combat',
+    tier: 'gold',
+    title: 'Défieur de l’Extrême',
+    ornament: 'extreme-first',
+    stat: 'extremeBadges',
+    target: 1,
+  }),
+  ...REGION_NAMES.map((region, r) => {
+    const key = region.toLowerCase();
+    const of = region === 'Unys' ? 'd’Unys' : region === 'Alola' ? 'd’Alola' : `de ${region}`;
+    return a({
+      id: `extreme-r${r}`,
+      name: `Extrême : ${region}`,
+      description: `Battre la Ligue ${of} en mode Extrême`,
+      category: 'Combat',
+      tier: 'legendary',
+      title: `Champion Extrême ${of}`,
+      ornament: `extreme-${key}` as OrnamentId,
+      stat: 'extremeBadges',
+      target: REGION_END[r]!,
+    });
+  }),
+  a({
+    id: 'extreme-all',
+    name: 'Maître de l’Extrême',
+    description: 'Terminer toutes les Arènes en mode Extrême',
+    category: 'Combat',
+    tier: 'legendary',
+    elite: true,
+    title: 'Maître de l’Extrême',
+    ornament: 'extreme-all',
+    stat: 'extremeBadges',
+    target: GYMS.length,
+  }),
+  // Awakening: each rank reached, then a whole team awakened
+  a({
+    id: 'awaken-1',
+    name: 'Premier Éveil',
+    description: 'Éveiller un Pokémon (rang 1)',
+    category: 'Éveil',
+    tier: 'gold',
+    title: 'Éveillé',
+    ornament: 'awakening-1',
+    stat: 'awakening',
+    target: 1,
+  }),
+  a({
+    id: 'awaken-2',
+    name: 'Synergie',
+    description: 'Atteindre le rang 2 d’éveil avec un Pokémon',
+    category: 'Éveil',
+    tier: 'gold',
+    title: 'Lié à son Pokémon',
+    ornament: 'awakening-2',
+    stat: 'awakening',
+    target: 2,
+  }),
+  a({
+    id: 'awaken-3',
+    name: 'Au-delà du potentiel',
+    description: 'Atteindre le rang 3 d’éveil avec un Pokémon',
+    category: 'Éveil',
+    tier: 'legendary',
+    title: 'Briseur de limites',
+    ornament: 'awakening-3',
+    stat: 'awakening',
+    target: 3,
+  }),
+  a({
+    id: 'awaken-4',
+    name: 'L’énergie du Nord',
+    description: 'Atteindre le rang 4 d’éveil avec un Pokémon',
+    category: 'Éveil',
+    tier: 'legendary',
+    title: 'Porteur de l’Énergie',
+    ornament: 'awakening-4',
+    stat: 'awakening',
+    target: 4,
+  }),
+  a({
+    id: 'awaken-5',
+    name: 'Éveil ultime',
+    description: 'Atteindre le rang 5 d’éveil avec un Pokémon',
+    category: 'Éveil',
+    tier: 'legendary',
+    elite: true,
+    title: 'Maître de l’Éveil',
+    ornament: 'awakening-5',
+    stat: 'awakening',
+    target: 5,
+  }),
+  a({
+    id: 'awaken-team',
+    name: 'Équipe éveillée',
+    description: 'Avoir 3 Pokémon éveillés',
+    category: 'Éveil',
+    tier: 'gold',
+    title: 'Chef de meute',
+    ornament: 'awakening-pack',
+    stat: 'awakened',
+    target: 3,
+  }),
+  a({
+    id: 'awaken-team-5',
+    name: 'Meute de légende',
+    description: 'Avoir 3 Pokémon au rang 5 d’éveil',
+    category: 'Éveil',
+    tier: 'legendary',
+    elite: true,
+    title: 'Légende vivante',
+    ornament: 'awakening-team',
+    stat: 'awakenedMax',
+    target: 3,
   }),
   a({
     id: 'leagues-3',

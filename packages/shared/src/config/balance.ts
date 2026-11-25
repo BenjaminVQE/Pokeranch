@@ -510,6 +510,23 @@ export const ACHIEVEMENT_REWARDS: Record<
     ]),
   ),
   'hard-all': { pokedollars: 300000, balls: { master: 5 } },
+  // Extreme mode: worth more than the Hard one (the League of each region, r = 0 Kanto … 8 Paldea, then every Extreme Arena)
+  'extreme-1': { pokedollars: 50000, balls: { ultra: 3 } },
+  ...Object.fromEntries(
+    Array.from({ length: 9 }, (_, r) => [
+      `extreme-r${r}`,
+      { pokedollars: 100000 + 20000 * r, balls: { master: 2 + Math.floor(r / 3), ultra: 4 } },
+    ]),
+  ),
+  'extreme-all': { pokedollars: 1000000, balls: { master: 10 } },
+  // Awakening: a rank costs a long climb in XP and Baies, and the last ones need the Extreme mode
+  'awaken-1': { pokedollars: 50000, balls: { ultra: 3, great: 5 } },
+  'awaken-2': { pokedollars: 100000, balls: { master: 1, ultra: 3 } },
+  'awaken-3': { pokedollars: 200000, balls: { master: 2, ultra: 4 } },
+  'awaken-4': { pokedollars: 400000, balls: { master: 3, ultra: 6 } },
+  'awaken-5': { pokedollars: 800000, balls: { master: 5, ultra: 10 } },
+  'awaken-team': { pokedollars: 150000, balls: { master: 2, ultra: 4 } },
+  'awaken-team-5': { pokedollars: 2000000, balls: { master: 10 } },
   'leagues-all': { pokedollars: 60000, balls: { master: 2, ultra: 6 } }, // (150k)
   // One badge set and one League for each region after Kanto (r = 1 Johto … 8 Paldea): they grow with the region
   ...Object.fromEntries(

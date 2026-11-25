@@ -181,12 +181,15 @@ describe('achievements', () => {
 });
 
 describe('title styles', () => {
-  it('only the hardest achievements are elite (the 5 hardest, and « all shiny »), and all of them are legendary', async () => {
+  it('only the hardest achievements are elite (the hardest ones, « all shiny », the whole Extreme mode and the last awakening ranks), and all of them are legendary', async () => {
     const { ACHIEVEMENTS } = await import('@pokeranch/shared');
     const elite = ACHIEVEMENTS.filter((a) => a.elite);
     expect(elite.map((a) => a.id).sort()).toEqual([
+      'awaken-5',
+      'awaken-team-5',
       'charm',
       'dex-all',
+      'extreme-all',
       'hard-all',
       'leagues-all',
       'open-5000',
@@ -254,5 +257,56 @@ describe('Hard mode achievements', () => {
     const more = await syncAchievements(u);
     expect(more.unlocked).toContain('hard-all');
     expect(more.unlocked).toContain('hard-r8');
+  });
+});
+
+describe('Extreme mode and awakening achievements', () => {
+  const seed = async (u: string, ranks: number[], extreme: number) => {
+    if (ranks.length)
+      await db
+        .insert(pokemonInstances)
+        .values(ranks.map((awakening) => ({ userId: u, speciesId: 150, level: 100, stars: 6, awakening })));
+    await db
+      .insert(pveProgress)
+      .values({ userId: u, extremeBadges: extreme })
+      .onConflictDoUpdate({ target: pveProgress.userId, set: { extremeBadges: extreme } });
+  };
+
+  it('unlocks the Extreme ones with the Extreme Arenas beaten, with their titles and rewards, once', async () => {
+    const { ACHIEVEMENT_BY_ID, GYMS, REGION_END } = await import('@pokeranch/shared');
+    const u = await newUser();
+    await seed(u, [], REGION_END[1]!); // Kanto and Johto done in Extreme
+    const first = await syncAchievements(u);
+    expect(first.unlocked).toEqual(expect.arrayContaining(['extreme-1', 'extreme-r0', 'extreme-r1']));
+    expect(first.unlocked).not.toContain('extreme-r2');
+    expect(first.unlocked).not.toContain('extreme-all');
+    // a title and an ornament each
+    for (const id of ['extreme-1', 'extreme-r0', 'extreme-r1']) {
+      expect(ACHIEVEMENT_BY_ID[id]!.title).toBeTruthy();
+      expect(ACHIEVEMENT_BY_ID[id]!.ornament).toBeTruthy();
+    }
+    expect((await syncAchievements(u)).unlocked).toEqual([]); // paid once
+    await db.update(pveProgress).set({ extremeBadges: GYMS.length }).where(eq(pveProgress.userId, u));
+    expect((await syncAchievements(u)).unlocked).toContain('extreme-all');
+  });
+
+  it('unlocks the awakening ones by the highest rank, and the team ones by how many Pokémon are awakened', async () => {
+    const u = await newUser();
+    await seed(u, [2, 1, 0], 0);
+    const r = (await syncAchievements(u)).unlocked;
+    expect(r).toEqual(expect.arrayContaining(['awaken-1', 'awaken-2']));
+    expect(r).not.toContain('awaken-3');
+    expect(r).not.toContain('awaken-team'); // only 2 Pokémon are awakened
+    await db
+      .insert(pokemonInstances)
+      .values({ userId: u, speciesId: 149, level: 100, stars: 6, awakening: 1 });
+    const more = (await syncAchievements(u)).unlocked;
+    expect(more).toContain('awaken-team');
+    expect(more).not.toContain('awaken-team-5');
+    // three at the last rank, one at the last rank is not enough for the team one
+    const v = await newUser();
+    await seed(v, [5, 5, 5], 0);
+    const all = (await syncAchievements(v)).unlocked;
+    expect(all).toEqual(expect.arrayContaining(['awaken-5', 'awaken-team', 'awaken-team-5']));
   });
 });

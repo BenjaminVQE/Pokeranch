@@ -15,6 +15,7 @@ const CATEGORIES: AchievementCategory[] = [
   'Balls',
   'Légendes',
   'Fusion',
+  'Éveil',
   'Combat',
   'Tour de Combat',
   'Social',

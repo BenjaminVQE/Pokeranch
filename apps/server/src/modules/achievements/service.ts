@@ -1,4 +1,4 @@
-import { and, count, eq, max } from 'drizzle-orm';
+import { and, count, eq, max, sql } from 'drizzle-orm';
 import {
   ACHIEVEMENTS,
   ACHIEVEMENT_BY_ID,
@@ -13,6 +13,7 @@ import {
   statValue,
   unlockedCosmetics,
   type AchievementStats,
+  AWAKENING,
 } from '@pokeranch/shared';
 import { db } from '../../db/client';
 import {
@@ -50,6 +51,15 @@ export async function computeAchievementStats(userId: string): Promise<Achieveme
     .select({ stars: max(pokemonInstances.stars), level: max(pokemonInstances.level) })
     .from(pokemonInstances)
     .where(eq(pokemonInstances.userId, userId));
+  // The awakening: the highest rank, how many Pokémon are awakened and how many are at the last rank
+  const [awake] = await db
+    .select({
+      top: max(pokemonInstances.awakening),
+      some: count(sql`case when ${pokemonInstances.awakening} > 0 then 1 end`),
+      last: count(sql`case when ${pokemonInstances.awakening} >= ${AWAKENING.maxRank} then 1 end`),
+    })
+    .from(pokemonInstances)
+    .where(eq(pokemonInstances.userId, userId));
   const [pity] = await db.select().from(gachaPity).where(eq(gachaPity.userId, userId));
   const [pve] = await db.select().from(pveProgress).where(eq(pveProgress.userId, userId));
   const [won] = await db
@@ -78,6 +88,10 @@ export async function computeAchievementStats(userId: string): Promise<Achieveme
     battlesWon: won?.n ?? 0,
     badges: pve?.gymBadges ?? 0,
     hardBadges: pve?.hardBadges ?? 0,
+    extremeBadges: pve?.extremeBadges ?? 0,
+    awakening: awake?.top ?? 0,
+    awakened: awake?.some ?? 0,
+    awakenedMax: awake?.last ?? 0,
     tower: pve?.towerMaxFloor ?? 0,
     chatMessages: chat?.n ?? 0,
     // Discord ids are long numbers; development logins are `dev:name` and tests `test:…`
