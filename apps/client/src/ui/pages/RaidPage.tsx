@@ -1,6 +1,7 @@
 import { BALLS, getSpecies, monPower, scaledPct, type BallType } from '@pokeranch/shared';
 import { artworkUrl } from '../../lib/assets';
-import { ItemIcon, TypeBadge } from '../components/common';
+import { ItemIcon, PokeSprite, TypeBadge } from '../components/common';
+import { RankBadge } from '../components/StarChip';
 import { EnemyPower } from '../components/PowerTag';
 import { RaidDen } from '../components/RaidDen';
 import { RaidLobby, useRaidState } from '../components/RaidLobby';
@@ -75,7 +76,22 @@ export function RaidPage() {
         {data.board.map((b) => (
           <div key={b.rank} className={`raid-row ${b.me ? 'me' : ''}`}>
             <span>#{b.rank}</span>
-            <b>{b.players.join(' · ')}</b>
+            <div className="raid-party">
+              {b.players.map((pl, i) => (
+                <div key={`${pl.pseudo}-${i}`} className="raid-player">
+                  {pl.mon && <PokeSprite id={pl.mon.speciesId} shiny={pl.mon.shiny} size={44} />}
+                  <b>{pl.pseudo}</b>
+                  {pl.mon && (
+                    <>
+                      <small>
+                        {getSpecies(pl.mon.speciesId).name} · Niv. {pl.mon.level}
+                      </small>
+                      <RankBadge stars={pl.mon.stars} awakening={pl.mon.awakening} />
+                    </>
+                  )}
+                </div>
+              ))}
+            </div>
             <span>{b.damage.toLocaleString('fr-FR')}</span>
           </div>
         ))}

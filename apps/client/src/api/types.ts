@@ -691,7 +691,22 @@ export interface RaidState {
     balls: Partial<Record<BallType, number>>;
     drop: number;
   }[];
-  board: { rank: number; players: string[]; damage: number; me: boolean }[];
+  board: {
+    rank: number;
+    /** `mon` is missing for the runs saved before the Pokémon were kept */
+    players: {
+      pseudo: string;
+      mon: {
+        speciesId: number;
+        level: number;
+        stars: number;
+        awakening: number;
+        shiny: boolean;
+      } | null;
+    }[];
+    damage: number;
+    me: boolean;
+  }[];
   crystals: {
     id: string;
     speciesId: number;

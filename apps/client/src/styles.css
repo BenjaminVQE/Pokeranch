@@ -12030,3 +12030,27 @@ body:has(.auto-lock) .toasts {
     font-size: 11px;
   }
 }
+
+/* Raid board: each player of a run with the Pokémon they fought with */
+.raid-board .raid-row {
+  align-items: center;
+}
+.raid-party {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.raid-player {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 1px;
+  min-width: 84px;
+  text-align: center;
+  line-height: 1.2;
+}
+.raid-player small {
+  opacity: 0.8;
+  font-size: 11px;
+}

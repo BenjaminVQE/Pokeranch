@@ -16,7 +16,7 @@ import {
   type RaidResult,
 } from '@pokeranch/shared';
 import { db, type Tx } from '../../db/client';
-import { cities, pokemonInstances, raidProgress, users } from '../../db/schema';
+import { cities, pokemonInstances, raidProgress, users, type RaidPartyMember } from '../../db/schema';
 import { addBaies, addBalls, addFormItem, addPokedollars, lockWallet } from '../../lib/economy';
 import { GameError } from '../../lib/errors';
 import { gameEvents } from '../../lib/events';
@@ -24,6 +24,7 @@ import { redis } from '../../lib/redis';
 import { cryptoRandom } from '../../lib/rng';
 import { getRaidTuning } from '../../lib/settings';
 import { trackFight } from '../../lib/usage';
+import { isAdminCached } from '../admin/access';
 import { parisDay } from '../mining/service';
 import { activeCrystals, crystalDoneKey, getCrystal, monsAtCrystal } from './crystals';
 
@@ -284,6 +285,23 @@ export async function pickMon(userId: string, instanceId: string) {
 
 // ---- State ------------------------------------------------------------------------------------------------------------
 
+/** The players of a run as the board shows them: the admins are left out */
+async function rankedMembers(party: (string | RaidPartyMember)[]) {
+  const shown = [];
+  for (const m of party) {
+    if (typeof m === 'string') {
+      // An older run: the pseudo is all there is
+      const [u] = await db.select({ id: users.id }).from(users).where(eq(users.pseudo, m));
+      if (u && (await isAdminCached(u.id))) continue;
+      shown.push({ pseudo: m, mon: null });
+    } else if (!(await isAdminCached(m.userId))) {
+      const { pseudo, speciesId, level, stars, awakening, shiny } = m;
+      shown.push({ pseudo, mon: { speciesId, level, stars, awakening, shiny } });
+    }
+  }
+  return shown;
+}
+
 export async function getRaidState(userId: string) {
   const day = parisDay(new Date());
   const p = await ensureRow(db, userId, day);
@@ -299,14 +317,24 @@ export async function getRaidState(userId: string) {
     .where(and(eq(raidProgress.day, day), sql`${raidProgress.bestDamage} > 0`))
     .orderBy(desc(raidProgress.bestDamage))
     .limit(200);
-  const runs = new Map<string, { party: string[]; damage: number; me: boolean }>();
+  // The admins are not ranked: their runs are only listed through the other players of the party, without them
+  const runs = new Map<string, { party: (string | RaidPartyMember)[]; damage: number; me: boolean }>();
   for (const r of rows) {
+    if (await isAdminCached(r.userId)) continue;
     const k = r.run || r.userId;
     const cur = runs.get(k);
     if (cur) cur.me ||= r.userId === userId;
-    else runs.set(k, { party: r.party.length ? r.party : [], damage: r.damage, me: r.userId === userId });
+    else runs.set(k, { party: r.party, damage: r.damage, me: r.userId === userId });
   }
-  const board = [...runs.values()].slice(0, 10);
+  const board = await Promise.all(
+    [...runs.values()].slice(0, 10).map(async (b, i) => ({
+      rank: i + 1,
+      players: await rankedMembers(b.party),
+      damage: b.damage,
+      me: b.me,
+    })),
+  );
+  const ranked = p.bestDamage > 0 && !(await isAdminCached(userId));
   const better = [...runs.values()].filter((r) => r.damage > p.bestDamage).length;
   const mineId = await myLobbyId(userId);
   const mine = mineId ? await getLobby(mineId) : null;
@@ -352,7 +380,7 @@ export async function getRaidState(userId: string) {
     attemptsPerDay: tuning.attemptsPerDay,
     bestDamage: p.bestDamage,
     recordDamage: p.recordDamage,
-    rank: p.bestDamage > 0 ? better + 1 : null,
+    rank: ranked ? better + 1 : null,
     drops: p.drops,
     crystalRewards: tuning.tiers.map((t) => ({ pokedollars: t.crystalPokedollars, baies: t.crystalBaies })),
     tiers: tuning.tiers.map((t) => ({
@@ -362,12 +390,7 @@ export async function getRaidState(userId: string) {
       balls: t.balls,
       drop: t.drop,
     })),
-    board: board.map((b, i) => ({
-      rank: i + 1,
-      players: b.party,
-      damage: b.damage,
-      me: b.me,
-    })),
+    board,
     crystals,
     lobby: mine
       ? { id: mine.id, crystalId: mine.crystalId, leader: mine.leader, members: mine.members }
@@ -470,7 +493,18 @@ export async function launchLobby(userId: string) {
         };
       });
       const runId = randomUUID();
-      const party = order.map((m) => m.pseudo);
+      const party: RaidPartyMember[] = order.map((m) => {
+        const mon = mons[l.members.indexOf(m)]!;
+        return {
+          userId: m.userId,
+          pseudo: m.pseudo,
+          speciesId: mon.speciesId,
+          level: mon.level,
+          stars: mon.stars,
+          awakening: mon.awakening ?? 0,
+          shiny: !!mon.shiny,
+        };
+      });
       // Partner talents do not count in the Raids: the fight is Pokémon against boss, nothing else
       const result: RaidResult = simulateRaid(mons, boss, seed, RAID.turns, RAID.bossHp);
       const pct = (result.damage / result.bossMax) * 100;

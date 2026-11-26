@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { RAID, crystalReward } from '@pokeranch/shared';
 import { db, sql } from '../src/db/client';
-import { armies, armyPokemon, pokemonInstances } from '../src/db/schema';
+import { armies, armyPokemon, pokemonInstances, raidProgress } from '../src/db/schema';
+import { env } from '../src/env';
 import { redis } from '../src/lib/redis';
 import { upsertUser } from '../src/modules/auth/service';
 import {
@@ -253,5 +254,39 @@ describe('Raid: tiers of each boss, set by hand, and attempts given back', () =>
     await db.update(raidProgress).set({ attempts: 3 }).where(eq(raidProgress.userId, u));
     expect((await giveRaidAttempts(u, null)).attempts).toBe(0);
     expect((await raidAttemptsOf(u)).attempts).toBe(0);
+  });
+});
+
+describe('raid board', () => {
+  it('shows the Pokémon of each player, and leaves the admins out', async () => {
+    const a = await newPlayer();
+    const admin = await newPlayer();
+    const before = env.ADMIN_IDS;
+    env.ADMIN_IDS = admin.userId;
+    try {
+      const lobby = await createLobby(a.userId, a.mon);
+      await joinLobby(admin.userId, lobby.id, admin.mon);
+      await launchLobby(a.userId);
+      // (other tests fill the board too: this run is put first)
+      for (const p of [a, admin])
+        await db
+          .update(raidProgress)
+          .set({ bestDamage: 2_000_000_000 })
+          .where(eq(raidProgress.userId, p.userId));
+
+      const state = await getRaidState(a.userId);
+      const run = state.board[0]!;
+      expect(run.me).toBe(true);
+      expect(run.players).toHaveLength(1);
+      expect(run.players[0]!.mon).toMatchObject({ speciesId: 150, level: 100, stars: 6 });
+      expect(JSON.stringify(run)).not.toContain(admin.userId);
+      expect((await getRaidState(admin.userId)).rank).toBeNull();
+    } finally {
+      env.ADMIN_IDS = before;
+      await db
+        .update(raidProgress)
+        .set({ bestDamage: 0 })
+        .where(inArray(raidProgress.userId, [a.userId, admin.userId]));
+    }
   });
 });

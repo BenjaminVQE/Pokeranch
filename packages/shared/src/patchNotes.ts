@@ -17,8 +17,12 @@ export const PATCH_NOTES: PatchNote[] = [
   {
     id: '2026-11-26b',
     date: '26 novembre 2026',
-    title: 'Des objets rares à la Mine',
+    title: 'Des objets rares à la Mine et classement du Raid',
     items: [
+      {
+        kind: 'improved',
+        text: 'Raid : le classement du jour montre maintenant le Pokémon utilisé par chaque joueur (pour les combats lancés à partir de cette mise à jour).',
+      },
       {
         kind: 'new',
         text: 'Mine : les objets de forme (Méga-Gemmes, Plaques, Orbes) peuvent maintenant être déterrés. C’est rare : environ une paroi sur cinquante en cache un.',
