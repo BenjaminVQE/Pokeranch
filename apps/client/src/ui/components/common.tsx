@@ -139,13 +139,25 @@ export function Modal({
   );
 }
 
-export function StatBar({ label, value, max = 255 }: { label: string; value: number; max?: number }) {
-  const pct = Math.min(100, (value / max) * 100);
+export function StatBar({
+  label,
+  value,
+  max = 255,
+  base,
+}: {
+  label: string;
+  value: number;
+  max?: number;
+  /** For a Pokémon you own: `value` is its real stat, `base` the species one (the bar shows the species, out of `max`) */
+  base?: number;
+}) {
+  const pct = Math.min(100, ((base ?? value) / max) * 100);
   const color = pct > 50 ? '#22c55e' : pct > 25 ? '#eab308' : '#ef4444';
   return (
-    <div className="stat-row">
+    <div className={`stat-row ${base === undefined ? '' : 'owned'}`}>
       <span className="stat-label">{label}</span>
       <span className="stat-value">{value}</span>
+      {base !== undefined && <span className="stat-base">base {base}</span>}
       <div className="stat-bar">
         <div style={{ width: `${pct}%`, background: color }} />
       </div>

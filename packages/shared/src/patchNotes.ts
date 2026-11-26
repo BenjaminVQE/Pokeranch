@@ -17,11 +17,15 @@ export const PATCH_NOTES: PatchNote[] = [
   {
     id: '2026-11-26c',
     date: '26 novembre 2026',
-    title: 'Chercher un partenaire par talent',
+    title: 'Recherche de partenaire et stats de la Collection',
     items: [
       {
         kind: 'improved',
         text: 'Choix du partenaire : la recherche trouve aussi un talent ou un effet (« Intimidation », « vitesse », « Pokédollars »…), et chaque carte affiche le nom du talent, aussi sur mobile.',
+      },
+      {
+        kind: 'improved',
+        text: 'Collection : la fiche affiche les vraies stats de ton Pokémon (étoiles, niveau, éveil), avec la stat de base à côté, et un bouton pour revoir les stats de base comme au Pokédex. La valeur triée ou filtrée est écrite sur les cartes.',
       },
     ],
   },

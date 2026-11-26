@@ -1,9 +1,18 @@
-import { MOVE_BY_SLUG, RARITY_COLOR, getSpecies } from '@pokeranch/shared';
-import type { CSSProperties } from 'react';
-import { playCry } from '../../audio/sfx';
+import { MOVE_BY_SLUG, RARITY_COLOR, getSpecies, type BaseStats, type StatKey } from '@pokeranch/shared';
+import { useState, type CSSProperties } from 'react';
+import { playCry, sfx } from '../../audio/sfx';
 import { artworkUrl, dexNumber } from '../../lib/assets';
 import { RarityTag, Stars, StatBar, TypeBadge } from './common';
 import { TalentInfo } from './TalentInfo';
+
+const STAT_LABELS: [StatKey, string][] = [
+  ['hp', 'PV'],
+  ['atk', 'Attaque'],
+  ['def', 'Défense'],
+  ['spa', 'Atq. Spé.'],
+  ['spd', 'Déf. Spé.'],
+  ['spe', 'Vitesse'],
+];
 
 /**
  * Head (artwork, name, types, rarity) and body (stats, talent, moves) of a Pokémon sheet.
@@ -14,13 +23,19 @@ export function SpeciesDetail({
   shiny = false,
   stars,
   power,
+  owned,
 }: {
   speciesId: number;
   shiny?: boolean;
   stars?: number;
   power?: number;
+  /** The real stats of your copy (stars, level, awakening); without it, the species' base stats are shown */
+  owned?: { stats: BaseStats; level: number };
 }) {
   const s = getSpecies(speciesId);
+  // An owned Pokémon can also be read like in the Pokédex, with the species' base stats
+  const [showBase, setShowBase] = useState(false);
+  const mine = showBase ? undefined : owned;
   return (
     <>
       <div className="detail-head" style={{ '--rc': RARITY_COLOR[s.rarity] } as CSSProperties}>
@@ -50,12 +65,33 @@ export function SpeciesDetail({
 
       <div className="detail-body">
         <div className="stats">
-          <StatBar label="PV" value={s.stats.hp} />
-          <StatBar label="Attaque" value={s.stats.atk} />
-          <StatBar label="Défense" value={s.stats.def} />
-          <StatBar label="Atq. Spé." value={s.stats.spa} />
-          <StatBar label="Déf. Spé." value={s.stats.spd} />
-          <StatBar label="Vitesse" value={s.stats.spe} />
+          <h4>{mine ? `Stats actuelles (Niv. ${mine.level})` : 'Stats de base'}</h4>
+          {owned && (
+            <div className="stats-switch" role="group" aria-label="Statistiques affichées">
+              {[false, true].map((base) => (
+                <button
+                  key={String(base)}
+                  className={`btn small ${showBase === base ? 'btn-blue' : 'btn-ghost'}`}
+                  aria-pressed={showBase === base}
+                  onClick={() => {
+                    sfx.click();
+                    setShowBase(base);
+                  }}
+                >
+                  {base ? 'De base' : 'Mon Pokémon'}
+                </button>
+              ))}
+            </div>
+          )}
+          {mine && <p className="stats-note">Meilleur exemplaire : étoiles, niveau et éveil comptés.</p>}
+          {STAT_LABELS.map(([k, label]) => (
+            <StatBar
+              key={k}
+              label={label}
+              value={mine ? mine.stats[k] : s.stats[k]}
+              base={mine ? s.stats[k] : undefined}
+            />
+          ))}
         </div>
         <div className="moves">
           <TalentInfo speciesId={s.id} stars={stars ?? 1} hideScale={stars === undefined} />

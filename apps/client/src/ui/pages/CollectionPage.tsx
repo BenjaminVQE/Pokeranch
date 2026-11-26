@@ -70,6 +70,8 @@ const METRICS: { key: Metric; label: string }[] = [
   { key: 'spe', label: 'Vitesse' },
 ];
 const valueOf = (g: Group, m: Metric) => (m === 'power' ? g.power : m === 'level' ? g.maxLevel : g.stats[m]);
+const metricLabel = (m: Metric) => METRICS.find((x) => x.key === m)!.label;
+const isMetric = (s: string): s is Metric => METRICS.some((x) => x.key === s);
 
 /**
  * Copies of the same Pokémon with the same stars share a card. Once a Pokémon has the stars to awaken, the awakening rank
@@ -175,6 +177,10 @@ export function CollectionPage() {
     return out.sort(cmp[sort]);
   }, [groups, search, rarity, type, sort, onlyFusable, onlyFavorites, onlyShiny, metric, min, max]);
   const { visible: visibleGroups, sentinel } = useProgressive(shown, 60);
+  // The values the player is sorting or filtering on are written on the cards (the level is already there)
+  const cardMetrics = [
+    ...new Set([isMetric(sort) ? sort : null, min !== '' || max !== '' ? metric : null]),
+  ].filter((m): m is Metric => m !== null && m !== 'level');
 
   const fusable = groups.filter((g) => g.canFuse);
   // Awakening a Pokémon moves it to the card of its new rank: the open window follows the Pokémon of that card there
@@ -245,18 +251,18 @@ export function CollectionPage() {
           ))}
         </select>
         <select value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
-          <option value="recent">Récents</option>
-          <option value="dex">N° Pokédex</option>
-          <option value="rarity">Rareté</option>
-          <option value="stars">Étoiles</option>
-          <option value="power">Puissance</option>
-          <option value="level">Niveau</option>
-          <option value="hp">PV</option>
-          <option value="atk">Attaque</option>
-          <option value="def">Défense</option>
-          <option value="spa">Atq. Spé.</option>
-          <option value="spd">Déf. Spé.</option>
-          <option value="spe">Vitesse</option>
+          <option value="recent">Tri : Récents</option>
+          <option value="dex">Tri : N° Pokédex</option>
+          <option value="rarity">Tri : Rareté</option>
+          <option value="stars">Tri : Étoiles</option>
+          <option value="power">Tri : Puissance</option>
+          <option value="level">Tri : Niveau</option>
+          <option value="hp">Tri : PV</option>
+          <option value="atk">Tri : Attaque</option>
+          <option value="def">Tri : Défense</option>
+          <option value="spa">Tri : Atq. Spé.</option>
+          <option value="spd">Tri : Déf. Spé.</option>
+          <option value="spe">Tri : Vitesse</option>
         </select>
         <label className="check">
           <input
@@ -279,7 +285,7 @@ export function CollectionPage() {
         </button>
       </div>
       <div className="toolbar stat-filter">
-        <span className="stat-filter-label">Stats</span>
+        <span className="stat-filter-label">Filtrer</span>
         <select
           value={metric}
           onChange={(e) => setMetric(e.target.value as Metric)}
@@ -321,6 +327,9 @@ export function CollectionPage() {
             Effacer
           </button>
         )}
+        <small className="stat-filter-hint">
+          Stats actuelles du meilleur exemplaire (étoiles, niveau, éveil).
+        </small>
       </div>
       <p className="count">
         {shown.length === groups.length
@@ -358,6 +367,11 @@ export function CollectionPage() {
                 <PokeSprite id={g.speciesId} shiny={g.shinyCount > 0} size={84} />
                 <span className="name">{s.name}</span>
                 <TypeDots types={s.types} />
+                {cardMetrics.map((m) => (
+                  <span key={m} className="card-metric">
+                    {metricLabel(m)} <b>{valueOf(g, m)}</b>
+                  </span>
+                ))}
                 {/* what sets the copies apart, on one line: the stars, the level of the best copy, then the awakening rank */}
                 <span className="card-foot">
                   <StarChip n={g.stars} />
@@ -546,7 +560,13 @@ function GroupDetail({
 
   return (
     <Modal onClose={onClose} className="detail-modal">
-      <SpeciesDetail speciesId={s.id} shiny={shiny} stars={group.stars} power={group.power} />
+      <SpeciesDetail
+        speciesId={s.id}
+        shiny={shiny}
+        stars={group.stars}
+        power={group.power}
+        owned={{ stats: group.stats, level: group.maxLevel }}
+      />
       <div className="dex-link-row">
         <button
           className="btn btn-ghost small"
