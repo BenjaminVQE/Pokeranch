@@ -48,16 +48,6 @@ export function RarityTag({ rarity }: { rarity: Rarity }) {
   );
 }
 
-export function Stars({ n, max = 6 }: { n: number; max?: number }) {
-  return (
-    <span className={`stars s${Math.min(n, max)}`} aria-label={`${n} étoiles`}>
-      {Array.from({ length: Math.min(n, max) }, (_, i) => (
-        <span key={i}>★</span>
-      ))}
-    </span>
-  );
-}
-
 export function PokeSprite({
   id,
   shiny,

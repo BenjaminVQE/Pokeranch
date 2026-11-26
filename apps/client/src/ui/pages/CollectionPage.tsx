@@ -213,7 +213,7 @@ export function CollectionPage() {
       }
       toast(
         r.fusions
-          ? `${r.fusions} fusion${r.fusions > 1 ? 's' : ''} !${r.best >= 2 ? ` (jusqu’à ${'★'.repeat(r.best)})` : ''}`
+          ? `${r.fusions} fusion${r.fusions > 1 ? 's' : ''} !${r.best >= 2 ? ` (jusqu’à ${r.best} ★)` : ''}`
           : 'Aucune fusion automatique possible.',
         r.fusions ? 'success' : 'info',
       );
@@ -462,7 +462,7 @@ function GroupDetail({
       // the copies fused away may have been in the team (or the partner): read them again, or the team keeps invisible places
       void qc.invalidateQueries({ queryKey: ['pve'] });
       sfx.shiny();
-      toast(`${s.name} passe à ${'★'.repeat(r.instance.stars)} !`, 'success');
+      toast(`${s.name} passe à ${r.instance.stars} ★ !`, 'success');
       onClose();
     });
 
@@ -564,6 +564,7 @@ function GroupDetail({
         speciesId={s.id}
         shiny={shiny}
         stars={group.stars}
+        awakening={group.awakening}
         power={group.power}
         owned={{ stats: group.stats, level: group.maxLevel }}
       />
@@ -586,8 +587,9 @@ function GroupDetail({
       {group.stars < FUSION.maxStars && (
         <div className="fusion-box">
           <h4>Fusion</h4>
-          <p>
-            {`${FUSION.copiesRequired} × ${s.name} ${'★'.repeat(group.stars)} → ${'★'.repeat(group.stars + 1)} (plus de stats : l’évolution se fait par niveau)`}
+          <p className="fusion-recipe">
+            {FUSION.copiesRequired} × {s.name} <StarChip n={group.stars} /> → <StarChip n={group.stars + 1} />{' '}
+            (plus de stats : l’évolution se fait par niveau)
           </p>
           <div className="fusion-progress">
             {Array.from({ length: FUSION.copiesRequired }, (_, i) => (

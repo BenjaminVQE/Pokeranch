@@ -2,8 +2,9 @@ import { MOVE_BY_SLUG, RARITY_COLOR, getSpecies, type BaseStats, type StatKey } 
 import { useState, type CSSProperties } from 'react';
 import { playCry, sfx } from '../../audio/sfx';
 import { artworkUrl, dexNumber } from '../../lib/assets';
-import { RarityTag, Stars, StatBar, TypeBadge } from './common';
+import { RarityTag, StatBar, TypeBadge } from './common';
 import { TalentInfo } from './TalentInfo';
+import { RankBadge } from './StarChip';
 
 const STAT_LABELS: [StatKey, string][] = [
   ['hp', 'PV'],
@@ -22,12 +23,14 @@ export function SpeciesDetail({
   speciesId,
   shiny = false,
   stars,
+  awakening,
   power,
   owned,
 }: {
   speciesId: number;
   shiny?: boolean;
   stars?: number;
+  awakening?: number;
   power?: number;
   /** The real stats of your copy (stars, level, awakening); without it, the species' base stats are shown */
   owned?: { stats: BaseStats; level: number };
@@ -45,7 +48,7 @@ export function SpeciesDetail({
           <h2>
             {s.name} {shiny && <span className="shiny-mark">✦</span>}
           </h2>
-          {stars !== undefined && <Stars n={stars} />}
+          {stars !== undefined && <RankBadge stars={stars} awakening={awakening} />}
           <div className="badges">
             {s.types.map((t) => (
               <TypeBadge key={t} type={t} />
