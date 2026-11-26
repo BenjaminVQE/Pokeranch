@@ -40,6 +40,25 @@ async function digsUsed(userId: string) {
   return Number((await redis.get(dayKey(userId))) ?? 0);
 }
 
+/** Admin: the digs a player has started today */
+export async function miningDigsOf(userId: string) {
+  return { used: Math.min(await digsUsed(userId), MINING.dailyDigs), perDay: MINING.dailyDigs };
+}
+
+/** Admin: gives digs back to a player for today (`amount` null = all of them); never below zero used */
+export async function giveMiningDigs(userId: string, amount: number | null) {
+  if (amount === null) await redis.del(dayKey(userId));
+  else
+    // In one step, so a dig started at the same moment is not lost (DECRBY keeps the expiry of the day's counter)
+    await redis.eval(
+      "local n = tonumber(redis.call('get', KEYS[1]) or '0') if n > 0 then redis.call('decrby', KEYS[1], math.min(n, tonumber(ARGV[1]))) end",
+      1,
+      dayKey(userId),
+      amount,
+    );
+  return miningDigsOf(userId);
+}
+
 /**
  * What the player is allowed to see of a session: the rock left on each tile, the slices of the items already dug out
  * and the details of the items already found. Never what is still buried (no hint: precision comes from what shows up).

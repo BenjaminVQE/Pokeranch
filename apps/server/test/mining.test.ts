@@ -16,6 +16,18 @@ afterAll(async () => {
 });
 
 describe('Mining', () => {
+  it('an admin can give digs back, never below zero used', async () => {
+    const { giveMiningDigs, miningDigsOf } = await import('../src/modules/mining/service');
+    const u = await newUser();
+    for (let i = 0; i < 3; i++) await finishDig(u, (await startDig(u)).session!.id);
+    expect((await miningDigsOf(u)).used).toBe(3);
+    expect((await giveMiningDigs(u, 1)).used).toBe(2);
+    expect((await getMining(u)).digsLeft).toBe(MINING.dailyDigs - 2);
+    expect((await giveMiningDigs(u, 10)).used).toBe(0);
+    await finishDig(u, (await startDig(u)).session!.id);
+    expect((await giveMiningDigs(u, null)).used).toBe(0);
+  });
+
   it('fossils are not in the Balls any more', () => {
     const pool = new Set(Object.values(PULL_POOL).flat());
     for (const id of FOSSIL_LINE_SPECIES) expect(pool.has(id)).toBe(false);

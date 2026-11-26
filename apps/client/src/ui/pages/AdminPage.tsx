@@ -662,6 +662,7 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
       {sec === 'prog' && (
         <>
           <RaidAttempts id={id} act={act} />
+          <MineDigs id={id} act={act} />
           <h5>
             Badges d'arène ({p.gymBadges} / {p.maxBadges})
           </h5>
@@ -1283,6 +1284,47 @@ function RaidAttempts({
           className="btn btn-red small"
           disabled={!data?.attempts}
           onClick={() => give(null, 'Tentatives du jour remises à zéro')}
+        >
+          Tout redonner
+        </button>
+      </div>
+    </>
+  );
+}
+
+/** The Mine digs of one player today, and a way to give them back (a number, or all of them) */
+function MineDigs({
+  id,
+  act,
+}: {
+  id: string;
+  act: (fn: () => Promise<unknown>, ok: string) => Promise<void>;
+}) {
+  const qc = useQueryClient();
+  const { data } = useQuery({
+    queryKey: ['admin-mine-digs', id],
+    queryFn: () => api.get<{ used: number; perDay: number }>(`/api/admin/players/${id}/mine-digs`),
+  });
+  const give = (amount: number | null, ok: string) =>
+    void act(async () => {
+      await api.post(`/api/admin/players/${id}/mine-digs`, { amount });
+      await qc.invalidateQueries({ queryKey: ['admin-mine-digs', id] });
+    }, ok);
+  return (
+    <>
+      <h5>Mine : {data ? `${data.used} / ${data.perDay} fouilles utilisées aujourd’hui` : 'fouilles'}</h5>
+      <div className="admin-actions">
+        <button
+          className="btn btn-ghost small"
+          disabled={!data?.used}
+          onClick={() => give(1, '1 fouille redonnée')}
+        >
+          Redonner 1 fouille
+        </button>
+        <button
+          className="btn btn-red small"
+          disabled={!data?.used}
+          onClick={() => give(null, 'Fouilles du jour remises à zéro')}
         >
           Tout redonner
         </button>

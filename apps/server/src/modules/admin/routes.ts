@@ -425,6 +425,24 @@ export async function adminRoutes(app: FastifyInstance) {
     const { raidAttemptsOf } = await import('../raid/service');
     return raidAttemptsOf(id.parse(req.params).id);
   });
+  // Gives Mine digs back to one player for today (a number, or all of them)
+  app.post('/api/admin/players/:id/mine-digs', async (req) => {
+    const b = z
+      .object({
+        amount: z.number().int().min(1).max(20).nullable(),
+        note: z.string().trim().max(200).default(''),
+      })
+      .parse(req.body);
+    const target = id.parse(req.params).id;
+    const { giveMiningDigs } = await import('../mining/service');
+    const r = await giveMiningDigs(target, b.amount);
+    await logAdmin(req.userId, 'mine_digs', { id: target, pseudo: '' }, { amount: b.amount, note: b.note });
+    return r;
+  });
+  app.get('/api/admin/players/:id/mine-digs', async (req) => {
+    const { miningDigsOf } = await import('../mining/service');
+    return miningDigsOf(id.parse(req.params).id);
+  });
   app.get('/api/admin/players/:id/bag', async (req) => playerBag(id.parse(req.params).id));
   app.post('/api/admin/players/:id/form-item', async (req) => {
     const b = z
