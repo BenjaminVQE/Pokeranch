@@ -15,6 +15,17 @@ export interface PatchNote {
  */
 export const PATCH_NOTES: PatchNote[] = [
   {
+    id: '2026-11-26b',
+    date: '26 novembre 2026',
+    title: 'Des objets rares à la Mine',
+    items: [
+      {
+        kind: 'new',
+        text: 'Mine : les objets de forme (Méga-Gemmes, Plaques, Orbes) peuvent maintenant être déterrés. C’est rare : environ une paroi sur cinquante en cache un.',
+      },
+    ],
+  },
+  {
     id: '2026-11-26a',
     date: '26 novembre 2026',
     title: 'Groupes de Raid ouverts et combat auto',

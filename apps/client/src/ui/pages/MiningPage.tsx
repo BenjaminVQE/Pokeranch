@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { FOSSILS, MINING, getSpecies, type MiningTool } from '@pokeranch/shared';
+import { FORM_ITEM_BY_SLUG, FOSSILS, MINING, getSpecies, type MiningTool } from '@pokeranch/shared';
 import { useEffect, useState } from 'react';
 import { api, ApiError } from '../../api/client';
 import { sfx } from '../../audio/sfx';
@@ -8,7 +8,7 @@ import { ItemIcon, PokeSprite } from '../components/common';
 
 interface FoundItem {
   index: number;
-  kind: 'fossil' | 'mineral';
+  kind: 'fossil' | 'mineral' | 'item';
   id: string;
   cells: number[];
   label: string;
@@ -19,6 +19,7 @@ interface FoundItem {
 interface Gains {
   pokedollars: number;
   fossils: { speciesId: number; shiny: boolean; isNew: boolean }[];
+  items: string[];
 }
 interface DigView {
   id: string;
@@ -73,7 +74,7 @@ export function MiningPage() {
   const setSession = (session: DigView | null) =>
     qc.setQueryData<MiningState>(['mining'], (old) => (old ? { ...old, session } : old));
   const refreshAll = () => {
-    for (const k of ['mining', 'player', 'collection', 'pokedex'])
+    for (const k of ['mining', 'player', 'collection', 'pokedex', 'bag'])
       void qc.invalidateQueries({ queryKey: [k] });
   };
   const fail = (e: unknown) => {
@@ -103,7 +104,10 @@ export function MiningPage() {
       const v = await api.post<DigView>(`/api/mining/${s.id}/hit`, { tool, x, y });
       setShake((n) => n + 1);
       sfx.bounce(0);
-      if (v.gains && (v.gains.pokedollars || v.gains.fossils.length)) {
+      if (v.gains && (v.gains.pokedollars || v.gains.fossils.length || v.gains.items.length)) {
+        for (const slug of v.gains.items)
+          toast(`Objet rare trouvé ! ${FORM_ITEM_BY_SLUG[slug]?.name ?? slug} est dans ton Sac.`, 'success');
+        if (v.gains.items.length) sfx.fanfare();
         if (v.gains.fossils.length) {
           sfx.fanfare();
           for (const f of v.gains.fossils)
@@ -111,7 +115,7 @@ export function MiningPage() {
               `Fossile trouvé ! ${getSpecies(f.speciesId).name} rejoint ta collection${f.isNew ? ' (nouveau)' : ''}.`,
               'success',
             );
-        } else {
+        } else if (v.gains.pokedollars) {
           sfx.coin(2);
         }
         if (v.gains.pokedollars) toast(`+${nf(v.gains.pokedollars)} ₽`, 'success');
@@ -149,9 +153,10 @@ export function MiningPage() {
       <h2>La mine</h2>
       <p className="mine-intro">
         Creuse la paroi pour trouver des <b>minerais</b> (revendus en Pokédollars) et des <b>fossiles</b> : un
-        fossile te donne un Pokémon préhistorique, qui n’existe plus dans les Balls. La fissure en haut
-        grandit à chaque coup : quand elle arrive au bout, la paroi s’effondre. Elle ne tient que quelques
-        dizaines de coups : frappe où tu as vu un morceau d’objet, pas au hasard.
+        fossile te donne un Pokémon préhistorique, qui n’existe plus dans les Balls. Très rarement, un objet
+        de forme (Méga-Gemme, Plaque, Orbe) y est aussi enfoui. La fissure en haut grandit à chaque coup :
+        quand elle arrive au bout, la paroi s’effondre. Elle ne tient que quelques dizaines de coups : frappe
+        où tu as vu un morceau d’objet, pas au hasard.
       </p>
 
       {!s && (
@@ -171,7 +176,13 @@ export function MiningPage() {
                     ) : (
                       <ItemIcon slug={f.item} size={32} />
                     )}
-                    <small>{f.kind === 'fossil' ? getSpecies(f.speciesId!).name : `+${f.value} ₽`}</small>
+                    <small>
+                      {f.kind === 'fossil'
+                        ? getSpecies(f.speciesId!).name
+                        : f.kind === 'item'
+                          ? f.label
+                          : `+${f.value} ₽`}
+                    </small>
                   </span>
                 ))}
               </div>

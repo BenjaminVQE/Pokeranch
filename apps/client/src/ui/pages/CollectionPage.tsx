@@ -597,7 +597,7 @@ function GroupDetail({
         <div className="forms-box">
           <h4>Formes</h4>
           <p className="hint dark">
-            Les objets de forme ne se trouvent que dans les Raids (les boss du Monde). Attache-en un à un
+            Les objets de forme se trouvent, très rarement, dans les Raids et à la Mine. Attache-en un à un
             exemplaire ci-dessous pour changer sa forme.
           </p>
           <div className="forms-list">

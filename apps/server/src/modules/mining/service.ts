@@ -1,16 +1,16 @@
 import { and, eq } from 'drizzle-orm';
 import {
-  FOSSIL_BY_SPECIES,
   GACHA,
   MINERAL_BY_KEY,
   MINING,
   blowTiles,
+  buriedInfo,
   generateDig,
   type MiningTool,
 } from '@pokeranch/shared';
 import { db, type Tx } from '../../db/client';
 import { miningSessions, pokemonInstances } from '../../db/schema';
-import { addPokedollars, lockWallet } from '../../lib/economy';
+import { addFormItem, addPokedollars, lockWallet } from '../../lib/economy';
 import { GameError } from '../../lib/errors';
 import { gameEvents } from '../../lib/events';
 import { redis } from '../../lib/redis';
@@ -54,34 +54,21 @@ export async function sessionView(s: Session, gains?: Gains) {
     const minX = Math.min(...xs);
     const minY = Math.min(...ys);
     const size = Math.max(Math.max(...xs) - minX, Math.max(...ys) - minY) + 1;
-    const item = it.kind === 'fossil' ? FOSSIL_BY_SPECIES[Number(it.id)]!.item : MINERAL_BY_KEY[it.id]!.item;
+    const { item } = buriedInfo(it);
     it.cells.forEach((c, k) => {
       if (s.layers[c] === 0) reveal[c] = { item, size, ox: xs[k]! - minX, oy: ys[k]! - minY };
     });
   });
   const found = s.found.map((n) => {
     const it = dig.items[n]!;
-    if (it.kind === 'fossil') {
-      const f = FOSSIL_BY_SPECIES[Number(it.id)]!;
-      return {
-        index: n,
-        kind: it.kind,
-        id: it.id,
-        cells: it.cells,
-        label: f.label,
-        item: f.item,
-        speciesId: Number(it.id),
-      };
-    }
-    const m = MINERAL_BY_KEY[it.id]!;
     return {
       index: n,
       kind: it.kind,
       id: it.id,
       cells: it.cells,
-      label: m.label,
-      item: m.item,
-      value: m.value,
+      ...buriedInfo(it),
+      ...(it.kind === 'fossil' ? { speciesId: Number(it.id) } : {}),
+      ...(it.kind === 'mineral' ? { value: MINERAL_BY_KEY[it.id]!.value } : {}),
     };
   });
   return {
@@ -102,6 +89,8 @@ export async function sessionView(s: Session, gains?: Gains) {
 export interface Gains {
   pokedollars: number;
   fossils: { speciesId: number; shiny: boolean; isNew: boolean }[];
+  /** Form items found (slugs): they go to the Bag */
+  items: string[];
 }
 
 export async function getMining(userId: string) {
@@ -158,6 +147,9 @@ async function pay(
       const v = MINERAL_BY_KEY[it.id]!.value;
       gains.pokedollars += v;
       await addPokedollars(tx, userId, v);
+    } else if (it.kind === 'item') {
+      await addFormItem(tx, userId, it.id, 1);
+      gains.items.push(it.id);
     } else {
       const speciesId = Number(it.id);
       const shiny = cryptoRandom() < 1 / GACHA.shinyOdds;
@@ -173,7 +165,7 @@ async function pay(
 
 /** One blow of the pickaxe or the hammer */
 export async function hit(userId: string, sessionId: string, tool: MiningTool, x: number, y: number) {
-  const gains: Gains = { pokedollars: 0, fossils: [] };
+  const gains: Gains = { pokedollars: 0, fossils: [], items: [] };
   const newSpecies: number[] = [];
   const view = await db.transaction(async (tx) => {
     await lockWallet(tx, userId);

@@ -1,3 +1,4 @@
+import { FORM_ITEMS, FORM_ITEM_BY_SLUG } from '../data';
 import { mulberry32 } from '../rng';
 
 /**
@@ -22,6 +23,11 @@ export const MINING = {
   /** Chance that a wall hides a fossil (each wall hides 3 or 4 minerals as well) */
   fossilChance: 0.45,
   minerals: 3,
+  /**
+   * Chance that a wall hides a form item (Mega Stone, Plate, Orb): rare on purpose, about one every ten days for a
+   * player who digs their 5 walls a day and uncovers it.
+   */
+  itemChance: 0.02,
   fossilLevel: 5,
 } as const;
 
@@ -159,9 +165,28 @@ const FOSSIL_SHAPES: [number, number][][] = [
   ],
 ];
 
+/** A form item takes 2×2 tiles, like a shard: nothing tells it apart before the rock comes off */
+const ITEM_SHAPE: [number, number][] = [
+  [0, 0],
+  [1, 0],
+  [0, 1],
+  [1, 1],
+];
+
+/** What a buried thing is called and which picture it has */
+export function buriedInfo(it: Pick<BuriedItem, 'kind' | 'id'>): { label: string; item: string } {
+  if (it.kind === 'fossil') {
+    const f = FOSSIL_BY_SPECIES[Number(it.id)]!;
+    return { label: f.label, item: f.item };
+  }
+  if (it.kind === 'item') return { label: FORM_ITEM_BY_SLUG[it.id]!.name, item: it.id };
+  const m = MINERAL_BY_KEY[it.id]!;
+  return { label: m.label, item: m.item };
+}
+
 export interface BuriedItem {
-  kind: 'fossil' | 'mineral';
-  /** Fossil: the species id as a string · mineral: its key */
+  kind: 'fossil' | 'mineral' | 'item';
+  /** Fossil: the species id as a string · mineral: its key · item: the form item's slug */
   id: string;
   /** Tile indexes (y × width + x) */
   cells: number[];
@@ -208,6 +233,12 @@ export function generateDig(seed: number): Dig {
     let x = rand() * total;
     const m = MINERALS.find((mm) => (x -= mm.weight) < 0) ?? MINERALS[0]!;
     place(m.shape, 'mineral', m.key);
+  }
+  // Rolled last, so that the walls of a given seed keep their rock, fossil and minerals where they were
+  if (rand() < MINING.itemChance) {
+    let x = rand() * FORM_ITEMS.reduce((s, i) => s + i.weight, 0);
+    const drop = FORM_ITEMS.find((i) => (x -= i.weight) < 0) ?? FORM_ITEMS[0]!;
+    place(ITEM_SHAPE, 'item', drop.slug);
   }
   return { layers, items };
 }

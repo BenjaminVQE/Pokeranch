@@ -26,7 +26,7 @@ export function BagView({ bag, onOpen }: { bag: Bag; onOpen?: (tab: 'collection'
         {!items.length ? (
           <p className="hint">
             Aucun objet de forme pour l’instant. Les Plaques, Orbes et Méga-Gemmes se trouvent, très rarement,
-            dans les Raids : ils donnent une Méga-Évolution ou une forme spéciale à un Pokémon.
+            dans les Raids et à la Mine : ils donnent une Méga-Évolution ou une forme spéciale à un Pokémon.
           </p>
         ) : (
           <div className="bag-grid wide">

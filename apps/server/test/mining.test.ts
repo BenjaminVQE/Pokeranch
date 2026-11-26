@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { MINING, PULL_POOL, FOSSIL_LINE_SPECIES, generateDig } from '@pokeranch/shared';
+import { FORM_ITEM_BY_SLUG, FOSSIL_LINE_SPECIES, MINING, PULL_POOL, generateDig } from '@pokeranch/shared';
 import { db, sql } from '../src/db/client';
-import { miningSessions, pokemonInstances, wallets } from '../src/db/schema';
+import { formItems, miningSessions, pokemonInstances, wallets } from '../src/db/schema';
 import { redis } from '../src/lib/redis';
 import { upsertUser } from '../src/modules/auth/service';
 import { finishDig, getMining, hit, startDig } from '../src/modules/mining/service';
@@ -59,6 +59,35 @@ describe('Mining', () => {
     expect(expected.length).toBeLessThanOrEqual(dig.items.length);
     const fossils = await db.select().from(pokemonInstances).where(eq(pokemonInstances.userId, u));
     expect(fossils.length).toBe(after!.found.filter((n) => dig.items[n]!.kind === 'fossil').length);
+  });
+
+  it('a form item is rare, and goes to the Bag when dug out', async () => {
+    const N = 5000;
+    const withItem: number[] = [];
+    for (let seed = 1; seed <= N; seed++)
+      if (generateDig(seed).items.some((i) => i.kind === 'item')) withItem.push(seed);
+    expect(withItem.length / N).toBeGreaterThan(MINING.itemChance / 2);
+    expect(withItem.length / N).toBeLessThan(MINING.itemChance * 1.5);
+
+    const u = await newUser();
+    const { session } = await startDig(u);
+    const seed = withItem[0]!;
+    const dig = generateDig(seed);
+    const buried = dig.items.find((i) => i.kind === 'item')!;
+    expect(FORM_ITEM_BY_SLUG[buried.id]).toBeDefined();
+    // A wall with an item, only the item left to uncover
+    const layers = Array.from({ length: MINING.width * MINING.height }, (_, c) =>
+      buried.cells.includes(c) ? 1 : dig.layers[c]!,
+    );
+    await db.update(miningSessions).set({ seed, layers }).where(eq(miningSessions.id, session!.id));
+    let got: string[] = [];
+    for (const c of buried.cells) {
+      const v = await hit(u, session!.id, 'pick', c % MINING.width, Math.floor(c / MINING.width));
+      got = got.concat(v.gains!.items);
+    }
+    expect(got).toEqual([buried.id]);
+    const [row] = await db.select().from(formItems).where(eq(formItems.userId, u));
+    expect(row).toMatchObject({ item: buried.id, quantity: 1 });
   });
 
   it('the wall collapses when its strength is gone, and a finished dig refuses more blows', async () => {
