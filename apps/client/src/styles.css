@@ -11904,3 +11904,129 @@ body:has(.auto-lock) .toasts {
     min-height: 220px;
   }
 }
+
+/*
+ * Small screens (low laptop windows, phones, phones on their side): the top of the team / Raid pickers was taking the whole
+ * height, leaving no room for the list and cutting « Valider » off. Everything above the list is made compact, and the window
+ * itself scrolls if it still does not fit.
+ */
+@media (max-height: 860px), (max-width: 560px) {
+  .modal.team-picker {
+    padding: 12px;
+    overflow-y: auto;
+  }
+  .modal.team-picker > h2 {
+    margin: 0 0 6px;
+    font-size: 15px;
+  }
+  .modal.team-picker > h2 + .hint {
+    display: none;
+  }
+  .team-picker .hint.dark {
+    margin: 0 0 4px;
+    font-size: 11px;
+  }
+  .team-picker .team-slots {
+    margin: 0 0 6px;
+  }
+  .team-picker .light-input {
+    margin-bottom: 0;
+  }
+  .team-picker .picker-filters {
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+  .team-picker .picker-filters .light-input,
+  .team-picker .picker-filters select {
+    padding: 5px 6px;
+    font-size: 12px;
+  }
+  .team-picker .picker-filters .light-input {
+    flex: 1 1 110px;
+    width: auto;
+    min-width: 110px;
+  }
+  .team-picker .picker-filters .check {
+    font-size: 12px;
+    gap: 3px;
+    margin: 0;
+    white-space: nowrap;
+  }
+  .team-picker .dex-types.light,
+  .team-picker .rarity-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin-bottom: 4px;
+    padding-bottom: 4px;
+    scrollbar-width: thin;
+  }
+  .team-picker .dex-types.light .dex-type,
+  .team-picker .rarity-chips .chip {
+    flex: none;
+  }
+  .modal.team-picker > .picker-grid {
+    min-height: 200px;
+    margin-bottom: 8px;
+  }
+  /* « Valider » stays at the bottom of the window, even when the window scrolls */
+  .modal.team-picker > .btn {
+    position: sticky;
+    bottom: 0;
+    z-index: 4;
+    align-self: stretch;
+  }
+}
+
+/* Low but wide: each place of the team on one short line (picture, name and stars, arrows below) */
+@media (max-height: 860px) and (min-width: 561px) {
+  .team-picker .team-slot {
+    flex-direction: row;
+    min-height: 0;
+    justify-content: center;
+    gap: 6px;
+    padding: 3px 30px;
+  }
+  .team-picker .team-slot > .poke-sprite,
+  .team-picker .team-slot > img {
+    width: 36px;
+    height: 36px;
+  }
+  .team-picker .team-slot .slot-name small {
+    display: none;
+  }
+  .team-picker .team-slot.filled {
+    padding-bottom: 20px;
+  }
+  .team-picker .team-slot.empty {
+    min-height: 52px;
+  }
+  .team-picker .slot-move {
+    bottom: 2px;
+  }
+}
+
+/* Phone: smaller pictures in the places of the team */
+@media (max-width: 560px) {
+  .team-picker .team-slot > .poke-sprite,
+  .team-picker .team-slot > img {
+    width: 34px;
+    height: 34px;
+  }
+  .team-picker .team-slot .pick-order,
+  .team-picker .slot-remove {
+    top: 3px;
+  }
+  .modal.team-picker > .btn {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+}
+
+/* Phone on its side: the window scrolls, a thin « Valider » hides as little of the list as possible */
+@media (max-height: 500px) {
+  .modal.team-picker > .btn {
+    align-self: flex-end;
+    padding: 6px 14px;
+    font-size: 11px;
+  }
+}

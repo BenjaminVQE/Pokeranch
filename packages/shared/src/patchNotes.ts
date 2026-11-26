@@ -20,6 +20,10 @@ export const PATCH_NOTES: PatchNote[] = [
     title: 'Groupes de Raid ouverts et combat auto',
     items: [
       {
+        kind: 'fix',
+        text: 'Petits écrans : la fenêtre de choix de l’équipe (et du partenaire ou du Raid) est plus compacte, pour que la liste des Pokémon reste visible et le bouton « Valider » accessible.',
+      },
+      {
         kind: 'improved',
         text: 'Raid : une pastille sur l’icône du menu indique le nombre de groupes du Raid du jour qui ont encore une place.',
       },
