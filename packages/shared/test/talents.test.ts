@@ -254,3 +254,17 @@ describe('talent description', () => {
     expect(talentOf(id('Lugia')).description).toContain('−10 %'); // Légendaire ×2 on Pression's −5 %
   });
 });
+
+describe('fallen teammate talents', () => {
+  it('are raised for the rare and epic carriers only, with their stat, and the text says what the fight gives', () => {
+    const mods = (id: number) => talentBattle(id, 6).mods[0];
+    // Zéroïd (epic, ×2), Lucario (rare, ×1,4), Riolu (common, unchanged)
+    expect(mods(793).revenge).toBeCloseTo(0.27);
+    expect(mods(793).stat.atk).toBeCloseTo(0.15);
+    expect(mods(448).revenge).toBeCloseTo(0.189);
+    expect(mods(448).stat.def).toBeCloseTo(0.105);
+    expect(mods(447).revenge).toBeCloseTo(0.135);
+    expect(talentOf(793, 6).description).toContain('+27 % de dégâts par équipier K.O.');
+    expect(talentOf(793, 6).description).toContain('Attaque +15 %');
+  });
+});

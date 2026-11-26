@@ -190,7 +190,8 @@ const revenge = (value = T.revenge): TalentDef => {
   const v = value * 0.6;
   return {
     mine: (m) => (m.revenge += v),
-    description: `+${pct(v)} de dégâts par équipier K.O. (2 au maximum)`,
+    // (one decimal: rounding 4,5 % to 5 % before the stars and the rarity showed more than the fight gave)
+    description: `+${String(Math.round(v * 1000) / 10).replace('.', ',')} % de dégâts par équipier K.O. (2 au maximum)`,
   };
 };
 const shield = (value = T.shield): TalentDef => {
@@ -606,6 +607,20 @@ export const talentScale = (stars: number) => 1 + T.starScale * (Math.max(1, sta
 /** Mauvais Rêve (Darkrai): 15 % at 1★, +3 points per star, 30 % at 6★ */
 export const badDreamsLifesteal = (stars: number) => 0.12 + 0.03 * Math.min(6, Math.max(1, stars));
 
+/**
+ * The « per fallen teammate » talents are little used: their bonus and the stat that goes with it (Attaque, Défense…) are
+ * raised for the harder-to-get carriers. Easy species stay as they are; Fabuleux and Legendary already have their own factor.
+ */
+export const REVENGE_BOOST: Partial<Record<string, number>> = { rare: 1.4, epic: 2 };
+const revengeBoost = (speciesId: number) => {
+  const sp = getSpecies(speciesId);
+  const probe = emptyMods();
+  definition(speciesId).mine?.(probe);
+  return probe.revenge > 0 ? (REVENGE_BOOST[sp.rarity] ?? 1) : 1;
+};
+/** The same boost in the description: only the parts about fallen teammates and the team's own stat */
+const boostedPart = /K\.O\.|^(PV|Attaque|Défense|Vitesse)( Spéciale)? \+/;
+
 /** Total strength of a partner's talent: its stars, and how rare the species is (Legendary ×2, Fabuleux ×1,5) */
 export const partnerScale = (speciesId: number, stars: number) =>
   talentScale(stars) * (T.rarityScale[getSpecies(speciesId).rarity] ?? 1);
@@ -677,7 +692,13 @@ export function talentOf(speciesId: number, stars = 1): Talent {
     description:
       sp.ability === 'bad-dreams'
         ? `Récupère ${Math.round(badDreamsLifesteal(stars) * 100)} % des dégâts infligés`
-        : capResistText(scaleDescription(def.description, k), def.resistCap),
+        : capResistText(
+            def.description
+              .split(' · ')
+              .map((part) => scaleDescription(part, boostedPart.test(part) ? k * revengeBoost(speciesId) : k))
+              .join(' · '),
+            def.resistCap,
+          ),
     weather: def.weather ?? null,
     rewards,
     scale: k,
@@ -701,6 +722,11 @@ export function talentBattle(
   const k = partnerScale(speciesId, stars);
   scaleMods(mine, k);
   scaleMods(theirs, k);
+  const boost = revengeBoost(speciesId);
+  if (boost !== 1) {
+    mine.revenge *= boost;
+    for (const st of Object.keys(mine.stat) as StatKey[]) mine.stat[st]! *= boost;
+  }
   if (getSpecies(speciesId).ability === 'bad-dreams') mine.lifesteal = badDreamsLifesteal(stars);
   if (def.resistCap !== undefined)
     for (const t of Object.keys(mine.resist) as TypeSlug[])

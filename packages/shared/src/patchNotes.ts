@@ -20,6 +20,10 @@ export const PATCH_NOTES: PatchNote[] = [
     title: 'Des objets rares à la Mine et classement du Raid',
     items: [
       {
+        kind: 'balance',
+        text: 'Talents « dégâts par équipier K.O. » (Boost Chimère, Impassible, Acharné…) renforcés en partenaire, ainsi que la statistique qui les accompagne : +40 % pour les Pokémon rares, doublés pour les épiques.',
+      },
+      {
         kind: 'improved',
         text: 'Raid : le classement du jour montre maintenant le Pokémon utilisé par chaque joueur (pour les combats lancés à partir de cette mise à jour).',
       },
