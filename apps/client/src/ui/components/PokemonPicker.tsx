@@ -23,8 +23,24 @@ import { TypeFilter, hasTypes } from './TypeFilter';
 type Sort = 'power' | 'level' | 'stars' | 'dex' | 'rarity';
 const LEVEL_STEPS = [1, 10, 20, 30, 50, 70, 100];
 
+/** Does this Pokémon answer the search? By name; with `talents`, also by its talent (name or effect), word by word */
+function matches(m: Instance, q: string, talents: boolean): boolean {
+  const name = plain(getSpecies(m.speciesId).name);
+  if (!talents) return name.includes(plain(q));
+  const t = talentOf(m.speciesId, m.stars);
+  const text = `${name} ${plain(t.name)} ${plain(t.description)}`;
+  return plain(q)
+    .split(/\s+/)
+    .every((word) => text.includes(word));
+}
+
 /** Search + sort + level / rarity / type / shiny filters, shared by every Pokémon picker */
-export function usePokemonFilters(list: Instance[] | undefined, exclude: string[] = [], world = false) {
+export function usePokemonFilters(
+  list: Instance[] | undefined,
+  exclude: string[] = [],
+  world = false,
+  talents = false,
+) {
   const [q, setQ] = useState('');
   const [rarity, setRarity] = useState<Rarity | ''>('');
   const [types, setTypes] = useState<TypeSlug[]>([]);
@@ -50,7 +66,7 @@ export function usePokemonFilters(list: Instance[] | undefined, exclude: string[
     return (
       [...(list ?? [])]
         .filter((m) => !exclude.includes(m.id))
-        .filter((m) => !q || plain(getSpecies(m.speciesId).name).includes(plain(q)))
+        .filter((m) => !q || matches(m, q, talents))
         .filter((m) => !rarity || getSpecies(m.speciesId).rarity === rarity)
         .filter((m) => hasTypes(getSpecies(m.speciesId).types, types))
         .filter((m) => m.level >= minLevel)
@@ -59,13 +75,14 @@ export function usePokemonFilters(list: Instance[] | undefined, exclude: string[
         // Favourites first, then the chosen order
         .sort((a, b) => Number(b.favorite) - Number(a.favorite) || cmp[sort](a, b))
     );
-  }, [list, q, exclude.join(','), rarity, types, minLevel, sort, shinyOnly, favOnly, world]);
+  }, [list, q, exclude.join(','), rarity, types, minLevel, sort, shinyOnly, favOnly, world, talents]);
 
   const bar = (
     <>
       <div className="picker-filters">
         <input
-          placeholder="Rechercher…"
+          placeholder={talents ? 'Nom, talent, effet…' : 'Rechercher…'}
+          aria-label={talents ? 'Rechercher par nom, talent ou effet' : 'Rechercher par nom'}
           value={q}
           onChange={(e) => setQ(e.target.value)}
           className="light-input"
@@ -189,7 +206,7 @@ export function PokemonPicker({
   unique?: boolean;
   /** World mode: the power shown (and the default sort) is the World power, where level counts for much less */
   world?: boolean;
-  /** Partner choice: hovering (or focusing) a Pokémon shows its talent */
+  /** Partner choice: each card names its talent (shown in full on hover or focus) and the search covers talents */
   talents?: boolean;
   onPick: (m: Instance) => void;
   onClose: () => void;
@@ -221,7 +238,7 @@ export function PokemonPicker({
     for (const [k, m] of best) counts.set(m.id, n.get(k) ?? 1);
     return { entries: [...best.values()], counts };
   }, [list, exclude.join(','), unique, minStars]);
-  const { sorted, bar } = usePokemonFilters(entries, [], world);
+  const { sorted, bar } = usePokemonFilters(entries, [], world, talents);
   const { visible, sentinel } = useProgressive(sorted);
 
   return (
@@ -259,6 +276,7 @@ export function PokemonPicker({
               <small>
                 Niv. {m.level} · {RARITY_LABEL[s.rarity]}
               </small>
+              {talents && <span className="pick-talent">{talentOf(m.speciesId, m.stars).name}</span>}
               {world && <PowerTag value={worldPower(m.speciesId, m.stars, m.level, m.awakening ?? 0)} />}
               <RankBadge stars={m.stars} awakening={m.awakening ?? 0} />
             </button>

@@ -15,6 +15,17 @@ export interface PatchNote {
  */
 export const PATCH_NOTES: PatchNote[] = [
   {
+    id: '2026-11-26c',
+    date: '26 novembre 2026',
+    title: 'Chercher un partenaire par talent',
+    items: [
+      {
+        kind: 'improved',
+        text: 'Choix du partenaire : la recherche trouve aussi un talent ou un effet (« Intimidation », « vitesse », « Pokédollars »…), et chaque carte affiche le nom du talent, aussi sur mobile.',
+      },
+    ],
+  },
+  {
     id: '2026-11-26b',
     date: '26 novembre 2026',
     title: 'Des objets rares à la Mine et classement du Raid',
