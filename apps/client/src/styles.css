@@ -12054,3 +12054,30 @@ body:has(.auto-lock) .toasts {
   opacity: 0.8;
   font-size: 11px;
 }
+
+/* Talent shown while hovering a Pokémon in the partner choice (above the modal) */
+.talent-pop {
+  position: fixed;
+  z-index: 10000;
+  pointer-events: none;
+  padding: 8px 10px;
+  border: 2px solid #2b2b3a;
+  border-radius: 10px;
+  background: #fffdf5;
+  color: #2b2b3a;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 35%);
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.talent-pop p {
+  margin: 4px 0 0;
+}
+.talent-pop small {
+  display: block;
+  margin-top: 4px;
+  opacity: 0.7;
+}
+.talent-pop .talent-name {
+  color: #4f46e5;
+}

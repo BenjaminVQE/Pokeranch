@@ -561,6 +561,7 @@ export function ProfileView({ data, editable }: { data: Profile; editable: boole
       {picker && (
         <PokemonPicker
           title={picker.kind === 'partner' ? 'Choisis ton partenaire' : 'Ajouter à la vitrine'}
+          talents={picker.kind === 'partner'}
           exclude={picker.kind === 'showcase' ? ids.filter((_, i) => i !== picker.slot) : []}
           onClose={() => setPicker(null)}
           onPick={(m) => {

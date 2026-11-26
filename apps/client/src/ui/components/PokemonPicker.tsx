@@ -5,10 +5,12 @@ import {
   computePower,
   worldPower,
   getSpecies,
+  talentOf,
   type Rarity,
   type TypeSlug,
 } from '@pokeranch/shared';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
 import { useAwakeningTuning, useCollection } from '../../api/hooks';
 import type { Instance } from '../../api/types';
 import { Modal, PokeSprite } from './common';
@@ -145,12 +147,39 @@ export function useProgressive<T>(items: T[], page = PAGE) {
   };
 }
 
+const TALENT_POP_WIDTH = 260;
+
+/** Floating card next to the hovered Pokémon: its talent as a partner, at its own star level */
+function TalentPop({ mon, anchor }: { mon: Instance; anchor: DOMRect }) {
+  const t = talentOf(mon.speciesId, mon.stars);
+  const left = Math.max(
+    8,
+    Math.min(anchor.left + anchor.width / 2 - TALENT_POP_WIDTH / 2, window.innerWidth - TALENT_POP_WIDTH - 8),
+  );
+  // Above the card, or below it when the card is near the top of the screen
+  const place =
+    anchor.top > 160 ? { bottom: window.innerHeight - anchor.top + 6 } : { top: anchor.bottom + 6 };
+  return createPortal(
+    <div className="talent-pop" style={{ left, width: TALENT_POP_WIDTH, ...place }} role="tooltip">
+      <b className="talent-name">{t.name}</b>
+      <p>{t.description}</p>
+      {t.scale > 1 && (
+        <small>
+          Puissance ×{t.scale.toFixed(1).replace('.', ',')} ({mon.stars}★)
+        </small>
+      )}
+    </div>,
+    document.body,
+  );
+}
+
 /** Pick one Pokémon from your collection, with rarity / level filters. */
 export function PokemonPicker({
   title,
   exclude = [],
   unique = true,
   world = false,
+  talents = false,
   onPick,
   onClose,
 }: {
@@ -160,9 +189,15 @@ export function PokemonPicker({
   unique?: boolean;
   /** World mode: the power shown (and the default sort) is the World power, where level counts for much less */
   world?: boolean;
+  /** Partner choice: hovering (or focusing) a Pokémon shows its talent */
+  talents?: boolean;
   onPick: (m: Instance) => void;
   onClose: () => void;
 }) {
+  const [hover, setHover] = useState<{ mon: Instance; anchor: DOMRect } | null>(null);
+  const show = (mon: Instance, el: HTMLElement) => {
+    if (talents) setHover({ mon, anchor: el.getBoundingClientRect() });
+  };
   const { data: list } = useCollection();
   const { minStars } = useAwakeningTuning();
   // `unique`: one entry per species / star level / shiny, the best copy (duplicates are hidden).
@@ -193,7 +228,7 @@ export function PokemonPicker({
     <Modal onClose={onClose} className="team-picker">
       <h2>{title}</h2>
       {bar}
-      <div className="picker-grid">
+      <div className="picker-grid" onScroll={() => setHover(null)}>
         {visible.map((m) => {
           const s = getSpecies(m.speciesId);
           return (
@@ -202,6 +237,10 @@ export function PokemonPicker({
               className="picker-item"
               style={{ '--rc': RARITY_COLOR[s.rarity] } as CSSProperties}
               onClick={() => onPick(m)}
+              onMouseEnter={(e) => show(m, e.currentTarget)}
+              onMouseLeave={() => setHover(null)}
+              onFocus={(e) => show(m, e.currentTarget)}
+              onBlur={() => setHover(null)}
             >
               <AttackStyleIcon speciesId={m.speciesId} />
               {!unique && (counts.get(m.id) ?? 1) > 1 && (
@@ -228,6 +267,7 @@ export function PokemonPicker({
         {sentinel}
         {sorted.length === 0 && <p className="hint dark">Aucun Pokémon ne correspond aux filtres.</p>}
       </div>
+      {hover && <TalentPop mon={hover.mon} anchor={hover.anchor} />}
     </Modal>
   );
 }

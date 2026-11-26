@@ -244,6 +244,7 @@ function PartnerBonus({ pve }: { pve: PveState }) {
       {picking && (
         <PokemonPicker
           title="Choisis ton partenaire"
+          talents
           onClose={() => setPicking(false)}
           onPick={(m) => {
             setPicking(false);

@@ -31,6 +31,10 @@ export const PATCH_NOTES: PatchNote[] = [
         kind: 'new',
         text: 'Mine : les objets de forme (Méga-Gemmes, Plaques, Orbes) peuvent maintenant être déterrés. C’est rare : environ une paroi sur cinquante en cache un.',
       },
+      {
+        kind: 'improved',
+        text: 'Choix du partenaire : survole un Pokémon avec la souris pour voir son talent, à son nombre d’étoiles.',
+      },
     ],
   },
   {
