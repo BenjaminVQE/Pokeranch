@@ -15,6 +15,17 @@ export interface PatchNote {
  */
 export const PATCH_NOTES: PatchNote[] = [
   {
+    id: '2026-11-26c',
+    date: '26 novembre 2026',
+    title: 'PokéRanch se trouve sur Google',
+    items: [
+      {
+        kind: 'improved',
+        text: 'La page d’accueil du jeu peut maintenant être trouvée dans les moteurs de recherche. Les profils des joueurs et le reste du site restent hors des résultats.',
+      },
+    ],
+  },
+  {
     id: '2026-11-26b',
     date: '26 novembre 2026',
     title: 'Des objets rares à la Mine et classement du Raid',

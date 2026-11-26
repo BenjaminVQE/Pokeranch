@@ -1,2 +1,13 @@
+# Only the home page is meant to be found: no player page, no API, no game picture
 User-agent: *
+Allow: /$
+# what the home page needs to be displayed and previewed
+Allow: /bundle/
+Allow: /favicon.svg
+Allow: /logo-
+Allow: /og-image.png
+Allow: /manifest.webmanifest
+Allow: /sitemap.xml
 Disallow: /
+
+Sitemap: https://pokeranch.fr/sitemap.xml

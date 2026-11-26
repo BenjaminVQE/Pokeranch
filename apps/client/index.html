@@ -3,21 +3,21 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="robots" content="noindex, nofollow" />
     <meta name="theme-color" content="#dc2626" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="/logo-32.png" />
     <link rel="apple-touch-icon" href="/logo-180.png" />
-    <title>PokéRanch : le jeu de collection de Pokémon</title>
+    <title>PokéRanch : jeu de collection Pokémon gratuit (fan game)</title>
     <meta
       name="description"
-      content="Ouvre des Balls, collectionne et fusionne tes Pokémon, relève les arènes, grimpe la Tour de Combat, puis fonde ta ville et conquiers le Monde avec ta guilde. 100 % gratuit."
+      content="PokéRanch est un fan game Pokémon gratuit sur navigateur : ouvre des Balls, collectionne et fusionne tes Pokémon, relève les arènes, fais des Raids entre joueurs et conquiers le Monde avec ta guilde."
     />
+    <link rel="canonical" href="https://pokeranch.fr/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="PokéRanch" />
     <meta property="og:locale" content="fr_FR" />
     <meta property="og:url" content="https://pokeranch.fr/" />
-    <meta property="og:title" content="PokéRanch : le jeu de collection de Pokémon" />
+    <meta property="og:title" content="PokéRanch : jeu de collection Pokémon gratuit (fan game)" />
     <meta
       property="og:description"
       content="Ouvre des Balls, collectionne et fusionne tes Pokémon, relève les arènes, grimpe la Tour de Combat, puis fonde ta ville et conquiers le Monde avec ta guilde. 100 % gratuit."
@@ -25,17 +25,67 @@
     <meta property="og:image" content="https://pokeranch.fr/og-image.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="PokéRanch : le jeu de collection de Pokémon" />
+    <meta property="og:image:alt" content="PokéRanch : jeu de collection Pokémon gratuit (fan game)" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="PokéRanch : le jeu de collection de Pokémon" />
+    <meta name="twitter:title" content="PokéRanch : jeu de collection Pokémon gratuit (fan game)" />
     <meta
       name="twitter:description"
       content="Collectionne, combats, fonde ta ville et conquiers le Monde. 100 % gratuit."
     />
     <meta name="twitter:image" content="https://pokeranch.fr/og-image.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": ["VideoGame", "WebApplication"],
+        "name": "PokéRanch",
+        "url": "https://pokeranch.fr/",
+        "description": "PokéRanch est un fan game Pokémon gratuit sur navigateur : ouvre des Balls, collectionne et fusionne tes Pokémon, relève les arènes, fais des Raids entre joueurs et conquiers le Monde avec ta guilde.",
+        "image": "https://pokeranch.fr/og-image.png",
+        "inLanguage": "fr",
+        "applicationCategory": "GameApplication",
+        "operatingSystem": "Web",
+        "gamePlatform": "Navigateur web",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" }
+      }
+    </script>
+    <style>
+      /* What is shown while the game loads (and read by search engines): replaced as soon as the game starts */
+      body {
+        background: #0f172a;
+      }
+      .boot {
+        max-width: 640px;
+        margin: 0 auto;
+        padding: 15vh 16px 32px;
+        color: #e2e8f0;
+        font-family: system-ui, sans-serif;
+        line-height: 1.6;
+        text-align: center;
+      }
+      .boot a {
+        color: #93c5fd;
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <main class="boot">
+        <h1>PokéRanch, le jeu de collection de Pokémon</h1>
+        <p>PokéRanch est un fan game Pokémon gratuit sur navigateur : ouvre des Balls, collectionne et fusionne tes Pokémon, relève les arènes, fais des Raids entre joueurs et conquiers le Monde avec ta guilde.</p>
+        <h2>Ce que tu peux faire</h2>
+        <p>
+          Collectionner les Pokémon et les chromatiques, compléter ton Pokédex, fusionner les doublons, affronter les
+          arènes et la Tour de Combat, creuser à la Mine, rejoindre des Raids et fonder ta ville.
+        </p>
+        <p>Gratuit, sans publicité et sans téléchargement.</p>
+        <p>
+          <small>
+            Fan game non officiel, non affilié à Nintendo / The Pokémon Company.
+            <a href="#/mentions">Mentions légales</a>
+          </small>
+        </p>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -13,7 +13,7 @@ export default defineConfig({
       manifest: {
         name: 'PokéRanch',
         short_name: 'PokéRanch',
-        description: 'Fan game privé',
+        description: 'Fan game Pokémon gratuit et non officiel : collection, arènes, Raids',
         theme_color: '#dc2626',
         background_color: '#0f172a',
         display: 'standalone',
