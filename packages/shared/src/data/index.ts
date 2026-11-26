@@ -8,6 +8,7 @@ import formsJson from './forms.json';
 import regionalJson from './regional-forms.json';
 import megaItemsJson from './form-items.json';
 import { HAND_FORM_ITEMS, type FormItem } from '../config/forms';
+import { MOVE_POOL } from './move-pool';
 
 export const SPECIES = pokemonJson as SpeciesData[];
 export const TYPES = typesJson as TypeData[];
@@ -33,6 +34,45 @@ export const REGIONAL_GEN: Record<'alola' | 'galar' | 'hisui' | 'paldea', number
 /** The regional forms listed in the Pokédex of a region (generation) */
 export const regionalsOfGen = (g: number) => REGIONAL_FORMS.filter((s) => REGIONAL_GEN[s.region!] === g);
 const speciesById = new Map([...SPECIES, ...FORMS, ...REGIONAL_FORMS].map((s) => [s.id, s]));
+
+/** Attack and Special Attack this close (share of the higher one): the species hits both ways */
+export const MIXED_ATTACKER_GAP = 0.1;
+
+/**
+ * The data gives each species its moves in one category, the one of its higher attacking stat. When the two stats are
+ * about equal, one of the moves is traded for its counterpart of the other category (same type, same strength): the one
+ * that gains the most power by it (or loses the least), the second move when it makes no difference. A species with a
+ * single move gets the counterpart as a second one.
+ */
+{
+  const moveBySlug = new Map(MOVES.map((m) => [m.slug, m]));
+  const strength = (slug: string) => {
+    const m = moveBySlug.get(slug)!;
+    return (m.power * (m.accuracy ?? 100)) / 100;
+  };
+  const counterpart = (slug: string): string | null => {
+    for (const pool of Object.values(MOVE_POOL))
+      for (const tier of [0, 1] as const) {
+        if (pool.physical[tier] === slug) return pool.special[tier];
+        if (pool.special[tier] === slug) return pool.physical[tier];
+      }
+    return null;
+  };
+  for (const s of speciesById.values()) {
+    const { atk, spa } = s.stats;
+    if (Math.abs(atk - spa) > MIXED_ATTACKER_GAP * Math.max(atk, spa)) continue;
+    if (new Set(s.moves.map((m) => moveBySlug.get(m)?.category)).size !== 1) continue;
+    const swaps = s.moves
+      .map((slug, i) => ({ i, to: counterpart(slug), slug }))
+      .filter((x): x is { i: number; to: string; slug: string } => x.to !== null)
+      .map((x) => ({ ...x, gain: strength(x.to) - strength(x.slug) }))
+      .sort((a, b) => b.gain - a.gain || b.i - a.i);
+    const best = swaps[0];
+    if (!best) continue;
+    if (s.moves.length === 1) s.moves = [...s.moves, best.to];
+    else s.moves = s.moves.map((m, i) => (i === best.i ? best.to : m));
+  }
+}
 /**
  * Evolutions that only exist from a regional form in the games: Galar's Linéon (not Hoenn's) evolves into Ixon, Galar's
  * M. Mime into M. Glaquette, and so on. [evolution, regional form it really comes from]. The data files list them under

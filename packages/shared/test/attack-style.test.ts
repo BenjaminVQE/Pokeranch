@@ -6,7 +6,7 @@ describe('attackStyle (physical / special at a glance)', () => {
     expect(attackStyle(491)).toBe('special'); // Darkrai: Vibrobscur, Mégaphone
     expect(attackStyle(6)).toBe('special'); // Dracaufeu: Lance-Flammes, Lame d'Air
     expect(attackStyle(150)).toBe('special'); // Mewtwo
-    expect(attackStyle(151)).toBe('physical'); // Mew: its two moves are physical
+    expect(attackStyle(151)).toBe('mixed'); // Mew: 100 / 100, Psyko and Plaquage
     expect(attackStyle(384)).toBe('physical'); // Rayquaza: Griffe Draco, Rapace
   });
 

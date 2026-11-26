@@ -20,6 +20,10 @@ export const PATCH_NOTES: PatchNote[] = [
     title: 'Recherche de partenaire et stats de la Collection',
     items: [
       {
+        kind: 'balance',
+        text: 'Les Pokémon dont l’Attaque et l’Atq. Spé. sont presque égales (Cancrelove, Mew, Rayquaza…) ont maintenant une attaque physique et une attaque spéciale.',
+      },
+      {
         kind: 'improved',
         text: 'Choix du partenaire : la recherche trouve aussi un talent ou un effet (« Intimidation », « vitesse », « Pokédollars »…), et chaque carte affiche le nom du talent, aussi sur mobile.',
       },
