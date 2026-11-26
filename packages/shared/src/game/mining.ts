@@ -64,12 +64,19 @@ export interface Mineral {
   weight: number;
 }
 export const MINERALS: Mineral[] = [
-  { key: 'heart-scale', label: 'Écaille Cœur', item: 'heart-scale', value: 600, shape: [[0, 0]], weight: 30 },
+  {
+    key: 'heart-scale',
+    label: 'Écaille Cœur',
+    item: 'heart-scale',
+    value: 4000,
+    shape: [[0, 0]],
+    weight: 30,
+  },
   {
     key: 'red-shard',
     label: 'Tesson Rouge',
     item: 'red-shard',
-    value: 1000,
+    value: 8000,
     shape: [
       [0, 0],
       [1, 0],
@@ -82,7 +89,7 @@ export const MINERALS: Mineral[] = [
     key: 'blue-shard',
     label: 'Tesson Bleu',
     item: 'blue-shard',
-    value: 1000,
+    value: 8000,
     shape: [
       [0, 0],
       [1, 0],
@@ -95,7 +102,7 @@ export const MINERALS: Mineral[] = [
     key: 'yellow-shard',
     label: 'Tesson Jaune',
     item: 'yellow-shard',
-    value: 1600,
+    value: 10_000,
     shape: [
       [0, 0],
       [1, 0],
@@ -108,7 +115,7 @@ export const MINERALS: Mineral[] = [
     key: 'green-shard',
     label: 'Tesson Vert',
     item: 'green-shard',
-    value: 1600,
+    value: 10_000,
     shape: [
       [0, 0],
       [1, 0],
@@ -121,7 +128,7 @@ export const MINERALS: Mineral[] = [
     key: 'star-piece',
     label: 'Morceau d’Étoile',
     item: 'star-piece',
-    value: 4000,
+    value: 50_000,
     shape: [
       [0, 0],
       [1, 0],

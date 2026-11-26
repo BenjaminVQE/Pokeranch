@@ -20,6 +20,10 @@ export const PATCH_NOTES: PatchNote[] = [
     title: 'Groupes de Raid ouverts et combat auto',
     items: [
       {
+        kind: 'balance',
+        text: 'Mine : les minerais rapportent beaucoup plus (Écaille Cœur 4 000 ₽, Tessons 8 000 à 10 000 ₽, Morceau d’Étoile 50 000 ₽).',
+      },
+      {
         kind: 'fix',
         text: 'Petits écrans : la fenêtre de choix de l’équipe (et du partenaire ou du Raid) est plus compacte, pour que la liste des Pokémon reste visible et le bouton « Valider » accessible.',
       },
