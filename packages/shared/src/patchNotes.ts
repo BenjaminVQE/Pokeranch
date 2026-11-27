@@ -21,7 +21,7 @@ export const PATCH_NOTES: PatchNote[] = [
     items: [
       {
         kind: 'new',
-        text: 'Hautes herbes : pendant l’auto, tu peux masquer la fenêtre de combat. Les combats continuent au même rythme et tu peux consulter ta Collection, le Pokédex, ton Sac, les Classements et la Guilde.',
+        text: 'Hautes herbes : pendant l’auto, tu peux masquer la fenêtre de combat. Les combats continuent au même rythme et tu peux consulter ta Collection, le Pokédex, ton Sac, les Classements et la Guilde. L’équipe et le partenaire ne changent pas tant que l’auto tourne.',
       },
       {
         kind: 'new',

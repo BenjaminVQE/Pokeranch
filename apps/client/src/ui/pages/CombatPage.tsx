@@ -60,8 +60,8 @@ export function CombatPage({ sub }: { sub: Sub }) {
   return (
     <div className="page combat-page">
       <section className="combat-head">
-        <TeamView pve={pve} onEdit={() => setPicking(true)} />
-        <PartnerBonus pve={pve} />
+        <TeamView pve={pve} locked={autoFarm !== null} onEdit={() => setPicking(true)} />
+        <PartnerBonus pve={pve} locked={autoFarm !== null} />
       </section>
 
       {sub === 'grass' && (
@@ -125,7 +125,7 @@ export function CombatPage({ sub }: { sub: Sub }) {
 }
 
 /** The partner's talent boosts the whole team, even if it does not fight. */
-function PartnerBonus({ pve }: { pve: PveState }) {
+function PartnerBonus({ pve, locked }: { pve: PveState; locked: boolean }) {
   const qc = useQueryClient();
   const toast = useUi((s) => s.toast);
   const [picking, setPicking] = useState(false);
@@ -163,7 +163,12 @@ function PartnerBonus({ pve }: { pve: PveState }) {
       ) : (
         <p>Choisis un partenaire : son talent donne un bonus à toute ton équipe !</p>
       )}
-      <button className="btn btn-blue small" onClick={() => setPicking(true)}>
+      <button
+        className="btn btn-blue small"
+        disabled={locked}
+        title={locked ? LOCKED_BY_AUTO : undefined}
+        onClick={() => setPicking(true)}
+      >
         {p ? 'Changer' : 'Choisir'}
       </button>
       {picking && (
@@ -492,7 +497,9 @@ function GymsView({
   );
 }
 
-export function TeamView({ pve, onEdit }: { pve: PveState; onEdit: () => void }) {
+const LOCKED_BY_AUTO = 'Arrête l’auto pour changer d’équipe ou de partenaire';
+
+export function TeamView({ pve, locked, onEdit }: { pve: PveState; locked: boolean; onEdit: () => void }) {
   const { data: list } = useCollection();
   const team = pve.team.map((id) => list?.find((m) => m.id === id)).filter((m) => !!m);
   return (
@@ -516,9 +523,15 @@ export function TeamView({ pve, onEdit }: { pve: PveState; onEdit: () => void })
           );
         })}
       </div>
-      <button className="btn btn-blue small" onClick={onEdit}>
+      <button
+        className="btn btn-blue small"
+        disabled={locked}
+        title={locked ? LOCKED_BY_AUTO : undefined}
+        onClick={onEdit}
+      >
         Modifier
       </button>
+      {locked && <small className="hint">{LOCKED_BY_AUTO}</small>}
     </div>
   );
 }
