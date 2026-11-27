@@ -4,13 +4,14 @@ import { presenceLimits } from '../../lib/autoPresence';
 import { useUi } from '../../stores/ui';
 
 /**
- * While the auto mode of the tall grass runs, the rest of the game is out of reach: an invisible layer over everything
+ * While the auto mode of the tall grass runs with its fight window, the rest of the game is out of reach: an invisible layer over everything
  * (under the fights themselves) catches every click, and a small banner keeps the stop button at hand. When the session
- * is over, its summary is shown once.
+ * is over, its summary is shown once. With the window put away, the pages without fights (AUTO_TABS) stay open.
  */
 export function AutoFarmLock() {
   const { autoFarm, stopAutoFarm, autoSummary, closeAutoSummary, autoPresenceOk, remoteAuto, setRemoteAuto } =
     useUi();
+  const { autoHidden, setAutoHidden } = useUi();
   // « Still there? » (so that nobody leaves the auto mode running all night): the tab title changes to call the player back
   const askedAt = autoFarm?.askedAt ?? null;
   const [left, setLeft] = useState(0);
@@ -31,14 +32,27 @@ export function AutoFarmLock() {
     <>
       {autoFarm && (
         <>
-          {/* the layer that catches every click... */}
-          <div className="auto-lock" role="dialog" aria-label="Mode auto des hautes herbes" />
+          {/* the layer that catches every click, unless the player put the fight window away... */}
+          {!autoHidden && (
+            <div className="auto-lock" role="dialog" aria-label="Mode auto des hautes herbes" />
+          )}
           {/* ...and the banner, above even the fights, so that the stop button is always within reach */}
           <div className="auto-banner">
             <span>
               ▶ <b>Auto</b> · {autoFarm.zoneName} · {autoFarm.fights} combat{autoFarm.fights > 1 ? 's' : ''} ·{' '}
               <span className="pokedollars">+{autoFarm.pokedollars.toLocaleString('fr-FR')} ₽</span>
             </span>
+            <button
+              className="btn btn-ghost small"
+              title={
+                autoHidden
+                  ? 'Revenir à la fenêtre de combat'
+                  : 'L’auto continue au même rythme : Collection, Pokédex, Sac, Classements et Guilde restent ouverts'
+              }
+              onClick={() => setAutoHidden(!autoHidden)}
+            >
+              {autoHidden ? '👁 Voir le combat' : '➖ Masquer le combat'}
+            </button>
             <button className="btn btn-red small" onClick={() => stopAutoFarm('Tu as arrêté l’auto.')}>
               ⏹ Arrêter
             </button>

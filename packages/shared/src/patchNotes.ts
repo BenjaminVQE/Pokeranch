@@ -21,6 +21,10 @@ export const PATCH_NOTES: PatchNote[] = [
     items: [
       {
         kind: 'new',
+        text: 'Hautes herbes : pendant l’auto, tu peux masquer la fenêtre de combat. Les combats continuent au même rythme et tu peux consulter ta Collection, le Pokédex, ton Sac, les Classements et la Guilde.',
+      },
+      {
+        kind: 'new',
         text: 'Monde : l’hôtel de ville monte maintenant jusqu’au niveau 10, avec plus de mines, de champs, de labos, de pensions et d’entrepôts, jusqu’à 5 ouvriers et une 6ᵉ armée (Caserne niveau 8).',
       },
       {

@@ -111,7 +111,7 @@ export function GrassMap({
                 <button
                   className="btn btn-ghost auto-btn"
                   disabled={busy || autoZoneId !== null}
-                  title="Enchaîne les combats tout seul : tu les regardes comme d’habitude, et ça s’arrête dès que tu quittes la page"
+                  title="Enchaîne les combats tout seul. Tu peux masquer la fenêtre de combat et consulter les pages sans combat"
                   onClick={() => onAuto(sel)}
                 >
                   ▶ Auto

@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { BattleResponse } from '../../api/types';
 import { sfx } from '../../audio/sfx';
 import { BattleScene } from '../../game/BattleScene';
-import { SCENE_OVERHEAD_MS, battleDurationMs } from '../../game/battleTiming';
+import { SCENE_OVERHEAD_MAX_MS, SCENE_OVERHEAD_MS, battleDurationMs } from '../../game/battleTiming';
 import { PhaserOverlay } from '../../game/PhaserOverlay';
 import { useAwakeningTuning, usePatchPlayer } from '../../api/hooks';
 import { useUi } from '../../stores/ui';
@@ -27,7 +27,20 @@ const nf = (n: number) => n.toLocaleString('fr-FR');
 const AUTO_RESULT_MS = 700;
 
 export function BattleOverlay() {
-  const { battle, setBattle, autoFarm, stopAutoFarm, autoFarmAdd } = useUi();
+  const { battle, setBattle, autoFarm, autoHidden, stopAutoFarm, autoFarmAdd } = useUi();
+  const qc = useQueryClient();
+  const patch = usePatchPlayer();
+  // When this fight started on screen (a hidden one lasts as long from there)
+  // (`timed`: watched from start to end at one speed, so its length tells what this machine adds around a replay)
+  const startedAt = useRef({ battle: null as unknown, at: 0, timed: true });
+  if (battle && startedAt.current.battle !== battle)
+    startedAt.current = { battle, at: Date.now(), timed: !document.hidden };
+  const overhead = useRef(SCENE_OVERHEAD_MS);
+  // The player put the fight window away: this fight stays away until its end (even if they ask for the window back: its
+  // animation would start over), the next ones show again
+  const putAway = useRef<unknown>(null);
+  if (battle && autoFarm && autoHidden) putAway.current = battle;
+  const masked = !!battle && putAway.current === battle;
   const counted = useRef<unknown>(null);
   const [phase, setPhase] = useState<'scene' | 'result'>('scene');
   const [speed, setSpeed] = useState(1);
@@ -37,15 +50,46 @@ export function BattleOverlay() {
   // hidden page does not draw anyway): the fight shows its result at once
   const [hidden, setHidden] = useState(() => document.hidden);
   useEffect(() => {
-    const on = () => setHidden(document.hidden);
+    const on = () => {
+      startedAt.current.timed = false;
+      setHidden(document.hidden);
+    };
     document.addEventListener('visibilitychange', on);
     return () => document.removeEventListener('visibilitychange', on);
   }, []);
   const inBackground = !!autoFarm && hidden;
   const showResult = phase === 'result' || inBackground;
+  const running = autoFarm !== null;
+  // A fight nobody sees: it takes the time its animation would have taken, then its gains reach the top bar
+  useEffect(() => {
+    if (!masked || !battle) return;
+    const { data } = battle;
+    const settle = () => {
+      patch({ pokedollars: data.pokedollars, balls: data.balls });
+      ['pve', 'player', 'collection', 'pokedex'].forEach((k) => void qc.invalidateQueries({ queryKey: [k] }));
+      setBattle(null);
+    };
+    const finish = () => {
+      if (counted.current !== battle) {
+        counted.current = battle;
+        if (data.rewards.won) autoFarmAdd({ wins: 1, pokedollars: data.rewards.pokedollars ?? 0 });
+      }
+      if (!data.rewards.won) stopAutoFarm('Défaite : la zone est trop dure pour ton équipe.');
+      settle();
+    };
+    if (!running) {
+      finish(); // the player stopped the auto mode: the fight (already played by the server) is closed
+      return;
+    }
+    const lasts =
+      battleDurationMs(data.result.events, !!data.partner) / speedRef.current.value +
+      overhead.current +
+      AUTO_RESULT_MS;
+    return setBgTimeout(finish, Math.max(0, startedAt.current.at + lasts - Date.now()));
+  }, [masked, battle, running, patch, qc, setBattle, stopAutoFarm, autoFarmAdd]);
   // Auto mode: a won fight closes by itself after a moment (the next one follows); a defeat stops the auto mode
   useEffect(() => {
-    if (!autoFarm || !battle || !showResult) return;
+    if (!autoFarm || !battle || !showResult || masked) return;
     // The gains of this fight go to the running total (once per fight)
     if (counted.current !== battle) {
       counted.current = battle;
@@ -60,15 +104,26 @@ export function BattleOverlay() {
     // In a hidden tab the fight lasts as long as its animation would have (at the chosen speed): not faster than by hand
     const wait = inBackground
       ? battleDurationMs(battle.data.result.events, !!battle.data.partner) / speedRef.current.value +
-        SCENE_OVERHEAD_MS +
+        overhead.current +
         AUTO_RESULT_MS
       : AUTO_RESULT_MS;
     return setBgTimeout(() => setBattle(null), wait);
-  }, [autoFarm, battle, showResult, inBackground, setBattle, stopAutoFarm, autoFarmAdd]);
-  if (!battle) return null;
-  const done = () => setPhase('result');
+  }, [autoFarm, battle, showResult, masked, inBackground, setBattle, stopAutoFarm, autoFarmAdd]);
+  if (!battle || masked) return null;
+  const done = () => {
+    if (startedAt.current.timed) {
+      const replay =
+        battleDurationMs(battle.data.result.events, !!battle.data.partner) / speedRef.current.value;
+      overhead.current = Math.min(
+        SCENE_OVERHEAD_MAX_MS,
+        Math.max(0, Date.now() - startedAt.current.at - replay),
+      );
+    }
+    setPhase('result');
+  };
   const changeSpeed = (v: number) => {
     speedRef.current.value = v;
+    startedAt.current.timed = false;
     setSpeed(v);
   };
   return (

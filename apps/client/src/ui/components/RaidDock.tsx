@@ -21,11 +21,12 @@ const read = () => {
  */
 export function RaidDock() {
   const qc = useQueryClient();
-  const { tab, setTab, setCrystalToOpen, toast } = useUi();
+  const { tab, setTab, setCrystalToOpen, toast, autoFarm } = useUi();
   const me = useMe().data?.user;
   const [min, setMin] = useState(read);
   const { data } = useRaidDock(!!me);
-  if (!me || !data || (!data.lobby && !data.result)) return null;
+  // (out of the way during the auto mode: Raids are out of reach then)
+  if (autoFarm || !me || !data || (!data.lobby && !data.result)) return null;
   // The Raid page (and a crystal's window) already show the group in full
   if (tab === 'raid' && !data.lobby?.crystalId && !data.result?.crystal) return null;
 

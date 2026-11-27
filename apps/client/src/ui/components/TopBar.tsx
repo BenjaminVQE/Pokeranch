@@ -7,7 +7,7 @@ import { sfx } from '../../audio/sfx';
 import { AccountMenu } from './AccountMenu';
 import { RaidDen } from './RaidDen';
 import { NotificationBell } from './NotificationBell';
-import { useUi, type Tab } from '../../stores/ui';
+import { AUTO_TABS, useUi, type Tab } from '../../stores/ui';
 import { ItemIcon, Pokedollars } from './common';
 import { useTypeChart } from '../../stores/typeChart';
 
@@ -92,6 +92,8 @@ export function TopBar() {
   const { data: dex } = usePokedex();
   const { data: modes } = useModes();
   const { tab, setTab } = useUi();
+  const autoOn = useUi((s) => s.autoFarm !== null);
+  const shut = (id: Tab) => (autoOn && !AUTO_TABS.includes(id) ? 'auto-shut' : '');
   const { open: chartOpen, setOpen: setChartOpen } = useTypeChart();
   const qc = useQueryClient();
   const newInCollection = collection?.filter((i) => i.isNew).length ?? 0;
@@ -161,7 +163,7 @@ export function TopBar() {
                 return (
                   <button
                     key={id}
-                    className={`sb-item ${tab === id ? 'active' : ''}`}
+                    className={`sb-item ${tab === id ? 'active' : ''} ${shut(id)}`}
                     onClick={() => go(id)}
                     title={t.label}
                   >
@@ -227,7 +229,11 @@ export function TopBar() {
 
       <nav className="bottom-nav" aria-label="Navigation principale">
         {TABS.filter((t) => MAIN_MOBILE.includes(t.id)).map((t) => (
-          <button key={t.id} className={tab === t.id ? 'active' : ''} onClick={() => go(t.id)}>
+          <button
+            key={t.id}
+            className={`${tab === t.id ? 'active' : ''} ${shut(t.id)}`}
+            onClick={() => go(t.id)}
+          >
             <span className="bn-icon">
               <TabIcon t={t} size={28} />
               {badge(t.id)}
@@ -254,7 +260,11 @@ export function TopBar() {
         <div className="more-backdrop" onClick={() => setMore(false)}>
           <div className="more-sheet" onClick={(e) => e.stopPropagation()}>
             {moreTabs.map((t) => (
-              <button key={t.id} className={tab === t.id ? 'active' : ''} onClick={() => go(t.id)}>
+              <button
+                key={t.id}
+                className={`${tab === t.id ? 'active' : ''} ${shut(t.id)}`}
+                onClick={() => go(t.id)}
+              >
                 <TabIcon t={t} size={28} />
                 <span>{t.label}</span>
                 {badge(t.id)}

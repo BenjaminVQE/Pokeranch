@@ -9268,6 +9268,19 @@ main:has(.world-page) {
   margin-bottom: 14px;
   font-size: 15px;
 }
+/* the pages that are out of reach while the auto mode runs */
+button.auto-shut {
+  opacity: 0.35;
+}
+@media (max-width: 640px) {
+  .auto-banner {
+    flex-wrap: wrap;
+    justify-content: center;
+    width: max-content;
+    max-width: calc(100vw - 16px);
+    white-space: normal;
+  }
+}
 body:has(.auto-lock) .overlay {
   z-index: 130;
 }

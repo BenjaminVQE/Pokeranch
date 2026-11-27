@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { OtherWindowLock } from './components/OtherWindowLock';
 import { AutoSync } from './components/AutoSync';
 import { AutoFarmLock } from './components/AutoFarmLock';
+import { AutoRunner } from './components/AutoRunner';
 import { TalentsPage } from './pages/TalentsPage';
 import { TypeChart } from './components/TypeChart';
 import { PseudoPage, isProvisionalPseudo } from './components/PseudoForm';
@@ -249,6 +250,7 @@ export function App() {
       <Chat />
       <AutoFarmLock />
       <AutoSync />
+      <AutoRunner />
       <OtherWindowLock />
       <TypeChart />
       <RaidDock />

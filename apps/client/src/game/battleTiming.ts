@@ -2,12 +2,14 @@ import type { BattleEvent } from '@pokeranch/shared';
 
 /**
  * How long BattleScene takes to replay a fight at ×1 (ms): the sum of what it waits for, event by event (see `play` in
- * BattleScene.ts, keep the two together). The auto mode uses it when the tab is hidden, so that a fight there lasts as
- * long as it would have if it had been watched: running in the background is not faster than doing it by hand.
- * (The result is at ×1; at a speed it is divided by that speed, then `SCENE_OVERHEAD_MS` is added.)
+ * BattleScene.ts, keep the two together). The auto mode uses it for the fights nobody draws (window put away, hidden
+ * tab), so that they last as long as watched ones: this duration divided by the speed, plus the scene's overhead.
  */
-/** What a watched fight spends before and around the replay itself (the scene starting, its pictures loading), whatever the speed. Measured. */
-export const SCENE_OVERHEAD_MS = 4100;
+/** What a watched fight spends around the replay itself (scene starting, pictures loading, frame rounding), whatever the
+ * speed. It depends on the machine: this is only the value used until a watched fight has been timed. */
+export const SCENE_OVERHEAD_MS = 800;
+/** A timing above this is not the machine being slow (the computer slept, the page froze…) */
+export const SCENE_OVERHEAD_MAX_MS = 4000;
 
 export function battleDurationMs(events: BattleEvent[], hasPartner: boolean): number {
   let ms = 450 + (hasPartner ? 700 : 0); // the intro line, the partner's talent

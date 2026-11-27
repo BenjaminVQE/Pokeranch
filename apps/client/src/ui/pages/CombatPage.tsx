@@ -16,7 +16,6 @@ import {
 } from '@pokeranch/shared';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { presenceLimits } from '../../lib/autoPresence';
-import { setBgTimeout } from '../../lib/bgTimer';
 import { api, ApiError, newIdempotencyKey } from '../../api/client';
 import { useCollection, useModeDisabled, usePve } from '../../api/hooks';
 import type { BattleResponse, Instance, PveState } from '../../api/types';
@@ -37,71 +36,7 @@ export function CombatPage({ sub }: { sub: Sub }) {
   const { data: pve } = usePve();
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
-  const {
-    setBattle,
-    toast,
-    battle,
-    evolution,
-    autoFarm,
-    setAutoFarm,
-    stopAutoFarm,
-    autoFarmAdd,
-    autoPresenceAsk,
-  } = useUi();
-  const autoFails = useRef(0);
-  const startRef = useRef<
-    ((path: string, body: object, intro: string, enemy: string) => Promise<void>) | null
-  >(null);
-
-  // Auto mode of the tall grass: one fight after the other, like by hand. It runs while the player is on this page of the
-  // game (leaving it stops it) and goes on when they are on another tab or window.
-  useEffect(() => {
-    // (paused while a presence check waits for its answer)
-    if (!autoFarm || sub !== 'grass' || battle || busy || evolution || autoFarm.askedAt !== null) return;
-    // (a worker timer: it keeps its pace when the player is on another tab)
-    const cancel = setBgTimeout(() => {
-      autoFarmAdd({ fights: 1 });
-      void startRef.current?.(
-        '/api/pve/grass',
-        { zoneId: autoFarm.zoneId },
-        `Tu t’aventures dans : ${autoFarm.zoneName}…`,
-        '',
-      );
-    }, 60);
-    return cancel;
-  }, [autoFarm, battle, busy, evolution, sub, autoFarmAdd]);
-  // Presence check and session limit: the auto mode asks « still there? » now and then, and never runs more than a couple of
-  // hours (timers of a worker: they keep their pace when the tab is hidden)
-  const running = autoFarm !== null;
-  const dueAt = autoFarm?.checkDueAt ?? 0;
-  const askedAt = autoFarm?.askedAt ?? null;
-  const startedAt = autoFarm?.startedAt ?? 0;
-  useEffect(() => {
-    if (!running) return;
-    const lim = presenceLimits();
-    return setBgTimeout(
-      () => stopAutoFarm('Durée maximale d’une session atteinte : relance-la quand tu veux.'),
-      Math.max(0, startedAt + lim.maxMs - Date.now()),
-    );
-  }, [running, startedAt, stopAutoFarm]);
-  useEffect(() => {
-    if (!running || askedAt !== null) return;
-    return setBgTimeout(() => autoPresenceAsk(), Math.max(0, dueAt - Date.now()));
-  }, [running, askedAt, dueAt, autoPresenceAsk]);
-  useEffect(() => {
-    if (!running || askedAt === null) return;
-    const lim = presenceLimits();
-    return setBgTimeout(
-      () => stopAutoFarm('Pas de réponse au contrôle de présence : l’auto s’est arrêté.'),
-      Math.max(0, askedAt + lim.answerMs - Date.now()),
-    );
-  }, [running, askedAt, stopAutoFarm]);
-
-  // Leaving the tall grass (or the combat pages) stops it
-  useEffect(() => {
-    if (sub !== 'grass') stopAutoFarm('Tu as quitté les Hautes herbes.');
-  }, [sub, stopAutoFarm]);
-  useEffect(() => () => stopAutoFarm('Tu as quitté les Hautes herbes.'), [stopAutoFarm]);
+  const { setBattle, toast, autoFarm, setAutoFarm, stopAutoFarm } = useUi();
 
   if (!pve) return <div className="loading">Chargement…</div>;
 
@@ -114,24 +49,13 @@ export function CombatPage({ sub }: { sub: Sub }) {
       // Warm the HTTP cache so the scene's own loader finds the sprites already downloaded
       for (const m of [...data.player, ...data.enemy]) new Image().src = spriteUrl(m.speciesId, !!m.shiny);
       setBattle({ data, intro, enemyName });
-      autoFails.current = 0;
     } catch (e) {
-      // The auto mode rides out a passing problem (network hiccup, rate limit, server restart — frequent when the tab is
-      // in the background): it waits a little and tries again, and only stops after several failures in a row
-      const passing = !(e instanceof ApiError) || e.status === 429 || e.status >= 500;
-      if (useUi.getState().autoFarm && passing && autoFails.current < 5) {
-        autoFails.current += 1;
-        await new Promise<void>((r) => setBgTimeout(r, 2000 * autoFails.current));
-      } else {
-        sfx.error();
-        stopAutoFarm('Un combat n’a pas pu se lancer.');
-        toast(e instanceof ApiError ? e.message : 'Erreur réseau', 'error');
-      }
+      sfx.error();
+      toast(e instanceof ApiError ? e.message : 'Erreur réseau', 'error');
     } finally {
       setBusy(false);
     }
   };
-  startRef.current = start;
 
   return (
     <div className="page combat-page">
@@ -144,7 +68,8 @@ export function CombatPage({ sub }: { sub: Sub }) {
         <GrassMap
           zones={pve.zones}
           badges={pve.badges}
-          busy={busy}
+          // (no fight by hand while the auto mode runs: its own fights follow one another)
+          busy={busy || autoFarm !== null}
           onExplore={(z) => start('/api/pve/grass', { zoneId: z.id }, `Tu t’aventures dans : ${z.name}…`, '')}
           autoZoneId={autoFarm?.zoneId ?? null}
           autoFights={autoFarm?.fights ?? 0}

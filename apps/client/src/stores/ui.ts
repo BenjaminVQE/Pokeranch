@@ -67,6 +67,9 @@ interface UiState {
     askedAt: number | null;
   } | null;
   setAutoFarm: (a: UiState['autoFarm']) => void;
+  /** The player put the fight window away: the auto mode goes on at the same pace and some pages stay open */
+  autoHidden: boolean;
+  setAutoHidden: (hidden: boolean) => void;
   /** A new version of the game is available: the function that applies it (reloads the page), or null */
   applyUpdate: (() => void) | null;
   setUpdate: (apply: (() => void) | null) => void;
@@ -104,13 +107,22 @@ interface UiState {
   toast: (text: string, kind?: Toast['kind']) => void;
 }
 
+/** The pages that stay open while the auto mode runs with its fights hidden: none of them starts a fight */
+export const AUTO_TABS: readonly Tab[] = ['grass', 'collection', 'pokedex', 'bag', 'ranking', 'guild'];
+
 let toastId = 0;
-export const useUi = create<UiState>((set) => ({
+export const useUi = create<UiState>((set, get) => ({
   // The old « Combat » page became three entries of the menu
   tab:
     ((location.hash.replace('#/', '') === 'combat' ? 'grass' : location.hash.replace('#/', '')) as Tab) ||
     'balls',
   setTab: (tab) => {
+    const { autoFarm, tab: current, toast } = get();
+    if (autoFarm && !AUTO_TABS.includes(tab)) {
+      toast('Indisponible pendant l’auto : arrête-le pour y aller.', 'info');
+      location.hash = `/${current}`; // (the browser's back button changed the address already)
+      return;
+    }
     location.hash = `/${tab}`;
     set({ tab });
   },
@@ -123,7 +135,9 @@ export const useUi = create<UiState>((set) => ({
   battle: null,
   setBattle: (battle) => set({ battle }),
   autoFarm: null,
-  setAutoFarm: (autoFarm) => set({ autoFarm }),
+  setAutoFarm: (autoFarm) => set({ autoFarm, autoHidden: false }),
+  autoHidden: false,
+  setAutoHidden: (autoHidden) => set({ autoHidden }),
   crystalToOpen: null,
   setCrystalToOpen: (crystalToOpen) => set({ crystalToOpen }),
   pokedexTarget: null,
@@ -146,6 +160,7 @@ export const useUi = create<UiState>((set) => ({
       s.autoFarm
         ? {
             autoFarm: null,
+            autoHidden: false,
             autoSummary:
               s.autoFarm.fights > 0
                 ? {
