@@ -30,6 +30,7 @@ export type Selection =
   | { kind: 'node'; id: string }
   | { kind: 'camp'; id: string }
   | { kind: 'crystal'; id: string }
+  | { kind: 'sanctuary'; id: string }
   | { kind: 'army'; id: string }
   | { kind: 'building'; id: string };
 
@@ -53,7 +54,8 @@ export interface Placing {
 
 /** Where a selected army was ordered to go: a thing on the map, or any tile */
 export type OrderTarget =
-  { kind: 'node' | 'camp' | 'city' | 'army'; id: string } | { kind: 'point'; x: number; y: number };
+  | { kind: 'node' | 'camp' | 'city' | 'army' | 'sanctuary'; id: string }
+  | { kind: 'point'; x: number; y: number };
 
 interface Props {
   state: WorldState;
@@ -288,7 +290,8 @@ export const WorldMap = forwardRef<WorldMapHandle, Props>(function WorldMap(prop
           (best.sel.kind === 'node' ||
             best.sel.kind === 'camp' ||
             best.sel.kind === 'city' ||
-            best.sel.kind === 'army')
+            best.sel.kind === 'army' ||
+            best.sel.kind === 'sanctuary')
         ) {
           propsRef.current.onOrder({ kind: best.sel.kind, id: best.sel.id });
         } else {
@@ -1085,6 +1088,58 @@ export const WorldMap = forwardRef<WorldMapHandle, Props>(function WorldMap(prop
             x: c.x,
             y: c.y - s * 0.1,
             r: Math.max(12, rr * 1.4),
+            priority: 2,
+          });
+        }
+
+        // 6c. Guild sanctuaries: three stone pillars around a crystal, the colour tells who holds it
+        for (const sh of area.sanctuaries ?? []) {
+          const c = toScreen(sh.x + 0.5, sh.y + 0.5);
+          if (c.x < -s || c.x > W + s || c.y < -s * 1.5 || c.y > H + s) continue;
+          const u = Math.max(7, far ? s * 0.35 : s * 0.6);
+          const colour = sh.mine ? '#4ade80' : sh.guild ? '#f87171' : '#e2e8f0';
+          items.push({
+            depth: sh.x + sh.y + 1,
+            draw: () => {
+              ground(c.x, c.y, u * 1.5, colour, 3);
+              g.strokeStyle = '#1e293b';
+              g.lineWidth = 1.2;
+              for (const [dx, dy, h] of [
+                [-1, 0, 1.4],
+                [1, 0, 1.4],
+                [0, -0.45, 1.8],
+              ] as const) {
+                g.fillStyle = '#94a3b8';
+                g.fillRect(c.x + dx * u - u * 0.18, c.y + dy * u - u * h, u * 0.36, u * h);
+                g.strokeRect(c.x + dx * u - u * 0.18, c.y + dy * u - u * h, u * 0.36, u * h);
+              }
+              // The crystal, floating over the middle
+              const y = c.y - u * 0.8 + Math.sin(T / 500) * u * 0.1;
+              g.fillStyle = colour;
+              g.beginPath();
+              g.moveTo(c.x, y - u * 0.7);
+              g.lineTo(c.x + u * 0.4, y);
+              g.lineTo(c.x, y + u * 0.5);
+              g.lineTo(c.x - u * 0.4, y);
+              g.closePath();
+              g.fill();
+              g.stroke();
+              if (s >= 26)
+                label(
+                  sh.guild ? `[${sh.guild.tag}] ${sh.name}` : sh.name,
+                  c.x,
+                  c.y + s * 0.45,
+                  colour,
+                  Math.max(10, Math.min(13, s * 0.18)),
+                );
+              if (isSel('sanctuary', sh.id)) ground(c.x, c.y, u * 2, '#fde047', 3);
+            },
+          });
+          found.push({
+            sel: { kind: 'sanctuary', id: sh.id },
+            x: c.x,
+            y: c.y - u * 0.6,
+            r: Math.max(14, u * 1.2),
             priority: 2,
           });
         }

@@ -44,6 +44,10 @@ export const PATCH_NOTES: PatchNote[] = [
         text: 'Monde : la milice qui défend les villes sans armée est un peu plus forte.',
       },
       {
+        kind: 'new',
+        text: 'Monde : des sanctuaires de guilde sur la carte. Bats leurs gardiens pour les tenir 24 h : chacun ajoute +4 % à tout ce que les membres de ta guilde collectent dans le Monde (3 au maximum).',
+      },
+      {
         kind: 'fix',
         text: 'Monde : une ville ne peut plus être posée sur un boss ou un cristal de Raid, et les cristaux apparaissent plus loin des murailles.',
       },

@@ -92,7 +92,7 @@ const coord = z.number().int().min(0).max(1000);
 /** An order: to a site / camp / city (by id), or to any point of the map */
 export const worldMarchSchema = z.discriminatedUnion('kind', [
   z.object({
-    kind: z.enum(['node', 'camp', 'city', 'ally', 'army', 'boss']),
+    kind: z.enum(['node', 'camp', 'city', 'ally', 'army', 'boss', 'sanctuary']),
     armyId: z.string().uuid(),
     /** Site / camp / army id, or the user id of the city */
     id: z.string().uuid(),

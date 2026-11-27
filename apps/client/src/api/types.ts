@@ -288,7 +288,7 @@ export interface AchievementsResponse {
 export type WorldNodeType = import('@pokeranch/shared').WorldNodeType;
 export type ArmyStatus =
   'home' | 'marching' | 'gathering' | 'returning' | 'garrison' | 'standing' | 'rallying';
-export type TargetKind = 'node' | 'camp' | 'city' | 'ally' | 'point' | 'army' | 'rally';
+export type TargetKind = 'node' | 'camp' | 'city' | 'ally' | 'point' | 'army' | 'rally' | 'sanctuary';
 export interface WorldPoint {
   x: number;
   y: number;
@@ -442,6 +442,18 @@ export interface BuildingsCollect {
 }
 export interface WorldArea {
   serverNow: string;
+  /** The guild sanctuaries of the kingdom */
+  sanctuaries?: {
+    id: string;
+    name: string;
+    x: number;
+    y: number;
+    guild: { id: string; tag: string; name: string } | null;
+    mine: boolean;
+    heldUntil: string | null;
+    protectedUntil: string | null;
+    guardians: { speciesId: number; level: number; stars: number }[];
+  }[];
   /** Dynamax Raid crystals in sight */
   crystals?: { id: string; x: number; y: number; speciesId: number; endsAt: string }[];
   cities: {
@@ -506,6 +518,7 @@ export interface WorldReport {
     | 'scoutAlert'
     | 'rally'
     | 'boss'
+    | 'sanctuary'
     | 'milestone';
   battleId: number | null;
   data: Record<string, unknown>;

@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { and, desc, eq } from 'drizzle-orm';
 import {
   CITY,
+  SANCTUARY,
   MINING,
   RESEARCH,
   arenaBoost,
@@ -1914,6 +1915,14 @@ describe('World: daily quests', () => {
 });
 
 describe('World: admin', () => {
+  it('ends a town hall upgrade at once', async () => {
+    const u = await newUser(1_000_000, 100_000);
+    await getWorldState(u);
+    await upgradeCity(u, key());
+    expect(await finishWorks(u)).toEqual({ finished: 1 });
+    expect((await getWorldState(u)).city).toMatchObject({ level: 2, upgrade: null });
+  });
+
   it('ends the running constructions at once (town hall and buildings)', async () => {
     const u = await newUser(1_000_000, 100_000);
     const mine = (await getWorldState(u)).buildings.find((b) => b.type === 'mine')!;
@@ -1968,5 +1977,34 @@ describe('World: Marché, Dojo, Atelier de fossiles, Arène de ville', () => {
     expect(def.militia).toBe(false);
     expect(def.team).toHaveLength(1);
     expect(def.team[0]).toMatchObject({ speciesId: 143, boost: arenaBoost(4) });
+  });
+});
+
+describe('World: guild sanctuaries', () => {
+  it('a guild takes one by beating its guardians; it protects it, counts in the bonus and keeps cities away', async () => {
+    const { guildBonus } = await import('../src/modules/guild/bonus');
+    const u = await newUser(10_000_000, 1_000_000);
+    await getWorldState(u);
+    const area = await getArea(u, { x0: 0, y0: 0, x1: WORLD.size, y1: WORLD.size });
+    expect(area.sanctuaries.length).toBeGreaterThan(0);
+    const shrine = area.sanctuaries[0]!;
+    for (const c of area.cities) expect(dist(c, shrine)).toBeGreaterThanOrEqual(SANCTUARY.clearance);
+    const army = await makeArmy(u, 1, await strong(u));
+    await expect(march(u, army.id, { kind: 'sanctuary', id: shrine.id }, key())).rejects.toThrow(/guilde/);
+    await createGuild(
+      u,
+      { name: `S${randomUUID().slice(0, 8)}`, tag: randomUUID().slice(0, 4).toUpperCase(), description: '' },
+      key(),
+    );
+    const before = await guildBonus(db, u);
+    const sent = await march(u, army.id, { kind: 'sanctuary', id: shrine.id }, key());
+    await resolveDue(after(sent.armies.find((a) => a.id === army.id)!.arriveAt, 1));
+    const held = (await getArea(u, { x0: 0, y0: 0, x1: WORLD.size, y1: WORLD.size })).sanctuaries.find(
+      (x) => x.id === shrine.id,
+    )!;
+    expect(held.mine).toBe(true);
+    expect(held.protectedUntil).not.toBeNull();
+    expect(held.guardians.map((g) => g.speciesId).sort()).toEqual([130, 149, 150]);
+    expect(await guildBonus(db, u)).toBeCloseTo(before + SANCTUARY.bonus);
   });
 });

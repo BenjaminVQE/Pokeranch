@@ -78,6 +78,7 @@ import {
   marketLimit,
   marketRates,
   type TypeSlug,
+  SANCTUARY,
 } from '@pokeranch/shared';
 import { env } from '../../env';
 import { db, type Tx } from '../../db/client';
@@ -100,8 +101,10 @@ import {
   worldCamps,
   worldNodes,
   worldReports,
+  sanctuaries,
 } from '../../db/schema';
 import { addBalls, addBaies, addPokedollars, lockWallet } from '../../lib/economy';
+import { holderOf, protectedAt, sanctuaryViews } from './sanctuaries';
 import { parisDay } from '../mining/service';
 import { progressQuest, questsView } from './quests';
 import { researchBonus, researchOfUser, travelSeconds, workSeconds } from './research';
@@ -1396,7 +1399,7 @@ export async function worldAccess(userId: string) {
 }
 
 export type MarchTarget =
-  | { kind: 'node' | 'camp' | 'city' | 'ally' | 'army' | 'boss'; id: string }
+  | { kind: 'node' | 'camp' | 'city' | 'ally' | 'army' | 'boss' | 'sanctuary'; id: string }
   /** A free destination: the army camps there */
   | { kind: 'point'; x: number; y: number };
 
@@ -1489,6 +1492,18 @@ export async function march(userId: string, armyId: string, target: MarchTarget,
           `Tu as déjà infligé le maximum au boss (${Math.round(WORLD.bosses.maxShare * 100)} % de sa vie) : appelle d’autres joueurs !`,
         );
       to = { x: ev.x, y: ev.y };
+    } else if (target.kind === 'sanctuary') {
+      const [shrine] = await tx.select().from(sanctuaries).where(eq(sanctuaries.id, target.id));
+      if (!shrine || shrine.realm !== city.realm) throw new GameError(404, 'Sanctuaire introuvable.');
+      const [member] = await tx
+        .select({ g: guildMembers.guildId })
+        .from(guildMembers)
+        .where(eq(guildMembers.userId, userId));
+      if (!member) throw new GameError(400, 'Il faut une guilde pour prendre un sanctuaire.');
+      if (holderOf(shrine, now) === member.g) throw new GameError(400, 'Ta guilde tient déjà ce sanctuaire.');
+      if (protectedAt(shrine, now))
+        throw new GameError(400, 'Ce sanctuaire vient d’être pris : il est encore protégé.');
+      to = { x: shrine.x, y: shrine.y };
     } else if (target.kind === 'camp') {
       const [camp] = await tx.select().from(worldCamps).where(eq(worldCamps.id, target.id));
       if (!camp || camp.realm !== city.realm) throw new GameError(404, 'Camp introuvable.');
@@ -1679,6 +1694,57 @@ export interface Box {
   y1: number;
 }
 
+/**
+ * Places the sanctuaries of a kingdom the first time its map is looked at. They stand between the city plots, so that
+ * they take no room from anybody, and away from every city, site, camp and portal.
+ */
+export async function ensureSanctuaries(realm: number) {
+  const count = (tx: Reader) =>
+    tx.select({ slot: sanctuaries.slot }).from(sanctuaries).where(eq(sanctuaries.realm, realm));
+  if ((await count(db)).length >= SANCTUARY.names.length) return;
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(${ADVISORY_CITY + 10 + realm})`);
+    await ensureWorld(tx, realm);
+    const have = new Set((await count(tx)).map((r) => r.slot));
+    const points = { x: worldNodes.x, y: worldNodes.y };
+    const taken = [
+      ...(await tx.select(points).from(worldNodes).where(eq(worldNodes.realm, realm))),
+      ...(await tx
+        .select({ x: worldCamps.x, y: worldCamps.y })
+        .from(worldCamps)
+        .where(eq(worldCamps.realm, realm))),
+    ];
+    const towns = [
+      ...plots(realm),
+      ...(await tx.select({ x: cities.x, y: cities.y }).from(cities).where(eq(cities.realm, realm))),
+    ];
+    const doors = portalsOf(realm).flatMap((p) => [p.a, p.b]);
+    const far = (a: Point, list: Point[], min: number) =>
+      list.every((b) => Math.hypot(a.x - b.x, a.y - b.y) >= min);
+    const free: Point[] = [];
+    const edge = Math.round(WORLD.size * 0.12);
+    for (let x = edge; x < WORLD.size - edge; x++)
+      for (let y = edge; y < WORLD.size - edge; y++) {
+        const p = { x, y };
+        if (terrainAt(x, y, realm) === 'water' || terrainAt(x, y, realm) === 'rock') continue;
+        if (far(p, towns, SANCTUARY.clearance) && far(p, taken, 3) && far(p, doors, PORTAL_SITE_CLEARANCE))
+          free.push(p);
+      }
+    const placed: Point[] = await tx.select().from(sanctuaries).where(eq(sanctuaries.realm, realm));
+    for (let slot = 0; slot < SANCTUARY.names.length && free.length; slot++) {
+      if (have.has(slot)) continue;
+      // The first one at random, the next ones as far as possible from the others
+      const gap = (p: Point) => Math.min(...placed.map((o) => Math.hypot(o.x - p.x, o.y - p.y)));
+      const rng = mulberry32(WORLD.seed + realm * 97 + slot);
+      const at = placed.length
+        ? free.reduce((best, p) => (gap(p) > gap(best) ? p : best))
+        : free[Math.floor(rng() * free.length)]!;
+      placed.push(at);
+      await tx.insert(sanctuaries).values({ realm, slot, x: at.x, y: at.y });
+    }
+  });
+}
+
 /** What a player sees in a part of the map: cities, sites, camps and every army on the move (with its timestamps) */
 export async function getArea(userId: string, box: Box) {
   const now = new Date();
@@ -1694,6 +1760,7 @@ export async function getArea(userId: string, box: Box) {
   // The map the player is on: the one of the kingdom their city stands in
   const [myCity] = await db.select({ realm: cities.realm }).from(cities).where(eq(cities.userId, userId));
   const realm = myCity?.realm ?? 0;
+  await ensureSanctuaries(realm);
   const boss = await activeBoss(now, realm);
   const crystals = (await activeCrystals(realm, now)).filter(
     (c) => c.x >= b.x0 && c.x <= b.x1 && c.y >= b.y0 && c.y <= b.y1,
@@ -1870,6 +1937,7 @@ export async function getArea(userId: string, box: Box) {
             ]
           : [],
       ),
+    sanctuaries: await sanctuaryViews(realm, mine?.g ?? null, now),
     crystals: crystals.map((c) => ({
       id: c.id,
       x: c.x,

@@ -1,4 +1,5 @@
 import { randomInt } from 'node:crypto';
+import { guardiansOf, holderOf, protectedAt } from './sanctuaries';
 import { progressQuest } from './quests';
 import { researchBonus, researchOfUser, travelSeconds } from './research';
 import { and, eq, gt, inArray, lte, sql } from 'drizzle-orm';
@@ -34,6 +35,7 @@ import {
   dojoBoost,
   type TypeSlug,
   getSpecies,
+  SANCTUARY,
 } from '@pokeranch/shared';
 import { db, type Tx } from '../../db/client';
 import {
@@ -49,6 +51,8 @@ import {
   rallies,
   rallyMembers,
   worldReports,
+  sanctuaries,
+  guildMembers,
 } from '../../db/schema';
 import { evolveByLevel } from '../../lib/evolve';
 import { applyBossDamage, tickBossEvents } from './bossEvents';
@@ -94,6 +98,7 @@ export interface Notice {
     | 'field'
     | 'rally'
     | 'boss'
+    | 'sanctuary'
     | 'milestone';
   title: string;
   /** Weekly leaderboard points earned by this event (`farm` ones are capped per week) */
@@ -605,6 +610,97 @@ async function dropShield(tx: Tx, userId: string, t: Date) {
     .where(and(eq(cities.userId, userId), gt(cities.shieldUntil, t)));
 }
 
+/** The army reached a sanctuary: beating its guardians gives it to the guild, with this army's team as the new guard */
+async function onArriveSanctuary(
+  tx: Tx,
+  a: ArmyRow,
+  mons: ArmyMon[],
+  home: Point,
+  t: Date,
+): Promise<Notice[]> {
+  const here = { x: a.toX, y: a.toY };
+  const back = async (why: string): Promise<Notice[]> => {
+    await goHome(tx, a, home, here, t);
+    await report(tx, a.userId, 'sanctuary', { ok: false, why, armySlot: a.slot });
+    return [{ userId: a.userId, kind: 'sanctuary', title: why }];
+  };
+  const [shrine] = a.targetId
+    ? await tx.select().from(sanctuaries).where(eq(sanctuaries.id, a.targetId)).for('update')
+    : [];
+  const [member] = await tx
+    .select({ g: guildMembers.guildId })
+    .from(guildMembers)
+    .where(eq(guildMembers.userId, a.userId));
+  if (!shrine) return back('Ce sanctuaire a disparu.');
+  if (!member) return back('Il faut une guilde pour prendre un sanctuaire.');
+  const holder = holderOf(shrine, t);
+  if (holder === member.g) return back('Ta guilde tient déjà ce sanctuaire.');
+  if (protectedAt(shrine, t)) return back('Ce sanctuaire vient d’être pris : il est encore protégé.');
+
+  const name = SANCTUARY.names[shrine.slot] ?? 'Sanctuaire';
+  const player = await attackers(tx, a.userId, mons, t);
+  const enemy = worldTeam(guardiansOf(shrine, t));
+  const seed = randomInt(0, 2 ** 31 - 1);
+  const result = simulateBattle(player, enemy, seed);
+  void trackFight(
+    a.userId,
+    mons.map((m) => m.speciesId),
+  );
+  const won = result.winner === 0;
+  const defeated = result.kos[0]!.reduce((s, i) => s + enemy[i]!.level, 0);
+  await awardKills(tx, a.userId, defeated, holder ? 'pvp' : 'camp');
+  const xp = await grantXp(
+    tx,
+    mons,
+    Math.round(defeated * BATTLE.xpPerEnemyLevel * BATTLE.trainerXpBonus * (won ? 1 : BATTLE.defeatXpFactor)),
+  );
+  // Taking it from another guild is an attack on players
+  if (holder) await dropShield(tx, a.userId, t);
+  if (won)
+    await tx
+      .update(sanctuaries)
+      .set({
+        guildId: member.g,
+        capturedBy: a.userId,
+        guardians: mons.map((m) => ({
+          speciesId: m.speciesId,
+          level: m.level,
+          stars: m.stars,
+          awakening: m.awakening,
+          shiny: m.shiny,
+        })),
+        heldUntil: new Date(t.getTime() + SANCTUARY.holdHours * HOUR),
+        protectedUntil: new Date(t.getTime() + SANCTUARY.protectHours * HOUR),
+        captures: shrine.captures + 1,
+      })
+      .where(eq(sanctuaries.id, shrine.id));
+  const battleId = await battleRow(tx, a.userId, 'camp', shrine.id, seed, player, enemy, result.winner, {
+    won,
+    xp,
+  });
+  await report(tx, a.userId, 'sanctuary', { ok: true, won, name, armySlot: a.slot, xp }, battleId);
+  const notices: Notice[] = [
+    {
+      userId: a.userId,
+      kind: 'sanctuary',
+      title: won ? `${name} : ta guilde le tient !` : `${name} : les gardiens ont tenu.`,
+    },
+  ];
+  if (won && holder && shrine.capturedBy) {
+    const [att] = await tx.select({ pseudo: users.pseudo }).from(users).where(eq(users.id, a.userId));
+    await report(
+      tx,
+      shrine.capturedBy,
+      'sanctuary',
+      { ok: true, lost: true, name, by: att?.pseudo },
+      battleId,
+    );
+    notices.push({ userId: shrine.capturedBy, kind: 'sanctuary', title: `${name} : ta guilde l’a perdu.` });
+  }
+  await goHome(tx, a, home, here, t);
+  return notices;
+}
+
 /**
  * The army reached the spot where an enemy army was. If the foe has moved on, it keeps chasing (a few legs at most);
  * otherwise the two armies fight. The winner stays where it is; the loser runs home, and whatever it carried is taken.
@@ -863,6 +959,7 @@ async function processArmy(tx: Tx, armyId: string, now: Date): Promise<Outcome> 
     else if (a.targetKind === 'army') notices = await onArriveArmy(tx, a, mons, home, t);
     else if (a.targetKind === 'rally') notices = await onArriveRally(tx, a, home, t);
     else if (a.targetKind === 'boss') notices = await onArriveBoss(tx, a, mons, home, t);
+    else if (a.targetKind === 'sanctuary') notices = await onArriveSanctuary(tx, a, mons, home, t);
     else if (a.targetKind === 'point') {
       // The army camps where it was sent and waits for the next order
       await tx

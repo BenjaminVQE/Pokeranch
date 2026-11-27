@@ -9,6 +9,7 @@ import {
   pveProgress,
   users,
   worldReports,
+  sanctuaries,
 } from '../../db/schema';
 import { addBalls, addBaies, addPokedollars } from '../../lib/economy';
 import { getIo } from '../chat/service';
@@ -44,7 +45,14 @@ const gapMs = (seed: number) => {
 
 /** A free land tile in the middle of the map, away from every city */
 async function pickSpot(rng: () => number, realm: number) {
-  const cs = await db.select({ x: cities.x, y: cities.y }).from(cities).where(eq(cities.realm, realm));
+  // Cities, and the guild sanctuaries (nothing else should appear on top of them)
+  const cs = [
+    ...(await db.select({ x: cities.x, y: cities.y }).from(cities).where(eq(cities.realm, realm))),
+    ...(await db
+      .select({ x: sanctuaries.x, y: sanctuaries.y })
+      .from(sanctuaries)
+      .where(eq(sanctuaries.realm, realm))),
+  ];
   const lo = Math.round(WORLD.size * 0.2);
   const span = WORLD.size - 2 * lo;
   for (let i = 0; i < 800; i++) {

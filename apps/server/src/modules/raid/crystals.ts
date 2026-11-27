@@ -1,7 +1,7 @@
 import { and, desc, eq, gt, lte, sql } from 'drizzle-orm';
 import { RAID, REALMS, WORLD, terrainAt } from '@pokeranch/shared';
 import { db } from '../../db/client';
-import { armies, armyPokemon, cities, raidCrystals } from '../../db/schema';
+import { armies, armyPokemon, cities, raidCrystals, sanctuaries } from '../../db/schema';
 import { redis } from '../../lib/redis';
 
 const MIN = 60_000;
@@ -46,7 +46,14 @@ export async function getCrystal(id: string, now = new Date()) {
 
 /** A free land tile away from the cities and the other crystals */
 async function pickSpot(realm: number, rng: () => number) {
-  const cs = await db.select({ x: cities.x, y: cities.y }).from(cities).where(eq(cities.realm, realm));
+  // Cities, and the guild sanctuaries (nothing else should appear on top of them)
+  const cs = [
+    ...(await db.select({ x: cities.x, y: cities.y }).from(cities).where(eq(cities.realm, realm))),
+    ...(await db
+      .select({ x: sanctuaries.x, y: sanctuaries.y })
+      .from(sanctuaries)
+      .where(eq(sanctuaries.realm, realm))),
+  ];
   const others = await activeCrystals(realm);
   const lo = Math.round(WORLD.size * 0.1);
   const span = WORLD.size - 2 * lo;

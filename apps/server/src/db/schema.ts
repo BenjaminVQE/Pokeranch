@@ -790,3 +790,26 @@ export const worldQuests = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.day] })],
 );
+
+/** Guild sanctuaries on the map. The holder only counts while `heldUntil` is in the future */
+export const sanctuaries = pgTable(
+  'sanctuaries',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    realm: smallint('realm').notNull(),
+    slot: smallint('slot').notNull(),
+    x: smallint('x').notNull(),
+    y: smallint('y').notNull(),
+    guildId: uuid('guild_id').references(() => guilds.id, { onDelete: 'set null' }),
+    /** Who took it (told when it is lost) and the team they left */
+    capturedBy: uuid('captured_by').references(() => users.id, { onDelete: 'set null' }),
+    guardians: jsonb('guardians')
+      .$type<{ speciesId: number; level: number; stars: number; awakening?: number; shiny?: boolean }[]>()
+      .notNull()
+      .default([]),
+    heldUntil: timestamp('held_until', { withTimezone: true }),
+    protectedUntil: timestamp('protected_until', { withTimezone: true }),
+    captures: integer('captures').notNull().default(0),
+  },
+  (t) => [uniqueIndex('sanctuaries_slot_idx').on(t.realm, t.slot)],
+);

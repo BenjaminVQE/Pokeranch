@@ -1313,3 +1313,21 @@ export const MARKET = { baiePrice: 10, tax: 0.3, taxPerLevel: 0.02, dailyBaiesPe
 export const DOJO = { perLevel: 0.02, changeHours: 12 };
 /** Arène de ville: Pokémon that always defend the city, with more stats */
 export const ARENA = { slots: 3, perLevel: 0.015 };
+
+/**
+ * Guild sanctuaries: a few per kingdom. A guild takes one by beating its guardians with an army, then holds it for
+ * `holdHours` (the winning team stays as guardians). Each one held adds to what its members collect in the World.
+ */
+export const SANCTUARY = {
+  names: ['Sanctuaire de l’Aube', 'Sanctuaire du Zénith', 'Sanctuaire du Crépuscule'],
+  bonus: 0.04,
+  maxCounted: 3,
+  holdHours: 24,
+  /** Just after a capture nobody can attack it */
+  protectHours: 1,
+  guardianLevel: 70,
+  /** Stat multiplier of the team left to guard it */
+  guardBoost: 1.2,
+  /** Distance kept between a sanctuary and any city or city plot */
+  clearance: 6,
+};

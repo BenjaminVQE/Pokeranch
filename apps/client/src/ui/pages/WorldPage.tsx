@@ -27,6 +27,7 @@ import {
   arenaBoost,
   dojoBoost,
   type TypeSlug,
+  SANCTUARY,
 } from '@pokeranch/shared';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, ApiError, newIdempotencyKey } from '../../api/client';
@@ -366,7 +367,11 @@ function WorldView() {
   const homeArmy = state.armies.find((a) => a.status === 'home' && a.pokemon.length > 0);
   // A rally takes an army at home or camping freely on the map (it leaves from where it stands)
   const rallyArmy = homeArmy ?? state.armies.find((a) => a.status === 'standing' && a.pokemon.length > 0);
-  const marchWith = (kind: 'node' | 'camp' | 'city' | 'ally' | 'army' | 'boss', id: string, ok: string) =>
+  const marchWith = (
+    kind: 'node' | 'camp' | 'city' | 'ally' | 'army' | 'boss' | 'sanctuary',
+    id: string,
+    ok: string,
+  ) =>
     homeArmy
       ? act(() => post<WorldState>('/api/world/march', { armyId: homeArmy.id, kind, id }), ok)
       : toast('Aucune armée disponible à la maison.', 'error');
@@ -530,6 +535,28 @@ function WorldView() {
             },
           },
         ],
+      };
+    }
+    if (sel.kind === 'sanctuary') {
+      const sh = area?.sanctuaries?.find((x) => x.id === sel.id);
+      if (!sh) return null;
+      return {
+        title: sh.name,
+        subtitle: sh.guild ? `Tenu par [${sh.guild.tag}]` : 'Libre',
+        items: sh.mine
+          ? [info]
+          : [
+              info,
+              {
+                key: 'atk',
+                label: 'Attaquer',
+                icon: 'swords',
+                primary: true,
+                disabled: busy || !homeArmy || !!sh.protectedUntil,
+                hint: sh.protectedUntil ? 'protégé' : undefined,
+                onClick: () => marchWith('sanctuary', sh.id, 'Armée en route vers le sanctuaire.'),
+              },
+            ],
       };
     }
     if (sel.kind === 'camp') {
@@ -1511,6 +1538,8 @@ function targetLabel(a: WorldArmy, area: WorldArea | undefined) {
     const c = area?.camps.find((x) => x.id === a.targetId);
     return c ? `un camp niveau ${campMonLevel(c.level)}` : 'un camp sauvage';
   }
+  if (a.targetKind === 'sanctuary')
+    return area?.sanctuaries?.find((x) => x.id === a.targetId)?.name ?? 'un sanctuaire';
   if (a.targetKind === 'army') {
     const t = area?.armies.find((x) => x.id === a.targetId);
     return t ? `l’armée de ${t.owner.pseudo}` : 'une armée ennemie';
@@ -1598,7 +1627,7 @@ function ArmiesHere({
   state: WorldState;
   area: WorldArea | undefined;
   now: number;
-  kind: 'node' | 'camp' | 'city' | 'army';
+  kind: 'node' | 'camp' | 'city' | 'army' | 'sanctuary';
   id: string;
 }) {
   const here = state.armies.filter(
@@ -1773,6 +1802,10 @@ function TargetPanel({
       const c = area.cities.find((x) => x.userId === sel.id);
       return c ? { kind: 'city' as const, x: c.x, y: c.y, c } : null;
     }
+    if (sel.kind === 'sanctuary') {
+      const sh = area.sanctuaries?.find((x) => x.id === sel.id);
+      return sh ? { kind: 'sanctuary' as const, x: sh.x, y: sh.y, sh } : null;
+    }
     const a = area.armies.find((x) => x.id === sel.id);
     return a ? { kind: 'army' as const, x: a.to.x, y: a.to.y, a } : null;
   }, [sel, area]);
@@ -1802,8 +1835,11 @@ function TargetPanel({
       (army?.pokemon ?? []).map((m) => m.speciesId),
       state.city.realm,
     ).fly;
-  const send = (kind: 'node' | 'camp' | 'city' | 'ally' | 'army' | 'boss', id: string, ok: string) =>
-    act(() => post('/api/world/march', { armyId: army!.id, kind, id }), ok);
+  const send = (
+    kind: 'node' | 'camp' | 'city' | 'ally' | 'army' | 'boss' | 'sanctuary',
+    id: string,
+    ok: string,
+  ) => act(() => post('/api/world/march', { armyId: army!.id, kind, id }), ok);
 
   let body: React.ReactNode = null;
   let title = '';
@@ -1848,6 +1884,47 @@ function TargetPanel({
           label="Envoyer récolter"
           onSend={() => send('node', n.id, 'Armée en route vers le site.')}
         />
+      </>
+    );
+  } else if (target.kind === 'sanctuary') {
+    const sh = target.sh;
+    const left = (iso: string) => fmt(Math.max(0, Math.ceil((Date.parse(iso) - now) / 1000)));
+    title = sh.name;
+    body = (
+      <>
+        <p className="wp-note">
+          {sh.guild
+            ? `Tenu par [${sh.guild.tag}] ${sh.guild.name} encore ${left(sh.heldUntil!)}.`
+            : 'Personne ne le tient.'}
+          {sh.protectedUntil ? ` Protégé encore ${left(sh.protectedUntil)}.` : ''}
+        </p>
+        <div className="wp-team">
+          {sh.guardians.map((m, i) => (
+            <span key={i} title={getSpecies(m.speciesId).name}>
+              <PokeSprite id={m.speciesId} size={44} />
+              <small>Niv. {m.level}</small>
+            </span>
+          ))}
+        </div>
+        <p className="wp-note">
+          Chaque sanctuaire tenu donne +{Math.round(SANCTUARY.bonus * 100)} % à tout ce que les membres de la
+          guilde collectent dans le Monde ({SANCTUARY.maxCounted} comptés au maximum). Une prise dure{' '}
+          {SANCTUARY.holdHours} h, et l’équipe victorieuse monte la garde.
+        </p>
+        <ArmiesHere state={state} area={area} now={now} kind="sanctuary" id={sh.id} />
+        {!sh.mine && (
+          <SendRow
+            army={army}
+            home={home}
+            anyArmy={anyArmy}
+            choice={choice}
+            setChoice={setChoice}
+            eta={eta}
+            disabled={busy || !army || mountain || !!sh.protectedUntil}
+            label="Prendre le sanctuaire"
+            onSend={() => send('sanctuary', sh.id, 'Armée en route vers le sanctuaire.')}
+          />
+        )}
       </>
     );
   } else if (target.kind === 'camp') {
@@ -1954,7 +2031,7 @@ function TargetPanel({
             </div>
             <small>
               {a.status === 'marching' &&
-                `Se dirige vers ${a.targetKind === 'city' || a.targetKind === 'ally' ? 'une ville' : a.targetKind === 'node' ? 'un site de récolte' : a.targetKind === 'camp' ? 'un camp sauvage' : a.targetKind === 'army' ? 'une autre armée' : 'un point de la carte'}`}
+                `Se dirige vers ${a.targetKind === 'city' || a.targetKind === 'ally' ? 'une ville' : a.targetKind === 'node' ? 'un site de récolte' : a.targetKind === 'camp' ? 'un camp sauvage' : a.targetKind === 'army' ? 'une autre armée' : a.targetKind === 'sanctuary' ? 'un sanctuaire' : 'un point de la carte'}`}
               {a.status === 'returning' && 'Rentre à sa ville'}
               {a.status === 'gathering' && 'Récolte un site'}
               {a.status === 'standing' && `Campe en (${Math.round(a.to.x)}, ${Math.round(a.to.y)})`}
@@ -2257,6 +2334,21 @@ function reportText(r: WorldReport): { title: string; detail: string; tone: 'goo
       detail: `${sc.defenders.length} défenseurs · puissance ${nf(sc.power)}${sc.rampart ? ` · remparts ${sc.rampart}` : ''} · pillage possible : ${nf(sc.loot.pokedollars)} ₽${sc.loot.stored?.pokedollars ? ` (dont ${nf(sc.loot.stored.pokedollars)} non collectés)` : ''}`,
       tone: 'info',
     };
+  }
+  if (r.kind === 'sanctuary') {
+    const sd = r.data as {
+      ok?: boolean;
+      why?: string;
+      won?: boolean;
+      lost?: boolean;
+      name?: string;
+      by?: string;
+    };
+    if (sd.lost) return { title: `${sd.name} perdu`, detail: `Pris par ${sd.by}.`, tone: 'bad' };
+    if (sd.ok === false) return { title: 'Attaque annulée', detail: sd.why ?? '', tone: 'info' };
+    return sd.won
+      ? { title: `${sd.name} pris`, detail: 'Ta guilde le tient pour la journée.', tone: 'good' }
+      : { title: `${sd.name} : échec`, detail: 'Les gardiens ont tenu.', tone: 'bad' };
   }
   if (r.kind === 'milestone') {
     const m = r.data as { at?: number; balls?: Record<string, number> };
