@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { REALMS, WORLD, realmMoveCost, terrainAt } from '@pokeranch/shared';
 import { db, sql } from '../src/db/client';
@@ -45,6 +45,12 @@ const age = (u: string, days: number) =>
     .update(cities)
     .set({ createdAt: new Date(Date.now() - days * 86_400_000), movedAt: null })
     .where(eq(cities.userId, u));
+
+// The other test files leave enough cities to fill the first kingdom, and a new city would then start elsewhere
+// (the test database is rebuilt for every run, and files run one after the other)
+beforeAll(async () => {
+  await db.delete(cities);
+});
 
 afterAll(async () => {
   await sql.end();

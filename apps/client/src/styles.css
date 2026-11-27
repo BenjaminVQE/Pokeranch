@@ -5952,7 +5952,9 @@ main:has(.world-page) {
   color: #94a3b8;
 }
 .wp-cityinfo {
+  flex: 1;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 7px;
   min-width: 0;
 }
@@ -5968,7 +5970,9 @@ main:has(.world-page) {
   gap: 4px;
 }
 .wp-pips b {
-  width: 22px;
+  /* Ten levels: the notches share the width of the card */
+  flex: 0 1 22px;
+  min-width: 0;
   height: 6px;
   border-radius: 3px;
   background: rgba(255, 255, 255, 0.12);
@@ -12153,4 +12157,43 @@ body:has(.auto-lock) .toasts {
   flex-wrap: wrap;
   gap: 6px;
   margin-bottom: 6px;
+}
+
+/* Daily quests of the World */
+.wp-quest {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 8px;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+.wp-quest .bp-bar {
+  grid-column: 1 / -1;
+}
+.wp-quest.done {
+  opacity: 0.6;
+}
+
+/* Marché and Dojo */
+.wp-civic {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.wp-civic label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+.wp-civic input,
+.wp-civic select {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 2px solid #94a3b8;
+  background: #f8fafc;
+  color: #0f172a;
 }

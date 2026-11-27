@@ -15,6 +15,53 @@ export interface PatchNote {
  */
 export const PATCH_NOTES: PatchNote[] = [
   {
+    id: '2026-11-27a',
+    date: '27 novembre 2026',
+    title: 'Hôtel de ville jusqu’au niveau 10',
+    items: [
+      {
+        kind: 'new',
+        text: 'Monde : l’hôtel de ville monte maintenant jusqu’au niveau 10, avec plus de mines, de champs, de labos, de pensions et d’entrepôts, jusqu’à 5 ouvriers et une 6ᵉ armée (Caserne niveau 8).',
+      },
+      {
+        kind: 'new',
+        text: 'Monde : à partir de l’hôtel de ville niveau 6, les bâtiments gagnent de nouveaux niveaux. Aucun chantier de bâtiment ne dure plus de 48 h.',
+      },
+      {
+        kind: 'new',
+        text: 'Monde : l’Académie (à partir de l’hôtel de ville niveau 6) permet d’étudier 7 recherches sur 10 niveaux : récolte, charge et vitesse des armées, production, durée des travaux, ressources à l’abri et récompenses des camps.',
+      },
+      {
+        kind: 'new',
+        text: 'Monde : 3 quêtes du jour (récoltes, camps, K.O., collecte, aide de guilde), payées dès qu’elles sont faites, avec un coffre bonus quand les 3 sont terminées.',
+      },
+      {
+        kind: 'new',
+        text: 'Monde : 4 nouveaux bâtiments. Marché (échanger Pokédollars et Baies), Dojo (renforce un type quand tu attaques), Atelier de fossiles (fouilles en plus à la Mine) et Arène de ville (des Pokémon qui défendent toujours ta ville).',
+      },
+      {
+        kind: 'improved',
+        text: 'Monde : la milice qui défend les villes sans armée est un peu plus forte.',
+      },
+      {
+        kind: 'fix',
+        text: 'Monde : une ville ne peut plus être posée sur un boss ou un cristal de Raid, et les cristaux apparaissent plus loin des murailles.',
+      },
+      {
+        kind: 'improved',
+        text: 'Monde : les bâtiments ne mordent plus sur les murailles (un chemin de ronde les sépare, et les murs de devant sont plus bas).',
+      },
+      {
+        kind: 'improved',
+        text: 'Monde : les Remparts ne sont plus un bâtiment dans la ville. Ce sont tes murs : touche-les pour les améliorer, et ils changent de matière à chaque niveau (bois, pierre, brique, fer, or, cristal…), visible par tous.',
+      },
+      {
+        kind: 'improved',
+        text: 'Monde : les Remparts coûtent nettement plus cher à améliorer.',
+      },
+    ],
+  },
+  {
     id: '2026-11-26c',
     date: '26 novembre 2026',
     title: 'Recherche de partenaire et stats de la Collection',

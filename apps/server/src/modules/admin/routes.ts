@@ -443,6 +443,16 @@ export async function adminRoutes(app: FastifyInstance) {
     const { miningDigsOf } = await import('../mining/service');
     return miningDigsOf(id.parse(req.params).id);
   });
+  // Ends at once every construction running in a player's city
+  app.post('/api/admin/players/:id/finish-works', async (req) => {
+    const target = id.parse(req.params).id;
+    const { finishWorks } = await import('../world/service');
+    const { emitNotices } = await import('../world/resolver');
+    const r = await finishWorks(target);
+    if (r.finished) emitNotices([{ userId: target, kind: 'army', title: 'Tes travaux sont terminés.' }]);
+    await logAdmin(req.userId, 'finish_works', { id: target, pseudo: '' }, r);
+    return r;
+  });
   app.get('/api/admin/players/:id/bag', async (req) => playerBag(id.parse(req.params).id));
   app.post('/api/admin/players/:id/form-item', async (req) => {
     const b = z

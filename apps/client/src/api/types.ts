@@ -387,6 +387,37 @@ export interface WorldState {
   }[];
   buildings: CityBuildingView[];
   armies: WorldArmy[];
+  /** The Académie (level 0 = none): every research, the one in progress, the price of the next levels */
+  academy: {
+    level: number;
+    active: {
+      tech: import('@pokeranch/shared').ResearchTech;
+      level: number;
+      endsAt: string;
+      secondsLeft: number;
+      totalSeconds: number;
+    } | null;
+    techs: {
+      id: import('@pokeranch/shared').ResearchTech;
+      level: number;
+      next: { pokedollars: number; baies: number; seconds: number } | null;
+    }[];
+  };
+  /** The Marché (level 0 = none): price of one Baie each way, and what was traded today */
+  market: { level: number; tax: number; buy: number; sell: number; limit: number; used: number };
+  dojo: { level: number; type: import('@pokeranch/shared').TypeSlug | null; changeAt: string | null };
+  /** Today's quests: paid as soon as they are done, the chest once all of them are */
+  quests: {
+    resetAt: string;
+    list: {
+      id: import('@pokeranch/shared').WorldQuestId;
+      progress: number;
+      target: number;
+      done: boolean;
+    }[];
+    reward: { pokedollars: number; baies: number };
+    chest: { pokedollars: number; baies: number; greatBalls: number; done: boolean };
+  };
   /** Levels of the Tour de guet and the Remparts (0 = none) */
   watchtower: number;
   rampart: number;
@@ -417,6 +448,8 @@ export interface WorldArea {
     userId: string;
     pseudo: string;
     level: number;
+    /** Level of the Remparts: the look of the walls */
+    wall: number;
     x: number;
     y: number;
     tag: string | null;

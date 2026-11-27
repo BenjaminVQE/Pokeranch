@@ -102,7 +102,11 @@ async function assertNotInArmy(tx: Tx, ids: string[], opts: { homeArmyOk?: boole
     .from(buildingPokemon)
     .where(inArray(buildingPokemon.instanceId, ids))
     .limit(1);
-  if (home) throw new GameError(400, 'Un Pokémon qui vit à la Pension ne peut pas être fusionné ni relâché.');
+  if (home)
+    throw new GameError(
+      400,
+      'Un Pokémon placé à la Pension ou à l’Arène de ville ne peut pas être fusionné ni relâché.',
+    );
 }
 
 export async function fuse(userId: string, instanceIds: string[], idempotencyKey: string) {

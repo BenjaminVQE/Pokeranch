@@ -2,6 +2,8 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-quer
 import {
   BALLS,
   CITY,
+  isWalls,
+  rampartBoost,
   FORM_ITEM_BY_SLUG,
   bossTeam,
   campMonLevel,
@@ -15,6 +17,16 @@ import {
   worldPower,
   yieldFromLoad,
   type WorldNodeType,
+  RESEARCH,
+  researchShare,
+  type ResearchTech,
+  WORLD_QUESTS,
+  ARENA,
+  DOJO,
+  TYPES,
+  arenaBoost,
+  dojoBoost,
+  type TypeSlug,
 } from '@pokeranch/shared';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, ApiError, newIdempotencyKey } from '../../api/client';
@@ -40,6 +52,7 @@ import { BossHealth, BossRewards, BossSchedule, BossTop, useBoss } from '../comp
 import { RealmButton } from '../components/RealmPanel';
 import { CityPlacement } from '../components/CityPlacement';
 import { WorldTutorial, currentTutorialStep } from '../components/WorldTutorial';
+import { wallStyle } from '../components/worldArt';
 import { PowerTag } from '../components/PowerTag';
 import { PokemonPicker } from '../components/PokemonPicker';
 import { RaidCrystalModal } from '../components/RaidCrystalModal';
@@ -149,6 +162,7 @@ function WorldView() {
   const [reports, setReports] = useState(false);
   const [placing, setPlacing] = useState<Placing | null>(null);
   const [menu, setMenu] = useState(false);
+  const [studying, setStudying] = useState(false);
   const [pensionFor, setPensionFor] = useState<string | null>(null);
   /** The army waiting for a destination (its id) */
   const [ordering, setOrdering] = useState<string | null>(null);
@@ -386,17 +400,18 @@ function WorldView() {
           disabled: busy,
           onClick: () => collectBuildings(b.id),
         });
-      items.push({
-        key: 'move',
-        label: 'Déplacer',
-        icon: 'move',
-        disabled: busy,
-        onClick: () => {
-          setSel(null);
-          setPlacing({ type: b.type, ignoreId: b.id });
-          mapRef.current?.centerOn(state.city.x + 0.5, state.city.y + 0.5, 92);
-        },
-      });
+      if (!isWalls(b.type))
+        items.push({
+          key: 'move',
+          label: 'Déplacer',
+          icon: 'move',
+          disabled: busy,
+          onClick: () => {
+            setSel(null);
+            setPlacing({ type: b.type, ignoreId: b.id });
+            mapRef.current?.centerOn(state.city.x + 0.5, state.city.y + 0.5, 92);
+          },
+        });
       return { title: b.label, subtitle: b.level > 0 ? `Niveau ${b.level}` : 'En construction', items };
     }
     if (sel.kind === 'city') {
@@ -649,6 +664,7 @@ function WorldView() {
             onBuild={() => setMenu(true)}
             onCollectAll={() => collectBuildings()}
           />
+          {!state.city.tutorial && <QuestsCard state={state} now={serverNow} />}
           <ArmiesPanel
             state={state}
             area={area}
@@ -776,6 +792,16 @@ function WorldView() {
                 mapRef.current?.centerOn(state.city.x + 0.5, state.city.y + 0.5, 92);
               }}
               onPension={() => setPensionFor(sel.id)}
+              onResearch={() => setStudying(true)}
+              onTrade={(direction, baies) =>
+                act(
+                  () => post<WorldState>('/api/world/market', { direction, baies }),
+                  direction === 'buy' ? 'Baies achetées !' : 'Baies vendues !',
+                )
+              }
+              onDojo={(type) =>
+                act(() => post<WorldState>('/api/world/dojo', { type }), 'Le Dojo a changé de type.')
+              }
               onRemoveResident={(b, instanceId) =>
                 act(
                   () =>
@@ -783,7 +809,7 @@ function WorldView() {
                       buildingId: b.id,
                       instanceIds: b.pokemon.map((p) => p.instanceId).filter((i) => i !== instanceId),
                     }),
-                  'Pokémon retiré de la Pension.',
+                  'Pokémon retiré.',
                 )
               }
             />
@@ -823,14 +849,36 @@ function WorldView() {
           onPick={(type) => {
             setMenu(false);
             setSel(null);
-            setPlacing({ type });
+            // The walls are already there: nothing to place
+            if (isWalls(type))
+              void act(
+                () => post<WorldState>('/api/world/build', { type, cx: 0, cy: 0 }),
+                'Travaux lancés !',
+              );
+            else setPlacing({ type });
             mapRef.current?.centerOn(state.city.x + 0.5, state.city.y + 0.5, 92);
           }}
         />
       )}
+      {studying && (
+        <ResearchModal
+          state={state}
+          wallet={player}
+          now={serverNow}
+          busy={busy}
+          onClose={() => setStudying(false)}
+          onStart={(tech) =>
+            act(() => post<WorldState>('/api/world/research', { tech }), 'Recherche lancée !')
+          }
+        />
+      )}
       {pensionFor && (
         <PokemonPicker
-          title="Mettre à la Pension"
+          title={
+            state.buildings.find((x) => x.id === pensionFor)?.type === 'arena'
+              ? 'Placer un défenseur'
+              : 'Mettre à la Pension'
+          }
           unique={false}
           exclude={state.armies
             .flatMap((a) => a.pokemon.map((p) => p.instanceId))
@@ -846,7 +894,7 @@ function WorldView() {
                     buildingId: b.id,
                     instanceIds: [...b.pokemon.map((p) => p.instanceId), m.id].slice(-b.slots),
                   }),
-                'Pokémon à la Pension.',
+                'Pokémon placé.',
               );
           }}
         />
@@ -879,6 +927,43 @@ function WorldView() {
 }
 
 type Act = <T>(fn: () => Promise<T>, ok?: string | ((r: T) => string | void)) => Promise<T | undefined>;
+
+function QuestsCard({ state, now }: { state: WorldState; now: number }) {
+  const { list, reward, chest, resetAt } = state.quests;
+  const left = Math.max(0, Math.ceil((Date.parse(resetAt) - now) / 1000));
+  return (
+    <section className="wp-card wp-quests">
+      <header>
+        <div>
+          <h3>Quêtes du jour</h3>
+          <small>Nouvelles quêtes dans {fmt(left)}</small>
+        </div>
+      </header>
+      {list.map((q) => (
+        <div key={q.id} className={q.done ? 'wp-quest done' : 'wp-quest'}>
+          <span>
+            {WORLD_QUESTS.list[q.id].icon} {WORLD_QUESTS.list[q.id].label}
+          </span>
+          <b>{q.done ? '✔' : `${q.progress}/${q.target}`}</b>
+          <div className="bp-bar">
+            <div style={{ width: `${(q.progress / q.target) * 100}%` }} />
+          </div>
+        </div>
+      ))}
+      <p className="wp-note">
+        Chaque quête : {nf(reward.pokedollars)} ₽ + {nf(reward.baies)} Baies, versés tout de suite.
+      </p>
+      <p className="wp-note">
+        🎁 Coffre {chest.done ? 'ouvert' : 'des 3 quêtes'} : {nf(chest.pokedollars)} ₽ + {nf(chest.baies)}{' '}
+        Baies + {chest.greatBalls} Super Balls.
+      </p>
+    </section>
+  );
+}
+
+/** The share the "Marche" research adds to the speed of my armies */
+const marchBonus = (state: WorldState) =>
+  researchShare('march', state.academy.techs.find((t) => t.id === 'march')!.level);
 
 // ---- My city -----------------------------------------------------------------------------------------------------
 
@@ -1017,6 +1102,9 @@ function BuildingPanel({
   onMove,
   onPension,
   onRemoveResident,
+  onResearch,
+  onTrade,
+  onDojo,
 }: {
   state: WorldState;
   id: string;
@@ -1029,6 +1117,9 @@ function BuildingPanel({
   onMove: (b: CityBuildingView) => void;
   onPension: () => void;
   onRemoveResident: (b: CityBuildingView, instanceId: string) => void;
+  onResearch: () => void;
+  onTrade: (direction: 'buy' | 'sell', baies: number) => void;
+  onDojo: (type: TypeSlug) => void;
 }) {
   const b = state.buildings.find((x) => x.id === id);
   const fetchedAt = useRef(Date.now());
@@ -1092,10 +1183,67 @@ function BuildingPanel({
           </button>
         </>
       )}
-      {b.type === 'pension' && b.level > 0 && (
+      {b.type === 'barracks' && b.level > 0 && (
+        <p className="wp-note">
+          Son niveau débloque des armées ({state.city.armySlots} en ce moment) et augmente ce qu’elles
+          transportent.
+        </p>
+      )}
+      {b.type === 'watchtower' && b.level > 0 && (
+        <p className="wp-note">
+          Te prévient quand une armée marche sur ta ville et dans combien de temps
+          {b.level >= CITY.watchtower.whoFromLevel ? ', qui l’envoie' : ' (niveau 3 : qui l’envoie)'}
+          {b.level >= CITY.watchtower.teamFromLevel
+            ? ' et avec quels Pokémon'
+            : ' (niveau 5 : et avec quels Pokémon)'}
+          .{b.level >= CITY.watchtower.scoutAlertFromLevel ? ' Elle te signale aussi les éclaireurs.' : ''}
+        </p>
+      )}
+      {b.type === 'rampart' && (
+        <p className="wp-note">
+          Tes murs : {wallStyle(b.level).name.toLowerCase()}.
+          {b.next && ` Au niveau ${b.next.level} : ${wallStyle(b.next.level).name.toLowerCase()}.`}
+        </p>
+      )}
+      {b.type === 'rampart' && b.level > 0 && (
+        <p className="wp-note">
+          Les Pokémon qui défendent ta ville gagnent +{Math.round((rampartBoost(b.level) - 1) * 100)} % à
+          toutes leurs statistiques.
+        </p>
+      )}
+      {b.type === 'academy' && b.level > 0 && (
+        <>
+          <p className="wp-note">
+            {state.academy.active
+              ? `En recherche : ${RESEARCH.techs[state.academy.active.tech].label} niv. ${state.academy.active.level}, dans ${fmt(
+                  Math.max(0, Math.ceil((Date.parse(state.academy.active.endsAt) - now) / 1000)),
+                )}.`
+              : 'Aucune recherche en cours.'}
+          </p>
+          <button className="btn btn-blue" onClick={onResearch}>
+            Recherches
+          </button>
+        </>
+      )}
+      {b.type === 'market' && b.level > 0 && <MarketBox state={state} busy={busy} onTrade={onTrade} />}
+      {b.type === 'dojo' && b.level > 0 && <DojoBox state={state} now={now} busy={busy} onType={onDojo} />}
+      {b.type === 'fossil' && b.level > 0 && (
+        <p className="wp-note">
+          +{b.level} fouille{b.level > 1 ? 's' : ''} par jour à la Mine.
+        </p>
+      )}
+      {b.type === 'arena' && b.level > 0 && (
+        <p className="wp-note">
+          Ces Pokémon défendent toujours ta ville, même quand tes armées sont dehors, avec +
+          {Math.round((arenaBoost(b.level) - 1) * 1000) / 10} % de statistiques. Les places libres sont prises
+          par tes armées à la maison (la milice ne vient que si personne ne défend).
+        </p>
+      )}
+      {(b.type === 'pension' || b.type === 'arena') && b.level > 0 && (
         <div className="wp-mons">
           <b>
-            Pension ({b.pokemon.length}/{b.slots})
+            {b.type === 'arena' ? 'Défenseurs' : 'Pension'} ({b.pokemon.length}/
+            {b.type === 'arena' ? ARENA.slots : b.slots})
           </b>
           {b.pokemon.map((p) => (
             <div key={p.instanceId} className="wp-mon">
@@ -1119,28 +1267,6 @@ function BuildingPanel({
           )}
         </div>
       )}
-      {b.type === 'barracks' && b.level > 0 && (
-        <p className="wp-note">
-          Son niveau débloque des armées ({state.city.armySlots} en ce moment) et augmente ce qu’elles
-          transportent.
-        </p>
-      )}
-      {b.type === 'watchtower' && b.level > 0 && (
-        <p className="wp-note">
-          Te prévient quand une armée marche sur ta ville et dans combien de temps
-          {b.level >= CITY.watchtower.whoFromLevel ? ', qui l’envoie' : ' (niveau 3 : qui l’envoie)'}
-          {b.level >= CITY.watchtower.teamFromLevel
-            ? ' et avec quels Pokémon'
-            : ' (niveau 5 : et avec quels Pokémon)'}
-          .{b.level >= CITY.watchtower.scoutAlertFromLevel ? ' Elle te signale aussi les éclaireurs.' : ''}
-        </p>
-      )}
-      {b.type === 'rampart' && b.level > 0 && (
-        <p className="wp-note">
-          Les Pokémon qui défendent ta ville gagnent +
-          {Math.round(CITY.rampart.statBonusPerLevel * b.level * 100)} % à toutes leurs statistiques.
-        </p>
-      )}
       {b.type === 'storage' && b.level > 0 && (
         <p className="wp-note">Protège une partie de tes ressources contre le pillage.</p>
       )}
@@ -1154,10 +1280,161 @@ function BuildingPanel({
         </button>
       )}
       {reason && <p className="wp-warn">{reason}</p>}
-      <button className="btn btn-ghost small" disabled={busy} onClick={() => onMove(b)}>
-        Déplacer
-      </button>
+      {!isWalls(b.type) && (
+        <button className="btn btn-ghost small" disabled={busy} onClick={() => onMove(b)}>
+          Déplacer
+        </button>
+      )}
     </section>
+  );
+}
+
+function MarketBox({
+  state,
+  busy,
+  onTrade,
+}: {
+  state: WorldState;
+  busy: boolean;
+  onTrade: (direction: 'buy' | 'sell', baies: number) => void;
+}) {
+  const { buy, sell, tax, limit, used } = state.market;
+  const left = Math.max(0, limit - used);
+  const [amount, setAmount] = useState(100);
+  const n = Math.min(Math.max(0, Math.floor(amount)), left);
+  return (
+    <div className="wp-civic">
+      <p className="wp-note">
+        Taxe {Math.round(tax * 100)} %. Encore {nf(left)} Baies à échanger aujourd’hui (sur {nf(limit)}).
+      </p>
+      <label>
+        Baies
+        <input
+          type="number"
+          min={1}
+          max={left}
+          value={amount}
+          onChange={(e) => setAmount(Number(e.target.value))}
+        />
+      </label>
+      <button className="btn btn-blue small" disabled={busy || n < 1} onClick={() => onTrade('buy', n)}>
+        Acheter pour {nf(n * buy)} ₽
+      </button>
+      <button className="btn btn-gold small" disabled={busy || n < 1} onClick={() => onTrade('sell', n)}>
+        Vendre pour {nf(n * sell)} ₽
+      </button>
+    </div>
+  );
+}
+
+function DojoBox({
+  state,
+  now,
+  busy,
+  onType,
+}: {
+  state: WorldState;
+  now: number;
+  busy: boolean;
+  onType: (type: TypeSlug) => void;
+}) {
+  const { level, type, changeAt } = state.dojo;
+  const wait = changeAt ? Math.max(0, Math.ceil((Date.parse(changeAt) - now) / 1000)) : 0;
+  return (
+    <div className="wp-civic">
+      <p className="wp-note">
+        Quand ton armée attaque (camp, ville, armée), tes Pokémon du type choisi ont +
+        {Math.round((dojoBoost(level) - 1) * 100)} % de statistiques. Pas sur les boss ni les ralliements.
+      </p>
+      <label>
+        Type
+        <select
+          value={type ?? ''}
+          disabled={busy || wait > 0}
+          onChange={(e) => e.target.value && onType(e.target.value as TypeSlug)}
+        >
+          <option value="">Choisir…</option>
+          {TYPES.map((t) => (
+            <option key={t.slug} value={t.slug}>
+              {t.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="wp-note">
+        {wait > 0
+          ? `Changement possible dans ${fmt(wait)}.`
+          : `Un changement toutes les ${DOJO.changeHours} h.`}
+      </p>
+    </div>
+  );
+}
+
+function ResearchModal({
+  state,
+  wallet,
+  now,
+  busy,
+  onClose,
+  onStart,
+}: {
+  state: WorldState;
+  wallet: { pokedollars: number; baies: number } | undefined;
+  now: number;
+  busy: boolean;
+  onClose: () => void;
+  onStart: (tech: ResearchTech) => void;
+}) {
+  const { level, active, techs } = state.academy;
+  const left = active ? Math.max(0, Math.ceil((Date.parse(active.endsAt) - now) / 1000)) : 0;
+  return (
+    <Modal onClose={onClose} className="ranch-menu">
+      <h2>Recherches</h2>
+      <p className="wp-note dark">
+        Académie niveau {level} : chaque recherche peut atteindre ce niveau. Une à la fois, sans ouvrier.
+      </p>
+      <div className="build-list">
+        {techs.map((t) => {
+          const tech = RESEARCH.techs[t.id];
+          const pct = (n: number) => `${Math.round(researchShare(t.id, n) * 100)} %`;
+          const sign = t.id === 'builders' ? '−' : '+';
+          const running = active?.tech === t.id;
+          const capped = !!t.next && t.level >= level;
+          const poor =
+            !!t.next &&
+            ((wallet?.pokedollars ?? 0) < t.next.pokedollars || (wallet?.baies ?? 0) < t.next.baies);
+          return (
+            <button
+              key={t.id}
+              className="build-item"
+              disabled={busy || !!active || !t.next || capped || poor}
+              onClick={() => onStart(t.id)}
+            >
+              <span>
+                <b>
+                  {tech.icon} {tech.label} {t.level}/{RESEARCH.maxLevel}
+                </b>
+                <small>
+                  {sign}
+                  {pct(t.level)}
+                  {t.next ? ` → ${sign}${pct(t.level + 1)}` : ''} {tech.effect}
+                </small>
+                <small>
+                  {running
+                    ? `En cours : ${fmt(left)}`
+                    : !t.next
+                      ? 'Niveau maximum'
+                      : capped
+                        ? 'Améliore ton Académie'
+                        : fmt(t.next.seconds)}
+                </small>
+              </span>
+              <em>{t.next && !running ? `${money(t.next.pokedollars)} + ${nf(t.next.baies)} Baies` : ''}</em>
+            </button>
+          );
+        })}
+      </div>
+    </Modal>
   );
 }
 
@@ -1514,7 +1791,9 @@ function TargetPanel({
     );
   }
 
-  const eta = marchSeconds(army?.status === 'standing' ? army.to : state.city, target);
+  const eta = Math.round(
+    marchSeconds(army?.status === 'standing' ? army.to : state.city, target) / (1 + marchBonus(state)),
+  );
   // In the mountains, only an army with a Flying Pokémon can reach a site, a camp or a city
   const mountain =
     target.kind !== 'army' &&

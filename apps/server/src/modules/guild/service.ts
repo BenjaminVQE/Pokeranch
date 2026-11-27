@@ -13,6 +13,7 @@ import {
 } from '../../db/schema';
 import { addBaies, addPokedollars, lockWallet } from '../../lib/economy';
 import { recallAllies } from '../world/service';
+import { progressQuest } from '../world/quests';
 import { GameError } from '../../lib/errors';
 import { withIdempotency } from '../../lib/idempotency';
 import { getIo } from '../chat/service';
@@ -648,6 +649,7 @@ export async function help(userId: string, workId: string, key: string) {
     const cut = Math.max(GUILD.helpMinSeconds, Math.round(total * GUILD.helpShare));
     const endsAt = new Date(Math.max(now.getTime(), endsAt0.getTime() - cut * 1000));
     await tx.insert(guildHelps).values({ workId, target, helperId: userId });
+    await progressQuest(tx, userId, 'help', 1, now);
     if (b) await tx.update(buildings).set({ upgradeEndsAt: endsAt }).where(eq(buildings.id, b.id));
     else await tx.update(cities).set({ upgradeEndsAt: endsAt }).where(eq(cities.userId, workId));
     return {

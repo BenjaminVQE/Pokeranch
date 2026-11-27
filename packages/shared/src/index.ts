@@ -15,6 +15,8 @@ export * from './game/progression';
 export * from './game/world';
 export * from './game/mining';
 export * from './game/buildings';
+export * from './game/research';
+export * from './game/civic';
 export * from './pve/content';
 export * from './game/talents';
 export * from './achievements';

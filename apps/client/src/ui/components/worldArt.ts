@@ -663,6 +663,116 @@ function drawRampartS(g: G) {
   }
 }
 
+/** The Académie: a stone hall under a blue dome, an open book over the door */
+function drawAcademyS(g: G) {
+  const cx = 32,
+    hw = 21,
+    body = 16,
+    top = BASE - body;
+  shadowPad(g, cx, BASE, hw);
+  brickBody(g, cx, BASE, hw, body);
+  onFace(g, true, cx, top, hw, body, () => {
+    woodDoor(g, 8, 7, 6, 9);
+  });
+  onFace(g, false, cx, top, hw, body, () => {
+    // Open book
+    g.fillStyle = '#f8fafc';
+    g.strokeStyle = '#1e3a8a';
+    g.lineWidth = 0.8;
+    for (const dir of [-1, 1]) {
+      g.beginPath();
+      g.moveTo(10.5, 5);
+      g.lineTo(10.5 + dir * 6, 3.5);
+      g.lineTo(10.5 + dir * 6, 10);
+      g.lineTo(10.5, 11.5);
+      g.closePath();
+      g.fill();
+      g.stroke();
+    }
+  });
+  capSlab(g, cx, top, hw, 3);
+  // Dome, with a golden finial
+  const foot = top - 3;
+  const dome = g.createLinearGradient(cx - 13, 0, cx + 13, 0);
+  dome.addColorStop(0, '#60a5fa');
+  dome.addColorStop(1, '#1e40af');
+  g.fillStyle = dome;
+  g.strokeStyle = '#172554';
+  g.lineWidth = 1;
+  g.beginPath();
+  g.ellipse(cx, foot, 13, 16, 0, Math.PI, Math.PI * 2);
+  g.ellipse(cx, foot, 13, 5, 0, 0, Math.PI);
+  g.fill();
+  g.stroke();
+  g.strokeStyle = '#fbbf24';
+  g.lineWidth = 1.4;
+  g.beginPath();
+  g.moveTo(cx, foot - 16);
+  g.lineTo(cx, foot - 22);
+  g.stroke();
+  dot(g, cx, foot - 23, 2.4, '#fbbf24');
+}
+
+/** A brick hall under a coloured hip roof, with an emblem on its right wall */
+function drawCivic(g: G, left: string, right: string, line: string, emblem: () => void) {
+  const cx = 32,
+    hw = 21,
+    body = 16,
+    top = BASE - body;
+  shadowPad(g, cx, BASE, hw);
+  brickBody(g, cx, BASE, hw, body);
+  onFace(g, true, cx, top, hw, body, () => {
+    woodDoor(g, 8, 7, 6, 9);
+  });
+  onFace(g, false, cx, top, hw, body, emblem);
+  const ch = hw + 3,
+    cd = ch / 2 + 1;
+  const apex: [number, number] = [cx, top - 15];
+  poly(g, [[cx - ch, top], [cx, top + cd], apex], left, line);
+  poly(g, [[cx + ch, top], [cx, top + cd], apex], right, line);
+}
+
+/** Marché: a green roof and a coin */
+const drawMarketS = (g: G) =>
+  drawCivic(g, '#34d399', '#047857', '#064e3b', () => {
+    dot(g, 11, 8, 5, '#fbbf24');
+    dot(g, 11, 8, 2.4, '#b45309');
+  });
+
+/** Dojo: a red roof and a black belt */
+const drawDojoS = (g: G) =>
+  drawCivic(g, '#f87171', '#b91c1c', '#450a0a', () => {
+    g.fillStyle = '#111827';
+    g.fillRect(3, 6, 16, 3.4);
+    g.fillRect(8, 8, 2.6, 6);
+    g.fillRect(12, 8, 2.6, 5);
+  });
+
+/** Atelier de fossiles: a sandy roof and an ammonite */
+const drawFossilS = (g: G) =>
+  drawCivic(g, '#d6b98c', '#a07c4b', '#5a4326', () => {
+    g.strokeStyle = '#f5ead3';
+    g.lineWidth = 1.4;
+    g.beginPath();
+    for (let a = 0; a < Math.PI * 5; a += 0.3) {
+      const r = 0.5 + a * 0.36;
+      g.lineTo(11 + Math.cos(a) * r, 8 + Math.sin(a) * r);
+    }
+    g.stroke();
+  });
+
+/** Arène de ville: a violet roof and a star */
+const drawArenaS = (g: G) =>
+  drawCivic(g, '#a78bfa', '#6d28d9', '#2e1065', () => {
+    const points: [number, number][] = [];
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 ? 2.4 : 6;
+      const a = (Math.PI * i) / 5 - Math.PI / 2;
+      points.push([11 + Math.cos(a) * r, 8 + Math.sin(a) * r]);
+    }
+    poly(g, points, '#fde047', '#854d0e');
+  });
+
 const SMOOTH_BUILDERS: Record<string, (g: G) => void> = {
   watchtower: drawWatchtowerS,
   rampart: drawRampartS,
@@ -671,6 +781,11 @@ const SMOOTH_BUILDERS: Record<string, (g: G) => void> = {
   pension: drawPensionS,
   storage: drawStorageS,
   barracks: drawBarracksS,
+  academy: drawAcademyS,
+  market: drawMarketS,
+  dojo: drawDojoS,
+  fossil: drawFossilS,
+  arena: drawArenaS,
   berry: drawBerryFieldS,
 };
 
@@ -697,7 +812,66 @@ export const WALL_SPRITE = {
   up: { start: { x: 46.9, y: 250.5 }, end: { x: 293.1, y: 127.4 } },
 } as const;
 /** The brick wall pictures once both are loaded (null before, the drawn walls stand in) */
-export const wallSprites = () => (wallsLoaded >= 2 ? wallImgs : null);
+/**
+ * The walls change material with the level of the Remparts: the stones (greys) and the capping (orange) of the model
+ * are repainted, keeping their light and shade. `null` = the model as it is.
+ */
+export const WALL_STYLES: { name: string; stone: string; cap: string }[] = [
+  { name: 'Palissade en bois', stone: '#9a6a3c', cap: '#c79a63' },
+  { name: 'Pierre brute', stone: '#a79f8e', cap: '#8a8170' },
+  { name: 'Brique', stone: '', cap: '' },
+  { name: 'Fer', stone: '#6f86ad', cap: '#c3d4ec' },
+  { name: 'Or', stone: '#c9a54a', cap: '#ffe066' },
+  { name: 'Cristal rose', stone: '#c46aa8', cap: '#ff9fd6' },
+  { name: 'Améthyste', stone: '#7458c4', cap: '#c4a8ff' },
+  { name: 'Magma', stone: '#4a3438', cap: '#ff5a2a' },
+  { name: 'Diamant', stone: '#bfe6f7', cap: '#4fe3f5' },
+];
+export const wallStyle = (level: number) =>
+  WALL_STYLES[Math.min(Math.max(0, level), WALL_STYLES.length - 1)]!;
+
+function repaint(source: HTMLImageElement | HTMLCanvasElement, level: number): HTMLCanvasElement {
+  const { c, g } = canvas(source.width, source.height);
+  g.drawImage(source, 0, 0);
+  const style = wallStyle(level);
+  if (!style.stone) return c;
+  const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const stone = rgb(style.stone);
+  const cap = rgb(style.cap);
+  const img = g.getImageData(0, 0, c.width, c.height);
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    if (!d[i + 3]) continue;
+    const r = d[i]!,
+      gr = d[i + 1]!,
+      b = d[i + 2]!;
+    const max = Math.max(r, gr, b),
+      min = Math.min(r, gr, b);
+    const light = (max + min) / 510;
+    const sat = max === min ? 0 : (max - min) / (255 - Math.abs(max + min - 255));
+    // Orange (hue 8° to 48°) is the capping; greys are the stones; anything else (the pennant) stays as it is
+    const orange =
+      sat > 0.35 && max === r && gr >= b && (gr - b) / (max - min) > 0.13 && (gr - b) / (max - min) < 0.8;
+    const to = orange ? cap : sat < 0.22 ? stone : null;
+    if (!to) continue;
+    const k = light / (orange ? 0.45 : 0.5);
+    for (let j = 0; j < 3; j++) d[i + j] = Math.min(255, to[j]! * k);
+  }
+  g.putImageData(img, 0, 0);
+  return c;
+}
+
+const wallCache = new Map<number, { down: HTMLCanvasElement; up: HTMLCanvasElement }>();
+export function wallSprites(level: number) {
+  if (wallsLoaded < 2) return null;
+  const key = Math.min(Math.max(0, level), WALL_STYLES.length - 1);
+  let a = wallCache.get(key);
+  if (!a) {
+    a = { down: repaint(wallImgs.down, key), up: repaint(wallImgs.up, key) };
+    wallCache.set(key, a);
+  }
+  return a;
+}
 
 // The town hall is the Frozen Pokémon Center of Pokémon Black 2 / White 2 (a 3D model, rendered once to an isometric
 // picture); a pennant on the roof shows the city level
@@ -711,7 +885,7 @@ hallImg.src = '/world/hall.png';
 /** The town hall covering 2 × 2 tiles (128 pixels wide) */
 export function hallArt(level: number): Art {
   if (hallReady)
-    return memo(`hall:img:${Math.min(5, level)}`, () => {
+    return memo(`hall:img:${Math.min(10, level)}`, () => {
       const { c, g } = canvas(128, 128);
       g.imageSmoothingEnabled = true;
       g.imageSmoothingQuality = 'high';
@@ -729,7 +903,9 @@ export function hallArt(level: number): Art {
         '#38bdf8',
         '#0c4a6e',
       );
-      for (let i = 0; i < Math.min(5, level); i++) rect(g, 99 + i * 3, 23, 2, 2, '#fde047');
+      // Two rows of five notches
+      for (let i = 0; i < Math.min(10, level); i++)
+        rect(g, 99 + (i % 5) * 3, 23 + Math.floor(i / 5) * 3, 2, 2, '#fde047');
       return { c, anchorY: 84 };
     });
   return memo(`hall:${Math.min(5, level)}`, () => {
@@ -864,8 +1040,8 @@ export function nodeArt(type: WorldNodeType, level: number): Art {
  * A corner tower of the city walls, in the style of the wall model (grey bricks, orange cap), drawn at 3× and shrunk
  * so it stays smooth. The pennant takes the colour of the owner. Foot of the tower at (width / 2, anchorY).
  */
-export function towerArt(flag: string): Art {
-  return memo(`tower:${flag}`, () => {
+export function towerArt(flag: string, level: number): Art {
+  return memo(`tower:${flag}:${level}`, () => {
     const K = 3;
     const W = 52,
       H = 92;
@@ -960,6 +1136,6 @@ export function towerArt(flag: string): Art {
       flag,
       'rgba(0,0,0,0.55)',
     );
-    return { c, anchorY: base };
+    return { c: repaint(c, level), anchorY: base };
   });
 }

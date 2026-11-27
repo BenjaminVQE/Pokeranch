@@ -22,7 +22,9 @@ export interface CityBuilding {
 const grow = (base: number, growth: number, level: number) => base * growth ** (level - 1);
 
 export function buildingCost(type: CityBuildingType, level: number) {
-  const c = CITY.buildings[type].cost;
+  const { cost: c, costs } = CITY.buildings[type];
+  const fixed = costs?.[level - 1];
+  if (fixed) return { ...fixed };
   return {
     pokedollars: Math.round(grow(c.pokedollars, c.growth, level)),
     baies: Math.round(grow(c.baies, c.growth, level)),
@@ -32,33 +34,43 @@ export function buildingCost(type: CityBuildingType, level: number) {
 /** Seconds to reach `level` (divided by WORLD.timeSpeed by the caller through `speed`) */
 export const buildingSeconds = (type: CityBuildingType, level: number, speed = 1) => {
   const t = CITY.buildings[type].seconds;
-  return Math.max(1, Math.round(grow(t.base, t.growth, level) / speed));
+  return Math.max(1, Math.round(Math.min(CITY.maxBuildSeconds, grow(t.base, t.growth, level)) / speed));
 };
 
 export const workersFor = (cityLevel: number) =>
   CITY.workersByTown[Math.min(cityLevel, CITY.workersByTown.length) - 1] ?? 1;
 
 export function maxBuildingLevel(type: CityBuildingType, cityLevel: number) {
-  return Math.min(CITY.buildings[type].maxLevel, cityLevel * CITY.levelsPerTown);
+  const b = CITY.buildings[type];
+  if (cityLevel <= 5) return Math.min(b.maxLevel, cityLevel * CITY.levelsPerTown);
+  return b.lateMax[Math.min(cityLevel - 6, b.lateMax.length - 1)]!;
 }
 
+/** The highest level a building can ever reach */
+export const topBuildingLevel = (type: CityBuildingType) => CITY.buildings[type].lateMax.at(-1)!;
+
 export const countAllowed = (type: CityBuildingType, cityLevel: number) =>
-  CITY.buildings[type].countByTown[Math.min(cityLevel, 5) - 1] ?? 0;
+  CITY.buildings[type].countByTown[Math.min(cityLevel, CITY.buildings[type].countByTown.length) - 1] ?? 0;
 
 export const pensionSlots = (level: number) =>
   level <= 0 ? 0 : (CITY.pensionSlots[Math.min(level, CITY.pensionSlots.length) - 1] ?? 1);
 
 /** Output per hour of a producer at `level` */
 export function outputPerHour(type: CityBuildingType, level: number) {
-  const o = CITY.buildings[type].output;
-  return o && level > 0 ? grow(o.base, o.growth, level) : 0;
+  const { output: o, maxLevel } = CITY.buildings[type];
+  if (!o || level <= 0) return 0;
+  const late = Math.max(0, level - maxLevel);
+  return grow(o.base, o.growth, level - late) * (o.lateGrowth ?? o.growth) ** late;
 }
 
 export const isProducer = (type: CityBuildingType) => !!CITY.buildings[type].output;
 
+/** The Remparts are not a building inside the city: they are its walls, so they take no cell and cannot be moved */
+export const isWalls = (type: CityBuildingType) => type === 'rampart';
+
 /** Cells covered by a building, as [cx, cy] */
 export function cellsOf(type: CityBuildingType, cx: number, cy: number): [number, number][] {
-  const n = CITY.buildings[type].size;
+  const n = isWalls(type) ? 0 : CITY.buildings[type].size;
   const out: [number, number][] = [];
   for (let dx = 0; dx < n; dx++) for (let dy = 0; dy < n; dy++) out.push([cx + dx, cy + dy]);
   return out;
@@ -96,10 +108,20 @@ export const barracksLevel = (buildings: Pick<CityBuilding, 'type' | 'level'>[])
 
 export const watchtowerLevel = (buildings: Pick<CityBuilding, 'type' | 'level'>[]) =>
   Math.max(0, ...buildings.filter((b) => b.type === 'watchtower').map((b) => b.level));
+/** Best finished level of a kind of building (0 = none) */
+export const bestLevel = (buildings: Pick<CityBuilding, 'type' | 'level'>[], type: CityBuildingType) =>
+  Math.max(0, ...buildings.filter((b) => b.type === type).map((b) => b.level));
+export const academyLevel = (buildings: Pick<CityBuilding, 'type' | 'level'>[]) =>
+  Math.max(0, ...buildings.filter((b) => b.type === 'academy').map((b) => b.level));
 export const rampartLevel = (buildings: Pick<CityBuilding, 'type' | 'level'>[]) =>
   Math.max(0, ...buildings.filter((b) => b.type === 'rampart').map((b) => b.level));
 /** The stat multiplier the Remparts give to the Pokémon defending the city */
-export const rampartBoost = (level: number) => 1 + CITY.rampart.statBonusPerLevel * Math.max(0, level);
+export function rampartBoost(level: number) {
+  const r = CITY.rampart;
+  const l = Math.max(0, level);
+  const late = Math.max(0, l - r.lateFrom);
+  return 1 + r.statBonusPerLevel * (l - late) + r.lateStatBonusPerLevel * late;
+}
 
 /** Output waiting in a producer at `now`: what was stored plus what accrued since, capped at its capacity */
 export function pendingOutput(b: CityBuilding, now: Date, units = 1) {

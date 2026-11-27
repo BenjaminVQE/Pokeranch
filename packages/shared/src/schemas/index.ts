@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { TYPE_SLUGS } from '../types/pokemon';
 import { GACHA } from '../config/balance';
 import { MINING } from '../game/mining';
 
@@ -106,7 +107,7 @@ export const worldMarchSchema = z.discriminatedUnion('kind', [
   }),
 ]);
 export const worldArmySchema = z.object({
-  slot: z.number().int().min(1).max(5),
+  slot: z.number().int().min(1).max(6),
   instanceIds: z.array(z.string().uuid()).max(3),
   idempotencyKey: idempotencyKeySchema,
 });
@@ -124,10 +125,34 @@ export const worldFoundSchema = z.object({
   y: z.number().int().min(0).max(1000),
   idempotencyKey: idempotencyKeySchema,
 });
+export const worldResearchSchema = z.object({
+  tech: z.enum(['harvest', 'load', 'march', 'industry', 'builders', 'vault', 'hunt']),
+  idempotencyKey: z.string().min(8).max(64),
+});
+export const worldMarketSchema = z.object({
+  direction: z.enum(['buy', 'sell']),
+  baies: z.number().int().min(1).max(1_000_000),
+  idempotencyKey: idempotencyKeySchema,
+});
+export const worldDojoSchema = z.object({ type: z.enum(TYPE_SLUGS), idempotencyKey: idempotencyKeySchema });
 export const worldUpgradeSchema = z.object({ idempotencyKey: idempotencyKeySchema });
 const cell = z.number().int().min(0).max(63);
 export const worldBuildSchema = z.object({
-  type: z.enum(['mine', 'berry', 'lab', 'pension', 'storage', 'barracks', 'watchtower', 'rampart']),
+  type: z.enum([
+    'mine',
+    'berry',
+    'lab',
+    'pension',
+    'storage',
+    'barracks',
+    'watchtower',
+    'rampart',
+    'academy',
+    'market',
+    'dojo',
+    'fossil',
+    'arena',
+  ]),
   cx: cell,
   cy: cell,
   idempotencyKey: idempotencyKeySchema,

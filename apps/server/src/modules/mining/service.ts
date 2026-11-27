@@ -9,7 +9,7 @@ import {
   type MiningTool,
 } from '@pokeranch/shared';
 import { db, type Tx } from '../../db/client';
-import { miningSessions, pokemonInstances } from '../../db/schema';
+import { buildings, miningSessions, pokemonInstances } from '../../db/schema';
 import { addFormItem, addPokedollars, lockWallet } from '../../lib/economy';
 import { GameError } from '../../lib/errors';
 import { gameEvents } from '../../lib/events';
@@ -36,13 +36,25 @@ export function nextDigReset(now = new Date()): Date {
   return new Date(hi);
 }
 
+/** Digs a day: the base ones, plus one per finished level of the Atelier de fossiles of the city */
+async function digsPerDay(userId: string) {
+  const rows = await db
+    .select({ level: buildings.level, target: buildings.upgradeTarget, endsAt: buildings.upgradeEndsAt })
+    .from(buildings)
+    .where(and(eq(buildings.userId, userId), eq(buildings.type, 'fossil')));
+  const now = Date.now();
+  const extra = rows.map((b) => (b.target && b.endsAt && b.endsAt.getTime() <= now ? b.target : b.level));
+  return MINING.dailyDigs + Math.max(0, ...extra);
+}
+
 async function digsUsed(userId: string) {
   return Number((await redis.get(dayKey(userId))) ?? 0);
 }
 
 /** Admin: the digs a player has started today */
 export async function miningDigsOf(userId: string) {
-  return { used: Math.min(await digsUsed(userId), MINING.dailyDigs), perDay: MINING.dailyDigs };
+  const perDay = await digsPerDay(userId);
+  return { used: Math.min(await digsUsed(userId), perDay), perDay };
 }
 
 /** Admin: gives digs back to a player for today (`amount` null = all of them); never below zero used */
@@ -117,9 +129,10 @@ export async function getMining(userId: string) {
     .select()
     .from(miningSessions)
     .where(and(eq(miningSessions.userId, userId), eq(miningSessions.status, 'active')));
+  const perDay = await digsPerDay(userId);
   return {
-    digsLeft: Math.max(0, MINING.dailyDigs - (await digsUsed(userId))),
-    dailyDigs: MINING.dailyDigs,
+    digsLeft: Math.max(0, perDay - (await digsUsed(userId))),
+    dailyDigs: perDay,
     resetsAt: nextDigReset().toISOString(),
     session: s ? await sessionView(s) : null,
   };
@@ -132,12 +145,13 @@ export async function startDig(userId: string) {
     .from(miningSessions)
     .where(and(eq(miningSessions.userId, userId), eq(miningSessions.status, 'active')));
   if (active) return getMining(userId);
+  const perDay = await digsPerDay(userId);
   const key = dayKey(userId);
   const n = await redis.incr(key);
   if (n === 1) await redis.expire(key, 90_000);
-  if (n > MINING.dailyDigs) {
+  if (n > perDay) {
     await redis.decr(key);
-    throw new GameError(429, `Tu as déjà creusé ${MINING.dailyDigs} fois aujourd’hui. Reviens demain !`);
+    throw new GameError(429, `Tu as déjà creusé ${perDay} fois aujourd’hui. Reviens demain !`);
   }
   const seed = Math.floor(cryptoRandom() * 2 ** 31);
   try {

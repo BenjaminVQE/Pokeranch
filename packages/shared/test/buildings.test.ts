@@ -9,6 +9,9 @@ import {
   capacityOf,
   collectedFrom,
   countAllowed,
+  CITY_BUILDING_TYPES,
+  rampartBoost,
+  topBuildingLevel,
   maxBuildingLevel,
   outputPerHour,
   pendingOutput,
@@ -62,6 +65,12 @@ describe('city buildings: rules', () => {
     expect(canPlace(b, 'mine', -1, 0, cells)).toBe(false);
   });
 
+  it('the Remparts are the walls of the city: they take no cell', () => {
+    const walls = [{ id: 'w', type: 'rampart' as const, cx: 0, cy: 0 }];
+    expect(canPlace(walls, 'mine', 0, 0, 16)).toBe(true);
+    expect(canPlace([{ id: 'a', type: 'mine' as const, cx: 0, cy: 0 }], 'rampart', 0, 0, 16)).toBe(true);
+  });
+
   it('limits grow with the city level', () => {
     expect(workersFor(1)).toBe(1);
     expect(workersFor(5)).toBeGreaterThan(workersFor(1));
@@ -69,6 +78,25 @@ describe('city buildings: rules', () => {
     expect(countAllowed('lab', 2)).toBe(1);
     expect(maxBuildingLevel('mine', 1)).toBe(CITY.levelsPerTown);
     expect(maxBuildingLevel('mine', 5)).toBe(CITY.buildings.mine.maxLevel);
+    // Above 5, only a bigger city opens the new levels
+    expect(maxBuildingLevel('storage', 5)).toBe(5);
+    expect(maxBuildingLevel('mine', 6)).toBe(9);
+    expect(maxBuildingLevel('mine', WORLD.city.maxLevel)).toBe(topBuildingLevel('mine'));
+  });
+
+  it('late levels grow slower and no work lasts more than two days', () => {
+    const { maxLevel, output } = CITY.buildings.mine;
+    expect(outputPerHour('mine', maxLevel + 1)).toBeCloseTo(
+      outputPerHour('mine', maxLevel) * output!.lateGrowth!,
+    );
+    for (const type of CITY_BUILDING_TYPES) {
+      expect(buildingSeconds(type, topBuildingLevel(type))).toBeLessThanOrEqual(CITY.maxBuildSeconds);
+      expect(CITY.buildings[type].countByTown).toHaveLength(WORLD.city.maxLevel);
+      // The city keeps room for everything it may build
+      expect(countAllowed(type, WORLD.city.maxLevel)).toBeGreaterThanOrEqual(countAllowed(type, 5));
+    }
+    expect(rampartBoost(5)).toBeCloseTo(1.3);
+    expect(rampartBoost(8)).toBeCloseTo(1.39);
   });
 
   it('production accrues over time and stops at the capacity', () => {

@@ -77,6 +77,13 @@ export function haulOf(type: WorldNodeType, level: number, amount: number) {
 /** Cost and duration (seconds) of reaching `level` (2 and above) */
 export function cityUpgrade(level: number) {
   const c = WORLD.city;
+  const late = c.late[level - 6];
+  if (late)
+    return {
+      pokedollars: late.pokedollars,
+      baies: late.baies,
+      seconds: Math.max(1, Math.round(late.seconds / WORLD.timeSpeed)),
+    };
   const k = level - 2;
   return {
     pokedollars: Math.round(c.cost.pokedollars * c.cost.growth ** k),
@@ -86,9 +93,14 @@ export function cityUpgrade(level: number) {
 }
 
 /** What cannot be looted from a city: its level protects some, every Storehouse level more */
-export const protectedAmounts = (cityLevel: number, storageLevels = 0) => ({
-  pokedollars: WORLD.city.protectedPokedollars * cityLevel + CITY.storageProtects.pokedollars * storageLevels,
-  baies: WORLD.city.protectedBaies * cityLevel + CITY.storageProtects.baies * storageLevels,
+export const protectedAmounts = (cityLevel: number, storageLevels = 0, vault = 0) => ({
+  pokedollars: Math.round(
+    (WORLD.city.protectedPokedollars * cityLevel + CITY.storageProtects.pokedollars * storageLevels) *
+      (1 + vault),
+  ),
+  baies: Math.round(
+    (WORLD.city.protectedBaies * cityLevel + CITY.storageProtects.baies * storageLevels) * (1 + vault),
+  ),
 });
 
 /** What an attacker takes from a wallet */
@@ -96,8 +108,9 @@ export function lootFrom(
   wallet: { pokedollars: number; baies: number },
   cityLevel: number,
   storageLevels = 0,
+  vault = 0,
 ) {
-  const prot = protectedAmounts(cityLevel, storageLevels);
+  const prot = protectedAmounts(cityLevel, storageLevels, vault);
   return {
     pokedollars: Math.floor(Math.max(0, wallet.pokedollars - prot.pokedollars) * WORLD.loot.share),
     baies: Math.floor(Math.max(0, wallet.baies - prot.baies) * WORLD.loot.share),
@@ -581,8 +594,11 @@ export const campTeam = (campLevel: number, slot: number, respawns: number) =>
   );
 
 /** Guards of a city that has no army at home: they scale with the city level */
-export const militia = (cityLevel: number, cityKey: number) =>
-  wildTeam(10 + cityLevel * 9, Math.imul(cityKey + 3, 2246822519) ^ WORLD.seed);
+export const militia = (cityLevel: number, cityKey: number): BattleMon[] =>
+  wildTeam(10 + cityLevel * 9, Math.imul(cityKey + 3, 2246822519) ^ WORLD.seed).map((m) => ({
+    ...m,
+    boost: WORLD.city.militiaBoost,
+  }));
 
 /**
  * The plot a new city takes: a free one, toward the outside of the map first (where the camps are weak) and, among

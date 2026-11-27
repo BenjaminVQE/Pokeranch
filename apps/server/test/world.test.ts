@@ -3,6 +3,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { and, desc, eq } from 'drizzle-orm';
 import {
   CITY,
+  MINING,
+  RESEARCH,
+  arenaBoost,
+  marketLimit,
+  marketRates,
+  WORLD_QUESTS,
   WEEKLY,
   WORLD,
   armyLoad,
@@ -28,10 +34,12 @@ import {
   guildMembers,
   pokemonInstances,
   pveProgress,
+  raidCrystals,
   rallies,
   wallets,
   worldCamps,
   worldNodes,
+  worldQuests,
 } from '../src/db/schema';
 import { env } from '../src/env';
 import { redis } from '../src/lib/redis';
@@ -45,6 +53,7 @@ import { getBattleForReplay } from '../src/modules/world/replay';
 import {
   buildBuilding,
   collectBuildings,
+  finishWorks,
   getArea,
   foundCity,
   getReports,
@@ -56,6 +65,9 @@ import {
   recall,
   setArmy,
   setPension,
+  setDojoType,
+  startResearch,
+  tradeBaies,
   upgradeBuilding,
   upgradeCity,
   worldAccess,
@@ -380,7 +392,7 @@ describe('World: city buildings', () => {
     await makeArmy(u, 1, [a!]);
     await expect(setPension(u, pension.id, [a!.id], key())).rejects.toThrow(/occupé ailleurs/);
     await setPension(u, pension.id, [b!.id], key());
-    await expect(setArmy(u, 2, [b!.id], key())).rejects.toThrow(/vit à la Pension/);
+    await expect(setArmy(u, 2, [b!.id], key())).rejects.toThrow(/déjà à la Pension/);
     await expect(release(u, [b!.id], key())).rejects.toThrow(/Pension/);
   });
 
@@ -1473,11 +1485,13 @@ describe('World: Tour de guet and Remparts', () => {
         .limit(1);
       return (b!.enemyTeam as { boost?: number }[]).map((m) => m.boost ?? 1);
     };
-    expect((await boostOf(plain)).every((x) => x === 1)).toBe(true);
+    // No army at home in either city: the militia defends, with its own multiplier under the Remparts'
+    const militia = WORLD.city.militiaBoost;
+    expect((await boostOf(plain)).every((x) => x === militia)).toBe(true);
     const walledBoost = await boostOf(walled);
-    expect(walledBoost.every((x) => Math.abs(x - (1 + CITY.rampart.statBonusPerLevel * 4)) < 1e-9)).toBe(
-      true,
-    );
+    expect(
+      walledBoost.every((x) => Math.abs(x - militia * (1 + CITY.rampart.statBonusPerLevel * 4)) < 1e-9),
+    ).toBe(true);
   });
 });
 
@@ -1747,6 +1761,25 @@ describe('World: placing the city', () => {
     expect((await placementOptions(second, 0)).hasCity).toBe(true);
     await expect(foundCity(second, { realm: 0, ...pick }, key())).rejects.toThrow();
   });
+
+  it('does not offer, nor accept, a plot where a Raid crystal stands', async () => {
+    const u = await newUser();
+    const before = await placementOptions(u, 0);
+    if (before.hasCity) throw new Error('no city expected');
+    const spot = before.plots[0]!;
+    const [crystal] = await db
+      .insert(raidCrystals)
+      .values({ realm: 0, ...spot, speciesId: 150, endsAt: new Date(Date.now() + 3_600_000) })
+      .returning();
+    try {
+      const after = await placementOptions(u, 0);
+      if (after.hasCity) throw new Error('no city expected');
+      expect(after.plots).not.toContainEqual(spot);
+      await expect(foundCity(u, { realm: 0, ...spot }, key())).rejects.toThrow();
+    } finally {
+      await db.delete(raidCrystals).where(eq(raidCrystals.id, crystal!.id));
+    }
+  });
 });
 
 describe('World: fusing Pokémon that are in an army', () => {
@@ -1789,5 +1822,151 @@ describe('World: camp fatigue', () => {
     // Rest: after enough hours the armies are fresh again
     const later = new Date(t0.getTime() + 10 * 3_600_000);
     expect((await readCampFatigue(u, later)).factor).toBe(1);
+  });
+});
+
+describe('World: the Académie', () => {
+  /** A player with an Académie of this level */
+  const scholar = async (level: number) => {
+    const u = await newUser(10_000_000, 1_000_000);
+    await getWorldState(u);
+    if (level) await db.insert(buildings).values({ userId: u, type: 'academy', level, cx: 0, cy: 0 });
+    return u;
+  };
+
+  it('studies one research at a time, never above its level, and applies it once the time is over', async () => {
+    await expect(startResearch(await scholar(0), 'vault', key())).rejects.toThrow(/Académie/);
+    const u = await scholar(1);
+    const before = (await getWorldState(u)).protected.pokedollars;
+    const paid = (await wallet(u)).pokedollars;
+    const s = await startResearch(u, 'vault', key());
+    expect(s.academy.active).toMatchObject({ tech: 'vault', level: 1 });
+    expect(paid - (await wallet(u)).pokedollars).toBe(RESEARCH.levels[0]!.pokedollars);
+    expect(s.protected.pokedollars).toBe(before);
+    await expect(startResearch(u, 'march', key())).rejects.toThrow(/en cours/);
+    await db
+      .update(cities)
+      .set({ researchEndsAt: new Date(Date.now() - 1000) })
+      .where(eq(cities.userId, u));
+    const done = await getWorldState(u);
+    expect(done.academy.active).toBeNull();
+    expect(done.protected.pokedollars).toBe(Math.round(before * (1 + RESEARCH.techs.vault.perLevel)));
+    await expect(startResearch(u, 'vault', key())).rejects.toThrow(/Académie/);
+    // Starting the next one keeps what was learned
+    const next = await startResearch(u, 'march', key());
+    expect(next.academy.techs.find((t) => t.id === 'vault')!.level).toBe(1);
+  });
+
+  it('"Chantiers" shortens the works and "Industrie" raises what the Mine produces', async () => {
+    const u = await scholar(1);
+    const view = async () => {
+      const s = await getWorldState(u);
+      const mine = s.buildings.find((b) => b.type === 'mine')!;
+      return { seconds: s.limits.find((l) => l.type === 'storage')!.seconds, perHour: mine.perHour };
+    };
+    const plain = await view();
+    await db
+      .update(cities)
+      .set({ research: { builders: 10, industry: 10 } })
+      .where(eq(cities.userId, u));
+    const learned = await view();
+    expect(learned.seconds).toBe(Math.round(plain.seconds * 0.8));
+    expect(learned.perHour).toBeCloseTo(plain.perHour * 1.2);
+  });
+});
+
+describe('World: daily quests', () => {
+  it('draws the quests of the day, pays each one when done and opens the chest with the last', async () => {
+    const u = await newUser(0, 0);
+    const first = await getWorldState(u);
+    expect(first.quests.list).toHaveLength(WORLD_QUESTS.count);
+    // Without a guild, the quest that needs one is never drawn
+    expect(first.quests.list.some((q) => q.id === 'help')).toBe(false);
+    expect((await getWorldState(u)).quests.list).toEqual(first.quests.list);
+
+    const { progressQuest } = await import('../src/modules/world/quests');
+    await db
+      .update(worldQuests)
+      .set({
+        quests: [
+          { id: 'gather', progress: 0 },
+          { id: 'camps', progress: 0 },
+          { id: 'collect', progress: 0 },
+        ],
+      })
+      .where(eq(worldQuests.userId, u));
+    const move = (id: 'gather' | 'camps' | 'collect', n: number) =>
+      db.transaction((tx) => progressQuest(tx, u, id, n));
+    await move('gather', 1);
+    expect((await wallet(u)).pokedollars).toBe(0);
+    await move('gather', 5);
+    expect((await wallet(u)).pokedollars).toBe(WORLD_QUESTS.reward.pokedollars);
+    // A finished quest is paid once
+    await move('gather', 1);
+    expect((await wallet(u)).pokedollars).toBe(WORLD_QUESTS.reward.pokedollars);
+    await move('camps', 3);
+    await move('collect', 5);
+    expect((await wallet(u)).pokedollars).toBe(
+      3 * WORLD_QUESTS.reward.pokedollars + WORLD_QUESTS.chest.pokedollars,
+    );
+    expect((await getWorldState(u)).quests.chest.done).toBe(true);
+  });
+});
+
+describe('World: admin', () => {
+  it('ends the running constructions at once (town hall and buildings)', async () => {
+    const u = await newUser(1_000_000, 100_000);
+    const mine = (await getWorldState(u)).buildings.find((b) => b.type === 'mine')!;
+    await upgradeBuilding(u, mine.id, key());
+    expect(await finishWorks(u)).toEqual({ finished: 1 });
+    const after = (await getWorldState(u)).buildings.find((b) => b.id === mine.id)!;
+    expect(after).toMatchObject({ level: mine.level + 1, upgrade: null });
+    expect(await finishWorks(u)).toEqual({ finished: 0 });
+  });
+});
+
+describe('World: Marché, Dojo, Atelier de fossiles, Arène de ville', () => {
+  const owner = async (type: 'market' | 'dojo' | 'fossil' | 'arena', level: number) => {
+    const u = await newUser(1_000_000, 100_000);
+    await getWorldState(u);
+    await db.insert(buildings).values({ userId: u, type, level, cx: 0, cy: 0 });
+    return u;
+  };
+
+  it('the Marché trades both ways with its tax and a daily limit', async () => {
+    const u = await owner('market', 1);
+    const rates = marketRates(1);
+    expect(rates.buy).toBeGreaterThan(rates.sell);
+    const start = await wallet(u);
+    await tradeBaies(u, 'buy', 100, key());
+    await tradeBaies(u, 'sell', 100, key());
+    const end = await wallet(u);
+    expect(end.baies).toBe(start.baies);
+    expect(start.pokedollars - end.pokedollars).toBe(100 * (rates.buy - rates.sell));
+    await expect(tradeBaies(u, 'sell', marketLimit(1), key())).rejects.toThrow(/aujourd’hui/);
+  });
+
+  it('the Dojo changes type once, then waits', async () => {
+    const u = await owner('dojo', 2);
+    expect((await setDojoType(u, 'fire', key())).dojo.type).toBe('fire');
+    await expect(setDojoType(u, 'water', key())).rejects.toThrow(/toutes les/);
+  });
+
+  it('each level of the Atelier de fossiles gives one more dig a day', async () => {
+    const { getMining } = await import('../src/modules/mining/service');
+    expect((await getMining(await owner('fossil', 2))).dailyDigs).toBe(MINING.dailyDigs + 2);
+  });
+
+  it('the Pokémon of the Arène de ville defend the city, boosted, instead of the militia', async () => {
+    const u = await owner('arena', 4);
+    const arena = (await getWorldState(u)).buildings.find((b) => b.type === 'arena')!;
+    const mon = await give(u, 143, 60, 3);
+    await setPension(u, arena.id, [mon.id], key());
+    const { cityDefenders } = await import('../src/modules/world/service');
+    const [city] = await db.select().from(cities).where(eq(cities.userId, u));
+    const def = await db.transaction((tx) => cityDefenders(tx, u, city!, new Date()));
+    expect(def.militia).toBe(false);
+    expect(def.team).toHaveLength(1);
+    expect(def.team[0]).toMatchObject({ speciesId: 143, boost: arenaBoost(4) });
   });
 });

@@ -773,7 +773,7 @@ export const WORLD = {
   /** Pokémon per army */
   armySize: 3,
   /** Armies a player can have, by Barracks level (index 0 = no Barracks) */
-  armiesByBarracks: [2, 3, 3, 4, 5, 5],
+  armiesByBarracks: [2, 3, 3, 4, 5, 5, 5, 5, 6, 6, 6],
   /** Armies a city can host as reinforcements */
   garrisonMax: 3,
   /** Minimum distance, in tiles, between two cities (about 30 cities fit in a kingdom) */
@@ -784,11 +784,21 @@ export const WORLD = {
   /** Resource sites and camps stay at least this far from the middle of a city */
   cityClearance: 6.5,
   city: {
-    maxLevel: 5,
-    /** Cost / time to reach level L: base × growth^(L − 2) (the city starts at level 1) */
+    maxLevel: 10,
+    /** Cost / time to reach levels 2 to 5: base × growth^(L − 2) (the city starts at level 1) */
     cost: { pokedollars: 1500, baies: 100, growth: 3.5 },
     seconds: { base: 600, growth: 4 },
+    /** Levels 6 to 10, one by one (the growth above would end in weeks of waiting) */
+    late: [
+      { pokedollars: 150_000, baies: 10_000, seconds: 18 * 3600 },
+      { pokedollars: 300_000, baies: 18_000, seconds: 24 * 3600 },
+      { pokedollars: 550_000, baies: 30_000, seconds: 36 * 3600 },
+      { pokedollars: 900_000, baies: 45_000, seconds: 48 * 3600 },
+      { pokedollars: 1_500_000, baies: 70_000, seconds: 72 * 3600 },
+    ],
     /** Hours of protection for a new city, and after losing a defence */
+    /** The militia (defenders of a city with no army at home) gets this multiplier on all its stats */
+    militiaBoost: 1.15,
     shieldHoursNew: 12,
     shieldHoursAfterLoss: 8,
     /** Resources that can never be looted, per city level (the Storehouses add to it) */
@@ -850,28 +860,62 @@ export const WORLD = {
 };
 
 export type CityBuildingType =
-  'mine' | 'berry' | 'lab' | 'pension' | 'storage' | 'barracks' | 'watchtower' | 'rampart';
+  | 'mine'
+  | 'berry'
+  | 'lab'
+  | 'pension'
+  | 'storage'
+  | 'barracks'
+  | 'watchtower'
+  | 'rampart'
+  | 'academy'
+  | 'market'
+  | 'dojo'
+  | 'fossil'
+  | 'arena';
 
 export interface CityBuildingConfig {
   label: string;
   /** Square footprint, in city cells (a cell is half a tile) */
   size: number;
+  /** Highest level with a city of level 5 or less */
   maxLevel: number;
+  /** Highest level with a city of level 6, 7, 8, 9 and 10 */
+  lateMax: number[];
   /** How many may be built, by city level (index 0 = level 1) */
   countByTown: number[];
   /** Cost / time of reaching level L: base × growth^(L − 1) */
   cost: { pokedollars: number; baies: number; growth: number };
+  /** Fixed price of each level (index 0 = level 1), when the curve is not used */
+  costs?: { pokedollars: number; baies: number }[];
   seconds: { base: number; growth: number };
   /** Output per hour at level L, and hours of output a producer holds before it is full */
-  output?: { base: number; growth: number; capacityHours: number };
+  /** (levels above `maxLevel` grow by `lateGrowth` instead of `growth`, so that late cities do not print money) */
+  output?: { base: number; growth: number; lateGrowth?: number; capacityHours: number };
 }
+
+/** Price of each level of the Académie, the Marché, the Dojo and the Arène de ville */
+const CIVIC_COSTS = [
+  { pokedollars: 50_000, baies: 3_000 },
+  { pokedollars: 80_000, baies: 5_000 },
+  { pokedollars: 120_000, baies: 7_500 },
+  { pokedollars: 180_000, baies: 11_000 },
+  { pokedollars: 250_000, baies: 15_000 },
+  { pokedollars: 350_000, baies: 20_000 },
+  { pokedollars: 480_000, baies: 28_000 },
+  { pokedollars: 650_000, baies: 36_000 },
+  { pokedollars: 850_000, baies: 45_000 },
+  { pokedollars: 1_100_000, baies: 60_000 },
+];
 
 /** The buildings inside a city. The town hall is the city itself (its level is the city level). */
 export const CITY = {
   /** Builders (Machoc): constructions at the same time, by city level */
-  workersByTown: [1, 1, 2, 2, 3],
+  workersByTown: [1, 1, 2, 2, 3, 3, 4, 4, 4, 5],
   /** A building reaches at most `levelsPerTown × city level` (capped by its own maximum) */
   levelsPerTown: 2,
+  /** No construction ever takes longer than this */
+  maxBuildSeconds: 48 * 3600,
   /** The town hall covers these cells in the middle of the city */
   hall: { from: 6, to: 9 },
   buildings: {
@@ -879,45 +923,50 @@ export const CITY = {
       label: 'Mine de Pokédollars',
       size: 2,
       maxLevel: 8,
-      countByTown: [2, 2, 3, 3, 4],
+      lateMax: [9, 10, 11, 12, 14],
+      countByTown: [2, 2, 3, 3, 4, 4, 5, 5, 5, 6],
       cost: { pokedollars: 150, baies: 0, growth: 1.55 },
       seconds: { base: 30, growth: 1.7 },
-      output: { base: 200, growth: 1.3, capacityHours: 8 },
+      output: { base: 200, growth: 1.3, lateGrowth: 1.1, capacityHours: 8 },
     },
     berry: {
       label: 'Champ de Baies',
       size: 2,
       maxLevel: 8,
-      countByTown: [2, 2, 3, 3, 4],
+      lateMax: [9, 10, 11, 12, 14],
+      countByTown: [2, 2, 3, 3, 4, 4, 5, 5, 5, 6],
       cost: { pokedollars: 120, baies: 0, growth: 1.5 },
       seconds: { base: 30, growth: 1.7 },
-      output: { base: 110, growth: 1.3, capacityHours: 8 },
+      output: { base: 110, growth: 1.3, lateGrowth: 1.1, capacityHours: 8 },
     },
     lab: {
       label: 'Labo du Prof',
       size: 2,
       maxLevel: 6,
-      countByTown: [0, 1, 1, 1, 2],
+      lateMax: [6, 7, 8, 9, 10],
+      countByTown: [0, 1, 1, 1, 2, 2, 2, 3, 3, 3],
       cost: { pokedollars: 800, baies: 60, growth: 1.8 },
       seconds: { base: 600, growth: 2 },
       /** Poké Balls per hour; Super Balls from `greatFromLevel`, at `greatShare` of that rate */
-      output: { base: 1, growth: 1.3, capacityHours: 8 },
+      output: { base: 1, growth: 1.3, lateGrowth: 1.1, capacityHours: 8 },
     },
     pension: {
       label: 'Pension',
       size: 2,
       maxLevel: 6,
-      countByTown: [0, 1, 1, 1, 2],
+      lateMax: [6, 7, 8, 9, 10],
+      countByTown: [0, 1, 1, 1, 2, 2, 2, 2, 2, 3],
       cost: { pokedollars: 600, baies: 40, growth: 1.7 },
       seconds: { base: 300, growth: 1.9 },
       /** XP per hour and per Pokémon placed inside */
-      output: { base: 400, growth: 1.3, capacityHours: 12 },
+      output: { base: 400, growth: 1.3, lateGrowth: 1.1, capacityHours: 12 },
     },
     storage: {
       label: 'Entrepôt',
       size: 2,
       maxLevel: 5,
-      countByTown: [1, 1, 2, 2, 3],
+      lateMax: [6, 7, 8, 9, 10],
+      countByTown: [1, 1, 2, 2, 3, 3, 3, 4, 4, 4],
       cost: { pokedollars: 400, baies: 30, growth: 1.7 },
       seconds: { base: 120, growth: 2 },
     },
@@ -925,7 +974,8 @@ export const CITY = {
       label: 'Caserne',
       size: 2,
       maxLevel: 5,
-      countByTown: [1, 1, 1, 1, 1],
+      lateMax: [6, 7, 8, 9, 10],
+      countByTown: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
       cost: { pokedollars: 500, baies: 40, growth: 1.9 },
       seconds: { base: 180, growth: 2 },
     },
@@ -933,7 +983,8 @@ export const CITY = {
       label: 'Tour de guet',
       size: 2,
       maxLevel: 5,
-      countByTown: [0, 1, 1, 1, 1],
+      lateMax: [5, 5, 5, 5, 5],
+      countByTown: [0, 1, 1, 1, 1, 1, 1, 1, 1, 1],
       cost: { pokedollars: 500, baies: 40, growth: 1.8 },
       seconds: { base: 240, growth: 1.9 },
     },
@@ -941,17 +992,83 @@ export const CITY = {
       label: 'Remparts',
       size: 2,
       maxLevel: 5,
-      countByTown: [0, 1, 1, 1, 1],
-      cost: { pokedollars: 700, baies: 60, growth: 1.9 },
+      lateMax: [6, 6, 7, 7, 8],
+      countByTown: [0, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      cost: { pokedollars: 2000, baies: 100, growth: 2.4 },
+      /** Round prices per level, in place of the growth curve */
+      costs: [
+        { pokedollars: 2_000, baies: 100 },
+        { pokedollars: 5_000, baies: 250 },
+        { pokedollars: 10_000, baies: 600 },
+        { pokedollars: 25_000, baies: 1_500 },
+        { pokedollars: 60_000, baies: 3_500 },
+        { pokedollars: 150_000, baies: 8_000 },
+        { pokedollars: 350_000, baies: 20_000 },
+        { pokedollars: 800_000, baies: 50_000 },
+      ],
       seconds: { base: 300, growth: 2 },
+    },
+    academy: {
+      label: 'Académie',
+      size: 2,
+      maxLevel: 2,
+      lateMax: [2, 4, 6, 8, 10],
+      countByTown: [0, 0, 0, 0, 0, 1, 1, 1, 1, 1],
+      cost: { pokedollars: 50_000, baies: 3_000, growth: 1.5 },
+      costs: CIVIC_COSTS,
+      seconds: { base: 3600, growth: 1.6 },
+    },
+    market: {
+      label: 'Marché',
+      size: 2,
+      maxLevel: 2,
+      lateMax: [2, 4, 6, 8, 10],
+      countByTown: [0, 0, 0, 0, 0, 1, 1, 1, 1, 1],
+      cost: { pokedollars: 50_000, baies: 3_000, growth: 1.5 },
+      costs: CIVIC_COSTS,
+      seconds: { base: 3600, growth: 1.6 },
+    },
+    dojo: {
+      label: 'Dojo',
+      size: 2,
+      maxLevel: 2,
+      lateMax: [2, 4, 6, 8, 10],
+      countByTown: [0, 0, 0, 0, 0, 0, 1, 1, 1, 1],
+      cost: { pokedollars: 50_000, baies: 3_000, growth: 1.5 },
+      costs: CIVIC_COSTS,
+      seconds: { base: 3600, growth: 1.6 },
+    },
+    arena: {
+      label: 'Arène de ville',
+      size: 2,
+      maxLevel: 2,
+      lateMax: [2, 4, 6, 8, 10],
+      countByTown: [0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
+      cost: { pokedollars: 50_000, baies: 3_000, growth: 1.5 },
+      costs: CIVIC_COSTS,
+      seconds: { base: 3600, growth: 1.6 },
+    },
+    fossil: {
+      label: 'Atelier de fossiles',
+      size: 2,
+      maxLevel: 1,
+      lateMax: [1, 2, 2, 3, 3],
+      countByTown: [0, 0, 0, 0, 0, 1, 1, 1, 1, 1],
+      cost: { pokedollars: 100_000, baies: 6_000, growth: 3 },
+      costs: [
+        { pokedollars: 100_000, baies: 6_000 },
+        { pokedollars: 400_000, baies: 20_000 },
+        { pokedollars: 1_000_000, baies: 50_000 },
+      ],
+      seconds: { base: 4 * 3600, growth: 3 },
     },
   } as Record<CityBuildingType, CityBuildingConfig>,
   /** Tour de guet: from which level it tells what (1 = an attack is coming and when, 3 = who, 5 = with which Pokémon) */
   watchtower: { whoFromLevel: 3, teamFromLevel: 5, scoutAlertFromLevel: 2 },
   /** Remparts: every Pokémon that defends the city gets +this share of all its stats, per level */
-  rampart: { statBonusPerLevel: 0.06 },
+  rampart: { statBonusPerLevel: 0.06, lateFrom: 5, lateStatBonusPerLevel: 0.03 },
   /** Pension: Pokémon places by level (index 0 = level 1) */
-  pensionSlots: [1, 1, 2, 2, 3, 3],
+  pensionSlots: [1, 1, 2, 2, 3, 3, 3, 4, 4, 5],
   lab: { greatFromLevel: 3, greatShare: 0.2 },
   /** Each Entrepôt level protects this much more from looting */
   storageProtects: { pokedollars: 8000, baies: 550 },
@@ -1067,7 +1184,8 @@ export const RAID = {
     perRealm: 3,
     lifetimeMinutes: 180,
     gapMinutes: 25,
-    minCityDistance: 6,
+    /** The walls reach 4 tiles from the middle of a city (5.7 in a corner) */
+    minCityDistance: 8,
     /** An army must stand this close to the crystal (tiles) for its Pokémon to take part */
     reach: 1.5,
     /** The rewards follow the Pokémon in the crystal: (its base-stat total / `reference`) ^ `power`, kept between `min` and `max` */
@@ -1129,3 +1247,69 @@ export const TOWER_ADMIN_MAX_FLOOR = 999;
 /** Weekly points of a fusion that gives a Pokémon `stars` stars (2 to 6) */
 export const fusionPoints = (stars: number) =>
   WEEKLY.pointsPerFusion[Math.max(0, Math.min(WEEKLY.pointsPerFusion.length - 1, stars - 2))]!;
+
+/**
+ * Researches of the Académie: one at a time, no builder needed. A research cannot go above the level of the
+ * Académie. `perLevel` is the share gained (or removed, for building times) by each level.
+ */
+export const RESEARCH = {
+  maxLevel: 10,
+  /** Price and duration of reaching level L (index 0 = level 1), the same for every research */
+  levels: [
+    { pokedollars: 20_000, baies: 1_500, hours: 1 },
+    { pokedollars: 35_000, baies: 2_500, hours: 2 },
+    { pokedollars: 60_000, baies: 4_000, hours: 4 },
+    { pokedollars: 90_000, baies: 6_000, hours: 6 },
+    { pokedollars: 130_000, baies: 8_500, hours: 8 },
+    { pokedollars: 180_000, baies: 12_000, hours: 12 },
+    { pokedollars: 250_000, baies: 16_000, hours: 18 },
+    { pokedollars: 350_000, baies: 22_000, hours: 24 },
+    { pokedollars: 500_000, baies: 30_000, hours: 36 },
+    { pokedollars: 700_000, baies: 40_000, hours: 48 },
+  ],
+  techs: {
+    harvest: { label: 'Récolte', icon: '⛏️', perLevel: 0.03, effect: 'vitesse de récolte sur les sites' },
+    load: { label: 'Logistique', icon: '🎒', perLevel: 0.02, effect: 'charge transportée par les armées' },
+    march: { label: 'Marche', icon: '👟', perLevel: 0.02, effect: 'vitesse des armées (hors ralliements)' },
+    industry: {
+      label: 'Industrie',
+      icon: '🏭',
+      perLevel: 0.02,
+      effect: 'production des mines, champs et labos',
+    },
+    builders: { label: 'Chantiers', icon: '🧱', perLevel: 0.02, effect: 'de durée des travaux' },
+    vault: {
+      label: 'Coffres',
+      icon: '🔒',
+      perLevel: 0.05,
+      effect: 'de ressources en plus à l’abri du pillage',
+    },
+    hunt: { label: 'Chasse', icon: '🏕️', perLevel: 0.03, effect: 'Pokédollars et XP des camps' },
+  },
+};
+export type ResearchTech = keyof typeof RESEARCH.techs;
+
+/**
+ * Daily quests of the World: `count` of them are drawn from the list each day (French time). Each pays as soon as it is
+ * done; doing all of them opens the chest. Money and Baies are multiplied by the town hall level.
+ */
+export const WORLD_QUESTS = {
+  count: 3,
+  reward: { pokedollars: 2_000, baies: 150 },
+  chest: { pokedollars: 5_000, baies: 400, greatBalls: 3 },
+  list: {
+    gather: { label: 'Terminer des récoltes sur des sites', icon: '⛏️', target: 3, guild: false },
+    camps: { label: 'Vaincre des camps sauvages', icon: '🏕️', target: 3, guild: false },
+    kills: { label: 'Mettre K.O. des niveaux de Pokémon ennemis', icon: '⚔️', target: 200, guild: false },
+    collect: { label: 'Collecter la production de tes bâtiments', icon: '🧺', target: 5, guild: false },
+    help: { label: 'Aider les chantiers de ta guilde', icon: '🤝', target: 2, guild: true },
+  },
+};
+export type WorldQuestId = keyof typeof WORLD_QUESTS.list;
+
+/** Marché: Baies and Pokédollars traded at a base price, minus a tax that shrinks with its level */
+export const MARKET = { baiePrice: 10, tax: 0.3, taxPerLevel: 0.02, dailyBaiesPerLevel: 1_000 };
+/** Dojo: one type chosen; the Pokémon of that type get more stats when your army attacks (not bosses nor rallies) */
+export const DOJO = { perLevel: 0.02, changeHours: 12 };
+/** Arène de ville: Pokémon that always defend the city, with more stats */
+export const ARENA = { slots: 3, perLevel: 0.015 };

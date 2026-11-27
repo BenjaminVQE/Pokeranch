@@ -7,6 +7,7 @@ import {
   campMonLevel,
   campTeam,
   canPlace,
+  isWalls,
   cellsOf,
   findRoute,
   marchSeconds,
@@ -16,6 +17,7 @@ import {
   positionAt,
   terrainAt,
   type CityBuildingType,
+  researchShare,
 } from '@pokeranch/shared';
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import type { WorldArea, WorldState } from '../../api/types';
@@ -79,6 +81,22 @@ interface Props {
 const STRATEGIC_BELOW = 30;
 const NODE_COLOR: Record<string, string> = { mine: '#9ca3af', berry: '#f472b6', lab: '#a78bfa' };
 const COLOR = { mine: '#38bdf8', ally: '#4ade80', enemy: '#f87171' };
+
+/**
+ * Where the building grid of the player's city lies on the map: a walkway (in tiles) is left between it and the walls,
+ * so that no building stands on them. `cell` is the side of a grid cell, in tiles.
+ */
+const WALL_MARGIN = 0.65;
+/** The two walls in front of the buildings are drawn lower, so that they do not hide the last row */
+const NEAR_WALL_HEIGHT = 0.55;
+function cityGrid(state: { city: { x: number; y: number }; cityTiles: number; cityCells: number }) {
+  const side = state.cityTiles - 2 * WALL_MARGIN;
+  return {
+    ox: state.city.x + 0.5 - side / 2,
+    oy: state.city.y + 0.5 - side / 2,
+    cell: side / state.cityCells,
+  };
+}
 
 // Water: the ACNH water texture (a tileable pattern of light reflections), laid on the ground plane and drifting
 const waterImg = new Image();
@@ -223,11 +241,9 @@ export const WorldMap = forwardRef<WorldMapHandle, Props>(function WorldMap(prop
     const cellAt = (sx: number, sy: number) => {
       const { state, placing } = propsRef.current;
       const w = toWorld(sx, sy);
-      const ox = state.city.x + 0.5 - state.cityTiles / 2;
-      const oy = state.city.y + 0.5 - state.cityTiles / 2;
+      const { ox, oy, cell } = cityGrid(state);
       const size = placing ? (state.limits.find((l) => l.type === placing.type)?.size ?? 2) : 1;
-      const k = state.cityCells / state.cityTiles;
-      return { cx: Math.round((w.x - ox) * k - size / 2), cy: Math.round((w.y - oy) * k - size / 2) };
+      return { cx: Math.round((w.x - ox) / cell - size / 2), cy: Math.round((w.y - oy) / cell - size / 2) };
     };
     const validCell = (cx: number, cy: number) => {
       const { state, placing } = propsRef.current;
@@ -601,18 +617,23 @@ export const WorldMap = forwardRef<WorldMapHandle, Props>(function WorldMap(prop
           }
           const P = (dx: number, dy: number) => toScreen(ox + dx, oy + dy);
           const wallH = Math.max(6, s * 0.3);
+          // My own walls are read from my city (fresher than the map), and can be tapped
+          const rampart = c.mine ? state.buildings.find((b) => b.type === 'rampart') : undefined;
+          const wallLevel = rampart?.level ?? c.wall;
           // Ground inside the walls
           quad([P(0, 0), P(n, 0), P(n, n), P(0, n)], '#a89466', 'rgba(60,45,20,0.8)');
           if (placing && c.mine) {
             g.strokeStyle = 'rgba(255,255,255,0.22)';
             g.lineWidth = 1;
             g.beginPath();
-            for (let i = 1; i < state.cityCells; i++) {
-              const f = (i / state.cityCells) * n;
-              const a1 = P(f, 0);
-              const a2 = P(f, n);
-              const b1 = P(0, f);
-              const b2 = P(n, f);
+            const grid = cityGrid(state);
+            const G = (cx: number, cy: number) =>
+              toScreen(grid.ox + cx * grid.cell, grid.oy + cy * grid.cell);
+            for (let i = 0; i <= state.cityCells; i++) {
+              const a1 = G(i, 0);
+              const a2 = G(i, state.cityCells);
+              const b1 = G(0, i);
+              const b2 = G(state.cityCells, i);
               g.moveTo(a1.x, a1.y);
               g.lineTo(a2.x, a2.y);
               g.moveTo(b1.x, b1.y);
@@ -625,8 +646,9 @@ export const WorldMap = forwardRef<WorldMapHandle, Props>(function WorldMap(prop
             b: { x: number; y: number },
             light: boolean,
             tiles: number,
+            height = 1,
           ) => {
-            const sprites = wallSprites();
+            const sprites = wallSprites(wallLevel);
             if (sprites) {
               // Brick segments laid end to end along the edge, the nearest drawn last
               const [l, r] = a.x <= b.x ? [a, b] : [b, a];
@@ -646,12 +668,19 @@ export const WorldMap = forwardRef<WorldMapHandle, Props>(function WorldMap(prop
               for (const i of order) {
                 const px = l.x + ((r.x - l.x) * i) / count;
                 const py = l.y + ((r.y - l.y) * i) / count;
-                g.drawImage(img, px - sp.start.x * f, py - sp.start.y * f, img.width * f, img.height * f);
+                // Squashed toward the line of its foot (a slope), which stays where it is
+                const slope = (r.y - l.y) / (r.x - l.x);
+                g.save();
+                g.translate(px, py);
+                g.transform(1, slope * (1 - height), 0, height, 0, 0);
+                g.drawImage(img, -sp.start.x * f, -sp.start.y * f, img.width * f, img.height * f);
+                g.restore();
               }
               return;
             }
+            const h = wallH * height;
             quad(
-              [a, b, { x: b.x, y: b.y - wallH }, { x: a.x, y: a.y - wallH }],
+              [a, b, { x: b.x, y: b.y - h }, { x: a.x, y: a.y - h }],
               light ? '#c9c0ad' : '#9d9482',
               'rgba(40,32,20,0.9)',
             );
@@ -660,8 +689,8 @@ export const WorldMap = forwardRef<WorldMapHandle, Props>(function WorldMap(prop
             g.lineWidth = Math.max(2, s * 0.05);
             g.setLineDash([Math.max(3, s * 0.07), Math.max(3, s * 0.07)]);
             g.beginPath();
-            g.moveTo(a.x, a.y - wallH - 1);
-            g.lineTo(b.x, b.y - wallH - 1);
+            g.moveTo(a.x, a.y - h - 1);
+            g.lineTo(b.x, b.y - h - 1);
             g.stroke();
             g.setLineDash([]);
           };
@@ -674,11 +703,11 @@ export const WorldMap = forwardRef<WorldMapHandle, Props>(function WorldMap(prop
             depth: ox + oy + 2 * n + 0.05,
             draw: () => {
               const half = n / 2;
-              wall(P(n, 0), P(n, half - gate * n), true, half - gate * n);
-              wall(P(n, half + gate * n), P(n, n), true, half - gate * n);
-              wall(P(n, n), P(0, n), false, n);
+              wall(P(n, 0), P(n, half - gate * n), true, half - gate * n, NEAR_WALL_HEIGHT);
+              wall(P(n, half + gate * n), P(n, n), true, half - gate * n, NEAR_WALL_HEIGHT);
+              wall(P(n, n), P(0, n), false, n, NEAR_WALL_HEIGHT);
               // Corner towers: grey bricks and an orange cap like the walls, with the owner's pennant
-              const tower = towerArt(col);
+              const tower = towerArt(col, wallLevel);
               const kt = s / 64;
               for (const [dx, dy] of [
                 [0, 0],
@@ -690,8 +719,44 @@ export const WorldMap = forwardRef<WorldMapHandle, Props>(function WorldMap(prop
                 g.imageSmoothingEnabled = true;
                 g.drawImage(tower.c, p.x - 26 * kt, p.y - tower.anchorY * kt, 52 * kt, 92 * kt);
               }
+              if (!rampart) return;
+              if (isSel('building', rampart.id)) {
+                g.strokeStyle = '#fde047';
+                g.lineWidth = 3;
+                g.beginPath();
+                [P(0, 0), P(n, 0), P(n, n), P(0, n)].forEach((p, i) =>
+                  i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y),
+                );
+                g.closePath();
+                g.stroke();
+              }
+              if (rampart.upgrade) {
+                const left = Math.max(
+                  0,
+                  Math.ceil((Date.parse(rampart.upgrade.endsAt) - (Date.now() + clockOffset)) / 1000),
+                );
+                const p = P(n, n);
+                label(
+                  `🧱 ${left >= 3600 ? `${Math.floor(left / 3600)} h` : left >= 60 ? `${Math.ceil(left / 60)} min` : `${left} s`}`,
+                  p.x,
+                  p.y + s * 0.2,
+                  '#fde68a',
+                  11,
+                );
+              }
             },
           });
+          // Tapping anywhere along my walls selects the Remparts (the far corner first: the menu opens there)
+          if (rampart && s >= 34)
+            for (const t of [0, 0.25, 0.5, 0.75])
+              for (const p of [P(n * t, 0), P(n, n * t), P(n * (1 - t), n), P(0, n * (1 - t))])
+                found.push({
+                  sel: { kind: 'building', id: rampart.id },
+                  x: p.x,
+                  y: p.y - wallH / 2,
+                  r: Math.max(14, s * 0.4),
+                  priority: 2,
+                });
           // Town hall
           const hall = hallArt(c.level);
           const hc = toScreen(c.x + 0.5, c.y + 0.5);
@@ -722,11 +787,9 @@ export const WorldMap = forwardRef<WorldMapHandle, Props>(function WorldMap(prop
 
         // 4. Buildings of my own city (the others' interiors are not shown)
         if (s >= 34) {
-          const n = state.cityTiles;
-          const ox = state.city.x + 0.5 - n / 2;
-          const oy = state.city.y + 0.5 - n / 2;
-          const cell = n / state.cityCells;
+          const { ox, oy, cell } = cityGrid(state);
           for (const b of state.buildings) {
+            if (isWalls(b.type)) continue;
             const wx = ox + (b.cx + b.size / 2) * cell;
             const wy = oy + (b.cy + b.size / 2) * cell;
             const c = toScreen(wx, wy);
@@ -1116,10 +1179,7 @@ export const WorldMap = forwardRef<WorldMapHandle, Props>(function WorldMap(prop
         }
 
         // 8. My armies at home stroll around inside the walls: each walks to a spot, rests, then picks another
-        const nTiles = state.cityTiles;
-        const f = nTiles / state.cityCells;
-        const ox = state.city.x + 0.5 - nTiles / 2;
-        const oy = state.city.y + 0.5 - nTiles / 2;
+        const { ox, oy, cell: f } = cityGrid(state);
         const taken = new Set<number>();
         const GRID = state.cityCells;
         for (let cx = CITY.hall.from; cx <= CITY.hall.to; cx++)
@@ -1216,10 +1276,7 @@ export const WorldMap = forwardRef<WorldMapHandle, Props>(function WorldMap(prop
         const cell = cellAt(hover.current.x, hover.current.y);
         const ok = validCell(cell.cx, cell.cy);
         const size = state.limits.find((l) => l.type === placing.type)?.size ?? 2;
-        const n = state.cityTiles;
-        const ox = state.city.x + 0.5 - n / 2;
-        const oy = state.city.y + 0.5 - n / 2;
-        const f = n / state.cityCells;
+        const { ox, oy, cell: f } = cityGrid(state);
         const P = (cx: number, cy: number) => toScreen(ox + cx * f, oy + cy * f);
         quad(
           [
@@ -1292,7 +1349,10 @@ export const WorldMap = forwardRef<WorldMapHandle, Props>(function WorldMap(prop
             terrainAt(tx, ty, state.city.realm) === 'water' ? 'rgba(239,68,68,0.45)' : 'rgba(253,224,71,0.4)',
             '#fde047',
           );
-          const secs = road ? routeSeconds(road) : marchSeconds(here, { x: tx, y: ty });
+          const secs = Math.round(
+            (road ? routeSeconds(road) : marchSeconds(here, { x: tx, y: ty })) /
+              (1 + researchShare('march', state.academy.techs.find((t) => t.id === 'march')!.level)),
+          );
           label(
             secs >= 3600
               ? `${Math.floor(secs / 3600)} h ${String(Math.floor((secs % 3600) / 60)).padStart(2, '0')}`

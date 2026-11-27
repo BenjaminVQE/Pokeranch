@@ -11,6 +11,9 @@ import {
   worldPensionSchema,
   worldRealmSchema,
   worldRecallSchema,
+  worldResearchSchema,
+  worldDojoSchema,
+  worldMarketSchema,
   worldRallyJoinSchema,
   worldRallySchema,
   worldScoutSchema,
@@ -46,6 +49,9 @@ import {
   recall,
   setArmy,
   setPension,
+  startResearch,
+  setDojoType,
+  tradeBaies,
   upgradeBuilding,
   upgradeCity,
   worldAccess,
@@ -97,6 +103,18 @@ export async function worldRoutes(app: FastifyInstance) {
   app.post('/api/world/upgrade', async (req) =>
     upgradeCity(req.userId, worldUpgradeSchema.parse(req.body).idempotencyKey),
   );
+  app.post('/api/world/market', async (req) => {
+    const b = worldMarketSchema.parse(req.body);
+    return tradeBaies(req.userId, b.direction, b.baies, b.idempotencyKey);
+  });
+  app.post('/api/world/dojo', async (req) => {
+    const b = worldDojoSchema.parse(req.body);
+    return setDojoType(req.userId, b.type, b.idempotencyKey);
+  });
+  app.post('/api/world/research', async (req) => {
+    const b = worldResearchSchema.parse(req.body);
+    return startResearch(req.userId, b.tech, b.idempotencyKey);
+  });
   app.post('/api/world/build', async (req) => {
     const b = worldBuildSchema.parse(req.body);
     return buildBuilding(req.userId, b.type, b.cx, b.cy, b.idempotencyKey);

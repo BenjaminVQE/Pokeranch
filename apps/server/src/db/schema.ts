@@ -446,6 +446,15 @@ export const cities = pgTable(
     movedAt: timestamp('moved_at', { withTimezone: true }),
     /** False while the player is being guided through their first buildings (new cities start empty); existing cities are done */
     tutorialDone: boolean('tutorial_done').notNull().default(true),
+    /** Académie: finished research levels, and the one in progress (it counts once its time is over) */
+    research: jsonb('research').$type<Record<string, number>>().notNull().default({}),
+    researchTech: text('research_tech'),
+    researchEndsAt: timestamp('research_ends_at', { withTimezone: true }),
+    /** Dojo: the chosen type (changing it has a cooldown). Marché: Baies traded on `marketDay` */
+    dojoType: text('dojo_type'),
+    dojoChangedAt: timestamp('dojo_changed_at', { withTimezone: true }),
+    marketDay: text('market_day'),
+    marketUsed: integer('market_used').notNull().default(0),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex('cities_pos_idx').on(t.realm, t.x, t.y)],
@@ -767,4 +776,17 @@ export const usageDaily = pgTable(
     hits: integer('hits').notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.day, t.feature, t.userId] }), index('usage_daily_day_idx').on(t.day)],
+);
+
+/** The daily World quests of a player (one row: the older days are dropped when a new one is drawn) */
+export const worldQuests = pgTable(
+  'world_quests',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    day: text('day').notNull(),
+    quests: jsonb('quests').$type<{ id: string; progress: number }[]>().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.day] })],
 );

@@ -120,7 +120,7 @@ describe('city and attacks', () => {
     }
     expect(armySlots(0)).toBe(2);
     expect(armySlots(5)).toBeGreaterThan(armySlots(0));
-    expect(armySlots(99)).toBe(armySlots(5));
+    expect(armySlots(99)).toBe(armySlots(10));
   });
 
   it('loot only takes a share of what is above the protected amount', () => {

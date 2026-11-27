@@ -13,6 +13,7 @@ import {
   barracksLevel,
   militia,
   rampartBoost,
+  topBuildingLevel,
   rampartLevel,
   lootFrom,
   storedLoot,
@@ -38,6 +39,7 @@ import {
   pendingOutput,
   pensionSlots,
   pickCityPlot,
+  RAID,
   portalsOf,
   portalFee,
   portalJumps,
@@ -63,6 +65,19 @@ import {
   type Point,
   type TargetKind,
   type WorldNodeType,
+  academyLevel,
+  researchCost,
+  researchLevels,
+  RESEARCH,
+  RESEARCH_TECHS,
+  type ResearchTech,
+  ARENA,
+  DOJO,
+  arenaBoost,
+  bestLevel,
+  marketLimit,
+  marketRates,
+  type TypeSlug,
 } from '@pokeranch/shared';
 import { env } from '../../env';
 import { db, type Tx } from '../../db/client';
@@ -87,6 +102,9 @@ import {
   worldReports,
 } from '../../db/schema';
 import { addBalls, addBaies, addPokedollars, lockWallet } from '../../lib/economy';
+import { parisDay } from '../mining/service';
+import { progressQuest, questsView } from './quests';
+import { researchBonus, researchOfUser, travelSeconds, workSeconds } from './research';
 import { GameError } from '../../lib/errors';
 import { withIdempotency } from '../../lib/idempotency';
 import { evolveByLevel } from '../../lib/evolve';
@@ -431,10 +449,18 @@ async function usablePlots(tx: Tx, realm: number) {
     .from(worldCamps)
     .where(eq(worldCamps.realm, realm));
   const blockers = [...nodes, ...camps];
+  // A city must not land on the World boss or on a Raid crystal that is there now
+  const now = new Date();
+  const boss = await activeBoss(now, realm);
+  const crystals = await activeCrystals(realm, now);
+  const far = (p: { x: number; y: number }, o: { x: number; y: number }, min: number) =>
+    Math.hypot(o.x - p.x, o.y - p.y) >= min;
   const usable = plots(realm).filter(
     (p) =>
       !hiddenTiles.has(`${p.x},${p.y}`) &&
-      blockers.every((b) => Math.hypot(b.x - p.x, b.y - p.y) >= WORLD.cityClearance),
+      blockers.every((b) => far(p, b, WORLD.cityClearance)) &&
+      (!boss || far(p, boss, WORLD.bosses.minCityDistance)) &&
+      crystals.every((c) => far(p, c, RAID.crystals.minCityDistance)),
   );
   return { usable, others };
 }
@@ -585,7 +611,7 @@ function armyView(a: LoadedArmy, city: CityRow, now: Date, barracks: number) {
     carried: a.carriedType ? { type: a.carriedType as WorldNodeType, amount: a.carriedAmount } : null,
     gatherStartedAt: a.gatherStartedAt?.toISOString() ?? null,
     gatherEndsAt: a.gatherEndsAt?.toISOString() ?? null,
-    load: armyLoad(a.mons, barracks),
+    load: Math.round(armyLoad(a.mons, barracks) * (1 + researchBonus(city, now).load)),
     pokemon: a.mons.map((m) => ({
       instanceId: m.instanceId,
       speciesId: m.speciesId,
@@ -598,9 +624,14 @@ function armyView(a: LoadedArmy, city: CityRow, now: Date, barracks: number) {
 }
 
 function cityView(c: CityRow, now: Date, barracks: number) {
+  const research = researchBonus(c, now);
+  const upgradeOf = (level: number) => {
+    const u = cityUpgrade(level);
+    return { ...u, seconds: workSeconds(u.seconds, research) };
+  };
   const next =
     c.level < WORLD.city.maxLevel && !c.upgradeEndsAt
-      ? { level: c.level + 1, ...cityUpgrade(c.level + 1) }
+      ? { level: c.level + 1, ...upgradeOf(c.level + 1) }
       : null;
   return {
     x: c.x,
@@ -620,7 +651,7 @@ function cityView(c: CityRow, now: Date, barracks: number) {
             target: c.upgradeTarget,
             endsAt: c.upgradeEndsAt.toISOString(),
             secondsLeft: Math.max(0, Math.ceil((c.upgradeEndsAt.getTime() - now.getTime()) / 1000)),
-            totalSeconds: cityUpgrade(c.upgradeTarget).seconds,
+            totalSeconds: upgradeOf(c.upgradeTarget).seconds,
           }
         : null,
     next,
@@ -720,9 +751,12 @@ function buildingViews(
   now: Date,
   cityLevel: number,
   bonus: number,
+  research: ReturnType<typeof researchBonus>,
 ) {
-  const gm = 1 + bonus;
   return state.map((b) => {
+    // The Pension gives XP, which the "Industrie" research does not touch
+    const gm = (1 + bonus) * (b.type === 'pension' ? 1 : 1 + research.industry);
+    const seconds = (level: number) => workSeconds(buildingSeconds(b.type, level, WORLD.timeSpeed), research);
     const mine = residents.filter((r) => r.buildingId === b.id);
     const units = Math.max(1, mine.length);
     const producer = isProducer(b.type);
@@ -744,7 +778,7 @@ function buildingViews(
               target: b.upgradeTarget,
               endsAt: b.upgradeEndsAt.toISOString(),
               secondsLeft: Math.max(0, Math.ceil((b.upgradeEndsAt.getTime() - now.getTime()) / 1000)),
-              totalSeconds: buildingSeconds(b.type, b.upgradeTarget, WORLD.timeSpeed),
+              totalSeconds: seconds(b.upgradeTarget),
             }
           : null,
       next:
@@ -752,14 +786,14 @@ function buildingViews(
           ? {
               level: target,
               cost: buildingCost(b.type, target),
-              seconds: buildingSeconds(b.type, target, WORLD.timeSpeed),
+              seconds: seconds(target),
             }
           : null,
       // The guild hall bonus multiplies what is handed over
       pending: producer && !idlePension ? pendingOutput(b, now, units) * gm : 0,
       capacity: producer ? capacityOf(b, units) * gm : 0,
       perHour: producer && !idlePension ? outputPerHour(b.type, b.level) * units * gm : 0,
-      slots: b.type === 'pension' ? pensionSlots(b.level) : 0,
+      slots: residentSlots(b),
       pokemon: mine.map((r) => ({
         instanceId: r.instanceId,
         speciesId: r.speciesId,
@@ -779,6 +813,7 @@ async function stateOf(tx: Tx, userId: string, now: Date, persist: boolean) {
   const bonus = await guildBonus(tx, userId);
   const barracks = barracksLevel(state);
   const mine = await loadArmies(tx, userId);
+  const research = researchBonus(city, now);
   const types = Object.keys(CITY.buildings) as CityBuildingType[];
   return {
     serverNow: now.toISOString(),
@@ -790,7 +825,11 @@ async function stateOf(tx: Tx, userId: string, now: Date, persist: boolean) {
     hall: CITY.hall,
     city: cityView(city, now, barracks),
     guildBonus: bonus,
-    protected: protectedNow(city.level, state),
+    protected: protectedNow(city.level, state, research.vault),
+    academy: academyView(city, state, now),
+    market: marketView(city, state, now),
+    dojo: dojoView(city, state, now),
+    quests: await questsView(tx, userId, city.level, now),
     workers: { busy: busyBuilders(state, now), total: workersFor(city.level) },
     limits: types.map((type) => ({
       type,
@@ -799,9 +838,9 @@ async function stateOf(tx: Tx, userId: string, now: Date, persist: boolean) {
       count: state.filter((b) => b.type === type).length,
       max: countAllowed(type, city.level),
       cost: buildingCost(type, 1),
-      seconds: buildingSeconds(type, 1, WORLD.timeSpeed),
+      seconds: workSeconds(buildingSeconds(type, 1, WORLD.timeSpeed), research),
     })),
-    buildings: buildingViews(state, residents, now, city.level, bonus),
+    buildings: buildingViews(state, residents, now, city.level, bonus, research),
     armies: mine.map((a) => armyView(a, city, now, barracks)),
     watchtower: watchtowerLevel(state),
     rampart: rampartLevel(state),
@@ -859,8 +898,133 @@ async function incomingAttacks(tx: Tx, userId: string, tower: number) {
   }));
 }
 
-const protectedNow = (cityLevel: number, state: CityBuilding[]) =>
-  protectedAmounts(cityLevel, storageLevels(state));
+const protectedNow = (cityLevel: number, state: CityBuilding[], vault: number) =>
+  protectedAmounts(cityLevel, storageLevels(state), vault);
+
+// ---- Marché and Dojo ---------------------------------------------------------------------------------------------
+
+/** Places for Pokémon in a building: the Pension and the Arène de ville take some, the others none */
+const residentSlots = (b: CityBuilding) =>
+  b.type === 'pension' ? pensionSlots(b.level) : b.type === 'arena' && b.level > 0 ? ARENA.slots : 0;
+
+const tradedToday = (city: CityRow, now: Date) => (city.marketDay === parisDay(now) ? city.marketUsed : 0);
+
+function marketView(city: CityRow, state: CityBuilding[], now: Date) {
+  const level = bestLevel(state, 'market');
+  return { level, ...marketRates(level), limit: marketLimit(level), used: tradedToday(city, now) };
+}
+
+function dojoView(city: CityRow, state: CityBuilding[], now: Date) {
+  const level = bestLevel(state, 'dojo');
+  const free = city.dojoChangedAt ? city.dojoChangedAt.getTime() + DOJO.changeHours * HOUR : 0;
+  return {
+    level,
+    type: city.dojoType as TypeSlug | null,
+    changeAt: free > now.getTime() ? new Date(free).toISOString() : null,
+  };
+}
+
+export async function tradeBaies(userId: string, direction: 'buy' | 'sell', baies: number, key: string) {
+  return withIdempotency(userId, key, async (tx) => {
+    await lockWallet(tx, userId);
+    const now = new Date();
+    const city = await prepare(tx, userId, now);
+    const { state } = await loadBuildings(tx, userId, now, true);
+    const level = bestLevel(state, 'market');
+    if (!level) throw new GameError(400, 'Construis d’abord un Marché.');
+    const used = tradedToday(city, now);
+    const left = marketLimit(level) - used;
+    if (baies > left)
+      throw new GameError(400, `Ton Marché n’échange plus que ${Math.max(0, left)} Baies aujourd’hui.`);
+    const rates = marketRates(level);
+    if (direction === 'buy') {
+      await addPokedollars(tx, userId, -baies * rates.buy);
+      await addBaies(tx, userId, baies);
+    } else {
+      await addBaies(tx, userId, -baies);
+      await addPokedollars(tx, userId, baies * rates.sell);
+    }
+    await tx
+      .update(cities)
+      .set({ marketDay: parisDay(now), marketUsed: used + baies })
+      .where(eq(cities.userId, userId));
+    return worldStateIn(tx, userId, now);
+  });
+}
+
+export async function setDojoType(userId: string, type: TypeSlug, key: string) {
+  return withIdempotency(userId, key, async (tx) => {
+    await lockWallet(tx, userId);
+    const now = new Date();
+    const city = await prepare(tx, userId, now);
+    const { state } = await loadBuildings(tx, userId, now, true);
+    if (!bestLevel(state, 'dojo')) throw new GameError(400, 'Construis d’abord un Dojo.');
+    if (city.dojoType === type) return worldStateIn(tx, userId, now);
+    if (city.dojoChangedAt && city.dojoChangedAt.getTime() + DOJO.changeHours * HOUR > now.getTime())
+      throw new GameError(400, `Le Dojo ne change de type qu’une fois toutes les ${DOJO.changeHours} h.`);
+    await tx.update(cities).set({ dojoType: type, dojoChangedAt: now }).where(eq(cities.userId, userId));
+    return worldStateIn(tx, userId, now);
+  });
+}
+
+// ---- Académie ----------------------------------------------------------------------------------------------------
+
+/** What the Académie shows: the level of every research, the one in progress and the price of the next ones */
+function academyView(city: CityRow, state: CityBuilding[], now: Date) {
+  const level = academyLevel(state);
+  const levels = researchLevels(city, now);
+  const ends = city.researchEndsAt;
+  const running = city.researchTech && ends && ends.getTime() > now.getTime();
+  const tech = city.researchTech as ResearchTech;
+  return {
+    level,
+    active: running
+      ? {
+          tech,
+          level: levels[tech] + 1,
+          endsAt: ends.toISOString(),
+          secondsLeft: Math.ceil((ends.getTime() - now.getTime()) / 1000),
+          totalSeconds: researchCost(levels[tech] + 1, WORLD.timeSpeed).seconds,
+        }
+      : null,
+    techs: RESEARCH_TECHS.map((id) => ({
+      id,
+      level: levels[id],
+      next: levels[id] < RESEARCH.maxLevel ? researchCost(levels[id] + 1, WORLD.timeSpeed) : null,
+    })),
+  };
+}
+
+/** Starts a research: one at a time, no builder needed, never above the level of the Académie */
+export async function startResearch(userId: string, tech: ResearchTech, key: string) {
+  return withIdempotency(userId, key, async (tx) => {
+    await lockWallet(tx, userId);
+    const now = new Date();
+    const city = await prepare(tx, userId, now);
+    const { state } = await loadBuildings(tx, userId, now, true);
+    const level = academyLevel(state);
+    if (!level) throw new GameError(400, 'Construis d’abord une Académie.');
+    if (city.researchEndsAt && city.researchEndsAt.getTime() > now.getTime())
+      throw new GameError(400, 'Une recherche est déjà en cours.');
+    // A finished research is written down before the next one takes its place
+    const levels = researchLevels(city, now);
+    const target = levels[tech] + 1;
+    if (target > RESEARCH.maxLevel) throw new GameError(400, 'Cette recherche est au niveau maximum.');
+    if (target > level) throw new GameError(400, 'Améliore d’abord ton Académie.');
+    const cost = researchCost(target, WORLD.timeSpeed);
+    await addPokedollars(tx, userId, -cost.pokedollars);
+    await addBaies(tx, userId, -cost.baies);
+    await tx
+      .update(cities)
+      .set({
+        research: levels,
+        researchTech: tech,
+        researchEndsAt: new Date(now.getTime() + cost.seconds * 1000),
+      })
+      .where(eq(cities.userId, userId));
+    return worldStateIn(tx, userId, now);
+  });
+}
 
 export async function getWorldState(userId: string) {
   const now = new Date();
@@ -919,7 +1083,7 @@ export async function setArmy(userId: string, slot: number, instanceIds: string[
         .where(inArray(buildingPokemon.instanceId, ids));
       if (boarding.length) {
         const sp = owned.find((o) => o.id === boarding[0]!.instanceId)!;
-        throw new GameError(400, `${getSpecies(sp.speciesId).name} vit à la Pension.`);
+        throw new GameError(400, `${getSpecies(sp.speciesId).name} est déjà à la Pension ou à l’Arène.`);
       }
     }
     if (!ids.length) {
@@ -985,7 +1149,10 @@ export async function buildBuilding(
       cx,
       cy,
       upgradeTarget: 1,
-      upgradeEndsAt: new Date(now.getTime() + buildingSeconds(type, 1, WORLD.timeSpeed) * 1000),
+      upgradeEndsAt: new Date(
+        now.getTime() +
+          workSeconds(buildingSeconds(type, 1, WORLD.timeSpeed), researchBonus(city, now)) * 1000,
+      ),
       accruedAt: now,
     });
     return worldStateIn(tx, userId, now);
@@ -1004,7 +1171,7 @@ export async function upgradeBuilding(userId: string, buildingId: string, key: s
     if (b.level >= maxBuildingLevel(b.type, city.level))
       throw new GameError(
         400,
-        b.level >= CITY.buildings[b.type].maxLevel
+        b.level >= topBuildingLevel(b.type)
           ? 'Ce bâtiment est au niveau maximum.'
           : 'Améliore d’abord ta ville.',
       );
@@ -1018,7 +1185,10 @@ export async function upgradeBuilding(userId: string, buildingId: string, key: s
       .update(buildings)
       .set({
         upgradeTarget: target,
-        upgradeEndsAt: new Date(now.getTime() + buildingSeconds(b.type, target, WORLD.timeSpeed) * 1000),
+        upgradeEndsAt: new Date(
+          now.getTime() +
+            workSeconds(buildingSeconds(b.type, target, WORLD.timeSpeed), researchBonus(city, now)) * 1000,
+        ),
       })
       .where(eq(buildings.id, b.id));
     return worldStateIn(tx, userId, now);
@@ -1062,7 +1232,8 @@ async function collectOne(
   if (b.type === 'pension' && !mine.length) return null;
   const units = Math.max(1, mine.length);
   const pending = pendingOutput(b, now, units);
-  const gm = 1 + bonus;
+  const industry = b.type === 'pension' ? 0 : (await researchOfUser(tx, userId, now)).industry;
+  const gm = (1 + bonus) * (1 + industry);
   const amount = pending * gm;
   let consumed = Math.floor(amount);
   const out: Gain = { buildingId: b.id, type: b.type };
@@ -1133,6 +1304,7 @@ export async function collectBuildings(userId: string, buildingId: string | unde
       if (g) gains.push(g);
     }
     if (!gains.length) throw new GameError(400, 'Rien à collecter pour l’instant.');
+    await progressQuest(tx, userId, 'collect', gains.length, now);
     const total = {
       pokedollars: gains.reduce((s, g) => s + (g.pokedollars ?? 0), 0),
       baies: gains.reduce((s, g) => s + (g.baies ?? 0), 0),
@@ -1154,12 +1326,14 @@ export async function setPension(userId: string, buildingId: string, instanceIds
     const { state, residents } = await loadBuildings(tx, userId, now, true);
     const b = state.find((x) => x.id === buildingId);
     if (!b) throw new GameError(404, 'Bâtiment introuvable.');
-    if (b.type !== 'pension') throw new GameError(400, 'Seule la Pension accueille des Pokémon.');
-    const slots = pensionSlots(b.level);
-    if (slots === 0) throw new GameError(400, 'La Pension est encore en construction.');
+    if (b.type !== 'pension' && b.type !== 'arena')
+      throw new GameError(400, 'Ce bâtiment n’accueille pas de Pokémon.');
+    const label = CITY.buildings[b.type].label;
+    const slots = residentSlots(b);
+    if (slots === 0) throw new GameError(400, `${label} : encore en construction.`);
     const ids = [...new Set(instanceIds)];
     if (ids.length > slots)
-      throw new GameError(400, `La Pension n’a que ${slots} place${slots > 1 ? 's' : ''}.`);
+      throw new GameError(400, `${label} : ${slots} place${slots > 1 ? 's' : ''} au maximum.`);
     if (ids.length) {
       const owned = await tx
         .select({ id: pokemonInstances.id, speciesId: pokemonInstances.speciesId })
@@ -1377,7 +1551,9 @@ export async function march(userId: string, armyId: string, target: MarchTarget,
       const why = blockedOnRoad(from, to, reach, false) ?? 'water';
       throw new GameError(400, BLOCK_MESSAGE[why] + ' Aucun chemin ne mène jusque-là.');
     }
-    const arriveAt = new Date(now.getTime() + routeSeconds(road) * 1000);
+    const arriveAt = new Date(
+      now.getTime() + travelSeconds(routeSeconds(road), researchBonus(city, now)) * 1000,
+    );
     await tx
       .update(armies)
       .set({
@@ -1448,7 +1624,7 @@ export async function sendHome(tx: Tx, army: ArmyRow, at: Date, early: boolean) 
     ...(await armyReach(tx, army.id)),
     portals: portalJumps(army.route) > 0,
   }) ?? [here, home];
-  const arriveAt = new Date(at.getTime() + routeSeconds(road) * 1000);
+  const arriveAt = new Date(at.getTime() + travelSeconds(routeSeconds(road), researchBonus(city, at)) * 1000);
   await tx
     .update(armies)
     .set({
@@ -1485,7 +1661,10 @@ export async function upgradeCity(userId: string, key: string) {
     if (cost.baies) await addBaies(tx, userId, -cost.baies);
     await tx
       .update(cities)
-      .set({ upgradeTarget: target, upgradeEndsAt: new Date(now.getTime() + cost.seconds * 1000) })
+      .set({
+        upgradeTarget: target,
+        upgradeEndsAt: new Date(now.getTime() + workSeconds(cost.seconds, researchBonus(city, now)) * 1000),
+      })
       .where(eq(cities.userId, userId));
     return worldStateIn(tx, userId, now);
   });
@@ -1606,6 +1785,28 @@ export async function getArea(userId: string, box: Box) {
     if (await hiddenFrom(userId, id)) hidden.add(id);
   const cityRows = allCityRows.filter((c) => !hidden.has(c.userId));
   const armyRows = allArmyRows.filter((a) => !hidden.has(a.userId));
+  // The walls are seen by everybody (their look gives their level away); a finished work counts at once
+  const walls = new Map(
+    cityRows.length
+      ? (
+          await db
+            .select()
+            .from(buildings)
+            .where(
+              and(
+                eq(buildings.type, 'rampart'),
+                inArray(
+                  buildings.userId,
+                  cityRows.map((c) => c.userId),
+                ),
+              ),
+            )
+        ).map((b) => [
+          b.userId,
+          b.upgradeEndsAt && b.upgradeTarget !== null && b.upgradeEndsAt <= now ? b.upgradeTarget : b.level,
+        ])
+      : [],
+  );
   const [mine] = await db
     .select({ g: guildMembers.guildId })
     .from(guildMembers)
@@ -1616,6 +1817,7 @@ export async function getArea(userId: string, box: Box) {
       userId: c.userId,
       pseudo: c.pseudo,
       level: c.level,
+      wall: walls.get(c.userId) ?? 0,
       x: c.x,
       y: c.y,
       tag: c.tag,
@@ -1863,14 +2065,30 @@ export async function cityDefenders(tx: Tx, defenderId: string, dCity: CityRow, 
           ),
         )
     : [];
-  const best = guards
-    .sort(
-      (x, y) =>
-        worldPower(y.speciesId, y.stars, y.level, y.awakening) -
-        worldPower(x.speciesId, x.stars, x.level, x.awakening),
-    )
-    .slice(0, WORLD.armySize);
   const buildings = await effectiveBuildings(tx, defenderId, t);
+  // The Pokémon of the Arène de ville defend first, with its boost; the best of the others fill what is left
+  const arena = buildings.find((b) => b.type === 'arena' && b.level > 0);
+  const champions = arena
+    ? await tx
+        .select({
+          instanceId: pokemonInstances.id,
+          speciesId: pokemonInstances.speciesId,
+          level: pokemonInstances.level,
+          stars: pokemonInstances.stars,
+          awakening: pokemonInstances.awakening,
+          shiny: pokemonInstances.isShiny,
+        })
+        .from(buildingPokemon)
+        .innerJoin(pokemonInstances, eq(pokemonInstances.id, buildingPokemon.instanceId))
+        .where(eq(buildingPokemon.buildingId, arena.id))
+    : [];
+  const byPower = (x: (typeof guards)[number], y: (typeof guards)[number]) =>
+    worldPower(y.speciesId, y.stars, y.level, y.awakening) -
+    worldPower(x.speciesId, x.stars, x.level, x.awakening);
+  const best = [
+    ...champions.sort(byPower).map((m) => ({ ...m, boost: arenaBoost(arena!.level) })),
+    ...guards.sort(byPower).map((m) => ({ ...m, boost: 1 })),
+  ].slice(0, WORLD.armySize);
   const wall = rampartBoost(rampartLevel(buildings));
   const base = best.length
     ? best.map((g) => ({
@@ -1880,6 +2098,7 @@ export async function cityDefenders(tx: Tx, defenderId: string, dCity: CityRow, 
         awakening: g.awakening,
         shiny: g.shiny,
         instanceId: g.instanceId,
+        ...(g.boost > 1 ? { boost: g.boost } : {}),
       }))
     : militia(dCity.level, dCity.x * 1000 + dCity.y);
   const team = worldTeam(base).map((m) => (wall > 1 ? { ...m, boost: (m.boost ?? 1) * wall } : m));
@@ -1910,6 +2129,7 @@ export async function scoutCity(userId: string, targetId: string, key: string) {
       wallet ?? { pokedollars: 0, baies: 0 },
       other.level,
       storageLevels(def.buildings),
+      researchBonus(other, now).vault,
     );
     const stored = storedLoot(def.buildings, now);
     const loot = {
@@ -2310,6 +2530,24 @@ export async function finishTutorial(userId: string) {
     await tx.update(cities).set({ tutorialDone: true }).where(eq(cities.userId, userId));
   });
   return { ok: true };
+}
+
+/** Admin: the works running in a player's city (town hall and buildings) end now; the next read applies them */
+export async function finishWorks(userId: string) {
+  return db.transaction(async (tx) => {
+    const now = new Date();
+    const done = await tx
+      .update(buildings)
+      .set({ upgradeEndsAt: now })
+      .where(and(eq(buildings.userId, userId), sql`${buildings.upgradeTarget} is not null`))
+      .returning({ id: buildings.id });
+    const town = await tx
+      .update(cities)
+      .set({ upgradeEndsAt: now })
+      .where(and(eq(cities.userId, userId), sql`${cities.upgradeTarget} is not null`))
+      .returning({ id: cities.userId });
+    return { finished: done.length + town.length };
+  });
 }
 
 /** At start-up: every kingdom that already has a map is brought in line (sites and cities moved off the portals) */

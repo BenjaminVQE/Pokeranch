@@ -663,6 +663,7 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
         <>
           <RaidAttempts id={id} act={act} />
           <MineDigs id={id} act={act} />
+          <FinishWorks id={id} act={act} />
           <h5>
             Badges d'arène ({p.gymBadges} / {p.maxBadges})
           </h5>
@@ -1327,6 +1328,34 @@ function MineDigs({
           onClick={() => give(null, 'Fouilles du jour remises à zéro')}
         >
           Tout redonner
+        </button>
+      </div>
+    </>
+  );
+}
+
+/** Ends at once the constructions running in a player's city (town hall and buildings) */
+function FinishWorks({
+  id,
+  act,
+}: {
+  id: string;
+  act: (fn: () => Promise<unknown>, ok: string) => Promise<void>;
+}) {
+  return (
+    <>
+      <h5>Monde : constructions</h5>
+      <div className="admin-actions">
+        <button
+          className="btn btn-blue small"
+          onClick={() =>
+            void act(async () => {
+              const r = await api.post<{ finished: number }>(`/api/admin/players/${id}/finish-works`, {});
+              if (!r.finished) throw new ApiError(400, 'Aucun chantier en cours.');
+            }, 'Chantiers terminés')
+          }
+        >
+          Terminer les chantiers en cours
         </button>
       </div>
     </>

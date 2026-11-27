@@ -1,4 +1,6 @@
 import { randomInt } from 'node:crypto';
+import { progressQuest } from './quests';
+import { researchBonus, researchOfUser, travelSeconds } from './research';
 import { and, eq, gt, inArray, lte, sql } from 'drizzle-orm';
 import {
   BATTLE,
@@ -28,6 +30,10 @@ import {
   type BattleMon,
   type Point,
   type WorldNodeType,
+  bestLevel,
+  dojoBoost,
+  type TypeSlug,
+  getSpecies,
 } from '@pokeranch/shared';
 import { db, type Tx } from '../../db/client';
 import {
@@ -113,6 +119,7 @@ const toBattleMon = (m: ArmyMon): BattleMon => ({
  * a reward once at each milestone.
  */
 async function awardKills(tx: Tx, userId: string, levels: number, kind: 'pvp' | 'camp' | 'boss') {
+  await progressQuest(tx, userId, 'kills', Math.round(levels));
   const pts = Math.round(levels * WORLD.kills[kind]);
   if (pts <= 0) return;
   const [row] = await tx
@@ -143,6 +150,18 @@ async function report(
   battleId: number | null = null,
 ) {
   await tx.insert(worldReports).values({ userId, kind, data, battleId });
+}
+
+/** An attacking army, with the boost its owner's Dojo gives to the Pokémon of the chosen type */
+async function attackers(tx: Tx, userId: string, mons: ArmyMon[], t: Date) {
+  const team = worldTeam(mons.map(toBattleMon));
+  const [city] = await tx.select({ type: cities.dojoType }).from(cities).where(eq(cities.userId, userId));
+  const type = city?.type as TypeSlug | null | undefined;
+  const level = type ? bestLevel(await effectiveBuildings(tx, userId, t), 'dojo') : 0;
+  if (!type || !level) return team;
+  return team.map((m) =>
+    getSpecies(m.speciesId).types.includes(type) ? { ...m, boost: (m.boost ?? 1) * dojoBoost(level) } : m,
+  );
 }
 
 /** XP for every Pokémon of an army, saved in the database */
@@ -187,7 +206,8 @@ async function goHome(tx: Tx, a: ArmyRow, home: Point, from: Point, at: Date) {
     ...(await armyReach(tx, a.id)),
     portals: portalJumps(a.route) > 0,
   }) ?? [from, home];
-  const arriveAt = new Date(at.getTime() + routeSeconds(road) * 1000);
+  const research = await researchOfUser(tx, a.userId, at);
+  const arriveAt = new Date(at.getTime() + travelSeconds(routeSeconds(road), research) * 1000);
   await tx
     .update(armies)
     .set({
@@ -254,9 +274,14 @@ async function onArriveNode(
   if (amount <= 0) return fail('Le site était déjà épuisé.');
   if (node.gatheredBy && node.gatheredBy !== a.id) return fail('Une autre armée récoltait déjà ce site.');
   const type = node.type as WorldNodeType;
-  const possible = Math.min(amount, yieldFromLoad(type, node.level, armyLoad(mons, barracks)));
+  const research = await researchOfUser(tx, a.userId, t);
+  const load = Math.round(armyLoad(mons, barracks) * (1 + research.load));
+  const possible = Math.min(amount, yieldFromLoad(type, node.level, load));
   if (possible <= 0) return fail('Cette armée ne peut rien porter.');
-  const duration = gatherSeconds(loadForAmount(type, node.level, possible));
+  const duration = Math.max(
+    1,
+    Math.round(gatherSeconds(loadForAmount(type, node.level, possible)) / (1 + research.harvest)),
+  );
   const endsAt = new Date(t.getTime() + duration * 1000);
   await tx
     .update(worldNodes)
@@ -280,6 +305,8 @@ async function onArriveNode(
 }
 
 async function onGatherDone(tx: Tx, a: ArmyRow, home: Point, t: Date): Promise<Notice[]> {
+  // Only a harvest that ran to its end counts: an army recalled early does not
+  await progressQuest(tx, a.userId, 'gather', 1);
   const here = { x: a.toX, y: a.toY };
   if (a.targetId) {
     const [node] = await tx.select().from(worldNodes).where(eq(worldNodes.id, a.targetId)).for('update');
@@ -365,7 +392,7 @@ async function onArriveCamp(tx: Tx, a: ArmyRow, mons: ArmyMon[], home: Point, t:
     });
     return [{ userId: a.userId, kind: 'camp', title: 'Le camp avait déjà été vaincu.' }];
   }
-  const player = worldTeam(mons.map(toBattleMon));
+  const player = await attackers(tx, a.userId, mons, t);
   const enemy = worldTeam(campTeam(camp.level, camp.slot, camp.respawns));
   const seed = randomInt(0, 2 ** 31 - 1);
   const result = simulateBattle(player, enemy, seed);
@@ -376,10 +403,17 @@ async function onArriveCamp(tx: Tx, a: ArmyRow, mons: ArmyMon[], home: Point, t:
   const won = result.winner === 0;
   const defeated = result.kos[0]!.reduce((s, i) => s + enemy[i]!.level, 0);
   await awardKills(tx, a.userId, defeated, 'camp');
+  if (won) await progressQuest(tx, a.userId, 'camps', 1);
   // Fatigue: the more the armies of this player fought camps lately, the less the camps give
   const { factor: tired } = await takeCampFatigue(a.userId, t);
+  const { hunt } = await researchOfUser(tx, a.userId, t);
   const gained = Math.round(
-    defeated * BATTLE.xpPerEnemyLevel * WORLD.camps.xpBonus * (won ? 1 : BATTLE.defeatXpFactor) * tired,
+    defeated *
+      BATTLE.xpPerEnemyLevel *
+      WORLD.camps.xpBonus *
+      (won ? 1 : BATTLE.defeatXpFactor) *
+      tired *
+      (1 + hunt),
   );
   const xp = await grantXp(tx, mons, gained);
   const rewards: { pokedollars: number; balls: Partial<Record<BallType, number>> } = {
@@ -391,6 +425,7 @@ async function onArriveCamp(tx: Tx, a: ArmyRow, mons: ArmyMon[], home: Point, t:
     rewards.pokedollars = Math.round(
       enemy.reduce((s, e) => s + grassPokedollars(e.level) * WORLD.camps.moneyFactor, 0) *
         (1 + bonus) *
+        (1 + hunt) *
         tired,
     );
     if (rewards.pokedollars) await addPokedollars(tx, a.userId, rewards.pokedollars);
@@ -469,7 +504,7 @@ async function onArriveCity(tx: Tx, a: ArmyRow, mons: ArmyMon[], home: Point, t:
 
   // Defenders: the best Pokémon among the armies at home and the reinforcements (militia if none), with the Remparts
   const { team: enemy, buildings: dBuildings } = await cityDefenders(tx, defenderId, dCity, t);
-  const player = worldTeam(mons.map(toBattleMon));
+  const player = await attackers(tx, a.userId, mons, t);
   const seed = randomInt(0, 2 ** 31 - 1);
   const result = simulateBattle(player, enemy, seed);
   void trackFight(
@@ -497,7 +532,7 @@ async function onArriveCity(tx: Tx, a: ArmyRow, mons: ArmyMon[], home: Point, t:
   };
   if (won) {
     const wallet = await lockWallet(tx, defenderId);
-    const take = lootFrom(wallet, dCity.level, storageLevels(dBuildings));
+    const take = lootFrom(wallet, dCity.level, storageLevels(dBuildings), researchBonus(dCity, t).vault);
     // What waits uncollected in the mines, fields and labs is stolen too (the defender keeps the rest there)
     const stored = await takeStoredLoot(tx, dBuildings, t);
     if (stored.pokedollars) await addPokedollars(tx, a.userId, stored.pokedollars);
@@ -630,7 +665,8 @@ async function onArriveArmy(tx: Tx, a: ArmyRow, mons: ArmyMon[], home: Point, t:
     });
     if (!road) return stop('Ta cible est hors d’atteinte : aucun chemin ne mène jusqu’à elle.');
     if (a.chaseLegs >= WORLD.field.chaseMaxLegs) return stop('Ton armée a perdu la trace de sa cible.');
-    const arriveAt = new Date(t.getTime() + routeSeconds(road) * 1000);
+    const chase = await researchOfUser(tx, a.userId, t);
+    const arriveAt = new Date(t.getTime() + travelSeconds(routeSeconds(road), chase) * 1000);
     await tx
       .update(armies)
       .set({
@@ -651,7 +687,7 @@ async function onArriveArmy(tx: Tx, a: ArmyRow, mons: ArmyMon[], home: Point, t:
   const foeMons = ((await loadArmies(tx, foe.userId)).find((x) => x.id === foe.id)?.mons ?? []) as ArmyMon[];
   if (!foeMons.length) return stop('Cette armée est vide.');
 
-  const player = worldTeam(mons.map(toBattleMon));
+  const player = await attackers(tx, a.userId, mons, t);
   const enemy = worldTeam(foeMons.map(toBattleMon));
   const seed = randomInt(0, 2 ** 31 - 1);
   const result = simulateBattle(player, enemy, seed);
@@ -1160,7 +1196,12 @@ async function onArriveRally(tx: Tx, a: ArmyRow, home: Point, t: Date): Promise<
   >(parts.map((p) => [p.userId, { pokedollars: 0, baies: 0, balls: {} }]));
   if (won && r.targetKind === 'city' && dCity) {
     const wallet = await lockWallet(tx, r.targetId);
-    const walletTake = lootFrom(wallet, dCity.level, storageLevels(dBuildings));
+    const walletTake = lootFrom(
+      wallet,
+      dCity.level,
+      storageLevels(dBuildings),
+      researchBonus(dCity, t).vault,
+    );
     if (walletTake.pokedollars) await addPokedollars(tx, r.targetId, -walletTake.pokedollars);
     if (walletTake.baies) await addBaies(tx, r.targetId, -walletTake.baies);
     // Plus what waits uncollected in the producers: the Balls go to the best fighter, the rest is shared with the money
