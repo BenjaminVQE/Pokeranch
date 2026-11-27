@@ -739,6 +739,10 @@ describe('World: admins are not on the map', () => {
 });
 
 describe('World: attacks and reinforcements', () => {
+  // A kingdom only has 67 city plots: start from a clean world, so that the players of a test are neighbours
+  beforeAll(async () => {
+    await sql`truncate users cascade`;
+  });
   /** Two players, the defender without shield */
   const duel = async () => {
     const attacker = await newUser();
@@ -876,6 +880,10 @@ describe('World: attacks and reinforcements', () => {
 });
 
 describe('World: the map in real time', () => {
+  // A kingdom only has 67 city plots: start from a clean world, so that the players of a test are neighbours
+  beforeAll(async () => {
+    await sql`truncate users cascade`;
+  });
   it('the area shows cities, sites, camps and the armies on the move, with their timestamps', async () => {
     const u = await newUser();
     const s = await getWorldState(u);
@@ -929,6 +937,10 @@ describe('World: the map in real time', () => {
 });
 
 describe('World: free movement', () => {
+  // A kingdom only has 67 city plots: start from a clean world, so that the players of a test are neighbours
+  beforeAll(async () => {
+    await sql`truncate users cascade`;
+  });
   /** A land tile some way from the player's city */
   const landPoint = (from: { x: number; y: number }, dx: number, dy: number) => {
     for (let k = 0; k < 40; k++) {
@@ -1570,6 +1582,10 @@ describe('World: kill points', () => {
 });
 
 describe('World: guild rallies and boss camps', () => {
+  // A kingdom only has 67 city plots: start from a clean world, so that the players of a test are neighbours
+  beforeAll(async () => {
+    await sql`truncate users cascade`;
+  });
   const guildOf = async () => {
     const leader = await newUser();
     await getWorldState(leader);
@@ -1935,6 +1951,10 @@ describe('World: admin', () => {
 });
 
 describe('World: Marché, Dojo, Atelier de fossiles, Arène de ville', () => {
+  // A kingdom only has 67 city plots: start from a clean world, so that the players of a test are neighbours
+  beforeAll(async () => {
+    await sql`truncate users cascade`;
+  });
   const owner = async (type: 'market' | 'dojo' | 'fossil' | 'arena', level: number) => {
     const u = await newUser(1_000_000, 100_000);
     await getWorldState(u);
@@ -1981,6 +2001,10 @@ describe('World: Marché, Dojo, Atelier de fossiles, Arène de ville', () => {
 });
 
 describe('World: guild sanctuaries', () => {
+  // A kingdom only has 67 city plots: start from a clean world, so that the players of a test are neighbours
+  beforeAll(async () => {
+    await sql`truncate users cascade`;
+  });
   it('a guild takes one by beating its guardians; it protects it, counts in the bonus and keeps cities away', async () => {
     const { guildBonus } = await import('../src/modules/guild/bonus');
     const u = await newUser(10_000_000, 1_000_000);
