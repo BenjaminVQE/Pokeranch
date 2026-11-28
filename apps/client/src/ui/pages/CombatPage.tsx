@@ -169,6 +169,7 @@ function PartnerBonus({ pve, locked }: { pve: PveState; locked: boolean }) {
         title={locked ? LOCKED_BY_AUTO : undefined}
         onClick={() => setPicking(true)}
       >
+        {locked ? '🔒 ' : ''}
         {p ? 'Changer' : 'Choisir'}
       </button>
       {picking && (
@@ -529,9 +530,8 @@ export function TeamView({ pve, locked, onEdit }: { pve: PveState; locked: boole
         title={locked ? LOCKED_BY_AUTO : undefined}
         onClick={onEdit}
       >
-        Modifier
+        {locked ? '🔒 Modifier' : 'Modifier'}
       </button>
-      {locked && <small className="hint">{LOCKED_BY_AUTO}</small>}
     </div>
   );
 }
