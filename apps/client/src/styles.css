@@ -12210,3 +12210,11 @@ body:has(.auto-lock) .toasts {
   background: #f8fafc;
   color: #0f172a;
 }
+
+/* why the admin's settings cannot be saved */
+.admin-problems {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  color: #fca5a5;
+  font-size: 13px;
+}

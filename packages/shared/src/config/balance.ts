@@ -1328,6 +1328,6 @@ export const SANCTUARY = {
   guardianLevel: 70,
   /** Stat multiplier of the team left to guard it */
   guardBoost: 1.2,
-  /** Distance kept between a sanctuary and any city or city plot */
-  clearance: 6,
+  /** Distance kept between a sanctuary and any city or city plot (the walls of a city reach 4 tiles from its middle) */
+  clearance: 14,
 };

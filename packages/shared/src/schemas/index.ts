@@ -353,3 +353,34 @@ export const miningHitSchema = z.object({
     .min(0)
     .max(MINING.height - 1),
 });
+
+/**
+ * The Raid's settings an admin saves. The server refuses what does not fit; the admin page checks the same rules first, to
+ * say which field is wrong.
+ */
+const raidBalls = z.number().int().min(0).max(99).optional();
+export const raidTuningSchema = z
+  .object({
+    tiers: z
+      .array(
+        z.object({
+          pct: z.number().min(0).max(100),
+          label: z.string().trim().min(1).max(24),
+          pokedollars: z.number().int().min(0).max(100_000_000),
+          balls: z.object({ great: raidBalls, ultra: raidBalls, master: raidBalls }),
+          drop: z.number().min(0).max(1),
+          crystalPokedollars: z.number().int().min(0).max(100_000_000),
+          crystalBaies: z.number().int().min(0).max(10_000_000),
+          points: z.number().int().min(0).max(100_000),
+        }),
+      )
+      .min(1)
+      .max(10),
+    attemptsPerDay: z.number().int().min(1).max(20),
+    scaleOverrides: z.record(z.string().regex(/^\d+$/), z.number().min(0.2).max(1.4)).optional(),
+  })
+  .refine((v) => v.tiers[0]!.pct === 0, 'Le premier palier doit commencer à 0 %.')
+  .refine(
+    (v) => v.tiers.every((t, i) => i === 0 || t.pct > v.tiers[i - 1]!.pct),
+    'Les paliers doivent monter (chaque seuil au-dessus du précédent).',
+  );

@@ -60,6 +60,7 @@ import {
   TOWER_TUNING_DEFAULT,
   getSpecies,
   raidTierScale,
+  raidTuningSchema,
 } from '@pokeranch/shared';
 import {
   adminBosses,
@@ -213,29 +214,7 @@ export async function adminRoutes(app: FastifyInstance) {
     })),
   }));
   app.post('/api/admin/settings/raid', async (req) => {
-    const ball = z.number().int().min(0).max(99).optional();
-    const tier = z.object({
-      pct: z.number().min(0).max(100),
-      label: z.string().trim().min(1).max(24),
-      pokedollars: z.number().int().min(0).max(100_000_000),
-      balls: z.object({ great: ball, ultra: ball, master: ball }),
-      drop: z.number().min(0).max(1),
-      crystalPokedollars: z.number().int().min(0).max(100_000_000),
-      crystalBaies: z.number().int().min(0).max(10_000_000),
-      points: z.number().int().min(0).max(100_000),
-    });
-    const b = z
-      .object({
-        tiers: z.array(tier).min(1).max(10),
-        attemptsPerDay: z.number().int().min(1).max(20),
-        scaleOverrides: z.record(z.string().regex(/^\d+$/), z.number().min(0.2).max(1.4)).optional(),
-      })
-      .refine((v) => v.tiers[0]!.pct === 0, 'Le premier palier doit commencer à 0 %.')
-      .refine(
-        (v) => v.tiers.every((t, i) => i === 0 || t.pct > v.tiers[i - 1]!.pct),
-        'Les paliers doivent monter (chaque seuil au-dessus du précédent).',
-      )
-      .parse(req.body);
+    const b = raidTuningSchema.parse(req.body);
     await setRaidTuning(b, req.userId);
     await logAdmin(req.userId, 'raid_settings', null, {
       tiers: b.tiers.length,

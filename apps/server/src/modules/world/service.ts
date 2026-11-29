@@ -1696,16 +1696,22 @@ export interface Box {
 
 /**
  * Places the sanctuaries of a kingdom the first time its map is looked at. They stand between the city plots, so that
- * they take no room from anybody, and away from every city, site, camp and portal.
+ * they take no room from anybody, and away from every city, site, camp and portal. One that stands too close to a city
+ * plot (the distance was made longer since) is moved, with its holder and its guards.
  */
 export async function ensureSanctuaries(realm: number) {
-  const count = (tx: Reader) =>
-    tx.select({ slot: sanctuaries.slot }).from(sanctuaries).where(eq(sanctuaries.realm, realm));
-  if ((await count(db)).length >= SANCTUARY.names.length) return;
+  const far = (a: Point, list: Point[], min: number) =>
+    list.every((b) => Math.hypot(a.x - b.x, a.y - b.y) >= min);
+  const read = (tx: Reader) => tx.select().from(sanctuaries).where(eq(sanctuaries.realm, realm));
+  const wellPlaced = (s: Point) => far(s, plots(realm), SANCTUARY.clearance);
+  const now = await read(db);
+  if (now.length >= SANCTUARY.names.length && now.every(wellPlaced)) return;
   await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(${ADVISORY_CITY + 10 + realm})`);
     await ensureWorld(tx, realm);
-    const have = new Set((await count(tx)).map((r) => r.slot));
+    const rows = await read(tx);
+    const kept = rows.filter(wellPlaced);
+    const have = new Set(kept.map((r) => r.slot));
     const points = { x: worldNodes.x, y: worldNodes.y };
     const taken = [
       ...(await tx.select(points).from(worldNodes).where(eq(worldNodes.realm, realm))),
@@ -1719,8 +1725,6 @@ export async function ensureSanctuaries(realm: number) {
       ...(await tx.select({ x: cities.x, y: cities.y }).from(cities).where(eq(cities.realm, realm))),
     ];
     const doors = portalsOf(realm).flatMap((p) => [p.a, p.b]);
-    const far = (a: Point, list: Point[], min: number) =>
-      list.every((b) => Math.hypot(a.x - b.x, a.y - b.y) >= min);
     const free: Point[] = [];
     const edge = Math.round(WORLD.size * 0.12);
     for (let x = edge; x < WORLD.size - edge; x++)
@@ -1730,7 +1734,7 @@ export async function ensureSanctuaries(realm: number) {
         if (far(p, towns, SANCTUARY.clearance) && far(p, taken, 3) && far(p, doors, PORTAL_SITE_CLEARANCE))
           free.push(p);
       }
-    const placed: Point[] = await tx.select().from(sanctuaries).where(eq(sanctuaries.realm, realm));
+    const placed: Point[] = [...kept];
     for (let slot = 0; slot < SANCTUARY.names.length && free.length; slot++) {
       if (have.has(slot)) continue;
       // The first one at random, the next ones as far as possible from the others
@@ -1740,7 +1744,10 @@ export async function ensureSanctuaries(realm: number) {
         ? free.reduce((best, p) => (gap(p) > gap(best) ? p : best))
         : free[Math.floor(rng() * free.length)]!;
       placed.push(at);
-      await tx.insert(sanctuaries).values({ realm, slot, x: at.x, y: at.y });
+      await tx
+        .insert(sanctuaries)
+        .values({ realm, slot, x: at.x, y: at.y })
+        .onConflictDoUpdate({ target: [sanctuaries.realm, sanctuaries.slot], set: { x: at.x, y: at.y } });
     }
   });
 }

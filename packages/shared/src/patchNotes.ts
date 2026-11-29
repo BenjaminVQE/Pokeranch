@@ -15,6 +15,17 @@ export interface PatchNote {
  */
 export const PATCH_NOTES: PatchNote[] = [
   {
+    id: '2026-11-29a',
+    date: '29 novembre 2026',
+    title: 'Sanctuaires à bonne distance',
+    items: [
+      {
+        kind: 'fix',
+        text: 'Monde : les sanctuaires de guilde ne sont plus collés aux villes. Ceux qui étaient trop près ont été déplacés ; la guilde qui en tenait un le garde.',
+      },
+    ],
+  },
+  {
     id: '2026-11-27a',
     date: '27 novembre 2026',
     title: 'Hôtel de ville jusqu’au niveau 10',

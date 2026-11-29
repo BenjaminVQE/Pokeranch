@@ -41,6 +41,7 @@ import {
   worldCamps,
   worldNodes,
   worldQuests,
+  sanctuaries,
 } from '../src/db/schema';
 import { env } from '../src/env';
 import { redis } from '../src/lib/redis';
@@ -941,13 +942,17 @@ describe('World: free movement', () => {
   beforeAll(async () => {
     await sql`truncate users cascade`;
   });
-  /** A land tile some way from the player's city */
+  /** A land tile some way from the player's city: the nearest to the asked one (a city can stand by a lake or an edge) */
   const landPoint = (from: { x: number; y: number }, dx: number, dy: number) => {
-    for (let k = 0; k < 40; k++) {
-      const x = Math.min(WORLD.size - 1, Math.max(0, Math.round(from.x + dx + k)));
-      const y = Math.min(WORLD.size - 1, Math.max(0, Math.round(from.y + dy)));
-      if (terrainAt(x, y) !== 'water' && terrainAt(x, y) !== 'rock') return { x, y };
-    }
+    for (let r = 0; r < 40; r++)
+      for (let ox = -r; ox <= r; ox++)
+        for (let oy = -r; oy <= r; oy++) {
+          if (Math.max(Math.abs(ox), Math.abs(oy)) !== r) continue;
+          const x = Math.round(from.x + dx) + ox;
+          const y = Math.round(from.y + dy) + oy;
+          if (x < 0 || y < 0 || x >= WORLD.size || y >= WORLD.size) continue;
+          if (terrainAt(x, y) !== 'water' && terrainAt(x, y) !== 'rock') return { x, y };
+        }
     throw new Error('no land');
   };
 
@@ -1593,10 +1598,7 @@ describe('World: guild rallies and boss camps', () => {
       leader,
       {
         name: `Ral ${randomUUID().slice(0, 6)}`,
-        tag: randomUUID()
-          .slice(0, 3)
-          .toUpperCase()
-          .replace(/[^A-Z0-9]/g, 'X'),
+        tag: randomUUID().slice(0, 4).toUpperCase(),
         description: '',
       },
       key(),
@@ -2030,5 +2032,20 @@ describe('World: guild sanctuaries', () => {
     expect(held.protectedUntil).not.toBeNull();
     expect(held.guardians.map((g) => g.speciesId).sort()).toEqual([130, 149, 150]);
     expect(await guildBonus(db, u)).toBeCloseTo(before + SANCTUARY.bonus);
+  });
+
+  it('moves away a sanctuary standing too close to a city, and keeps its holder', async () => {
+    const u = await newUser();
+    const { city } = await getWorldState(u);
+    const look = () => getArea(u, { x0: 0, y0: 0, x1: WORLD.size, y1: WORLD.size });
+    const shrine = (await look()).sanctuaries[0]!;
+    await db
+      .update(sanctuaries)
+      .set({ x: city.x + 5, y: city.y, captures: 3 })
+      .where(eq(sanctuaries.id, shrine.id));
+    const moved = (await look()).sanctuaries.find((x) => x.id === shrine.id)!;
+    expect(dist(city, moved)).toBeGreaterThanOrEqual(SANCTUARY.clearance);
+    const [row] = await db.select().from(sanctuaries).where(eq(sanctuaries.id, shrine.id));
+    expect(row!.captures).toBe(3);
   });
 });

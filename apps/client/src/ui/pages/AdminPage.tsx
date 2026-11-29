@@ -34,6 +34,7 @@ import {
   towerPokedollarsOf,
   type RaidTier,
   type RaidTuning,
+  raidTuningSchema,
   type BallType,
   type TowerTuning,
   type DailyTuning,
@@ -2231,6 +2232,36 @@ function ModesCard() {
   );
 }
 
+const RAID_FIELDS: Record<string, string> = {
+  pct: '« Dès % PV » (0 à 100)',
+  label: 'nom (1 à 24 caractères)',
+  pokedollars: '« ₽ (Raid) » (nombre entier)',
+  great: 'Super Balls (entier, 99 au plus)',
+  ultra: 'Hyper Balls (entier, 99 au plus)',
+  master: 'Master Balls (entier, 99 au plus)',
+  drop: '« Objet rare % » (0 à 100)',
+  crystalPokedollars: '« ₽ (faille) » (nombre entier)',
+  crystalBaies: '« Baies (faille) » (entier, 10 000 000 au plus)',
+  points: '« Points hebdo » (entier, 100 000 au plus)',
+};
+
+/** What stops the Raid's settings from being saved, field by field (the server's own rules) */
+function raidProblems(draft: RaidTuning, bossName: (id: string) => string): string[] {
+  const r = raidTuningSchema.safeParse(draft);
+  if (r.success) return [];
+  return r.error.issues.map((issue) => {
+    const [root, key] = issue.path;
+    if (root === 'tiers' && typeof key === 'number') {
+      const field = String(issue.path[issue.path.length - 1]);
+      return `Palier « ${draft.tiers[key]?.label ?? key + 1} » : ${RAID_FIELDS[field] ?? field} à corriger.`;
+    }
+    if (root === 'scaleOverrides')
+      return `Seuil de ${bossName(String(key))} : ${draft.scaleOverrides?.[String(key)]} est refusé, il faut entre 0,2 et 1,4 (ou laisser vide).`;
+    if (root === 'attemptsPerDay') return 'Tentatives par jour : un nombre entier de 1 à 20.';
+    return issue.message;
+  });
+}
+
 /** The Raid's tiers and everything they give, editable live (no release) */
 function RaidCard() {
   const qc = useQueryClient();
@@ -2265,6 +2296,10 @@ function RaidCard() {
     }
   };
   const bossHp = 30_000;
+  const problems = raidProblems(
+    draft,
+    (id) => data.autoScales.find((b) => String(b.speciesId) === id)?.name ?? `n° ${id}`,
+  );
   const num = (v: number, set: (n: number) => void, step = 1) => (
     <input type="number" min={0} step={step} value={v} onChange={(e) => set(Number(e.target.value))} />
   );
@@ -2404,7 +2439,7 @@ function RaidCard() {
       <div className="admin-actions">
         <button
           className="btn btn-red small"
-          disabled={!dirty}
+          disabled={!dirty || problems.length > 0}
           onClick={() => void send('/api/admin/settings/raid', draft)}
         >
           Enregistrer
@@ -2416,6 +2451,13 @@ function RaidCard() {
           Valeurs par défaut
         </button>
       </div>
+      {problems.length > 0 && (
+        <ul className="admin-problems" role="alert">
+          {problems.map((p) => (
+            <li key={p}>{p}</li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
