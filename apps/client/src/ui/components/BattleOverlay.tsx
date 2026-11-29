@@ -263,7 +263,9 @@ function BattleResult({
   useEffect(() => {
     // The fight is over: only now do the winnings show in the top bar
     patch({ pokedollars: battle.pokedollars, balls: battle.balls });
-    ['pve', 'player', 'collection', 'pokedex'].forEach((k) => void qc.invalidateQueries({ queryKey: [k] }));
+    ['pve', 'arena', 'player', 'collection', 'pokedex'].forEach(
+      (k) => void qc.invalidateQueries({ queryKey: [k] }),
+    );
     if (won && !document.hidden)
       [0, 4, 7, 12].forEach((s, i) => setTimeout(() => sfx.coin(s), 200 + i * 110));
   }, [qc, won, patch, battle]);
@@ -327,7 +329,13 @@ function BattleResult({
           />
         ))}
       </div>
-      {!won && (
+      {battle.mode === 'arena' && battle.rewards.arenaPoints !== undefined && (
+        <div className="badge-won">
+          ⚔ {battle.rewards.arenaPoints > 0 ? '+' : ''}
+          {battle.rewards.arenaPoints} points d’arène
+        </div>
+      )}
+      {!won && battle.mode !== 'arena' && (
         <p className="hint">
           Entraîne tes Pokémon dans les hautes herbes ou fusionne-les pour les rendre plus forts !
         </p>

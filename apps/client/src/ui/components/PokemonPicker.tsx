@@ -167,8 +167,8 @@ export function useProgressive<T>(items: T[], page = PAGE) {
 const TALENT_POP_WIDTH = 260;
 
 /** Floating card next to the hovered Pokémon: its talent as a partner, at its own star level */
-function TalentPop({ mon, anchor }: { mon: Instance; anchor: DOMRect }) {
-  const t = talentOf(mon.speciesId, mon.stars);
+function TalentPop({ mon, anchor, flat }: { mon: Instance; anchor: DOMRect; flat: boolean }) {
+  const t = talentOf(mon.speciesId, mon.stars, flat);
   const left = Math.max(
     8,
     Math.min(anchor.left + anchor.width / 2 - TALENT_POP_WIDTH / 2, window.innerWidth - TALENT_POP_WIDTH - 8),
@@ -197,6 +197,7 @@ export function PokemonPicker({
   unique = true,
   world = false,
   talents = false,
+  flat = false,
   onPick,
   onClose,
 }: {
@@ -208,6 +209,8 @@ export function PokemonPicker({
   world?: boolean;
   /** Partner choice: each card names its talent (shown in full on hover or focus) and the search covers talents */
   talents?: boolean;
+  /** PvP Arena: level, stars and awakening do not count there, so the cards do not show them */
+  flat?: boolean;
   onPick: (m: Instance) => void;
   onClose: () => void;
 }) {
@@ -273,19 +276,17 @@ export function PokemonPicker({
               )}
               <PokeSprite id={m.speciesId} shiny={m.isShiny} size={56} />
               <b>{s.name}</b>
-              <small>
-                Niv. {m.level} · {RARITY_LABEL[s.rarity]}
-              </small>
+              <small>{flat ? RARITY_LABEL[s.rarity] : `Niv. ${m.level} · ${RARITY_LABEL[s.rarity]}`}</small>
               {talents && <span className="pick-talent">{talentOf(m.speciesId, m.stars).name}</span>}
               {world && <PowerTag value={worldPower(m.speciesId, m.stars, m.level, m.awakening ?? 0)} />}
-              <RankBadge stars={m.stars} awakening={m.awakening ?? 0} />
+              {!flat && <RankBadge stars={m.stars} awakening={m.awakening ?? 0} />}
             </button>
           );
         })}
         {sentinel}
         {sorted.length === 0 && <p className="hint dark">Aucun Pokémon ne correspond aux filtres.</p>}
       </div>
-      {hover && <TalentPop mon={hover.mon} anchor={hover.anchor} />}
+      {hover && <TalentPop mon={hover.mon} anchor={hover.anchor} flat={flat} />}
     </Modal>
   );
 }

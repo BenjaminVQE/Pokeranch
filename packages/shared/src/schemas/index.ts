@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { TYPE_SLUGS } from '../types/pokemon';
 import { GACHA } from '../config/balance';
 import { MINING } from '../game/mining';
+import { PVP } from '../game/arena';
+import { SUPPORT_IDS, type SupportId } from '../game/arena-supports';
 
 export const ballTypeSchema = z.enum(['poke', 'great', 'ultra', 'master']);
 export const idempotencyKeySchema = z.string().min(8).max(64);
@@ -78,6 +80,24 @@ export const gymSchema = z.object({
   idempotencyKey: idempotencyKeySchema,
 });
 export const towerSchema = z.object({ idempotencyKey: idempotencyKeySchema });
+
+export const arenaTeamSchema = z.object({
+  kind: z.enum(['attack', 'defense']),
+  team: z
+    .array(
+      z.object({
+        instanceId: z.string().uuid(),
+        support: z.enum(SUPPORT_IDS as [SupportId, ...SupportId[]]).nullable(),
+      }),
+    )
+    .min(1)
+    .max(PVP.teamSize),
+  partnerInstanceId: z.string().uuid().nullable(),
+});
+export const arenaAttackSchema = z.object({
+  opponentId: z.string().uuid(),
+  idempotencyKey: idempotencyKeySchema,
+});
 
 export const profileUpdateSchema = z.object({
   partnerInstanceId: z.string().uuid().nullable().optional(),

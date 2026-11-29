@@ -4961,8 +4961,26 @@ main:has(.world-page) {
     flex-direction: column;
     gap: 14px;
     flex: 1;
+    min-height: 0;
     overflow-y: auto;
-    scrollbar-width: none;
+  }
+  /* a bar that stays visible: the menu does not fit on every screen */
+  .sb-nav::-webkit-scrollbar {
+    width: 6px;
+  }
+  .sb-nav::-webkit-scrollbar-track {
+    background: rgba(255, 255, 255, 0.06);
+    border-radius: 6px;
+  }
+  .sb-nav::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.32);
+    border-radius: 6px;
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    .sb-nav {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255, 255, 255, 0.32) rgba(255, 255, 255, 0.06);
+    }
   }
   .sb-group {
     display: flex;
@@ -12216,6 +12234,163 @@ body:has(.auto-lock) .toasts {
   margin: 8px 0 0;
   padding-left: 18px;
   color: #fca5a5;
+  font-size: 13px;
+}
+
+/* ---------- PvP Arena ---------- */
+.arena-page {
+  max-width: 900px;
+  margin: 0 auto;
+}
+.arena-score {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-bottom: 14px;
+}
+.arena-score b {
+  color: var(--gold);
+}
+.arena-box {
+  background: var(--navy-2);
+  border: 2px solid var(--navy-3);
+  border-radius: 16px;
+  padding: 12px;
+  margin-bottom: 14px;
+}
+.arena-box h3 {
+  margin: 0 0 10px;
+}
+.arena-team {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.arena-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px;
+  border-radius: 12px;
+  border: 0;
+  background: var(--navy);
+  color: inherit;
+  font: inherit;
+  text-align: center;
+}
+.arena-slot.empty {
+  justify-content: center;
+  min-height: 120px;
+  border: 2px dashed var(--navy-3);
+  cursor: pointer;
+}
+.arena-order,
+.arena-desc {
+  color: var(--muted);
+  font-size: 11px;
+}
+.arena-mon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  max-width: 100%;
+}
+.arena-slot select {
+  width: 100%;
+  min-width: 0;
+}
+.arena-moves {
+  display: flex;
+  gap: 6px;
+  margin-top: auto;
+}
+.arena-partner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.arena-partner p {
+  margin: 0;
+  font-size: 13px;
+  color: #cbd5e1;
+}
+.arena-problem {
+  color: #fca5a5;
+  font-size: 13px;
+}
+.arena-opponent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--navy-3);
+}
+.arena-who {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 120px;
+}
+.arena-foes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+}
+.arena-points {
+  margin-left: auto;
+}
+@media (max-width: 560px) {
+  .arena-team {
+    grid-template-columns: 1fr;
+  }
+}
+.arena-page .link {
+  padding: 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  font-weight: 800;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.arena-title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.arena-tabs {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
+.arena-tabs .active {
+  background: var(--gold);
+  color: #2b1b00;
+}
+.arena-copy {
+  display: block;
+  margin: 0 auto 10px;
+}
+.arena-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
   font-size: 13px;
 }
 

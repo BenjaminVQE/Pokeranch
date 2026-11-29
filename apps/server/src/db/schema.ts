@@ -813,3 +813,42 @@ export const sanctuaries = pgTable(
   },
   (t) => [uniqueIndex('sanctuaries_slot_idx').on(t.realm, t.slot)],
 );
+
+/** The PvP Arena: a player's two teams, one that attacks and one that defends */
+export const arenaTeams = pgTable(
+  'arena_teams',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** attack | defense */
+    kind: text('kind').notNull(),
+    /** In fighting order */
+    team: jsonb('team').notNull().$type<{ instanceId: string; support: string | null }[]>(),
+    partnerInstanceId: uuid('partner_instance_id'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.kind] })],
+);
+
+/** The PvP Arena: a player's week */
+export const arenaScores = pgTable(
+  'arena_scores',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** Monday of the week (Europe/Paris), as YYYY-MM-DD */
+    week: text('week').notNull(),
+    points: integer('points').notNull().default(0),
+    wins: integer('wins').notNull().default(0),
+    losses: integer('losses').notNull().default(0),
+    /** The day (Europe/Paris) the two fields below are about, and the opponents attacked that day */
+    day: text('day').notNull().default(''),
+    attacked: jsonb('attacked').notNull().default([]).$type<string[]>(),
+    /** Set once the week is over: among the first ones */
+    podium: boolean('podium').notNull().default(false),
+    closed: boolean('closed').notNull().default(false),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.week] }), index('arena_scores_week_idx').on(t.week, t.points)],
+);

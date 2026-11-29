@@ -15,6 +15,17 @@ export interface PatchNote {
  */
 export const PATCH_NOTES: PatchNote[] = [
   {
+    id: '2026-11-29d',
+    date: '29 novembre 2026',
+    title: 'Arène PvP',
+    items: [
+      {
+        kind: 'new',
+        text: 'Arène PvP (ouverte après toutes les arènes normales, comme le Monde) : tes Pokémon combattent ceux des autres joueurs, tous au niveau 50, sans étoiles ni éveil. Chacun compose une équipe d’attaque et une équipe de défense de 3 Pokémon (un Légendaire ou Fabuleux au maximum par équipe), un partenaire dont le talent compte à sa puissance de base, et une technique de soutien par Pokémon, parmi celles que son espèce apprend dans les jeux (Toxik, Cage-Éclair, Sommeil, Danse-Lames, Piège de Roc…). 5 attaques par jour ; les 3 premiers de la semaine gagnent le titre « Champion de l’Arène ».',
+      },
+    ],
+  },
+  {
     id: '2026-11-29c',
     date: '29 novembre 2026',
     title: 'Collection : filtres',

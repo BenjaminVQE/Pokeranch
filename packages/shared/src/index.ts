@@ -22,6 +22,8 @@ export * from './game/talents';
 export * from './achievements';
 export * from './pve/gyms';
 export * from './battle/raid';
+export * from './game/arena';
+export * from './game/arena-supports';
 export * from './patchNotes';
 export * from './config/modes';
 export * from './announcements';

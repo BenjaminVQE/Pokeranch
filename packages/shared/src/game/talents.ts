@@ -680,10 +680,12 @@ function capResistText(text: string, cap?: number) {
 /** The displayed name of a talent from its slug (the ability slug of the Pokémon) */
 export const talentName = (slug: string): string => abilityName.get(slug) ?? slug;
 
-export function talentOf(speciesId: number, stars = 1): Talent {
+/** `flat`: the talent at its base strength, whatever the stars and the rarity (the PvP Arena) */
+export function talentOf(speciesId: number, stars = 1, flat = false): Talent {
   const sp = getSpecies(speciesId);
   const def = definition(speciesId);
-  const k = partnerScale(speciesId, stars);
+  const k = flat ? 1 : partnerScale(speciesId, stars);
+  const boost = flat ? 1 : revengeBoost(speciesId);
   const rewards = { ...NO_REWARDS, ...def.rewards };
   for (const key of Object.keys(rewards) as (keyof TalentRewards)[]) rewards[key] *= k;
   return {
@@ -695,7 +697,7 @@ export function talentOf(speciesId: number, stars = 1): Talent {
         : capResistText(
             def.description
               .split(' · ')
-              .map((part) => scaleDescription(part, boostedPart.test(part) ? k * revengeBoost(speciesId) : k))
+              .map((part) => scaleDescription(part, boostedPart.test(part) ? k * boost : k))
               .join(' · '),
             def.resistCap,
           ),
@@ -709,6 +711,7 @@ export function talentOf(speciesId: number, stars = 1): Talent {
 export function talentBattle(
   speciesId: number | null,
   stars = 1,
+  flat = false,
 ): {
   mods: [SideMods, SideMods];
   weather: Weather | null;
@@ -719,10 +722,10 @@ export function talentBattle(
   const def = definition(speciesId);
   def.mine?.(mine);
   def.theirs?.(theirs);
-  const k = partnerScale(speciesId, stars);
+  const k = flat ? 1 : partnerScale(speciesId, stars);
   scaleMods(mine, k);
   scaleMods(theirs, k);
-  const boost = revengeBoost(speciesId);
+  const boost = flat ? 1 : revengeBoost(speciesId);
   if (boost !== 1) {
     mine.revenge *= boost;
     for (const st of Object.keys(mine.stat) as StatKey[]) mine.stat[st]! *= boost;

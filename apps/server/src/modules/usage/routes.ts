@@ -11,6 +11,7 @@ export const TRACKED_TABS = [
   'grass',
   'gyms',
   'tower',
+  'arena',
   'raid',
   'world',
   'guild',

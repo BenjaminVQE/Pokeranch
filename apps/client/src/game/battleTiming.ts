@@ -34,6 +34,12 @@ export function battleDurationMs(events: BattleEvent[], hasPartner: boolean): nu
       case 'ko':
         ms += 450 + 400;
         break;
+      case 'asleep':
+        ms += 700;
+        break;
+      case 'support':
+        ms += 900;
+        break;
       case 'weather':
         ms += 1100;
         break;

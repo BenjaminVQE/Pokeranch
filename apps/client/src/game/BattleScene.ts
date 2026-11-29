@@ -13,7 +13,8 @@ import type { BattleResponse } from '../api/types';
 import { playCry, sfx } from '../audio/sfx';
 import { backgroundUrl, spriteUrl } from '../lib/assets';
 import { burst, ensureFxTextures, hex } from './fx';
-import type { Status, Weather } from '@pokeranch/shared';
+import { STATUS_LABEL, statusIconUrl, type StatusIconId } from '../lib/statusIcons';
+import { SUPPORTS, type ResidualCause, type Status, type Weather } from '@pokeranch/shared';
 
 const WEATHER_START: Record<Weather, string> = {
   sun: 'Le soleil brille intensément !',
@@ -22,9 +23,10 @@ const WEATHER_START: Record<Weather, string> = {
   hail: 'Il commence à grêler !',
 };
 const STATUS_TEXT: Record<Status, string> = { par: 'paralysé', brn: 'brûlé', psn: 'empoisonné' };
-const STATUS_TAG: Record<Status, string> = { par: 'PAR', brn: 'BRU', psn: 'PSN' };
 const STATUS_COLOR: Record<Status, number> = { par: 0xfacc15, brn: 0xf97316, psn: 0xa855f7 };
-const RESIDUAL_TEXT: Record<Status | Weather | 'reflect' | 'recoil', (n: string) => string> = {
+const RESIDUAL_TEXT: Record<ResidualCause, (n: string) => string> = {
+  seed: (n) => `Vampigraine draine ${n} !`,
+  rocks: (n) => `Des pierres pointues blessent ${n} !`,
   reflect: (n) => `${n} est blessé par le contre-coup !`,
   recoil: (n) => `${n} est blessé par le contrecoup de Lutte !`,
   psn: (n) => `${n} souffre du poison !`,
@@ -52,6 +54,8 @@ interface SideView {
   bar: Phaser.GameObjects.Rectangle;
   hpText: Phaser.GameObjects.Text | null;
   balls: Phaser.GameObjects.Arc[];
+  /** Status badge beside the health box */
+  badge: Phaser.GameObjects.Image | null;
   slot: number;
   maxHp: number;
   hp: number;
@@ -89,6 +93,8 @@ export class BattleScene extends Phaser.Scene {
   }
 
   preload() {
+    for (const id of Object.keys(STATUS_LABEL) as StatusIconId[])
+      this.load.svg(`status-${id}`, statusIconUrl(id), { width: 96, height: 96 });
     this.load.image(`bg-${this.bgKey}`, backgroundUrl(this.bgKey));
     for (const m of [...this.d.battle.player, ...this.d.battle.enemy])
       this.load.image(this.key(m.speciesId, !!m.shiny), spriteUrl(m.speciesId, !!m.shiny));
@@ -212,7 +218,7 @@ export class BattleScene extends Phaser.Scene {
     const balls = team.map((_, i) =>
       this.add.circle(x + 14 + i * 16, y + (side === 0 ? 86 : 72), 6, 0xef4444).setStrokeStyle(2, 0xffffff),
     );
-    return { sprite: null, box, name, level, bar, hpText, balls, slot: 0, maxHp: 1, hp: 1 };
+    return { sprite: null, box, name, level, bar, hpText, balls, badge: null, slot: 0, maxHp: 1, hp: 1 };
   }
 
   /** A long name (Méga-Rayquaza, Sylveroy Cavalier du Froid…) shrinks to stay clear of the level */
@@ -230,6 +236,18 @@ export class BattleScene extends Phaser.Scene {
       txt = txt.slice(0, -1);
       v.name.setText(`${txt}…`);
     }
+  }
+
+  /** Shows (or removes) the status badge next to a Pokémon's health box */
+  private setBadge(side: number, id: StatusIconId | null) {
+    const v = this.views[side]!;
+    v.badge?.destroy();
+    v.badge = null;
+    if (!id) return;
+    // (the opponent's box is on the left of the screen, ours on the right: the badge stands inward)
+    const x = side === 1 ? this.barW + 40 + 22 : -22;
+    v.badge = this.add.image(x, side === 1 ? 30 : 37, `status-${id}`).setDisplaySize(34, 34);
+    v.box.add(v.badge);
   }
 
   private mon(side: number, slot: number) {
@@ -342,6 +360,7 @@ export class BattleScene extends Phaser.Scene {
         const m = this.mon(e.side, e.slot);
         const sp = getSpecies(m.speciesId);
         v.slot = e.slot;
+        this.setBadge(e.side, null);
         v.maxHp = r.hp[e.side]!.max[e.slot]!;
         v.name.setText(sp.name + (m.shiny ? ' ✦' : ''));
         v.level.setText(`Niv. ${m.level}`);
@@ -496,10 +515,27 @@ export class BattleScene extends Phaser.Scene {
           v.sprite.setTint(color);
           this.time.delayedCall(350 / this.d.speed.value, () => v.sprite?.clearTint());
         }
-        v.name.setText(`${v.name.text.replace(/ \[.*\]$/, '')} [${STATUS_TAG[e.status]}]`);
-        this.fitName(v);
-        this.say(`${name} est ${STATUS_TEXT[e.status]} !`);
+        this.setBadge(e.side, e.status);
+        this.say(`${name} est ${e.bad ? 'gravement ' : ''}${STATUS_TEXT[e.status]} !`);
         await this.wait(800);
+        break;
+      }
+      case 'asleep': {
+        const v = this.views[e.side]!;
+        const name = getSpecies(this.mon(e.side, v.slot).speciesId).name;
+        this.setBadge(e.side, e.woke ? null : 'sleep');
+        this.say(e.woke ? `${name} se réveille !` : `${name} dort…`);
+        await this.wait(700);
+        break;
+      }
+      case 'support': {
+        const v = this.views[e.side]!;
+        const name = getSpecies(this.mon(e.side, v.slot).speciesId).name;
+        if (v.sprite) burst(this, v.sprite.x, v.sprite.y, [0x93c5fd, 0xffffff], 16, 200);
+        sfx.click();
+        this.say(`${name} utilise ${SUPPORTS[e.support].name} !${e.missed ? ' Mais cela échoue…' : ''}`);
+        if (SUPPORTS[e.support].sleep && !e.missed) this.setBadge(1 - e.side, 'sleep');
+        await this.wait(900);
         break;
       }
       case 'fullpara': {
@@ -539,11 +575,15 @@ export class BattleScene extends Phaser.Scene {
         if (v.sprite) burst(this, v.sprite.x, v.sprite.y, [0x4ade80, 0xffffff], 14, 180);
         this.setHp(v, e.hp, true);
         this.say(
-          e.cause === 'drain'
-            ? `${name} récupère des PV en frappant !`
-            : e.cause === 'regen'
-              ? `${name} récupère un peu de PV !`
-              : `${name} puise dans ses dernières forces !`,
+          e.cause === 'seed'
+            ? `${name} récupère les PV drainés !`
+            : e.cause === 'recover'
+              ? `${name} se soigne !`
+              : e.cause === 'drain'
+                ? `${name} récupère des PV en frappant !`
+                : e.cause === 'regen'
+                  ? `${name} récupère un peu de PV !`
+                  : `${name} puise dans ses dernières forces !`,
         );
         await this.wait(650);
         break;

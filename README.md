@@ -162,6 +162,16 @@ Calculées automatiquement à l'import à partir des **stats propres** de chaque
 - Chaque Pokémon a 1 à 2 attaques signature cohérentes avec ses types (sous-ensemble simple des attaques officielles, noms FR).
 - PRNG seedé (ex. mulberry32). **Interdit** : `Math.random()` dans le moteur de combat.
 
+### 3.5 bis Arène PvP
+
+- Ouverte comme le Monde : après toutes les arènes normales.
+- Combats entre joueurs sans être connectés en même temps : chacun compose une **équipe d'attaque** et une **équipe de défense** (les deux sont demandées pour attaquer).
+- **Contenu normalisé** : niveau 50, sans étoiles ni éveil, stats de base de l'espèce ; talent du partenaire à sa puissance de base (ni étoiles, ni bonus de rareté).
+- Équipe de 3 espèces différentes, **1 Légendaire ou Fabuleux au maximum**.
+- Une **technique de soutien** par Pokémon, **parmi celles que son espèce apprend dans les jeux**, avec les valeurs des jeux (boosts ×1,5 ou ×2, précisions réelles). Un seul effet de même famille par équipe (sommeil, paralysie, soin…). Liste : `packages/shared/src/game/arena-supports.ts` ; données par espèce : `scripts/build-arena-supports.ts`.
+- 5 attaques par jour (un même adversaire une fois par jour), classement hebdomadaire, titre « Champion de l'Arène » pour les 3 premiers.
+- Réglages : `PVP` et `SUPPORTS` dans `packages/shared/src/game/arena.ts`.
+
 ### 3.6 PvE
 
 - **Arènes** : 8 Champions par région, chacun spécialisé dans un type, puis Conseil 4 et Maître de la Ligue.

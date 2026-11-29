@@ -27,6 +27,7 @@ import { ConfirmHost } from './components/ConfirmHost';
 import { AnnounceTicker } from './components/AnnounceTicker';
 import { TopBar } from './components/TopBar';
 import { CollectionPage } from './pages/CollectionPage';
+import { ArenaPage } from './pages/ArenaPage';
 import { CombatPage } from './pages/CombatPage';
 import { GuildPage } from './pages/GuildPage';
 import { RaidPage } from './pages/RaidPage';
@@ -216,6 +217,11 @@ export function App() {
         {(tab === 'grass' || tab === 'gyms' || tab === 'tower') && (
           <ModeGate tab={tab}>
             <CombatPage sub={tab} />
+          </ModeGate>
+        )}
+        {tab === 'arena' && (
+          <ModeGate tab="arena">
+            <ArenaPage />
           </ModeGate>
         )}
         {tab === 'raid' && (

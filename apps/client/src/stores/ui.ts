@@ -8,6 +8,7 @@ export type Tab =
   | 'grass'
   | 'gyms'
   | 'tower'
+  | 'arena'
   | 'raid'
   | 'world'
   | 'guild'

@@ -11,6 +11,7 @@ export const GAME_MODES = [
   { id: 'gyms-extreme', label: 'Arènes : Extrême', tab: 'gyms-extreme' },
   { id: 'tower', label: 'Tour de Combat', tab: 'tower' },
   { id: 'raid', label: 'Raid', tab: 'raid' },
+  { id: 'arena', label: 'Arène PvP', tab: 'arena' },
   { id: 'world', label: 'Monde', tab: 'world' },
   { id: 'mine', label: 'Mine', tab: 'mine' },
   { id: 'guild', label: 'Guilde', tab: 'guild' },

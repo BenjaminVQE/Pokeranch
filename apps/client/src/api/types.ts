@@ -209,7 +209,7 @@ export interface XpGain {
 }
 export interface BattleResponse {
   battleId: number;
-  mode: 'grass' | 'gym' | 'tower';
+  mode: 'grass' | 'gym' | 'tower' | 'arena';
   ref: string;
   player: BattleMonView[];
   enemy: BattleMonView[];
@@ -224,6 +224,8 @@ export interface BattleResponse {
     firstClear?: boolean;
     floor?: number;
     foundBall?: boolean;
+    /** PvP Arena: what the fight did to the week's score */
+    arenaPoints?: number;
   };
   pokedollars: number;
   balls: Record<BallType, number>;
@@ -779,4 +781,38 @@ export interface RaidDockState {
   lobby: { id: string; crystalId?: string; leader: string; members: RaidMember[] } | null;
   partySize: number;
   result: { crystal: boolean } | null;
+}
+
+export interface ArenaFighter {
+  speciesId: number;
+  shiny: boolean;
+}
+export interface ArenaTeam {
+  team: (ArenaFighter & { instanceId: string; support: import('@pokeranch/shared').SupportId | null })[];
+  partner: (ArenaFighter & { instanceId: string }) | null;
+  ready: boolean;
+}
+export interface ArenaState {
+  attack: ArenaTeam;
+  defense: ArenaTeam;
+  points: number;
+  wins: number;
+  losses: number;
+  attacksLeft: number;
+  resetsAt: string;
+  opponents: {
+    userId: string;
+    pseudo: string;
+    points: number;
+    team: ArenaFighter[];
+    partner: ArenaFighter | null;
+  }[];
+  ranking: { top: ArenaRank[]; me: ArenaRank | null };
+}
+export interface ArenaRank {
+  rank: number;
+  points: number;
+  wins: number;
+  losses: number;
+  user: { id: string; pseudo: string };
 }
