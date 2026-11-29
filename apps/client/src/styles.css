@@ -12218,3 +12218,11 @@ body:has(.auto-lock) .toasts {
   color: #fca5a5;
   font-size: 13px;
 }
+
+.toolbar .fuse-line {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}

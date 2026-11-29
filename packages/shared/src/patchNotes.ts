@@ -15,6 +15,21 @@ export interface PatchNote {
  */
 export const PATCH_NOTES: PatchNote[] = [
   {
+    id: '2026-11-29c',
+    date: '29 novembre 2026',
+    title: 'Collection : filtres',
+    items: [
+      {
+        kind: 'new',
+        text: 'Collection : une case « Évolutions en attente » montre les Pokémon qui n’attendent que ton choix pour évoluer.',
+      },
+      {
+        kind: 'improved',
+        text: 'Collection : le filtre par type est celui du Pokédex ; avec deux types, tu trouves les Pokémon qui ont les deux.',
+      },
+    ],
+  },
+  {
     id: '2026-11-29a',
     date: '29 novembre 2026',
     title: 'Sanctuaires à bonne distance',

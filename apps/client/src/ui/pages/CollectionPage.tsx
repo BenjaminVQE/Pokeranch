@@ -8,8 +8,6 @@ import {
   RARITY_COLOR,
   RARITY_LABEL,
   RARITY_ORDER,
-  TYPE_SLUGS,
-  TYPE_BY_SLUG,
   computePower,
   computeStats,
   getSpecies,
@@ -26,6 +24,7 @@ import { api, ApiError, newIdempotencyKey } from '../../api/client';
 import { useAwakeningTuning, useCollection, useFormItems, usePatchPlayer } from '../../api/hooks';
 import type { EvolveResult, FuseResult, Instance } from '../../api/types';
 import { sfx } from '../../audio/sfx';
+import { TypeFilter, speciesHasTypes } from '../components/TypeFilter';
 import { useUi } from '../../stores/ui';
 import { useMarkSeenOnLeave } from '../../lib/useMarkSeenOnLeave';
 import { ItemIcon, Modal, PokeSprite, TypeDots } from '../components/common';
@@ -107,6 +106,9 @@ function buildGroups(list: Instance[], minAwakeningStars: number): Group[] {
   });
 }
 
+/** Has a copy of the group the level for one of its evolutions, waiting for the player to choose? */
+const waitsToEvolve = (g: Group) => g.items.some((i) => evolutionChoices(i.speciesId, i.level).length > 0);
+
 /**
  * Choose 3 to fuse: one shiny when there is one (the result is a shiny with one more star), completed with ordinary
  * copies; a second shiny only when there are not enough ordinary copies.
@@ -123,7 +125,9 @@ export function CollectionPage() {
   const qc = useQueryClient();
   const [search, setSearch] = useState('');
   const [rarity, setRarity] = useState<Rarity | ''>('');
-  const [type, setType] = useState<TypeSlug | ''>('');
+  // up to two types, like in the Pokédex: two of them find the double-type Pokémon
+  const [types, setTypes] = useState<TypeSlug[]>([]);
+  const [onlyEvolving, setOnlyEvolving] = useState(false);
   const [sort, setSort] = useState<Sort>('recent');
   const [onlyFusable, setOnlyFusable] = useState(false);
   const [onlyFavorites, setOnlyFavorites] = useState(false);
@@ -150,7 +154,8 @@ export function CollectionPage() {
       return (
         (!q || plain(s.name).includes(q) || String(s.id) === q) &&
         (!rarity || s.rarity === rarity) &&
-        (!type || s.types.includes(type)) &&
+        speciesHasTypes(s, types) &&
+        (!onlyEvolving || waitsToEvolve(g)) &&
         (!onlyFusable || g.canFuse) &&
         (!onlyFavorites || g.hasFavorite) &&
         (!onlyShiny || g.shinyCount > 0) &&
@@ -175,7 +180,20 @@ export function CollectionPage() {
       spe: (a, b) => b.stats.spe - a.stats.spe,
     };
     return out.sort(cmp[sort]);
-  }, [groups, search, rarity, type, sort, onlyFusable, onlyFavorites, onlyShiny, metric, min, max]);
+  }, [
+    groups,
+    search,
+    rarity,
+    types,
+    sort,
+    onlyEvolving,
+    onlyFusable,
+    onlyFavorites,
+    onlyShiny,
+    metric,
+    min,
+    max,
+  ]);
   const { visible: visibleGroups, sentinel } = useProgressive(shown, 60);
   // The values the player is sorting or filtering on are written on the cards (the level is already there)
   const cardMetrics = [
@@ -242,14 +260,6 @@ export function CollectionPage() {
             </option>
           ))}
         </select>
-        <select value={type} onChange={(e) => setType(e.target.value as TypeSlug | '')}>
-          <option value="">Tous types</option>
-          {TYPE_SLUGS.map((t) => (
-            <option key={t} value={t}>
-              {TYPE_BY_SLUG[t].name}
-            </option>
-          ))}
-        </select>
         <select value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
           <option value="recent">Tri : Récents</option>
           <option value="dex">Tri : N° Pokédex</option>
@@ -276,14 +286,25 @@ export function CollectionPage() {
           <input type="checkbox" checked={onlyShiny} onChange={(e) => setOnlyShiny(e.target.checked)} /> ✦
           Shiny
         </label>
-        <label className="check">
-          <input type="checkbox" checked={onlyFusable} onChange={(e) => setOnlyFusable(e.target.checked)} />{' '}
-          Fusions possibles
+        <label
+          className="check"
+          title="Les Pokémon qui ont le niveau pour évoluer et attendent que tu choisisses leur évolution"
+        >
+          <input type="checkbox" checked={onlyEvolving} onChange={(e) => setOnlyEvolving(e.target.checked)} />{' '}
+          Évolutions en attente ({groups.filter(waitsToEvolve).length})
         </label>
-        <button className="btn btn-gold" disabled={autoBusy || fusable.length === 0} onClick={autoFuse}>
-          ⚡ Fusion auto ({fusable.length})
-        </button>
+        {/* always on a line of their own, side by side */}
+        <div className="fuse-line">
+          <button className="btn btn-gold" disabled={autoBusy || fusable.length === 0} onClick={autoFuse}>
+            ⚡ Fusion auto ({fusable.length})
+          </button>
+          <label className="check">
+            <input type="checkbox" checked={onlyFusable} onChange={(e) => setOnlyFusable(e.target.checked)} />{' '}
+            Fusions possibles
+          </label>
+        </div>
       </div>
+      <TypeFilter value={types} onChange={setTypes} />
       <div className="toolbar stat-filter">
         <span className="stat-filter-label">Filtrer</span>
         <select
