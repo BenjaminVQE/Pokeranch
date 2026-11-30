@@ -1,0 +1,844 @@
+[
+ {
+  "slug": "tackle",
+  "name": "Charge",
+  "type": "normal",
+  "category": "physical",
+  "power": 40,
+  "accuracy": 100
+ },
+ {
+  "slug": "swift",
+  "name": "Météores",
+  "type": "normal",
+  "category": "special",
+  "power": 60,
+  "accuracy": 100
+ },
+ {
+  "slug": "body-slam",
+  "name": "Plaquage",
+  "type": "normal",
+  "category": "physical",
+  "power": 85,
+  "accuracy": 100
+ },
+ {
+  "slug": "double-edge",
+  "name": "Damoclès",
+  "type": "normal",
+  "category": "physical",
+  "power": 120,
+  "accuracy": 100,
+  "recoil": 0.3333333333333333
+ },
+ {
+  "slug": "hyper-beam",
+  "name": "Ultralaser",
+  "type": "normal",
+  "category": "special",
+  "power": 150,
+  "accuracy": 90,
+  "recharge": true
+ },
+ {
+  "slug": "giga-impact",
+  "name": "Giga Impact",
+  "type": "normal",
+  "category": "physical",
+  "power": 150,
+  "accuracy": 90,
+  "recharge": true
+ },
+ {
+  "slug": "hyper-voice",
+  "name": "Mégaphone",
+  "type": "normal",
+  "category": "special",
+  "power": 90,
+  "accuracy": 100
+ },
+ {
+  "slug": "ember",
+  "name": "Flammèche",
+  "type": "fire",
+  "category": "special",
+  "power": 40,
+  "accuracy": 100
+ },
+ {
+  "slug": "flame-wheel",
+  "name": "Roue de Feu",
+  "type": "fire",
+  "category": "physical",
+  "power": 60,
+  "accuracy": 100
+ },
+ {
+  "slug": "fire-punch",
+  "name": "Poing Feu",
+  "type": "fire",
+  "category": "physical",
+  "power": 75,
+  "accuracy": 100
+ },
+ {
+  "slug": "flamethrower",
+  "name": "Lance-Flammes",
+  "type": "fire",
+  "category": "special",
+  "power": 90,
+  "accuracy": 100
+ },
+ {
+  "slug": "heat-wave",
+  "name": "Canicule",
+  "type": "fire",
+  "category": "special",
+  "power": 95,
+  "accuracy": 90,
+  "all": true
+ },
+ {
+  "slug": "fire-blast",
+  "name": "Déflagration",
+  "type": "fire",
+  "category": "special",
+  "power": 110,
+  "accuracy": 85
+ },
+ {
+  "slug": "flare-blitz",
+  "name": "Boutefeu",
+  "type": "fire",
+  "category": "physical",
+  "power": 120,
+  "accuracy": 100,
+  "recoil": 0.3333333333333333
+ },
+ {
+  "slug": "overheat",
+  "name": "Surchauffe",
+  "type": "fire",
+  "category": "special",
+  "power": 130,
+  "accuracy": 90,
+  "drop": {
+   "spa": 0.5
+  }
+ },
+ {
+  "slug": "water-gun",
+  "name": "Pistolet à O",
+  "type": "water",
+  "category": "special",
+  "power": 40,
+  "accuracy": 100
+ },
+ {
+  "slug": "water-pulse",
+  "name": "Vibraqua",
+  "type": "water",
+  "category": "special",
+  "power": 60,
+  "accuracy": 100
+ },
+ {
+  "slug": "waterfall",
+  "name": "Cascade",
+  "type": "water",
+  "category": "physical",
+  "power": 80,
+  "accuracy": 100
+ },
+ {
+  "slug": "surf",
+  "name": "Surf",
+  "type": "water",
+  "category": "special",
+  "power": 90,
+  "accuracy": 100,
+  "all": true
+ },
+ {
+  "slug": "liquidation",
+  "name": "Aqua-Brèche",
+  "type": "water",
+  "category": "physical",
+  "power": 85,
+  "accuracy": 100
+ },
+ {
+  "slug": "hydro-pump",
+  "name": "Hydrocanon",
+  "type": "water",
+  "category": "special",
+  "power": 110,
+  "accuracy": 80
+ },
+ {
+  "slug": "wave-crash",
+  "name": "Aquatacle",
+  "type": "water",
+  "category": "physical",
+  "power": 120,
+  "accuracy": 100,
+  "recoil": 0.3333333333333333
+ },
+ {
+  "slug": "thunder-shock",
+  "name": "Éclair",
+  "type": "electric",
+  "category": "special",
+  "power": 40,
+  "accuracy": 100
+ },
+ {
+  "slug": "spark",
+  "name": "Étincelle",
+  "type": "electric",
+  "category": "physical",
+  "power": 65,
+  "accuracy": 100
+ },
+ {
+  "slug": "thunder-punch",
+  "name": "Poing Éclair",
+  "type": "electric",
+  "category": "physical",
+  "power": 75,
+  "accuracy": 100
+ },
+ {
+  "slug": "discharge",
+  "name": "Coup d’Jus",
+  "type": "electric",
+  "category": "special",
+  "power": 80,
+  "accuracy": 100,
+  "all": true
+ },
+ {
+  "slug": "thunderbolt",
+  "name": "Tonnerre",
+  "type": "electric",
+  "category": "special",
+  "power": 90,
+  "accuracy": 100
+ },
+ {
+  "slug": "wild-charge",
+  "name": "Éclair Fou",
+  "type": "electric",
+  "category": "physical",
+  "power": 90,
+  "accuracy": 100,
+  "recoil": 0.25
+ },
+ {
+  "slug": "thunder",
+  "name": "Fatal-Foudre",
+  "type": "electric",
+  "category": "special",
+  "power": 110,
+  "accuracy": 70
+ },
+ {
+  "slug": "vine-whip",
+  "name": "Fouet Lianes",
+  "type": "grass",
+  "category": "physical",
+  "power": 45,
+  "accuracy": 100
+ },
+ {
+  "slug": "razor-leaf",
+  "name": "Tranch’Herbe",
+  "type": "grass",
+  "category": "physical",
+  "power": 55,
+  "accuracy": 95
+ },
+ {
+  "slug": "seed-bomb",
+  "name": "Canon Graine",
+  "type": "grass",
+  "category": "physical",
+  "power": 80,
+  "accuracy": 100
+ },
+ {
+  "slug": "giga-drain",
+  "name": "Giga-Sangsue",
+  "type": "grass",
+  "category": "special",
+  "power": 75,
+  "accuracy": 100
+ },
+ {
+  "slug": "energy-ball",
+  "name": "Éco-Sphère",
+  "type": "grass",
+  "category": "special",
+  "power": 90,
+  "accuracy": 100
+ },
+ {
+  "slug": "power-whip",
+  "name": "Mégafouet",
+  "type": "grass",
+  "category": "physical",
+  "power": 120,
+  "accuracy": 85
+ },
+ {
+  "slug": "wood-hammer",
+  "name": "Martobois",
+  "type": "grass",
+  "category": "physical",
+  "power": 120,
+  "accuracy": 100,
+  "recoil": 0.3333333333333333
+ },
+ {
+  "slug": "leaf-storm",
+  "name": "Tempête Verte",
+  "type": "grass",
+  "category": "special",
+  "power": 130,
+  "accuracy": 90,
+  "drop": {
+   "spa": 0.5
+  }
+ },
+ {
+  "slug": "ice-shard",
+  "name": "Éclats Glace",
+  "type": "ice",
+  "category": "physical",
+  "power": 40,
+  "accuracy": 100
+ },
+ {
+  "slug": "ice-fang",
+  "name": "Crocs Givre",
+  "type": "ice",
+  "category": "physical",
+  "power": 65,
+  "accuracy": 95
+ },
+ {
+  "slug": "ice-punch",
+  "name": "Poing Glace",
+  "type": "ice",
+  "category": "physical",
+  "power": 75,
+  "accuracy": 100
+ },
+ {
+  "slug": "ice-beam",
+  "name": "Laser Glace",
+  "type": "ice",
+  "category": "special",
+  "power": 90,
+  "accuracy": 100
+ },
+ {
+  "slug": "icicle-crash",
+  "name": "Chute Glace",
+  "type": "ice",
+  "category": "physical",
+  "power": 85,
+  "accuracy": 90
+ },
+ {
+  "slug": "blizzard",
+  "name": "Blizzard",
+  "type": "ice",
+  "category": "special",
+  "power": 110,
+  "accuracy": 70,
+  "all": true
+ },
+ {
+  "slug": "karate-chop",
+  "name": "Poing Karaté",
+  "type": "fighting",
+  "category": "physical",
+  "power": 50,
+  "accuracy": 100
+ },
+ {
+  "slug": "brick-break",
+  "name": "Casse-Brique",
+  "type": "fighting",
+  "category": "physical",
+  "power": 75,
+  "accuracy": 100
+ },
+ {
+  "slug": "drain-punch",
+  "name": "Vampi-Poing",
+  "type": "fighting",
+  "category": "physical",
+  "power": 75,
+  "accuracy": 100
+ },
+ {
+  "slug": "aura-sphere",
+  "name": "Aurasphère",
+  "type": "fighting",
+  "category": "special",
+  "power": 80,
+  "accuracy": 100
+ },
+ {
+  "slug": "close-combat",
+  "name": "Close Combat",
+  "type": "fighting",
+  "category": "physical",
+  "power": 120,
+  "accuracy": 100,
+  "drop": {
+   "def": 0.67,
+   "spd": 0.67
+  }
+ },
+ {
+  "slug": "superpower",
+  "name": "Surpuissance",
+  "type": "fighting",
+  "category": "physical",
+  "power": 120,
+  "accuracy": 100,
+  "drop": {
+   "atk": 0.67,
+   "def": 0.67
+  }
+ },
+ {
+  "slug": "focus-blast",
+  "name": "Exploforce",
+  "type": "fighting",
+  "category": "special",
+  "power": 120,
+  "accuracy": 70
+ },
+ {
+  "slug": "poison-sting",
+  "name": "Dard-Venin",
+  "type": "poison",
+  "category": "physical",
+  "power": 15,
+  "accuracy": 100
+ },
+ {
+  "slug": "poison-jab",
+  "name": "Direct Toxik",
+  "type": "poison",
+  "category": "physical",
+  "power": 80,
+  "accuracy": 100
+ },
+ {
+  "slug": "sludge-bomb",
+  "name": "Bombe Beurk",
+  "type": "poison",
+  "category": "special",
+  "power": 90,
+  "accuracy": 100
+ },
+ {
+  "slug": "sludge-wave",
+  "name": "Cradovague",
+  "type": "poison",
+  "category": "special",
+  "power": 95,
+  "accuracy": 100,
+  "all": true
+ },
+ {
+  "slug": "gunk-shot",
+  "name": "Détricanon",
+  "type": "poison",
+  "category": "physical",
+  "power": 120,
+  "accuracy": 80
+ },
+ {
+  "slug": "mud-slap",
+  "name": "Coud’Boue",
+  "type": "ground",
+  "category": "special",
+  "power": 20,
+  "accuracy": 100
+ },
+ {
+  "slug": "bulldoze",
+  "name": "Piétisol",
+  "type": "ground",
+  "category": "physical",
+  "power": 60,
+  "accuracy": 100
+ },
+ {
+  "slug": "earth-power",
+  "name": "Telluriforce",
+  "type": "ground",
+  "category": "special",
+  "power": 90,
+  "accuracy": 100
+ },
+ {
+  "slug": "earthquake",
+  "name": "Séisme",
+  "type": "ground",
+  "category": "physical",
+  "power": 100,
+  "accuracy": 100,
+  "all": true
+ },
+ {
+  "slug": "gust",
+  "name": "Tornade",
+  "type": "flying",
+  "category": "special",
+  "power": 40,
+  "accuracy": 100
+ },
+ {
+  "slug": "wing-attack",
+  "name": "Cru-Ailes",
+  "type": "flying",
+  "category": "physical",
+  "power": 60,
+  "accuracy": 100
+ },
+ {
+  "slug": "air-slash",
+  "name": "Lame d’Air",
+  "type": "flying",
+  "category": "special",
+  "power": 75,
+  "accuracy": 95
+ },
+ {
+  "slug": "drill-peck",
+  "name": "Bec Vrille",
+  "type": "flying",
+  "category": "physical",
+  "power": 80,
+  "accuracy": 100
+ },
+ {
+  "slug": "brave-bird",
+  "name": "Rapace",
+  "type": "flying",
+  "category": "physical",
+  "power": 120,
+  "accuracy": 100,
+  "recoil": 0.3333333333333333
+ },
+ {
+  "slug": "hurricane",
+  "name": "Vent Violent",
+  "type": "flying",
+  "category": "special",
+  "power": 110,
+  "accuracy": 70
+ },
+ {
+  "slug": "confusion",
+  "name": "Choc Mental",
+  "type": "psychic",
+  "category": "special",
+  "power": 50,
+  "accuracy": 100
+ },
+ {
+  "slug": "psybeam",
+  "name": "Rafale Psy",
+  "type": "psychic",
+  "category": "special",
+  "power": 65,
+  "accuracy": 100
+ },
+ {
+  "slug": "zen-headbutt",
+  "name": "Psykoud’Boul",
+  "type": "psychic",
+  "category": "physical",
+  "power": 80,
+  "accuracy": 90
+ },
+ {
+  "slug": "psychic",
+  "name": "Psyko",
+  "type": "psychic",
+  "category": "special",
+  "power": 90,
+  "accuracy": 100
+ },
+ {
+  "slug": "bug-bite",
+  "name": "Piqûre",
+  "type": "bug",
+  "category": "physical",
+  "power": 60,
+  "accuracy": 100
+ },
+ {
+  "slug": "x-scissor",
+  "name": "Plaie Croix",
+  "type": "bug",
+  "category": "physical",
+  "power": 80,
+  "accuracy": 100
+ },
+ {
+  "slug": "bug-buzz",
+  "name": "Bourdon",
+  "type": "bug",
+  "category": "special",
+  "power": 90,
+  "accuracy": 100
+ },
+ {
+  "slug": "megahorn",
+  "name": "Mégacorne",
+  "type": "bug",
+  "category": "physical",
+  "power": 120,
+  "accuracy": 85
+ },
+ {
+  "slug": "rock-throw",
+  "name": "Jet-Pierres",
+  "type": "rock",
+  "category": "physical",
+  "power": 50,
+  "accuracy": 90
+ },
+ {
+  "slug": "ancient-power",
+  "name": "Pouvoir Antique",
+  "type": "rock",
+  "category": "special",
+  "power": 60,
+  "accuracy": 100
+ },
+ {
+  "slug": "rock-slide",
+  "name": "Éboulement",
+  "type": "rock",
+  "category": "physical",
+  "power": 75,
+  "accuracy": 90,
+  "all": true
+ },
+ {
+  "slug": "power-gem",
+  "name": "Rayon Gemme",
+  "type": "rock",
+  "category": "special",
+  "power": 80,
+  "accuracy": 100
+ },
+ {
+  "slug": "stone-edge",
+  "name": "Lame de Roc",
+  "type": "rock",
+  "category": "physical",
+  "power": 100,
+  "accuracy": 80
+ },
+ {
+  "slug": "head-smash",
+  "name": "Fracass’Tête",
+  "type": "rock",
+  "category": "physical",
+  "power": 150,
+  "accuracy": 80,
+  "recoil": 0.5
+ },
+ {
+  "slug": "shadow-sneak",
+  "name": "Ombre Portée",
+  "type": "ghost",
+  "category": "physical",
+  "power": 40,
+  "accuracy": 100
+ },
+ {
+  "slug": "shadow-claw",
+  "name": "Griffe Ombre",
+  "type": "ghost",
+  "category": "physical",
+  "power": 70,
+  "accuracy": 100
+ },
+ {
+  "slug": "shadow-ball",
+  "name": "Ball’Ombre",
+  "type": "ghost",
+  "category": "special",
+  "power": 80,
+  "accuracy": 100
+ },
+ {
+  "slug": "poltergeist",
+  "name": "Esprit Frappeur",
+  "type": "ghost",
+  "category": "physical",
+  "power": 110,
+  "accuracy": 90
+ },
+ {
+  "slug": "dragon-breath",
+  "name": "Draco-Souffle",
+  "type": "dragon",
+  "category": "special",
+  "power": 60,
+  "accuracy": 100
+ },
+ {
+  "slug": "dragon-claw",
+  "name": "Draco-Griffe",
+  "type": "dragon",
+  "category": "physical",
+  "power": 80,
+  "accuracy": 100
+ },
+ {
+  "slug": "dragon-pulse",
+  "name": "Draco-Choc",
+  "type": "dragon",
+  "category": "special",
+  "power": 85,
+  "accuracy": 100
+ },
+ {
+  "slug": "draco-meteor",
+  "name": "Draco-Météore",
+  "type": "dragon",
+  "category": "special",
+  "power": 130,
+  "accuracy": 90,
+  "drop": {
+   "spa": 0.5
+  }
+ },
+ {
+  "slug": "bite",
+  "name": "Morsure",
+  "type": "dark",
+  "category": "physical",
+  "power": 60,
+  "accuracy": 100
+ },
+ {
+  "slug": "night-slash",
+  "name": "Tranche-Nuit",
+  "type": "dark",
+  "category": "physical",
+  "power": 70,
+  "accuracy": 100
+ },
+ {
+  "slug": "dark-pulse",
+  "name": "Vibrobscur",
+  "type": "dark",
+  "category": "special",
+  "power": 80,
+  "accuracy": 100
+ },
+ {
+  "slug": "crunch",
+  "name": "Mâchouille",
+  "type": "dark",
+  "category": "physical",
+  "power": 80,
+  "accuracy": 100
+ },
+ {
+  "slug": "foul-play",
+  "name": "Tricherie",
+  "type": "dark",
+  "category": "physical",
+  "power": 95,
+  "accuracy": 100
+ },
+ {
+  "slug": "metal-claw",
+  "name": "Griffe Acier",
+  "type": "steel",
+  "category": "physical",
+  "power": 50,
+  "accuracy": 95
+ },
+ {
+  "slug": "iron-head",
+  "name": "Tête de Fer",
+  "type": "steel",
+  "category": "physical",
+  "power": 80,
+  "accuracy": 100
+ },
+ {
+  "slug": "flash-cannon",
+  "name": "Luminocanon",
+  "type": "steel",
+  "category": "special",
+  "power": 80,
+  "accuracy": 100
+ },
+ {
+  "slug": "meteor-mash",
+  "name": "Poing Météore",
+  "type": "steel",
+  "category": "physical",
+  "power": 90,
+  "accuracy": 90
+ },
+ {
+  "slug": "fairy-wind",
+  "name": "Vent Féérique",
+  "type": "fairy",
+  "category": "special",
+  "power": 40,
+  "accuracy": 100
+ },
+ {
+  "slug": "draining-kiss",
+  "name": "Vampibaiser",
+  "type": "fairy",
+  "category": "special",
+  "power": 50,
+  "accuracy": 100
+ },
+ {
+  "slug": "dazzling-gleam",
+  "name": "Éclat Magique",
+  "type": "fairy",
+  "category": "special",
+  "power": 80,
+  "accuracy": 100,
+  "all": true
+ },
+ {
+  "slug": "play-rough",
+  "name": "Câlinerie",
+  "type": "fairy",
+  "category": "physical",
+  "power": 90,
+  "accuracy": 90
+ },
+ {
+  "slug": "moonblast",
+  "name": "Pouvoir Lunaire",
+  "type": "fairy",
+  "category": "special",
+  "power": 95,
+  "accuracy": 100
+ }
+]

@@ -2,14 +2,15 @@ import { BATTLE, FUSION, computePower, type CinematicId } from '@pokeranch/share
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../../api/client';
-import { useAwakeningTuning, useCollection, useMe } from '../../api/hooks';
+import { useAwakeningTuning, useCollection, useMe, useModeDisabled, usePve } from '../../api/hooks';
 import { useUi } from '../../stores/ui';
 import { ProfessorCinematic, type CinematicSubject } from './ProfessorCinematic';
 
 /**
  * Shows the Professor Chen cinematics, once each, at the right moment:
  *  - fusion: the first time the player has three identical Pokémon (same species and stars) to fuse;
- *  - awakening: the first time a Pokémon is at the maximum level with enough stars to awaken.
+ *  - awakening: the first time a Pokémon is at the maximum level with enough stars to awaken;
+ *  - arena: the PvP Arena, once every Arena of the Normal mode is beaten.
  * It waits for the Ball opening, any fight (normal, Raid, auto mode of the tall grass) or evolution to be over, and for the
  * player to be in the game proper.
  */
@@ -18,11 +19,14 @@ export function CinematicHost() {
   const { data: me } = useMe();
   const { data: list } = useCollection();
   const tuning = useAwakeningTuning();
+  const { data: pve } = usePve();
+  const arenaOff = useModeDisabled('arena');
   const opening = useUi((s) => s.opening);
   const battle = useUi((s) => s.battle);
   const evolution = useUi((s) => s.evolution);
   const raidReplay = useUi((s) => s.raidReplay);
   const autoFarm = useUi((s) => s.autoFarm);
+  const arenaBusy = useUi((s) => s.arenaBusy);
   const setTab = useUi((s) => s.setTab);
   // The one being shown (kept until it ends, even if the player's collection changes meanwhile)
   const [shown, setShown] = useState<{ id: CinematicId; subject: CinematicSubject } | null>(null);
@@ -63,8 +67,25 @@ export function CinematicHost() {
           subject: { speciesId: best.speciesId, stars: best.stars },
         };
     }
+    // The PvP Arena opens when every Arena of the Normal mode is beaten
+    if (
+      !seen.includes('arena') &&
+      !dismissed.includes('arena') &&
+      !arenaOff &&
+      pve &&
+      pve.gyms.length > 0 &&
+      pve.badges >= pve.gyms.length
+    ) {
+      const best = [...list].sort(
+        (a, b) =>
+          computePower(b.speciesId, b.stars, b.level, b.awakening) -
+          computePower(a.speciesId, a.stars, a.level, a.awakening),
+      );
+      const team = [...new Set(best.map((m) => m.speciesId))].slice(0, 3);
+      if (team.length) return { id: 'arena' as const, subject: { speciesId: team[0]!, stars: 1, team } };
+    }
     return null;
-  }, [seen, list, me?.user?.starterSpeciesId, tuning, dismissed]);
+  }, [seen, list, me?.user?.starterSpeciesId, tuning, dismissed, pve, arenaOff]);
 
   // Recorded on the account as soon as it is shown (not at the end): a reload, a closed tab or a skipped line never brings it back
   const markSeen = (id: CinematicId) => {
@@ -83,7 +104,7 @@ export function CinematicHost() {
 
   // A short pause once the moment is there, so that it does not land on top of what the player was looking at
   // (every kind of fight, the auto mode between two fights too: a cinematic never cuts one, it comes after the last one)
-  const busy = !!opening || !!battle || !!evolution || raidReplay || !!autoFarm;
+  const busy = !!opening || !!battle || !!evolution || raidReplay || !!autoFarm || arenaBusy;
   useEffect(() => {
     if (shown || busy || !candidate) return;
     const t = window.setTimeout(() => {
@@ -96,7 +117,7 @@ export function CinematicHost() {
   if (!shown) return null;
   const finish = (go: boolean) => {
     setShown(null);
-    if (go) setTab('collection');
+    if (go) setTab(shown.id === 'arena' ? 'arena' : 'collection');
   };
   return <ProfessorCinematic id={shown.id} subject={shown.subject} onDone={finish} />;
 }

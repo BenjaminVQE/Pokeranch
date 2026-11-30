@@ -3,7 +3,6 @@ import { TYPE_SLUGS } from '../types/pokemon';
 import { GACHA } from '../config/balance';
 import { MINING } from '../game/mining';
 import { PVP } from '../game/arena';
-import { SUPPORT_IDS, type SupportId } from '../game/arena-supports';
 
 export const ballTypeSchema = z.enum(['poke', 'great', 'ultra', 'master']);
 export const idempotencyKeySchema = z.string().min(8).max(64);
@@ -84,15 +83,18 @@ export const towerSchema = z.object({ idempotencyKey: idempotencyKeySchema });
 export const arenaTeamSchema = z.object({
   kind: z.enum(['attack', 'defense']),
   team: z
-    .array(
-      z.object({
-        instanceId: z.string().uuid(),
-        support: z.enum(SUPPORT_IDS as [SupportId, ...SupportId[]]).nullable(),
-      }),
-    )
+    .array(z.object({ instanceId: z.string().uuid() }))
     .min(1)
     .max(PVP.teamSize),
   partnerInstanceId: z.string().uuid().nullable(),
+});
+export const arenaRerollSchema = z.object({
+  speciesId: z.number().int().positive(),
+  /** The attack to keep (null: both are rerolled) */
+  keep: z.string().max(40).nullable(),
+  /** Paid in Pókedollars, or in Arena tokens */
+  pay: z.enum(['money', 'tokens']).default('money'),
+  idempotencyKey: idempotencyKeySchema,
 });
 export const arenaAttackSchema = z.object({
   opponentId: z.string().uuid(),
@@ -404,3 +406,17 @@ export const raidTuningSchema = z
     (v) => v.tiers.every((t, i) => i === 0 || t.pct > v.tiers[i - 1]!.pct),
     'Les paliers doivent monter (chaque seuil au-dessus du précédent).',
   );
+
+export const arenaTurnSchema = z.object({
+  /** The turn being played: sending it twice plays it once */
+  turn: z.number().int().min(1),
+  actions: z
+    .array(
+      z.object({
+        from: z.number().int().min(0).max(2),
+        attack: z.string().max(40),
+        target: z.number().int().min(0).max(2),
+      }),
+    )
+    .max(3),
+});

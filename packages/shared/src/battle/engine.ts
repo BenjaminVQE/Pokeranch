@@ -5,11 +5,10 @@
  */
 import { BATTLE } from '../config/balance';
 import { MOVE_BY_SLUG, getSpecies, typeMultiplier } from '../data';
+import { computeStats } from '../game/stats';
 import { mulberry32 } from '../rng';
 import type { BaseStats, MoveData, TypeSlug } from '../types/pokemon';
 import { emptyMods, type SideMods, type Status, type Weather } from '../game/talents';
-import { SCREEN, SUPPORTS, type SupportId } from '../game/arena-supports';
-import { computeStats } from '../game/stats';
 
 export interface BattleMon {
   speciesId: number;
@@ -24,13 +23,9 @@ export interface BattleMon {
   statLevel?: number;
   /** Optional reference to the owner's instance */
   instanceId?: string;
-  /** Support technique, used once in place of an attack (PvP Arena only) */
-  support?: SupportId | null;
 }
 
 export type Side = 0 | 1;
-export type ResidualCause = Status | Weather | 'reflect' | 'recoil' | 'seed' | 'rocks';
-export type HealCause = 'drain' | 'regen' | 'laststand' | 'seed' | 'recover';
 
 export type BattleEvent =
   | { t: 'weather'; weather: Weather }
@@ -40,18 +35,14 @@ export type BattleEvent =
   | { t: 'hit'; side: Side; dmg: number; hp: number; eff: number; crit: boolean }
   /** Fermeté: the Pokémon of `side` holds on with 1 HP */
   | { t: 'endure'; side: Side }
-  /** `side` gets a status from the opposing team's talent or support technique (`bad`: Toxik) */
-  | { t: 'status'; side: Side; status: Status; bad?: boolean }
-  /** The Pokémon of `side` is asleep and cannot move, or wakes up */
-  | { t: 'asleep'; side: Side; woke?: boolean }
-  /** The Pokémon of `side` uses its support technique (`missed`: it fails) */
-  | { t: 'support'; side: Side; support: SupportId; missed?: boolean }
+  /** `side` gets a status from the opposing team's talent */
+  | { t: 'status'; side: Side; status: Status }
   /** Paralysis: `side` cannot move this turn */
   | { t: 'fullpara'; side: Side }
-  /** Residual damage on `side` (poison, burn, sandstorm, hail, Vampigraine, Piège de Roc) */
-  | { t: 'residual'; side: Side; cause: ResidualCause; dmg: number; hp: number }
-  /** `side` heals: drain after a hit, regeneration, last stand, Vampigraine, Soin */
-  | { t: 'heal'; side: Side; cause: HealCause; amount: number; hp: number }
+  /** Residual damage on `side` (poison, burn, sandstorm, hail) */
+  | { t: 'residual'; side: Side; cause: Status | Weather | 'reflect' | 'recoil'; dmg: number; hp: number }
+  /** `side` heals (talent): drain after a hit, regeneration, last stand */
+  | { t: 'heal'; side: Side; cause: 'drain' | 'regen' | 'laststand'; amount: number; hp: number }
   | { t: 'ko'; side: Side; slot: number }
   | { t: 'end'; winner: Side };
 
@@ -82,14 +73,6 @@ export interface Fighter {
   lastStandUsed: boolean;
   /** The whole team of this fighter (to count fallen teammates) */
   team: Fighter[];
-  /** The support technique was used */
-  supportUsed: boolean;
-  /** Toxik: turns spent badly poisoned (0: ordinary poison) */
-  toxic: number;
-  /** Vampigraine planted on this Pokémon */
-  seeded: boolean;
-  /** Turns of sleep left */
-  sleep: number;
 }
 
 export function makeFighter(mon: BattleMon, mods: SideMods = emptyMods()): Fighter {
@@ -114,10 +97,6 @@ export function makeFighter(mon: BattleMon, mods: SideMods = emptyMods()): Fight
     shieldUsed: false,
     lastStandUsed: false,
     team: [],
-    supportUsed: false,
-    toxic: 0,
-    seeded: false,
-    sleep: 0,
   };
 }
 
@@ -203,25 +182,6 @@ export function rollDamage(a: Fighter, d: Fighter, m: MoveData, rng: () => numbe
   return { dmg, eff, crit };
 }
 
-type Screens = Record<'physical' | 'special', number>;
-
-const scaled = (stats: BaseStats, by: Partial<BaseStats>): BaseStats => {
-  const out = { ...stats };
-  for (const [k, v] of Object.entries(by) as [keyof BaseStats, number][]) out[k] = Math.floor(out[k] * v);
-  return out;
-};
-
-/** Would the technique do something now? (otherwise the Pokémon attacks and keeps it for later) */
-function supportUseful(id: SupportId, a: Fighter, d: Fighter, rocksSet: boolean): boolean {
-  const t = SUPPORTS[id];
-  if (t.heal) return a.hp <= a.stats.hp * t.heal;
-  if (t.rocks) return !rocksSet && d.team.some((f) => f !== d && f.hp > 0);
-  if (t.boost || t.screen || t.lower) return true;
-  if (t.immune?.some((x) => d.types.includes(x))) return false;
-  if (t.type && d.mods.immuneTypes.includes(t.type)) return false;
-  return t.seed ? !d.seeded : !d.status && !d.sleep;
-}
-
 const WEATHER_IMMUNE: Record<'sand' | 'hail', TypeSlug[]> = {
   sand: ['rock', 'ground', 'steel'],
   hail: ['ice'],
@@ -255,50 +215,6 @@ export function simulateBattle(
   let actions = 0;
 
   const alive = (s: Side) => sides[s].some((f) => f.hp > 0);
-  /** Piège de Roc laid on a side */
-  const rocks: [boolean, boolean] = [false, false];
-  /** Turns of screen left on each side */
-  const screens: [Screens, Screens] = [
-    { physical: 0, special: 0 },
-    { physical: 0, special: 0 },
-  ];
-
-  const useSupport = (side: Side, id: SupportId, att: Fighter, def: Fighter) => {
-    const foe = (1 - side) as Side;
-    const t = SUPPORTS[id];
-    att.supportUsed = true;
-    if (t.accuracy !== undefined && rng() * 100 >= t.accuracy) {
-      events.push({ t: 'support', side, support: id, missed: true });
-      return;
-    }
-    events.push({ t: 'support', side, support: id });
-    if (t.status) {
-      def.status = t.status;
-      if (t.status === 'psn') def.toxic = 1;
-      events.push({ t: 'status', side: foe, status: t.status, ...(t.status === 'psn' ? { bad: true } : {}) });
-    }
-    if (t.sleep) def.sleep = 1 + Math.floor(rng() * 3);
-    if (t.seed) def.seeded = true;
-    if (t.rocks) rocks[foe] = true;
-    if (t.boost) att.stats = scaled(att.stats, t.boost);
-    if (t.lower) def.stats = scaled(def.stats, t.lower);
-    if (t.screen) screens[side][t.screen] = SCREEN.turns;
-    if (t.heal) {
-      const amount = Math.min(att.stats.hp - att.hp, Math.floor(att.stats.hp * t.heal));
-      att.hp += amount;
-      events.push({ t: 'heal', side, cause: 'recover', amount, hp: att.hp });
-    }
-  };
-
-  /** Piège de Roc hurts the Pokémon that comes in. Returns the damage dealt. */
-  const enter = (side: Side) => {
-    const f = sides[side][active[side]]!;
-    if (!rocks[side]) return;
-    const dmg = Math.min(f.hp, Math.floor((f.stats.hp / 8) * typeMultiplier('rock', f.types)));
-    if (dmg <= 0) return;
-    f.hp -= dmg;
-    events.push({ t: 'residual', side, cause: 'rocks', dmg, hp: f.hp });
-  };
 
   /** Handles a KO on `side`. Returns true when the battle is over. */
   const knockOut = (side: Side): boolean => {
@@ -310,9 +226,7 @@ export function simulateBattle(
     }
     active[side]++;
     events.push({ t: 'send', side, slot: active[side] });
-    enter(side);
-    // (knocked out by the rocks on the way in: the next one comes)
-    return sides[side][active[side]]!.hp <= 0 ? knockOut(side) : false;
+    return false;
   };
 
   turns: while (winner === null) {
@@ -327,19 +241,8 @@ export function simulateBattle(
       const def = sides[foe][active[foe]]!;
       if (att.hp <= 0 || def.hp <= 0) continue;
       actions++;
-      if (att.sleep > 0) {
-        att.sleep--;
-        events.push({ t: 'asleep', side });
-        if (!att.sleep) events.push({ t: 'asleep', side, woke: true });
-        continue;
-      }
       if (att.status === 'par' && rng() < 0.25) {
         events.push({ t: 'fullpara', side });
-        continue;
-      }
-      const support = att.mon.support;
-      if (support && !att.supportUsed && supportUseful(support, att, def, rocks[foe])) {
-        useSupport(side, support, att, def);
         continue;
       }
       const move = chooseMove(att, def, weather);
@@ -350,11 +253,7 @@ export function simulateBattle(
         att.acted = true;
         continue;
       }
-      const roll = rollDamage(att, def, move, rng, weather);
-      const { eff, crit } = roll;
-      // Protection / Mur Lumière of the side that is hit
-      const screened = screens[foe][move.category] > 0 && roll.dmg > 0;
-      const dmg = screened ? Math.max(1, Math.floor(roll.dmg * SCREEN.factor)) : roll.dmg;
+      const { dmg, eff, crit } = rollDamage(att, def, move, rng, weather);
       att.acted = true;
       let left = Math.max(0, def.hp - dmg);
       // Fermeté: a full-HP Pokémon survives a lethal hit with 1 HP (once)
@@ -404,11 +303,6 @@ export function simulateBattle(
       }
     }
 
-    for (const s of screens) {
-      if (s.physical > 0) s.physical--;
-      if (s.special > 0) s.special--;
-    }
-
     // End of turn: regeneration, then residual damage (status, weather)
     for (const side of [0, 1] as Side[]) {
       const f = sides[side][active[side]]!;
@@ -418,8 +312,8 @@ export function simulateBattle(
         f.hp += amount;
         events.push({ t: 'heal', side, cause: 'regen', amount, hp: f.hp });
       }
-      const hits: [ResidualCause, number][] = [];
-      if (f.status === 'psn') hits.push(['psn', f.toxic ? Math.min(15, f.toxic++) / 16 : 1 / 8]);
+      const hits: [Status | Weather, number][] = [];
+      if (f.status === 'psn') hits.push(['psn', 1 / 8]);
       if (f.status === 'brn') hits.push(['brn', 1 / 16]);
       if (
         (weather === 'sand' || weather === 'hail') &&
@@ -427,22 +321,10 @@ export function simulateBattle(
         !f.mods.weatherImmune
       )
         hits.push([weather, 1 / 16]);
-      if (f.seeded) hits.push(['seed', 1 / 8]);
       for (const [cause, frac] of hits) {
         const dmg = Math.max(1, Math.floor(f.stats.hp * frac));
-        const taken = Math.min(f.hp, dmg);
         f.hp = Math.max(0, f.hp - dmg);
         events.push({ t: 'residual', side, cause, dmg, hp: f.hp });
-        // Vampigraine: what is drained goes to the opponent
-        if (cause === 'seed') {
-          const other = (1 - side) as Side;
-          const g = sides[other][active[other]]!;
-          const amount = g.hp > 0 ? Math.min(g.stats.hp - g.hp, taken) : 0;
-          if (amount > 0) {
-            g.hp += amount;
-            events.push({ t: 'heal', side: other, cause: 'seed', amount, hp: g.hp });
-          }
-        }
         if (f.hp === 0) {
           if (knockOut(side)) break turns;
           break;

@@ -852,3 +852,36 @@ export const arenaScores = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.week] }), index('arena_scores_week_idx').on(t.week, t.points)],
 );
+
+/** The PvP Arena: the attacks a player rolled for a species (none stored: the species' usual ones) */
+export const arenaMovesets = pgTable(
+  'arena_movesets',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    speciesId: integer('species_id').notNull(),
+    attacks: jsonb('attacks').notNull().$type<string[]>(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.speciesId] })],
+);
+
+/** The PvP Arena: the fight a player is playing (one at a time), saved between two turns */
+export const arenaFights = pgTable('arena_fights', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  opponentId: uuid('opponent_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  state: jsonb('state').notNull(),
+  startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** The PvP Arena: the tokens won in fights (they pay rerolls) */
+export const arenaWallets = pgTable('arena_wallets', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  tokens: integer('tokens').notNull().default(0),
+});

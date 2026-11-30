@@ -11,7 +11,8 @@ export function UpdateBanner() {
     if (!apply) return;
     const id = setInterval(() => {
       const s = useUi.getState();
-      const busy = s.battle || s.autoFarm || s.opening || s.evolution || s.remoteAuto || s.otherWindow;
+      const busy =
+        s.battle || s.autoFarm || s.arenaBusy || s.opening || s.evolution || s.remoteAuto || s.otherWindow;
       if (!busy) apply();
     }, 3 * 60_000);
     return () => clearInterval(id);

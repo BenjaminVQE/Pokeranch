@@ -1,4 +1,5 @@
 import { ACHIEVEMENT_REWARDS } from './config/balance';
+import { PVP } from './game/arena';
 import { GYMS, REGION_END, REGION_NAMES } from './pve/gyms';
 import type { BallType } from './types/pokemon';
 
@@ -52,6 +53,9 @@ export const ORNAMENTS = {
   'tower-pillar': 'Pilier en flammes',
   'tower-crown': 'Couronne du Pilier',
   'arena-blades': 'Lames de l’Arène',
+  'arena-gladiator': 'Casque de gladiateur',
+  'arena-master': 'Bannière du maître',
+  'arena-legend': 'Couronne de l’Arène',
   'shooting-star': 'Étoile filante',
   constellation: 'Constellation chromatique',
   prism: 'Prisme chromatique',
@@ -431,6 +435,30 @@ export const ORNAMENT_STYLE: Record<OrnamentId, OrnamentStyle> = {
     flourish: 'blades',
     c1: '#fecaca',
     c2: '#9f1239',
+    fx: 'sparkle',
+  },
+  'arena-gladiator': {
+    glyph: '⛨',
+    emblem: 'mountain',
+    flourish: 'arcs',
+    c1: '#fdba74',
+    c2: '#9a3412',
+    fx: 'ember',
+  },
+  'arena-master': {
+    glyph: '⚜',
+    emblem: 'pantheon',
+    flourish: 'scroll',
+    c1: '#bae6fd',
+    c2: '#1e3a8a',
+    fx: 'star',
+  },
+  'arena-legend': {
+    glyph: 'emblem:wingcrown',
+    emblem: 'wingcrown',
+    flourish: 'horns',
+    c1: '#fecdd3',
+    c2: '#be123c',
     fx: 'sparkle',
   },
   masterball: { glyph: 'Ⓜ', emblem: 'burst', flourish: 'horns', c1: '#f0abfc', c2: '#7e22ce', fx: 'sparkle' },
@@ -991,8 +1019,9 @@ export interface AchievementStats {
   awakened: number;
   awakenedMax: number;
   tower: number;
-  /** Weeks finished among the first ones of the PvP Arena */
-  arenaPodiums: number;
+  /** PvP Arena: the best week's points, and whether the player was first of the last week */
+  arenaBest: number;
+  arenaChampion: number;
   chatMessages: number;
   /** The account was created through Discord (not a development login) */
   discordLinked: boolean;
@@ -1540,15 +1569,37 @@ export const ACHIEVEMENTS: Achievement[] = [
     target: 100,
   }),
   // Combat
+  // The PvP Arena: a title for each league reached (kept), and one for the week's first (held until the next one)
+  ...(
+    [
+      ['bronze', 'Challenger de Bronze', 'bronze', undefined],
+      ['silver', 'Challenger d’Argent', 'silver', 'arena-blades'],
+      ['gold', 'Challenger d’Or', 'gold', 'arena-gladiator'],
+      ['master', 'Maître de l’Arène', 'legendary', 'arena-master'],
+    ] as const
+  ).map(([id, title, tier, ornament]) => {
+    const league = PVP.leagues.find((l) => l.id === id)!;
+    return a({
+      id: `arena-league-${id}`,
+      name: `Ligue ${league.name}`,
+      description: `Atteindre la ligue ${league.name} de l’Arène PvP (${league.points} point${league.points > 1 ? 's' : ''} en une semaine)`,
+      category: 'Combat',
+      tier,
+      title,
+      ...(ornament ? { ornament } : {}),
+      stat: 'arenaBest',
+      target: league.points,
+    });
+  }),
   a({
-    id: 'arena-podium',
-    name: 'Podium de l’Arène',
-    description: 'Finir une semaine dans les 3 premiers de l’Arène PvP',
+    id: 'arena-champion',
+    name: 'Champion de la semaine',
+    description: 'Finir 1er de l’Arène PvP : le titre est à toi jusqu’au classement suivant',
     category: 'Combat',
     tier: 'legendary',
     title: 'Champion de l’Arène',
-    ornament: 'arena-blades',
-    stat: 'arenaPodiums',
+    ornament: 'arena-legend',
+    stat: 'arenaChampion',
     target: 1,
   }),
   a({

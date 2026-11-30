@@ -693,7 +693,7 @@ export function talentOf(speciesId: number, stars = 1, flat = false): Talent {
     name: abilityName.get(sp.ability) ?? sp.ability,
     description:
       sp.ability === 'bad-dreams'
-        ? `Récupère ${Math.round(badDreamsLifesteal(stars) * 100)} % des dégâts infligés`
+        ? `Récupère ${Math.round(badDreamsLifesteal(flat ? 1 : stars) * 100)} % des dégâts infligés`
         : capResistText(
             def.description
               .split(' · ')
@@ -730,7 +730,7 @@ export function talentBattle(
     mine.revenge *= boost;
     for (const st of Object.keys(mine.stat) as StatKey[]) mine.stat[st]! *= boost;
   }
-  if (getSpecies(speciesId).ability === 'bad-dreams') mine.lifesteal = badDreamsLifesteal(stars);
+  if (getSpecies(speciesId).ability === 'bad-dreams') mine.lifesteal = badDreamsLifesteal(flat ? 1 : stars);
   if (def.resistCap !== undefined)
     for (const t of Object.keys(mine.resist) as TypeSlug[])
       mine.resist[t] = Math.min(def.resistCap, mine.resist[t]!);

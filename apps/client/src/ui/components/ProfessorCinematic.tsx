@@ -1,5 +1,5 @@
-import { AWAKENING, BATTLE, FUSION, getSpecies, type CinematicId } from '@pokeranch/shared';
-import { useCallback, useEffect, useState } from 'react';
+import { ARENA_TIERS, AWAKENING, BATTLE, FUSION, PVP, getSpecies, type CinematicId } from '@pokeranch/shared';
+import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import { startMusic, stopMusic, syncMusicMute } from '../../audio/music';
 import { isMuted, playCry, setMuted, sfx } from '../../audio/sfx';
 import { artworkUrl } from '../../lib/assets';
@@ -12,7 +12,18 @@ import { useTypewriter } from './useTypewriter';
 const CINEMATIC_MUSIC = '/assets/cinematics/i-did-it.mp3';
 
 /** What is shown next to the Professor while a line is said */
-type Stage = 'none' | 'trio' | 'merge' | 'stars' | 'peak' | 'gauge' | 'pips' | 'badges';
+type Stage =
+  | 'none'
+  | 'trio'
+  | 'merge'
+  | 'stars'
+  | 'peak'
+  | 'gauge'
+  | 'pips'
+  | 'badges'
+  | 'versus'
+  | 'attacks'
+  | 'leagues';
 interface Line {
   text: string;
   stage: Stage;
@@ -22,10 +33,42 @@ interface Line {
 export interface CinematicSubject {
   speciesId: number;
   stars: number;
+  /** The Arena's: three of the player's Pokémon */
+  team?: number[];
 }
 
 function scriptOf(id: CinematicId, s: CinematicSubject): { lines: Line[]; cta: string } {
   const name = getSpecies(s.speciesId).name;
+  if (id === 'arena')
+    return {
+      cta: 'Voir l’Arène PvP',
+      lines: [
+        {
+          text: 'Toutes les arènes vaincues ! Tu n’as plus rien à prouver aux Champions… mais les autres dresseurs, eux, t’attendent.',
+          stage: 'versus',
+        },
+        {
+          text: `Voici l’Arène PvP : du 3 contre 3, et c’est toi qui commandes chaque tour. Choisis bien la place de tes Pokémon, ceux des côtés n’atteignent pas tout le monde !`,
+          stage: 'versus',
+        },
+        {
+          text: `Tout le monde combat au niveau ${PVP.level}, sans étoiles ni éveil : ce qui compte, c’est ta stratégie. Et ${PVP.maxLegendary} seul Légendaire ou Fabuleux par équipe.`,
+          stage: 'versus',
+        },
+        {
+          text: 'Compose une équipe pour attaquer et une pour te défendre. Chaque Pokémon a 2 attaques, classées C, B, A ou S, que tu peux relancer.',
+          stage: 'attacks',
+        },
+        {
+          text: `Gagne des points pour grimper de ligue en ligue et décrocher leurs titres. À la fin de chaque saison les points repartent à zéro, et le premier devient Champion de l’Arène !`,
+          stage: 'leagues',
+        },
+        {
+          text: 'Alors, prêt à défier les meilleurs dresseurs ? Je veux voir ça !',
+          stage: 'versus',
+        },
+      ],
+    };
   if (id === 'fusion')
     return {
       cta: 'Aller à la Collection',
@@ -214,6 +257,54 @@ function CineStage({ stage, subject, id }: { stage: Stage; subject: CinematicSub
     const t = window.setInterval(() => setRank((r) => (r >= AWAKENING.maxRank ? r : r + 1)), 420);
     return () => window.clearInterval(t);
   }, [stage]);
+  if (stage === 'versus')
+    return (
+      <div className="cine-versus">
+        {(subject.team ?? [speciesId]).map((s, k) => (
+          <div key={k} className="cine-card" style={{ animationDelay: `${k * 0.15}s` }}>
+            <PokeSprite id={s} size={84} />
+          </div>
+        ))}
+        <b>VS</b>
+        {[0, 1, 2].map((k) => (
+          <div
+            key={`foe-${k}`}
+            className="cine-card mystery"
+            style={{ animationDelay: `${0.5 + k * 0.15}s` }}
+          >
+            ?
+          </div>
+        ))}
+      </div>
+    );
+  if (stage === 'attacks')
+    return (
+      <div className="cine-versus">
+        {ARENA_TIERS.map((t, k) => (
+          <span
+            key={t}
+            className={`arena-tier tier-${t} cine-card`}
+            style={{ animationDelay: `${k * 0.25}s` }}
+          >
+            {t}
+          </span>
+        ))}
+      </div>
+    );
+  if (stage === 'leagues')
+    return (
+      <div className="cine-versus">
+        {PVP.leagues.map((l, k) => (
+          <span
+            key={l.id}
+            className="league-badge cine-card"
+            style={{ '--lc': l.color, animationDelay: `${k * 0.3}s` } as CSSProperties}
+          >
+            ⚔ {l.name}
+          </span>
+        ))}
+      </div>
+    );
   if (stage === 'trio')
     return (
       <div className="cine-trio">

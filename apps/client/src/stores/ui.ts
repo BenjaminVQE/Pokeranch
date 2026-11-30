@@ -71,6 +71,9 @@ interface UiState {
   /** The player put the fight window away: the auto mode goes on at the same pace and some pages stay open */
   autoHidden: boolean;
   setAutoHidden: (hidden: boolean) => void;
+  /** An Arena fight or its reroll wheel is on screen (nothing pops over it) */
+  arenaBusy: boolean;
+  setArenaBusy: (busy: boolean) => void;
   /** A new version of the game is available: the function that applies it (reloads the page), or null */
   applyUpdate: (() => void) | null;
   setUpdate: (apply: (() => void) | null) => void;
@@ -139,6 +142,8 @@ export const useUi = create<UiState>((set, get) => ({
   setAutoFarm: (autoFarm) => set({ autoFarm, autoHidden: false }),
   autoHidden: false,
   setAutoHidden: (autoHidden) => set({ autoHidden }),
+  arenaBusy: false,
+  setArenaBusy: (arenaBusy) => set({ arenaBusy }),
   crystalToOpen: null,
   setCrystalToOpen: (crystalToOpen) => set({ crystalToOpen }),
   pokedexTarget: null,

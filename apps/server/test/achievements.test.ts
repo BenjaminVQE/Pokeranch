@@ -146,9 +146,12 @@ describe('achievements', () => {
     expect(ACHIEVEMENTS.some((a) => kinds(a) === 3)).toBe(true); // title + money + Balls
     // difficulty: the average number of reward kinds grows with the tier
     const avg = (tier: string) => {
-      // the Legendary-group titles are title-only by design: they are left out of this comparison
+      // the Legendary-group titles and the Arena's are title-only by design: they are left out of this comparison
       const l = ACHIEVEMENTS.filter(
-        (a) => a.tier === tier && !LEGEND_GROUPS.some((g) => `legend-${g.id}` === a.id),
+        (a) =>
+          a.tier === tier &&
+          !a.id.startsWith('arena-') &&
+          !LEGEND_GROUPS.some((g) => `legend-${g.id}` === a.id),
       );
       return l.reduce((s, a) => s + kinds(a), 0) / l.length;
     };

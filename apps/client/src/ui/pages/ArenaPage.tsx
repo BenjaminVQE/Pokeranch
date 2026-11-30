@@ -2,29 +2,43 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   PVP,
   SUPPORTS,
-  arenaSupportsOf,
+  arenaLeague,
+  arenaPoolOf,
   arenaTalent,
   arenaTeamProblem,
+  attackName,
+  attackTier,
+  damageAttack,
+  defaultAttacks,
   getSpecies,
   hasArenaTalent,
+  isSupport,
   type ArenaTeamKind,
-  type SupportId,
 } from '@pokeranch/shared';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { api, ApiError, newIdempotencyKey } from '../../api/client';
 import { useCollection } from '../../api/hooks';
-import type { ArenaState, ArenaTeam, BattleResponse } from '../../api/types';
+import type { ArenaFightView, ArenaState, ArenaTeam } from '../../api/types';
 import { sfx } from '../../audio/sfx';
-import { spriteUrl } from '../../lib/assets';
-import { STATUS_LABEL, statusIconUrl, type StatusIconId } from '../../lib/statusIcons';
+import { STATUS_LABEL, statusIconUrl } from '../../lib/statusIcons';
 import { useUi } from '../../stores/ui';
-import { PokeSprite, TypeDots } from '../components/common';
+import { PokeSprite, TypeBadge, TypeDots } from '../components/common';
+import { ArenaFight } from '../components/ArenaFight';
+import { AttackRoulette } from '../components/AttackRoulette';
+import { LeagueBadge } from '../components/LeagueBadge';
 import { PokemonPicker } from '../components/PokemonPicker';
 
-type Slot = { instanceId: string; speciesId: number; shiny: boolean; support: SupportId | null };
+type Slot = { instanceId: string; speciesId: number; shiny: boolean };
 type Partner = { instanceId: string; speciesId: number; shiny: boolean } | null;
 
 const nf = (n: number) => n.toLocaleString('fr-FR');
+/** « dans 3 j 5 h », « dans 5 h 12 min » */
+const untilText = (iso: string) => {
+  const min = Math.max(0, Math.round((new Date(iso).getTime() - Date.now()) / 60_000));
+  const d = Math.floor(min / 1440);
+  const h = Math.floor((min % 1440) / 60);
+  return d ? `dans ${d} j ${h} h` : `dans ${h} h ${min % 60} min`;
+};
 
 /** Like the World, the Arena opens once every normal Arena is beaten: until then, show how far along the player is */
 export function ArenaPage() {
@@ -76,17 +90,178 @@ const TEAM_LABEL: Record<ArenaTeamKind, { tab: string; hint: string }> = {
   },
 };
 
-/** The status a technique gives, if any */
-const statusOf = (id: SupportId): StatusIconId | null =>
-  SUPPORTS[id].status ?? (SUPPORTS[id].sleep ? 'sleep' : null);
+/** The two attacks of a Pokémon, and the way into their reroll window */
+function Attacks({ speciesId, attacks, tokens }: { speciesId: number; attacks: string[]; tokens: number }) {
+  const [rolling, setRolling] = useState(false);
+  const nothingElse = arenaPoolOf(speciesId).every((id) => attacks.includes(id));
+
+  return (
+    <div className="arena-attacks">
+      {rolling && (
+        <AttackRoulette
+          speciesId={speciesId}
+          attacks={attacks}
+          tokens={tokens}
+          onClose={() => setRolling(false)}
+        />
+      )}
+      {attacks.map((id) => {
+        const tier = attackTier(id);
+        const status = isSupport(id) ? (SUPPORTS[id].status ?? (SUPPORTS[id].sleep ? 'sleep' : null)) : null;
+        const move = isSupport(id) ? null : damageAttack(id);
+        return (
+          <div key={id} className="arena-attack">
+            <span className={`arena-tier tier-${tier}`} title={`Tier ${tier}`}>
+              {tier}
+            </span>
+            <div className="arena-attack-info">
+              <b>
+                {status && (
+                  <img src={statusIconUrl(status)} alt={STATUS_LABEL[status]} width={18} height={18} />
+                )}
+                {attackName(id)}
+              </b>
+              {move ? (
+                <small>
+                  <TypeBadge type={move.type} small /> Puiss. {move.power} · Préc. {move.accuracy}
+                  {move.recharge ? ' · repos ensuite' : ''}
+                  {move.recoil ? ' · contrecoup' : ''}
+                  {move.drop ? ' · baisse ses stats' : ''}
+                </small>
+              ) : (
+                <small>{isSupport(id) ? SUPPORTS[id].description : ''}</small>
+              )}
+            </div>
+          </div>
+        );
+      })}
+      <button
+        className="btn btn-gold small"
+        disabled={nothingElse}
+        title={nothingElse ? 'Ce Pokémon n’a pas d’autre attaque à apprendre' : undefined}
+        onClick={() => setRolling(true)}
+      >
+        🎲 Relancer les attaques
+      </button>
+    </div>
+  );
+}
+
+/** What there is to play for: the week's league, the tokens, the titles */
+function LeagueCard({
+  points,
+  tokens,
+  best,
+  endsAt,
+}: {
+  points: number;
+  tokens: number;
+  best: number;
+  endsAt: string;
+}) {
+  const { league, next } = arenaLeague(points);
+  const from = league?.points ?? 0;
+  const earned = PVP.leagues.filter((l) => best >= l.points);
+  return (
+    <div className="arena-box league-card">
+      <div className="league-line">
+        {league ? <LeagueBadge points={points} /> : <b>Pas encore de ligue cette semaine</b>}
+        <span className="arena-tokens" title="Gagnés en combat, ils paient des rerolls">
+          🎟 <b>{tokens}</b> jeton{tokens > 1 ? 's' : ''}
+        </span>
+      </div>
+      {next && (
+        <>
+          <div className="league-bar">
+            <i
+              style={{
+                width: `${Math.max(0, Math.min(100, ((points - from) / (next.points - from)) * 100))}%`,
+                background: next.color,
+              }}
+            />
+          </div>
+          <small>
+            Encore {nf(next.points - points)} point{next.points - points > 1 ? 's' : ''} pour la ligue{' '}
+            {next.name}.
+          </small>
+        </>
+      )}
+      <small>
+        Points remis à zéro <b>{untilText(endsAt)}</b> ; le 1er devient alors Champion de l’Arène.
+      </small>
+      <small>
+        Chaque ligue atteinte donne un titre, gardé pour toujours
+        {earned.length ? ` (obtenus : ${earned.map((l) => l.name).join(', ')})` : ''}. Combat joué jusqu’au
+        bout : {PVP.tokens.win} jetons si tu gagnes, {PVP.tokens.loss} sinon.
+      </small>
+    </div>
+  );
+}
+
+/** The week's ranking, league by league (the player's own is shown first) */
+function LeagueRanking({
+  ranking,
+  points,
+  onProfile,
+}: {
+  ranking: ArenaState['ranking'];
+  points: number;
+  onProfile: (id: string) => void;
+}) {
+  const [chosen, setChosen] = useState<string | null>(null);
+  const shown = chosen ?? arenaLeague(points).league?.id ?? PVP.leagues[0]!.id;
+  const list = ranking.leagues[shown] ?? [];
+  const mine = ranking.me;
+  return (
+    <>
+      <div className="arena-tabs league-tabs">
+        {PVP.leagues.map((l) => (
+          <button
+            key={l.id}
+            className={`btn btn-ghost small ${shown === l.id ? 'on' : ''}`}
+            style={{ '--lc': l.color } as CSSProperties}
+            aria-pressed={shown === l.id}
+            onClick={() => setChosen(l.id)}
+          >
+            {l.name} · {ranking.leagues[l.id]?.length ?? 0}
+          </button>
+        ))}
+      </div>
+      {list.length === 0 && <p className="hint">Personne dans cette ligue cette semaine.</p>}
+      {list.map((r) => (
+        <div
+          key={r.user.id}
+          className={`rank-row ${r.rank <= 3 ? `top-${r.rank}` : ''} ${r.user.id === mine?.user.id ? 'me' : ''}`}
+        >
+          <span className="rank">{r.rank}</span>
+          <button className="link" onClick={() => onProfile(r.user.id)}>
+            {r.user.pseudo}
+          </button>
+          <span className="arena-points">{nf(r.points)} pts</span>
+        </div>
+      ))}
+      {mine &&
+        !list.some((r) => r.user.id === mine.user.id) &&
+        arenaLeague(mine.points).league?.id === shown && (
+          <p className="hint">
+            Toi : {mine.rank}ᵉ avec {nf(mine.points)} points.
+          </p>
+        )}
+    </>
+  );
+}
 
 /** One of the two teams: its draft, saved with its own button */
 function TeamEditor({
   kind,
   saved,
   other,
+  movesets,
+  tokens,
   onDirty,
 }: {
+  movesets: ArenaState['movesets'];
+  tokens: number;
   kind: ArenaTeamKind;
   saved: ArenaTeam;
   /** The other team, as saved (it can be copied) */
@@ -108,8 +283,8 @@ function TeamEditor({
   }, [version]);
 
   const dirty =
-    JSON.stringify([team.map((m) => [m.instanceId, m.support]), partner?.instanceId ?? null]) !==
-    JSON.stringify([saved.team.map((m) => [m.instanceId, m.support]), saved.partner?.instanceId ?? null]);
+    JSON.stringify([team.map((m) => m.instanceId), partner?.instanceId ?? null]) !==
+    JSON.stringify([saved.team.map((m) => m.instanceId), saved.partner?.instanceId ?? null]);
   useEffect(() => onDirty(dirty), [dirty, onDirty]);
   const problem = arenaTeamProblem(team);
 
@@ -118,7 +293,7 @@ function TeamEditor({
     try {
       await api.post('/api/arena/team', {
         kind,
-        team: team.map((m) => ({ instanceId: m.instanceId, support: m.support })),
+        team: team.map((m) => ({ instanceId: m.instanceId })),
         partnerInstanceId: partner?.instanceId ?? null,
       });
       sfx.coin(4);
@@ -173,36 +348,11 @@ function TeamEditor({
                 <b>{s.name}</b>
               </button>
               <TypeDots types={s.types} />
-              <select
-                className="light-input"
-                value={m.support ?? ''}
-                onChange={(e) => {
-                  const support = (e.target.value || null) as SupportId | null;
-                  setTeam(team.map((x, k) => (k === i ? { ...x, support } : x)));
-                }}
-              >
-                <option value="">Aucune technique</option>
-                {arenaSupportsOf(m.speciesId).map((id) => {
-                  const by = team.find(
-                    (x, k) => k !== i && x.support && SUPPORTS[x.support].family === SUPPORTS[id].family,
-                  );
-                  return (
-                    <option key={id} value={id} disabled={!!by}>
-                      {SUPPORTS[id].name}
-                      {by ? ` (déjà prise par ${getSpecies(by.speciesId).name})` : ''}
-                    </option>
-                  );
-                })}
-              </select>
-              {m.support && statusOf(m.support) && (
-                <span className="arena-status">
-                  <img src={statusIconUrl(statusOf(m.support)!)} alt="" width={34} height={34} />
-                  {STATUS_LABEL[statusOf(m.support)!]}
-                </span>
-              )}
-              <small className="arena-desc">
-                {m.support ? SUPPORTS[m.support].description : 'Il attaque à chaque tour'}
-              </small>
+              <Attacks
+                speciesId={m.speciesId}
+                attacks={movesets[m.speciesId] ?? defaultAttacks(m.speciesId)}
+                tokens={tokens}
+              />
               <div className="arena-moves">
                 <button className="btn btn-ghost small" disabled={i === 0} onClick={() => move(i, -1)}>
                   ◀
@@ -251,14 +401,8 @@ function TeamEditor({
           onPick={(m) => {
             const next = [...team];
             const slot = { instanceId: m.id, speciesId: m.speciesId, shiny: m.isShiny };
-            // (a technique stays only if the new Pokémon knows it too)
-            const kept = next[picking]?.support;
-            if (picking < next.length)
-              next[picking] = {
-                ...slot,
-                support: kept && arenaSupportsOf(m.speciesId).includes(kept) ? kept : null,
-              };
-            else next.push({ ...slot, support: null });
+            if (picking < next.length) next[picking] = slot;
+            else next.push(slot);
             setTeam(next);
             setPicking(null);
           }}
@@ -283,7 +427,9 @@ function TeamEditor({
 
 function Arena({ data }: { data: ArenaState }) {
   const qc = useQueryClient();
-  const { toast, setBattle, battle, setProfile } = useUi();
+  const { toast, setProfile } = useUi();
+  // The fight window: open when a fight starts or is taken up again; its fight is kept until its result is read
+  const [fighting, setFighting] = useState<ArenaFightView | null>(null);
   const [tab, setTab] = useState<ArenaTeamKind>('attack');
   const [attackDirty, setAttackDirty] = useState(false);
   const [, setDefenseDirty] = useState(false);
@@ -292,12 +438,12 @@ function Arena({ data }: { data: ArenaState }) {
   const fight = async (opponent: ArenaState['opponents'][number]) => {
     setBusy(true);
     try {
-      const res = await api.post<BattleResponse>('/api/arena/attack', {
+      const res = await api.post<{ fight?: ArenaFightView }>('/api/arena/attack', {
         opponentId: opponent.userId,
         idempotencyKey: newIdempotencyKey(),
       });
-      for (const m of [...res.player, ...res.enemy]) new Image().src = spriteUrl(m.speciesId, !!m.shiny);
-      setBattle({ data: res, intro: `Tu défies ${opponent.pseudo} !`, enemyName: opponent.pseudo });
+      if (res.fight) setFighting(res.fight);
+      await qc.invalidateQueries({ queryKey: ['arena'] });
     } catch (e) {
       sfx.error();
       toast(e instanceof ApiError ? e.message : 'Erreur réseau', 'error');
@@ -315,8 +461,10 @@ function Arena({ data }: { data: ArenaState }) {
       </h2>
       <p className="hint">
         Tout le monde au niveau {PVP.level}, sans étoiles ni éveil, avec les stats de base de l’espèce.{' '}
-        {PVP.maxLegendary} Légendaire ou Fabuleux au maximum. Une équipe pour attaquer, une pour te défendre.
+        {PVP.maxLegendary} Légendaire ou Fabuleux au maximum. Combats à 3 contre 3 : tu joues tes tours en
+        attaque, la défense d’un joueur est jouée par l’ordinateur.
       </p>
+      <LeagueCard points={data.points} tokens={data.tokens} best={data.best} endsAt={data.weekEndsAt} />
       <div className="arena-score">
         <span>
           <b>{nf(data.points)}</b> points cette semaine
@@ -328,6 +476,28 @@ function Arena({ data }: { data: ArenaState }) {
           <b>{data.attacksLeft}</b>/{PVP.attacksPerDay} attaques aujourd’hui
         </span>
       </div>
+
+      {data.fight && !fighting && (
+        <section className="arena-box arena-resume">
+          <b>Un combat contre {data.fight.opponent} t’attend</b>
+          <button className="btn btn-gold" onClick={() => setFighting(data.fight)}>
+            Reprendre le combat
+          </button>
+        </section>
+      )}
+      {fighting && (
+        <ArenaFight
+          fight={fighting}
+          onLeave={() => {
+            setFighting(null);
+            void qc.invalidateQueries({ queryKey: ['arena'] });
+          }}
+          onOver={() => {
+            setFighting(null);
+            for (const k of ['arena', 'player']) void qc.invalidateQueries({ queryKey: [k] });
+          }}
+        />
+      )}
 
       <section className="arena-box">
         <h3>Mes équipes</h3>
@@ -345,10 +515,24 @@ function Arena({ data }: { data: ArenaState }) {
         </div>
         {/* both stay mounted: switching tabs loses nothing of a draft */}
         <div hidden={tab !== 'attack'}>
-          <TeamEditor kind="attack" saved={data.attack} other={data.defense} onDirty={setAttackDirty} />
+          <TeamEditor
+            kind="attack"
+            saved={data.attack}
+            other={data.defense}
+            movesets={data.movesets}
+            tokens={data.tokens}
+            onDirty={setAttackDirty}
+          />
         </div>
         <div hidden={tab !== 'defense'}>
-          <TeamEditor kind="defense" saved={data.defense} other={data.attack} onDirty={setDefenseDirty} />
+          <TeamEditor
+            kind="defense"
+            saved={data.defense}
+            other={data.attack}
+            movesets={data.movesets}
+            tokens={data.tokens}
+            onDirty={setDefenseDirty}
+          />
         </div>
       </section>
 
@@ -370,7 +554,10 @@ function Arena({ data }: { data: ArenaState }) {
             </div>
             <div className="arena-foes">
               {o.team.map((m, i) => (
-                <PokeSprite key={i} id={m.speciesId} shiny={m.shiny} size={48} />
+                <span key={i} className="arena-foe">
+                  <PokeSprite id={m.speciesId} shiny={m.shiny} size={48} />
+                  <TypeDots types={getSpecies(m.speciesId).types} />
+                </span>
               ))}
               {o.partner && (
                 <small title={arenaTalent(o.partner.speciesId).description}>
@@ -380,7 +567,7 @@ function Arena({ data }: { data: ArenaState }) {
             </div>
             <button
               className="btn btn-red small"
-              disabled={busy || !!battle || !ready || attackDirty || data.attacksLeft <= 0}
+              disabled={busy || !!data.fight || !ready || attackDirty || data.attacksLeft <= 0}
               title={attackDirty ? 'Enregistre d’abord ton équipe d’attaque' : undefined}
               onClick={() => void fight(o)}
             >
@@ -389,34 +576,18 @@ function Arena({ data }: { data: ArenaState }) {
           </div>
         ))}
         <p className="hint">
-          Victoire : +{PVP.points.win} points. Défaite : {PVP.points.loss} points. Une attaque réussie contre
-          toi : {PVP.points.beaten} points, repoussée : +{PVP.points.defended}.
+          Victoire : +{PVP.points.win} points. Défaite (ou combat abandonné, ou non terminé en{' '}
+          {PVP.fightMinutes} minutes) : {PVP.leagues.map((l) => `−${l.loss} en ${l.name}`).join(', ')}. Une
+          attaque réussie contre toi : {PVP.points.beaten} points, repoussée : +{PVP.points.defended}.
         </p>
       </section>
 
       <section className="arena-box">
-        <h3>Classement de la semaine</h3>
-        <p className="hint">
-          Les {PVP.podium} premiers de la semaine gagnent le titre « Champion de l’Arène ».
-        </p>
-        {data.ranking.top.length === 0 && <p className="hint">Aucun combat cette semaine.</p>}
-        {data.ranking.top.map((r) => (
-          <div
-            key={r.user.id}
-            className={`rank-row ${r.rank <= PVP.podium ? `top-${r.rank}` : ''} ${r.user.id === data.ranking.me?.user.id ? 'me' : ''}`}
-          >
-            <span className="rank">{r.rank}</span>
-            <button className="link" onClick={() => setProfile(r.user.id)}>
-              {r.user.pseudo}
-            </button>
-            <span className="arena-points">{nf(r.points)} pts</span>
-          </div>
-        ))}
-        {data.ranking.me && data.ranking.me.rank > data.ranking.top.length && (
-          <p className="hint">
-            Toi : {data.ranking.me.rank}ᵉ avec {nf(data.ranking.me.points)} points.
-          </p>
+        <h3>Classement des ligues</h3>
+        {data.unranked && (
+          <p className="hint">Compte admin : tes combats ne comptent pas dans le classement.</p>
         )}
+        <LeagueRanking ranking={data.ranking} points={data.points} onProfile={setProfile} />
       </section>
     </div>
   );

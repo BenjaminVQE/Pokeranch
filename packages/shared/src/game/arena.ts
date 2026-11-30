@@ -3,8 +3,6 @@
  * level, without stars nor awakening, with their own base stats; the partner's talent counts at its base strength.
  */
 import { getSpecies } from '../data';
-import supportsJson from '../data/arena-supports.json';
-import { SUPPORTS, type SupportId } from './arena-supports';
 import type { SideMods, Weather } from './talents';
 import { talentBattle, talentOf } from './talents';
 
@@ -14,18 +12,36 @@ export const PVP = {
   /** Legendary and Fabuleux Pokémon allowed in a team */
   maxLegendary: 1,
   attacksPerDay: 5,
-  /** Weekly points: what an attack gives or takes, and what the defender gets. A score never goes under 0. */
-  points: { win: 20, loss: -10, defended: 8, beaten: -8 },
-  /** The first ones of a week (with points) get the title */
-  podium: 3,
+  /** A fight not finished after this long counts as a defeat */
+  fightMinutes: 15,
+  /** Weekly points: what a won attack gives, and what the defender gets. A lost attack takes more the higher the league
+   * (`loss` below). A score never goes under 0. */
+  points: { win: 20, defended: 8, beaten: -8 },
   /** How many opponents are offered */
   opponents: 3,
+  /** Arena tokens of a fight played to its end (none when it is given up or left): they pay rerolls */
+  tokens: { win: 3, loss: 1 },
+  /** The leagues of the week, by its points */
+  leagues: [
+    // (`loss`: points a lost attack takes from a player of this league)
+    { id: 'bronze', name: 'Bronze', points: 1, color: '#d08b52', loss: 10 },
+    { id: 'silver', name: 'Argent', points: 100, color: '#cbd5e1', loss: 15 },
+    { id: 'gold', name: 'Or', points: 250, color: '#facc15', loss: 20 },
+    { id: 'master', name: 'Maître', points: 450, color: '#c084fc', loss: 25 },
+  ],
 } as const;
 
-const learnt = supportsJson as Record<string, string>;
-/** The support techniques this species can use */
-export const arenaSupportsOf = (speciesId: number): SupportId[] =>
-  (learnt[speciesId]?.split(' ') ?? []) as SupportId[];
+/** What a lost attack takes from a player with these points */
+export const arenaLoss = (points: number) => arenaLeague(points).league?.loss ?? PVP.leagues[0].loss;
+
+/** The league these points of the week give (null: not in one yet), and the next one */
+export function arenaLeague(points: number) {
+  const reached = PVP.leagues.filter((l) => points >= l.points);
+  return {
+    league: reached[reached.length - 1] ?? null,
+    next: PVP.leagues.find((l) => points < l.points) ?? null,
+  };
+}
 
 /** The two teams of a player */
 export type ArenaTeamKind = 'attack' | 'defense';
@@ -34,17 +50,12 @@ export const isArenaLegend = (speciesId: number) =>
   ['legendary', 'mythical'].includes(getSpecies(speciesId).rarity);
 
 /** What stops a team from being used in the Arena (null: nothing) */
-export function arenaTeamProblem(team: { speciesId: number; support: SupportId | null }[]): string | null {
+export function arenaTeamProblem(team: { speciesId: number }[]): string | null {
   if (team.length !== PVP.teamSize) return `Il faut ${PVP.teamSize} Pokémon.`;
   if (new Set(team.map((m) => m.speciesId)).size !== team.length)
     return 'Chaque Pokémon doit être d’une espèce différente.';
   if (team.filter((m) => isArenaLegend(m.speciesId)).length > PVP.maxLegendary)
     return `${PVP.maxLegendary} Légendaire ou Fabuleux au maximum par équipe.`;
-  const wrong = team.find((m) => m.support !== null && !arenaSupportsOf(m.speciesId).includes(m.support));
-  if (wrong) return `${getSpecies(wrong.speciesId).name} ne connaît pas cette technique.`;
-  const families = team.flatMap((m) => (m.support ? [SUPPORTS[m.support].family] : []));
-  if (new Set(families).size !== families.length)
-    return 'Chaque effet de soutien (sommeil, paralysie, soin…) ne se prend qu’une fois par équipe.';
   return null;
 }
 

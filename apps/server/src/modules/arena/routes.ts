@@ -1,10 +1,10 @@
 import type { FastifyInstance } from 'fastify';
-import { arenaAttackSchema, arenaTeamSchema } from '@pokeranch/shared';
+import { arenaAttackSchema, arenaRerollSchema, arenaTeamSchema, arenaTurnSchema } from '@pokeranch/shared';
 import { assertModeOpen } from '../../lib/modes';
 import { GameError } from '../../lib/errors';
 import { requireAuth } from '../../lib/session';
 import { worldAccess } from '../world/service';
-import { attack, getArenaState, setArenaTeam } from './service';
+import { attack, forfeit, getArenaState, playTurn, reroll, setArenaTeam } from './service';
 
 export async function arenaRoutes(app: FastifyInstance) {
   app.addHook('preHandler', requireAuth);
@@ -20,6 +20,15 @@ export async function arenaRoutes(app: FastifyInstance) {
     return setArenaTeam(req.userId, arenaTeamSchema.parse(req.body));
   });
   app.post(
+    '/api/arena/reroll',
+    { config: { rateLimit: { max: 40, timeWindow: '1 minute' } } },
+    async (req) => {
+      await assertModeOpen(req.userId, 'arena');
+      const { speciesId, keep, pay, idempotencyKey } = arenaRerollSchema.parse(req.body);
+      return reroll(req.userId, speciesId, keep, idempotencyKey, pay);
+    },
+  );
+  app.post(
     '/api/arena/attack',
     { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } },
     async (req) => {
@@ -28,4 +37,14 @@ export async function arenaRoutes(app: FastifyInstance) {
       return attack(req.userId, opponentId, idempotencyKey);
     },
   );
+  app.post(
+    '/api/arena/turn',
+    { config: { rateLimit: { max: 120, timeWindow: '1 minute' } } },
+    async (req) => {
+      await assertModeOpen(req.userId, 'arena');
+      const { turn, actions } = arenaTurnSchema.parse(req.body);
+      return playTurn(req.userId, turn, actions);
+    },
+  );
+  app.post('/api/arena/forfeit', async (req) => forfeit(req.userId));
 }

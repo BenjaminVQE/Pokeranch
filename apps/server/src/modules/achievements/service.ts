@@ -67,10 +67,21 @@ export async function computeAchievementStats(userId: string): Promise<Achieveme
     .select({ n: count() })
     .from(battles)
     .where(and(eq(battles.userId, userId), eq(battles.winner, 0)));
-  const [podiums] = await db
-    .select({ n: count() })
+  const [arena] = await db
+    .select({ best: max(arenaScores.points) })
     .from(arenaScores)
-    .where(and(eq(arenaScores.userId, userId), eq(arenaScores.podium, true)));
+    .where(eq(arenaScores.userId, userId));
+  // (the week closed last: its first one holds the champion's title)
+  const [champion] = await db
+    .select({ id: arenaScores.userId })
+    .from(arenaScores)
+    .where(
+      and(
+        eq(arenaScores.userId, userId),
+        eq(arenaScores.podium, true),
+        sql`${arenaScores.week} = (select max(week) from arena_scores where closed)`,
+      ),
+    );
   const [chat] = await db
     .select({ n: count() })
     .from(chatMessages)
@@ -98,7 +109,8 @@ export async function computeAchievementStats(userId: string): Promise<Achieveme
     awakened: awake?.some ?? 0,
     awakenedMax: awake?.last ?? 0,
     tower: pve?.towerMaxFloor ?? 0,
-    arenaPodiums: podiums?.n ?? 0,
+    arenaBest: arena?.best ?? 0,
+    arenaChampion: champion ? 1 : 0,
     chatMessages: chat?.n ?? 0,
     // Discord ids are long numbers; development logins are `dev:name` and tests `test:…`
     discordLinked: /^\d{15,25}$/.test(account?.discordId ?? '') || Boolean(discordLink),

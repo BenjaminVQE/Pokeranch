@@ -25,6 +25,7 @@ import {
   wallets,
 } from '../../db/schema';
 import { cosmeticsOf } from '../achievements/service';
+import { weekPoints } from '../arena/service';
 import { GameError } from '../../lib/errors';
 import { getRanks } from '../leaderboard/service';
 
@@ -182,6 +183,7 @@ export async function getProfile(userId: string) {
       pokedollarsEarned: wallet?.earned ?? 0,
     },
     ranks: await getRanks(userId),
+    arenaPoints: await weekPoints(userId),
   };
 }
 

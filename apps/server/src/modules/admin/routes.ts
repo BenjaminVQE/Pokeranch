@@ -16,6 +16,8 @@ import {
 import { requireAuth } from '../../lib/session';
 import { GameError } from '../../lib/errors';
 import { requireAdmin, logAdmin } from './access';
+import { currentSeason, setSeasonEnd } from '../arena/season';
+import { arenaAttacksOf, giveArenaAttacks } from '../arena/service';
 import { randomUUID } from 'node:crypto';
 import { adminLinkReferral } from '../referral/service';
 import {
@@ -295,7 +297,31 @@ export async function adminRoutes(app: FastifyInstance) {
     await logAdmin(req.userId, 'tower_settings', null, { reset: true });
     return { tuning: TOWER_TUNING_DEFAULT, defaults: TOWER_TUNING_DEFAULT };
   });
-  // What players use (pages opened, actions done), over the last days
+  // The PvP Arena: when the ranking starts again, and attacks given back
+  app.get('/api/admin/settings/arena', async () => currentSeason());
+  app.post('/api/admin/settings/arena', async (req) => {
+    const b = z
+      .object({ endsAt: z.string().datetime(), days: z.number().int().min(1).max(60) })
+      .parse(req.body);
+    const endsAt = new Date(b.endsAt);
+    if (endsAt.getTime() <= Date.now()) throw new GameError(400, 'La remise à zéro doit être dans le futur.');
+    const next = await setSeasonEnd(endsAt, b.days, req.userId);
+    await logAdmin(req.userId, 'arena_settings', null, b);
+    return next;
+  });
+  app.post('/api/admin/arena/attacks', async (req) => {
+    const r = await giveArenaAttacks(null, null);
+    await logAdmin(req.userId, 'arena_attacks', null, { everybody: true, players: r.players });
+    return r;
+  });
+  app.get('/api/admin/players/:id/arena-attacks', async (req) => arenaAttacksOf(id.parse(req.params).id));
+  app.post('/api/admin/players/:id/arena-attacks', async (req) => {
+    const target = id.parse(req.params).id;
+    const { amount } = z.object({ amount: z.number().int().min(1).max(20).nullable() }).parse(req.body);
+    const r = await giveArenaAttacks(target, amount);
+    await logAdmin(req.userId, 'arena_attacks', { id: target, pseudo: '' }, { amount });
+    return r;
+  });
   // How the players beat the Arenas: who won fights, then the teams and partners of the fights of one player
   app.get('/api/admin/gym-clears/players', async (req) => {
     const q = z

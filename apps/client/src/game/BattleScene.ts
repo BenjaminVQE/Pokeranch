@@ -14,7 +14,7 @@ import { playCry, sfx } from '../audio/sfx';
 import { backgroundUrl, spriteUrl } from '../lib/assets';
 import { burst, ensureFxTextures, hex } from './fx';
 import { STATUS_LABEL, statusIconUrl, type StatusIconId } from '../lib/statusIcons';
-import { SUPPORTS, type ResidualCause, type Status, type Weather } from '@pokeranch/shared';
+import type { Status, Weather } from '@pokeranch/shared';
 
 const WEATHER_START: Record<Weather, string> = {
   sun: 'Le soleil brille intensément !',
@@ -24,9 +24,7 @@ const WEATHER_START: Record<Weather, string> = {
 };
 const STATUS_TEXT: Record<Status, string> = { par: 'paralysé', brn: 'brûlé', psn: 'empoisonné' };
 const STATUS_COLOR: Record<Status, number> = { par: 0xfacc15, brn: 0xf97316, psn: 0xa855f7 };
-const RESIDUAL_TEXT: Record<ResidualCause, (n: string) => string> = {
-  seed: (n) => `Vampigraine draine ${n} !`,
-  rocks: (n) => `Des pierres pointues blessent ${n} !`,
+const RESIDUAL_TEXT: Record<Status | Weather | 'reflect' | 'recoil', (n: string) => string> = {
   reflect: (n) => `${n} est blessé par le contre-coup !`,
   recoil: (n) => `${n} est blessé par le contrecoup de Lutte !`,
   psn: (n) => `${n} souffre du poison !`,
@@ -516,26 +514,8 @@ export class BattleScene extends Phaser.Scene {
           this.time.delayedCall(350 / this.d.speed.value, () => v.sprite?.clearTint());
         }
         this.setBadge(e.side, e.status);
-        this.say(`${name} est ${e.bad ? 'gravement ' : ''}${STATUS_TEXT[e.status]} !`);
+        this.say(`${name} est ${STATUS_TEXT[e.status]} !`);
         await this.wait(800);
-        break;
-      }
-      case 'asleep': {
-        const v = this.views[e.side]!;
-        const name = getSpecies(this.mon(e.side, v.slot).speciesId).name;
-        this.setBadge(e.side, e.woke ? null : 'sleep');
-        this.say(e.woke ? `${name} se réveille !` : `${name} dort…`);
-        await this.wait(700);
-        break;
-      }
-      case 'support': {
-        const v = this.views[e.side]!;
-        const name = getSpecies(this.mon(e.side, v.slot).speciesId).name;
-        if (v.sprite) burst(this, v.sprite.x, v.sprite.y, [0x93c5fd, 0xffffff], 16, 200);
-        sfx.click();
-        this.say(`${name} utilise ${SUPPORTS[e.support].name} !${e.missed ? ' Mais cela échoue…' : ''}`);
-        if (SUPPORTS[e.support].sleep && !e.missed) this.setBadge(1 - e.side, 'sleep');
-        await this.wait(900);
         break;
       }
       case 'fullpara': {
@@ -575,15 +555,11 @@ export class BattleScene extends Phaser.Scene {
         if (v.sprite) burst(this, v.sprite.x, v.sprite.y, [0x4ade80, 0xffffff], 14, 180);
         this.setHp(v, e.hp, true);
         this.say(
-          e.cause === 'seed'
-            ? `${name} récupère les PV drainés !`
-            : e.cause === 'recover'
-              ? `${name} se soigne !`
-              : e.cause === 'drain'
-                ? `${name} récupère des PV en frappant !`
-                : e.cause === 'regen'
-                  ? `${name} récupère un peu de PV !`
-                  : `${name} puise dans ses dernières forces !`,
+          e.cause === 'drain'
+            ? `${name} récupère des PV en frappant !`
+            : e.cause === 'regen'
+              ? `${name} récupère un peu de PV !`
+              : `${name} puise dans ses dernières forces !`,
         );
         await this.wait(650);
         break;

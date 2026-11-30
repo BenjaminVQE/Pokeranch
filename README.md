@@ -165,11 +165,16 @@ Calculées automatiquement à l'import à partir des **stats propres** de chaque
 ### 3.5 bis Arène PvP
 
 - Ouverte comme le Monde : après toutes les arènes normales.
+- **Combat en 3 contre 3, joué tour par tour** par l'attaquant (attaque et cible de chacun) ; la défense est jouée par l'ordinateur. Pas de mode auto. Le combat est gardé sur le serveur : on peut le reprendre, et il compte comme une défaite s'il est abandonné ou non terminé en 15 minutes. **Portée selon la place** (comme les combats triples) : au milieu on atteint les 3 adversaires, sur les côtés celui d'en face et celui du milieu (sinon le plus proche encore debout). Les attaques « de zone » touchent tous ceux à portée (dégâts ×0,75). Moteur : `packages/shared/src/battle/arena3.ts`.
 - Combats entre joueurs sans être connectés en même temps : chacun compose une **équipe d'attaque** et une **équipe de défense** (les deux sont demandées pour attaquer).
 - **Contenu normalisé** : niveau 50, sans étoiles ni éveil, stats de base de l'espèce ; talent du partenaire à sa puissance de base (ni étoiles, ni bonus de rareté).
 - Équipe de 3 espèces différentes, **1 Légendaire ou Fabuleux au maximum**.
-- Une **technique de soutien** par Pokémon, **parmi celles que son espèce apprend dans les jeux**, avec les valeurs des jeux (boosts ×1,5 ou ×2, précisions réelles). Un seul effet de même famille par équipe (sommeil, paralysie, soin…). Liste : `packages/shared/src/game/arena-supports.ts` ; données par espèce : `scripts/build-arena-supports.ts`.
-- 5 attaques par jour (un même adversaire une fois par jour), classement hebdomadaire, titre « Champion de l'Arène » pour les 3 premiers.
+- **2 attaques par Pokémon**, propres à l'espèce pour chaque joueur, tirées de ce qu'elle apprend dans les jeux (attaques de dégâts et de statut), classées **C / B / A / S**. Au départ : une attaque B et une C au plus (`defaultAttacks`). **Reroll payant** en ₽ : les deux (8 000), ou une seule en gardant l'autre (plus cher selon son tier). Chances 60 / 31 / 8 / 1 %. Réglages : `REROLL` dans `packages/shared/src/game/arena-attacks.ts` ; données : `scripts/build-arena-attacks.ts`.
+- 5 attaques par jour (un même adversaire une fois par jour), classement remis à zéro à la fin de la saison (une semaine, le lundi à minuit, tant qu'un admin ne règle pas autre chose : Admin > Réglages, avec « redonner les attaques »).
+- **Points** : victoire +20 ; défaite −10 en Bronze, −15 en Argent, −20 en Or, −25 en Maître (jamais sous 0) ; défense réussie +8, perdue −8.
+- **Ligues de la semaine** (Bronze 1, Argent 100, Or 250, Maître 450 points) : un classement par ligue, la ligue affichée sur le profil.
+- **Jetons d'arène** : 3 par victoire, 1 par défaite (rien en cas d'abandon) ; ils paient les rerolls (10 les deux attaques, plus selon le tier gardé).
+- **Titres** : un par ligue atteinte (permanent) ; le 1er de la semaine porte en plus « Champion de l'Arène » jusqu'au classement suivant (l'ancien champion le perd).
 - Réglages : `PVP` et `SUPPORTS` dans `packages/shared/src/game/arena.ts`.
 
 ### 3.6 PvE

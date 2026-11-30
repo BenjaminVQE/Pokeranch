@@ -665,6 +665,7 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
           <RaidAttempts id={id} act={act} />
           <MineDigs id={id} act={act} />
           <FinishWorks id={id} act={act} />
+          <ArenaAttacks id={id} act={act} />
           <h5>
             Badges d'arène ({p.gymBadges} / {p.maxBadges})
           </h5>
@@ -1335,6 +1336,136 @@ function MineDigs({
   );
 }
 
+/** The PvP Arena attacks of one player today, and a way to give them back */
+function ArenaAttacks({
+  id,
+  act,
+}: {
+  id: string;
+  act: (fn: () => Promise<unknown>, ok: string) => Promise<void>;
+}) {
+  const qc = useQueryClient();
+  const { data } = useQuery({
+    queryKey: ['admin-arena-attacks', id],
+    queryFn: () => api.get<{ used: number; perDay: number }>(`/api/admin/players/${id}/arena-attacks`),
+  });
+  const give = (amount: number | null, ok: string) =>
+    void act(async () => {
+      await api.post(`/api/admin/players/${id}/arena-attacks`, { amount });
+      await qc.invalidateQueries({ queryKey: ['admin-arena-attacks', id] });
+    }, ok);
+  return (
+    <>
+      <h5>
+        Arène PvP : {data ? `${data.used} / ${data.perDay} attaques utilisées aujourd’hui` : 'attaques'}
+      </h5>
+      <div className="admin-actions">
+        <button
+          className="btn btn-ghost small"
+          disabled={!data?.used}
+          onClick={() => give(1, '1 attaque redonnée')}
+        >
+          Redonner 1 attaque
+        </button>
+        <button
+          className="btn btn-red small"
+          disabled={!data?.used}
+          onClick={() => give(null, 'Attaques du jour redonnées')}
+        >
+          Tout redonner
+        </button>
+      </div>
+    </>
+  );
+}
+
+/** When the PvP Arena's ranking starts again, and attacks given back to everybody */
+function ArenaCard() {
+  const qc = useQueryClient();
+  const toast = useUi((s) => s.toast);
+  const { data } = useQuery({
+    queryKey: ['admin-settings-arena'],
+    queryFn: () => api.get<{ endsAt: string; days: number }>('/api/admin/settings/arena'),
+  });
+  // The field of the browser works in local time
+  const local = (iso: string) => {
+    const d = new Date(iso);
+    return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+  };
+  const [draft, setDraft] = useState<{ end: string; days: number } | null>(null);
+  useEffect(() => {
+    if (data && !draft) setDraft({ end: local(data.endsAt), days: data.days });
+  }, [data, draft]);
+  if (!data || !draft) return <div className="settings-card">Chargement…</div>;
+  const send = async (fn: () => Promise<unknown>, ok: string) => {
+    try {
+      await fn();
+      toast(ok, 'success');
+      setDraft(null);
+      await qc.invalidateQueries({ queryKey: ['admin-settings-arena'] });
+      await qc.invalidateQueries({ queryKey: ['arena'] });
+      await qc.invalidateQueries({ queryKey: ['admin-log'] });
+    } catch (e) {
+      toast(err(e), 'error');
+    }
+  };
+  return (
+    <div className="settings-card admin-panel">
+      <h4>⚔ Arène PvP : saison du classement</h4>
+      <p className="hint">
+        À la remise à zéro, les points repartent à zéro et le 1er devient Champion de l’Arène. Les saisons
+        suivantes durent le nombre de jours indiqué.
+      </p>
+      <div className="admin-row">
+        <label>
+          Prochaine remise à zéro
+          <input
+            type="datetime-local"
+            value={draft.end}
+            onChange={(e) => setDraft({ ...draft, end: e.target.value })}
+          />
+        </label>
+        <label>
+          Durée des saisons suivantes (jours)
+          <input
+            type="number"
+            min={1}
+            max={60}
+            value={draft.days}
+            onChange={(e) => setDraft({ ...draft, days: Number(e.target.value) })}
+          />
+        </label>
+      </div>
+      <div className="admin-actions">
+        <button
+          className="btn btn-red small"
+          disabled={!draft.end}
+          onClick={() =>
+            void send(
+              () =>
+                api.post('/api/admin/settings/arena', {
+                  endsAt: new Date(draft.end).toISOString(),
+                  days: draft.days,
+                }),
+              'Saison enregistrée.',
+            )
+          }
+        >
+          Enregistrer
+        </button>
+        <button
+          className="btn btn-blue small"
+          onClick={() =>
+            void send(() => api.post('/api/admin/arena/attacks', {}), 'Attaques du jour redonnées à tous.')
+          }
+        >
+          Redonner les attaques à tous
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /** Ends at once the constructions running in a player's city (town hall and buildings) */
 function FinishWorks({
   id,
@@ -1788,6 +1919,7 @@ function Settings() {
       <AwakeningCard />
       <ModesCard />
       <RaidCard />
+      <ArenaCard />
       <TowerCard />
     </>
   );
@@ -3004,6 +3136,8 @@ const ACTIONS: Record<string, string> = {
   spawn_boss: 'a fait apparaître un boss',
   end_boss: 'a retiré le boss',
   tower_settings: 'a réglé les gains de la Tour',
+  arena_settings: 'a réglé la saison de l’Arène PvP',
+  arena_attacks: 'a redonné des attaques d’arène',
   daily_settings: 'a réglé la récompense quotidienne',
   presence_settings: 'a réglé le contrôle de présence du combat auto',
   mode_settings: 'a changé les modes de jeu',

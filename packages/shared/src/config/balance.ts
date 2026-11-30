@@ -517,7 +517,11 @@ export const ACHIEVEMENT_REWARDS: Record<
   'level-100': { pokedollars: 20000, balls: { ultra: 3, great: 6 } }, // (39k)
   // Combat (hours of play)
   'wins-10': {},
-  'arena-podium': {},
+  'arena-league-bronze': {},
+  'arena-league-silver': {},
+  'arena-league-gold': {},
+  'arena-league-master': {},
+  'arena-champion': {},
   'wins-200': { pokedollars: 2000, balls: { great: 1 } }, // (3k)
   'wins-1000': { pokedollars: 5000, balls: { great: 4 } }, // (8k)
   'badges-1': {},

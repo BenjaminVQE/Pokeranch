@@ -180,7 +180,7 @@ function describe(d: SupportDef): string {
   if (d.status === 'brn') return `Brûle : 1/16 des PV par tour, attaques physiques ×0,5${odds}`;
   if (d.sleep) return `Endort pendant 1 à 3 tours${odds}`;
   if (d.seed) return `Vole 1/8 des PV de la cible à chaque tour${odds}`;
-  if (d.rocks) return 'Chaque adversaire qui entre ensuite perd 1/8 de ses PV × sa faiblesse à la Roche';
+  if (d.rocks) return 'Blesse tout de suite les 3 adversaires : 1/8 des PV × leur faiblesse à la Roche';
   if (d.heal) return 'Rend la moitié des PV (utilisé sous la moitié)';
   if (d.screen)
     return `Pendant ${SCREEN.turns} tours, dégâts ${d.screen === 'physical' ? 'physiques' : 'spéciaux'} subis par l’équipe ${times(SCREEN.factor)}`;

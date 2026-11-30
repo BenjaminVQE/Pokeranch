@@ -24,6 +24,7 @@ import { CloseButton, ItemIcon, PokeSprite } from './common';
 import { RankBadge } from './StarChip';
 import { PokemonPicker } from './PokemonPicker';
 import { AchievementsPanel, AchievementsSummary } from './AchievementsPanel';
+import { LeagueBadge } from './LeagueBadge';
 import { TitleBanner } from './TitleBanner';
 import { ExtremeIcon, HardIcon } from './TitleEmblem';
 
@@ -202,6 +203,7 @@ export function ProfileView({ data, editable }: { data: Profile; editable: boole
             <div className="id-line">
               <h2>{data.user.pseudo}</h2>
               <TitleBanner title={data.user.title} size="sm" />
+              <LeagueBadge points={data.arenaPoints} />
             </div>
             <small>Dresseur depuis le {new Date(data.user.createdAt).toLocaleDateString('fr-FR')}</small>
             {data.stats.shinyCharm && (

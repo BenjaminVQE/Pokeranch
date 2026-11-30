@@ -41,6 +41,9 @@ async function write(key: string, value: unknown, by: string | null) {
   cache.delete(key);
 }
 
+export const readSetting = read;
+export const writeSetting = write;
+
 export const getTowerTuning = () => read<TowerTuning>('tower', TOWER_TUNING_DEFAULT);
 export const setTowerTuning = (t: TowerTuning, by: string) => write('tower', t, by);
 export async function resetTowerTuning(by: string) {

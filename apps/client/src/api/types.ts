@@ -126,6 +126,8 @@ export interface ProfileMon {
   power: number;
 }
 export interface Profile {
+  /** PvP Arena points of the week (they give the league) */
+  arenaPoints: number;
   user: {
     id: string;
     pseudo: string;
@@ -209,7 +211,7 @@ export interface XpGain {
 }
 export interface BattleResponse {
   battleId: number;
-  mode: 'grass' | 'gym' | 'tower' | 'arena';
+  mode: 'grass' | 'gym' | 'tower';
   ref: string;
   player: BattleMonView[];
   enemy: BattleMonView[];
@@ -224,8 +226,6 @@ export interface BattleResponse {
     firstClear?: boolean;
     floor?: number;
     foundBall?: boolean;
-    /** PvP Arena: what the fight did to the week's score */
-    arenaPoints?: number;
   };
   pokedollars: number;
   balls: Record<BallType, number>;
@@ -788,11 +788,31 @@ export interface ArenaFighter {
   shiny: boolean;
 }
 export interface ArenaTeam {
-  team: (ArenaFighter & { instanceId: string; support: import('@pokeranch/shared').SupportId | null })[];
+  team: (ArenaFighter & { instanceId: string })[];
   partner: (ArenaFighter & { instanceId: string }) | null;
   ready: boolean;
 }
+export interface ArenaFighterView {
+  speciesId: number;
+  shiny: boolean;
+  hp: number;
+  maxHp: number;
+  status: import('@pokeranch/shared').Status | 'sleep' | null;
+  canAct: boolean;
+  /** What it can do this turn (empty for the opponent's) */
+  choices: string[];
+}
+export interface ArenaFightView {
+  opponent: string;
+  turn: number;
+  winner: 0 | 1 | null;
+  expiresAt: string;
+  mine: ArenaFighterView[];
+  theirs: ArenaFighterView[];
+}
 export interface ArenaState {
+  fight: ArenaFightView | null;
+  movesets: Record<string, string[]>;
   attack: ArenaTeam;
   defense: ArenaTeam;
   points: number;
@@ -800,6 +820,11 @@ export interface ArenaState {
   losses: number;
   attacksLeft: number;
   resetsAt: string;
+  weekEndsAt: string;
+  tokens: number;
+  /** The most points reached in a week (they give the league titles) */
+  best: number;
+  unranked: boolean;
   opponents: {
     userId: string;
     pseudo: string;
@@ -807,7 +832,8 @@ export interface ArenaState {
     team: ArenaFighter[];
     partner: ArenaFighter | null;
   }[];
-  ranking: { top: ArenaRank[]; me: ArenaRank | null };
+  /** One ranking per league (by league id) */
+  ranking: { leagues: Record<string, ArenaRank[]>; me: ArenaRank | null };
 }
 export interface ArenaRank {
   rank: number;

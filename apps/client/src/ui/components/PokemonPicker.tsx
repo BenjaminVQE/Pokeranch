@@ -226,21 +226,31 @@ export function PokemonPicker({
   const { entries, counts } = useMemo(() => {
     const best = new Map<string, Instance>();
     const n = new Map<string, number>();
+    // The Arena: every copy of a species is the same there, so one entry per species, and a species taken out (already
+    // in the team) takes all its copies with it
+    const gone = new Set(
+      flat ? (list ?? []).filter((m) => exclude.includes(m.id)).map((m) => m.speciesId) : [],
+    );
     for (const m of list ?? []) {
-      if (exclude.includes(m.id)) continue;
+      if (exclude.includes(m.id) || gone.has(m.speciesId)) continue;
       // (a Pokémon that can awaken is told apart by its rank too: copies of two ranks never share an entry)
-      const k = unique
-        ? `${m.speciesId}-${m.stars}-${m.isShiny}${m.stars >= minStars ? `-r${m.awakening ?? 0}` : ''}`
-        : `${m.speciesId}-${m.stars}-${m.level}-${m.awakening ?? 0}-${m.isShiny}`;
+      const k = flat
+        ? `${m.speciesId}`
+        : unique
+          ? `${m.speciesId}-${m.stars}-${m.isShiny}${m.stars >= minStars ? `-r${m.awakening ?? 0}` : ''}`
+          : `${m.speciesId}-${m.stars}-${m.level}-${m.awakening ?? 0}-${m.isShiny}`;
       n.set(k, (n.get(k) ?? 0) + 1);
       const cur = best.get(k);
-      if (!cur || (m.favorite && !cur.favorite) || (m.favorite === cur.favorite && m.level > cur.level))
-        best.set(k, m);
+      // (in the Arena a shiny copy is the one to show: it fights the same and looks better)
+      const better = flat
+        ? !cur || (m.isShiny && !cur.isShiny) || (m.isShiny === cur.isShiny && m.favorite && !cur.favorite)
+        : !cur || (m.favorite && !cur.favorite) || (m.favorite === cur.favorite && m.level > cur.level);
+      if (better) best.set(k, m);
     }
     const counts = new Map<string, number>();
     for (const [k, m] of best) counts.set(m.id, n.get(k) ?? 1);
     return { entries: [...best.values()], counts };
-  }, [list, exclude.join(','), unique, minStars]);
+  }, [list, exclude.join(','), unique, minStars, flat]);
   const { sorted, bar } = usePokemonFilters(entries, [], world, talents);
   const { visible, sentinel } = useProgressive(sorted);
 

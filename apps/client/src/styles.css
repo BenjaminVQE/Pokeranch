@@ -12401,3 +12401,622 @@ body:has(.auto-lock) .toasts {
   align-items: center;
   gap: 12px;
 }
+
+.arena-attacks {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  width: 100%;
+}
+.arena-attack {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 8px;
+  align-items: center;
+  padding: 6px;
+  border-radius: 10px;
+  background: var(--navy-2);
+  text-align: left;
+}
+.arena-attack .btn {
+  grid-column: 1 / -1;
+}
+.arena-attack-info {
+  min-width: 0;
+}
+.arena-attack-info b {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+}
+.arena-attack-info small {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+}
+.arena-tier {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  font-weight: 900;
+  color: #0b1026;
+}
+.arena-tier.tier-C {
+  background: #cbd5e1;
+}
+.arena-tier.tier-B {
+  background: #4ade80;
+}
+.arena-tier.tier-A {
+  background: #c084fc;
+}
+.arena-tier.tier-S {
+  background: #facc15;
+  box-shadow: 0 0 10px rgba(250, 204, 21, 0.8);
+}
+
+/* ---------- PvP Arena: the 3 against 3 fight ---------- */
+.arena-fight {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  background: rgba(8, 12, 28, 0.9);
+}
+.af-window {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(900px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 10px;
+  border-radius: 16px;
+  border: 3px solid var(--navy-3);
+  background-size: cover;
+  background-position: center bottom;
+}
+.af-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(10, 15, 34, 0.85);
+  font-size: 13px;
+}
+.af-top-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.af-top .btn.active {
+  background: var(--gold);
+  color: #2b1b00;
+}
+.af-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.af-unit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 0;
+  padding: 4px;
+  background: none;
+  border: 3px solid transparent;
+  border-radius: 14px;
+  font: inherit;
+  color: #1e293b;
+  transition: transform 0.12s ease-out;
+}
+.af-unit img.pixel,
+.af-unit > img,
+.af-unit > .poke-sprite {
+  max-width: 100%;
+}
+.af-row.mine .af-unit {
+  flex-direction: column-reverse;
+  justify-content: flex-start;
+}
+.af-unit.ko > img,
+.af-unit.ko > .poke-sprite {
+  opacity: 0.15;
+  filter: grayscale(1);
+}
+.af-unit.target {
+  cursor: pointer;
+  border-color: #ef4444;
+  background: rgba(239, 68, 68, 0.18);
+}
+.af-unit.turn {
+  border-color: var(--gold);
+  background: rgba(250, 204, 21, 0.18);
+}
+.af-unit.lunge-0 {
+  transform: translateY(-14px);
+}
+.af-unit.lunge-1 {
+  transform: translateY(14px);
+}
+.af-box {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  padding: 5px 8px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 2px solid #334155;
+  text-align: left;
+}
+.af-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-weight: 900;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.af-status {
+  position: relative;
+  display: inline-flex;
+  margin-left: auto;
+  cursor: help;
+}
+.af-tip {
+  position: absolute;
+  z-index: 3;
+  top: calc(100% + 6px);
+  right: -6px;
+  display: none;
+  flex-direction: column;
+  width: 170px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #0f172a;
+  color: #e2e8f0;
+  border: 2px solid #475569;
+  font-weight: 600;
+  white-space: normal;
+  text-align: left;
+}
+.af-status:hover .af-tip {
+  display: flex;
+}
+.af-hp {
+  display: block;
+  height: 8px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #475569;
+}
+.af-hp i {
+  display: block;
+  height: 100%;
+  transition: width 0.45s ease-out;
+}
+.af-box small {
+  align-self: flex-end;
+  font-size: 11px;
+}
+.af-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-height: 132px;
+  justify-content: center;
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(10, 15, 34, 0.92);
+}
+.af-line {
+  margin: 0;
+  font-weight: 800;
+  text-align: center;
+}
+.af-moves {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+.af-move {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 2px solid var(--navy-3);
+  background: var(--navy-2);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.af-move:hover,
+.af-move.on {
+  border-color: var(--gold);
+}
+.af-move small {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+}
+.af-result {
+  text-align: center;
+}
+.af-result h2.win {
+  color: var(--gold);
+}
+.arena-resume {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-color: var(--gold);
+}
+@media (max-width: 560px) {
+  .af-name {
+    font-size: 10px;
+  }
+}
+
+/* ---------- PvP Arena: the reroll wheel ---------- */
+.overlay.rl-overlay {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 70;
+  padding: 12px;
+  background: rgba(8, 12, 28, 0.88);
+  transition: background 0.4s;
+}
+.overlay.rl-overlay.rl-best-A {
+  background: radial-gradient(circle, rgba(88, 28, 135, 0.92), rgba(8, 12, 28, 0.94) 70%);
+}
+.overlay.rl-overlay.rl-best-S {
+  background: radial-gradient(circle, rgba(161, 98, 7, 0.95), rgba(8, 12, 28, 0.95) 70%);
+  animation: rl-shake 0.5s ease-out;
+}
+.rl-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  width: 100%;
+}
+.rl-reels {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 18px;
+}
+.rl-reel {
+  --glow: #cbd5e1;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: min(260px, 100%);
+}
+.rl-reel.done-B {
+  --glow: #4ade80;
+}
+.rl-reel.done-A {
+  --glow: #c084fc;
+}
+.rl-reel.done-S {
+  --glow: #facc15;
+}
+.rl-window {
+  position: relative;
+  width: 100%;
+  height: 192px; /* three lines */
+  overflow: hidden;
+  border-radius: 16px;
+  border: 3px solid var(--navy-3);
+  background: var(--navy);
+}
+.rl-window::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    rgba(10, 15, 34, 0.85),
+    transparent 30%,
+    transparent 70%,
+    rgba(10, 15, 34, 0.85)
+  );
+}
+.rl-strip {
+  transition-property: transform;
+  transition-timing-function: cubic-bezier(0.12, 0.72, 0.18, 1);
+}
+.rl-item {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+  height: 64px;
+  padding: 0 10px;
+  font-size: 14px;
+}
+.rl-line {
+  position: absolute;
+  z-index: 1;
+  left: 4px;
+  right: 4px;
+  top: 64px;
+  height: 64px;
+  border: 2px solid var(--gold);
+  border-radius: 12px;
+  pointer-events: none;
+}
+.rl-reel.done .rl-window {
+  border-color: var(--glow);
+  box-shadow: 0 0 24px var(--glow);
+  animation: rl-pop 0.45s ease-out;
+}
+.rl-reel.done .rl-line {
+  border-color: var(--glow);
+  background: color-mix(in srgb, var(--glow) 18%, transparent);
+}
+.rl-reel.done-S .rl-window {
+  animation:
+    rl-pop 0.45s ease-out,
+    rl-pulse 1.1s ease-in-out 0.45s infinite;
+}
+.rl-reel.kept .rl-window {
+  opacity: 0.65;
+}
+.rl-title {
+  font-family: var(--pixel);
+  font-size: 14px;
+  color: var(--glow);
+  text-shadow: 2px 2px 0 #000;
+}
+.rl-reel.done .rl-title {
+  animation: rl-pop 0.45s ease-out;
+}
+.rl-reel.done-S .rl-title {
+  font-size: 17px;
+}
+.rl-burst {
+  position: absolute;
+  top: 96px;
+  left: 50%;
+  pointer-events: none;
+}
+.rl-burst i {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  margin: -4px;
+  border-radius: 50%;
+  background: var(--glow);
+  box-shadow: 0 0 10px var(--glow);
+  animation: rl-spark 0.9s ease-out forwards;
+}
+@keyframes rl-spark {
+  from {
+    transform: rotate(var(--a)) translateX(30px);
+    opacity: 1;
+  }
+  to {
+    transform: rotate(var(--a)) translateX(190px) scale(0.3);
+    opacity: 0;
+  }
+}
+@keyframes rl-pop {
+  40% {
+    transform: scale(1.08);
+  }
+}
+@keyframes rl-pulse {
+  50% {
+    box-shadow: 0 0 46px var(--glow);
+  }
+}
+@keyframes rl-shake {
+  20% {
+    translate: -8px 3px;
+  }
+  40% {
+    translate: 7px -3px;
+  }
+  60% {
+    translate: -5px 0;
+  }
+  80% {
+    translate: 3px 1px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .overlay.rl-overlay.rl-best-S,
+  .rl-reel.done .rl-window,
+  .rl-reel.done-S .rl-window,
+  .rl-reel.done .rl-title {
+    animation: none;
+  }
+  .rl-burst {
+    display: none;
+  }
+}
+.rl-box {
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 8px 0;
+}
+.rl-box h3 {
+  margin: 0;
+}
+.rl-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: min(260px, 100%);
+}
+.rl-slot .rl-reel {
+  width: 100%;
+  min-height: 218px; /* the wheel and the tier written under it */
+}
+.rl-slot.kept .rl-window {
+  border-color: var(--gold);
+  box-shadow: 0 0 18px rgba(250, 204, 21, 0.5);
+}
+.rl-note {
+  color: #cbd5e1;
+}
+.af-unit.far {
+  opacity: 0.35;
+}
+
+/* ---------- PvP Arena: leagues and tokens ---------- */
+.league-badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 99px;
+  border: 2px solid var(--lc);
+  color: var(--lc);
+  font-weight: 900;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.league-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+.league-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+.arena-tokens b {
+  color: var(--gold);
+}
+.league-bar {
+  width: min(420px, 100%);
+  height: 10px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--navy);
+}
+.league-bar i {
+  display: block;
+  height: 100%;
+}
+.rl-pay {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+.arena-foe {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 56px;
+}
+.league-tabs {
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.league-tabs .btn {
+  border: 2px solid var(--lc);
+  color: var(--lc);
+}
+.league-tabs .btn.on {
+  background: var(--lc);
+  color: #0b1026;
+}
+
+.cine-versus {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.cine-versus > b {
+  font-family: var(--pixel);
+  font-size: 22px;
+  color: var(--gold);
+  text-shadow: 2px 2px 0 #000;
+}
+.cine-versus .cine-card.mystery {
+  display: grid;
+  place-items: center;
+  width: 90px;
+  height: 90px;
+  font-family: var(--pixel);
+  font-size: 28px;
+  color: var(--muted);
+}
+.cine-versus .arena-tier.cine-card {
+  width: 64px;
+  height: 64px;
+  font-size: 28px;
+}
+.cine-versus .league-badge.cine-card {
+  padding: 10px 16px;
+  font-size: 15px;
+  background: var(--navy);
+  border: 3px solid var(--lc);
+}
+
+/* the three cards of a team share their lines: name, types, each attack, the button and the arrows stand level */
+.arena-team .arena-slot {
+  display: grid;
+  grid-row: span 7;
+  grid-template-rows: subgrid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  align-content: start;
+  row-gap: 6px;
+}
+.arena-team .arena-slot.empty {
+  align-content: stretch;
+  grid-template-rows: none;
+  align-items: center;
+}
+.arena-team .arena-attacks {
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 6px;
+}
+.arena-team .arena-attacks > .arena-attack {
+  height: 100%;
+  align-content: center;
+}
+.arena-team .arena-attacks > .btn {
+  grid-row: 3;
+}
