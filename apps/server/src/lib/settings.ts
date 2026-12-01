@@ -8,6 +8,8 @@ import {
   TOWER_TUNING_DEFAULT,
   type Announcement,
   AWAKENING_TUNING_DEFAULT,
+  ARENA_REWARDS_DEFAULT,
+  type ArenaRewards,
   applyAwakeningLive,
   type AwakeningTuning,
   type BallPrices,
@@ -51,6 +53,10 @@ export async function resetTowerTuning(by: string) {
   cache.delete('tower');
   void by;
 }
+
+/** What the Arena's titles pay each season they are earned */
+export const getArenaRewards = () => read<ArenaRewards>('arena-rewards', ARENA_REWARDS_DEFAULT);
+export const setArenaRewards = (r: ArenaRewards, by: string) => write('arena-rewards', r, by);
 
 /** The modes an admin switched off (see `GAME_MODES`) */
 export async function getDisabledModes(): Promise<GameModeId[]> {

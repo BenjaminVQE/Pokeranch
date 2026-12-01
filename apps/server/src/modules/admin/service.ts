@@ -2,6 +2,7 @@ import { and, asc, count, desc, eq, gte, ilike, inArray, isNotNull, notInArray, 
 import {
   BALL_TYPES,
   GYMS,
+  defaultAttacks,
   FORMS,
   REALMS,
   REGIONAL_FORMS,
@@ -26,6 +27,8 @@ import {
   pokemonInstances,
   pveProgress,
   usageDaily,
+  arenaMovesets,
+  arenaTeams,
   users,
   wallets,
 } from '../../db/schema';
@@ -37,7 +40,8 @@ import { destroyUserSessions } from '../../lib/session';
 import { deleteAccount } from '../account/service';
 import { activeBoss, nextBossAt, spawnBoss, tickBossEvents } from '../world/bossEvents';
 import { registerCaught } from '../pokedex/service';
-import { isAdmin, logAdmin } from './access';
+import { isAdmin, isAdminCached, logAdmin } from './access';
+import { currentSeason } from '../arena/season';
 import { agentKey, flushUsage, usageDay } from '../../lib/usage';
 import { getAwakeningTuning } from '../../lib/settings';
 import { redis } from '../../lib/redis';
@@ -541,6 +545,40 @@ export async function playerBag(id: string) {
   return getBag(id);
 }
 
+/** The form items a player's Pokémon wear now (a Pokémon in a Mega-Evolution or special form): which Pokémon, which item */
+export async function wornFormItems(id: string) {
+  await target(id);
+  const forms = FORMS.filter((s) => s.formItem && s.formOf !== undefined);
+  const rows = forms.length
+    ? await db
+        .select({
+          id: pokemonInstances.id,
+          speciesId: pokemonInstances.speciesId,
+          level: pokemonInstances.level,
+          stars: pokemonInstances.stars,
+          shiny: pokemonInstances.isShiny,
+          nickname: pokemonInstances.nickname,
+        })
+        .from(pokemonInstances)
+        .where(
+          and(
+            eq(pokemonInstances.userId, id),
+            inArray(
+              pokemonInstances.speciesId,
+              forms.map((s) => s.id),
+            ),
+          ),
+        )
+        .orderBy(desc(pokemonInstances.stars), desc(pokemonInstances.level))
+    : [];
+  return {
+    worn: rows.map((r) => {
+      const sp = getSpecies(r.speciesId);
+      return { ...r, item: sp.formItem!, baseId: sp.formOf! };
+    }),
+  };
+}
+
 /** Gives (or takes back, negative) form items: Plates, Orbs, Mega Stones… */
 export async function grantFormItem(
   adminId: string,
@@ -897,6 +935,185 @@ export async function gymClearPlayers(f: { q?: string; limit?: number }) {
       firstClears: r.firstClears,
       lastAt: r.lastAt,
       progress: { normal: r.normal ?? 0, hard: r.hard ?? 0, extreme: r.extreme ?? 0 },
+    })),
+  };
+}
+
+// ---- What players use in the PvP Arena ----------------------------------------------------------------------------
+export interface ArenaUsageFilter {
+  /** attack: the teams of the fights played; defense: the defense teams in place now */
+  side: 'attack' | 'defense';
+  /** Attack only: the running season or every fight */
+  period?: 'season' | 'all';
+  /** Only this player */
+  userId?: string;
+}
+
+interface UsedTeam {
+  userId: string;
+  mons: { speciesId: number; attacks: string[] }[];
+  partner: number | null;
+  won: boolean;
+}
+
+/** The Pokémon, partners and attacks players bring to the PvP Arena (admins left out) */
+export async function arenaUsage(f: ArenaUsageFilter) {
+  const teams: UsedTeam[] = [];
+  const names = new Map<string, string>();
+  const recent: (UsedTeam & { id: number; at: Date; pseudo: string; opponent: string })[] = [];
+  if (f.side === 'attack') {
+    const since =
+      f.period === 'all'
+        ? undefined
+        : // The key of the running season is the date it began
+          new Date((await currentSeason()).season);
+    const rows = await db
+      .select({
+        id: battles.id,
+        at: battles.createdAt,
+        userId: battles.userId,
+        pseudo: users.pseudo,
+        ref: battles.ref,
+        team: battles.playerTeam,
+        winner: battles.winner,
+        rewards: battles.rewards,
+      })
+      .from(battles)
+      .innerJoin(users, eq(users.id, battles.userId))
+      .where(and(eq(battles.mode, 'arena'), since ? gte(battles.createdAt, since) : undefined))
+      .orderBy(desc(battles.id))
+      .limit(3000);
+    const opponents = rows.length
+      ? await db
+          .select({ id: users.id, pseudo: users.pseudo })
+          .from(users)
+          .where(inArray(users.id, [...new Set(rows.map((r) => r.ref))]))
+      : [];
+    const opponentName = new Map(opponents.map((o) => [o.id, o.pseudo]));
+    for (const r of rows) {
+      if (await isAdminCached(r.userId)) continue;
+      names.set(r.userId, r.pseudo);
+      const used: UsedTeam = {
+        userId: r.userId,
+        mons: (r.team as { speciesId: number; attacks?: string[] }[]).map((m) => ({
+          speciesId: m.speciesId,
+          attacks: m.attacks ?? [],
+        })),
+        partner: (r.rewards as { partners?: (number | null)[] }).partners?.[0] ?? null,
+        won: r.winner === 0,
+      };
+      teams.push(used);
+      if ((!f.userId || f.userId === r.userId) && recent.length < 40)
+        recent.push({
+          ...used,
+          id: r.id,
+          at: r.at,
+          pseudo: r.pseudo,
+          opponent: opponentName.get(r.ref) ?? '?',
+        });
+    }
+  } else {
+    const rows = await db
+      .select({
+        userId: arenaTeams.userId,
+        pseudo: users.pseudo,
+        team: arenaTeams.team,
+        partnerInstanceId: arenaTeams.partnerInstanceId,
+      })
+      .from(arenaTeams)
+      .innerJoin(users, eq(users.id, arenaTeams.userId))
+      .where(eq(arenaTeams.kind, 'defense'));
+    const ids = rows.flatMap((r) => [
+      ...r.team.map((m) => m.instanceId),
+      ...(r.partnerInstanceId ? [r.partnerInstanceId] : []),
+    ]);
+    const found = ids.length
+      ? await db
+          .select({
+            id: pokemonInstances.id,
+            userId: pokemonInstances.userId,
+            speciesId: pokemonInstances.speciesId,
+          })
+          .from(pokemonInstances)
+          .where(inArray(pokemonInstances.id, ids))
+      : [];
+    const mons = new Map(found.map((m) => [m.id, m]));
+    const sets = await db.select().from(arenaMovesets);
+    const attacksOf = new Map(sets.map((x) => [`${x.userId}:${x.speciesId}`, x.attacks]));
+    for (const r of rows) {
+      if (await isAdminCached(r.userId)) continue;
+      // A Pokémon given away or fused since the team was saved is no longer in it
+      const own = (id: string | null) => {
+        const m = id ? mons.get(id) : undefined;
+        return m && m.userId === r.userId ? m : null;
+      };
+      const team = r.team.flatMap((slot) => {
+        const m = own(slot.instanceId);
+        return m
+          ? [
+              {
+                speciesId: m.speciesId,
+                attacks: attacksOf.get(`${r.userId}:${m.speciesId}`) ?? defaultAttacks(m.speciesId),
+              },
+            ]
+          : [];
+      });
+      if (!team.length) continue;
+      names.set(r.userId, r.pseudo);
+      teams.push({
+        userId: r.userId,
+        mons: team,
+        partner: own(r.partnerInstanceId)?.speciesId ?? null,
+        won: false,
+      });
+    }
+  }
+
+  const sample = f.userId ? teams.filter((t) => t.userId === f.userId) : teams;
+  type Count = { n: number; wins: number; players: Set<string> };
+  const species = new Map<number, Count>();
+  const partners = new Map<number, Count>();
+  const attacks = new Map<string, Count>();
+  const add = <K>(map: Map<K, Count>, key: K, t: UsedTeam) => {
+    const c = map.get(key) ?? { n: 0, wins: 0, players: new Set<string>() };
+    c.n++;
+    if (t.won) c.wins++;
+    c.players.add(t.userId);
+    map.set(key, c);
+  };
+  for (const t of sample) {
+    // A Pokémon or an attack counts once per team
+    for (const id of new Set(t.mons.map((m) => m.speciesId))) add(species, id, t);
+    for (const a of new Set(t.mons.flatMap((m) => m.attacks))) add(attacks, a, t);
+    if (t.partner !== null) add(partners, t.partner, t);
+  }
+  const top = <K>(map: Map<K, Count>, n: number) =>
+    [...map.entries()]
+      .map(([key, c]) => ({ key, n: c.n, wins: c.wins, players: c.players.size }))
+      .sort((a, b) => b.n - a.n || b.wins - a.wins)
+      .slice(0, n);
+  const players = [...names.entries()]
+    .map(([userId, pseudo]) => {
+      const mine = teams.filter((t) => t.userId === userId);
+      return { userId, pseudo, teams: mine.length, wins: mine.filter((t) => t.won).length };
+    })
+    .sort((a, b) => b.teams - a.teams || a.pseudo.localeCompare(b.pseudo));
+  return {
+    sample: sample.length,
+    wins: sample.filter((t) => t.won).length,
+    withoutPartner: sample.filter((t) => t.partner === null).length,
+    species: top(species, 25),
+    partners: top(partners, 12),
+    attacks: top(attacks, 20),
+    players,
+    recent: recent.map((r) => ({
+      id: r.id,
+      at: r.at,
+      pseudo: r.pseudo,
+      opponent: r.opponent,
+      won: r.won,
+      team: r.mons,
+      partner: r.partner,
     })),
   };
 }

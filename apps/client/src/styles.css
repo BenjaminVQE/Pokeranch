@@ -3274,6 +3274,18 @@ main:has(.world-page) {
   gap: 3px;
   min-width: 0;
 }
+/* PvP: the plaques and bars of a row sit on the same line, whatever the length of the text above */
+.achievement-grid.level .ach-body {
+  align-self: stretch;
+}
+.achievement-grid.level .ach-reward {
+  margin-top: auto;
+}
+/* (an unlocked one has no bar: it keeps its room) */
+.achievement-grid.level .done .ach-body::after {
+  content: '';
+  flex: 0 0 14px;
+}
 .ach-body small {
   color: var(--muted);
 }
@@ -11726,6 +11738,12 @@ body:has(.auto-lock) .toasts {
   background: rgba(255, 255, 255, 0.05);
   border-left: 4px solid #3b82f6;
 }
+.gym-clears .gc-row.won {
+  border-left-color: #22c55e;
+}
+.gym-clears .gc-row.lost {
+  border-left-color: #ef4444;
+}
 .gym-clears .gc-row.hard {
   border-left-color: #ef4444;
 }
@@ -13019,4 +13037,26 @@ body:has(.auto-lock) .toasts {
 }
 .arena-team .arena-attacks > .btn {
   grid-row: 3;
+}
+
+/* Admin: what the Arena's ranks win */
+.arena-rewards {
+  overflow-x: auto;
+}
+.arena-rewards table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.arena-rewards th {
+  padding: 4px 6px;
+  text-align: left;
+  white-space: nowrap;
+}
+.arena-rewards td {
+  padding: 4px 6px;
+}
+.arena-rewards input {
+  width: 100%;
+  min-width: 80px;
 }

@@ -16,6 +16,11 @@ import {
   ANNOUNCEMENT_KINDS,
   ANNOUNCEMENT_LIMITS,
   announcementLive,
+  arenaTalent,
+  ARENA_REWARD_IDS,
+  type ArenaRewardId,
+  type ArenaRewards,
+  damageAttack,
   type Announcement,
   type AnnouncementKind,
   BALL_TYPES,
@@ -52,7 +57,7 @@ import { badgeUrl, typeIconUrl } from '../../lib/assets';
 import { ItemIcon, PokeSprite } from '../components/common';
 import { StarChip } from '../components/StarChip';
 
-type View = 'codes' | 'players' | 'world' | 'gyms' | 'stats' | 'settings' | 'log';
+type View = 'codes' | 'players' | 'world' | 'gyms' | 'arena' | 'stats' | 'settings' | 'log';
 const nf = (n: number) => n.toLocaleString('fr-FR');
 const when = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '—';
@@ -131,6 +136,7 @@ export function AdminPage() {
               ['players', 'Joueurs'],
               ['world', 'Monde'],
               ['gyms', 'Arènes'],
+              ['arena', 'Arène PvP'],
               ['stats', 'Stats'],
               ['settings', 'Réglages'],
               ['log', 'Journal'],
@@ -146,6 +152,7 @@ export function AdminPage() {
       {view === 'players' && <Players />}
       {view === 'world' && <WorldAdmin />}
       {view === 'gyms' && <GymClears />}
+      {view === 'arena' && <ArenaUsage />}
       {view === 'stats' && <Stats />}
       {view === 'settings' && <Settings />}
       {view === 'log' && <Log />}
@@ -1207,12 +1214,34 @@ function AdminBag({
     queryKey: ['admin-bag', id],
     queryFn: () => api.get<Bag>(`/api/admin/players/${id}/bag`),
   });
+  const { data: worn } = useQuery({
+    queryKey: ['admin-worn', id],
+    queryFn: () =>
+      api.get<{
+        worn: { id: string; speciesId: number; level: number; stars: number; shiny: boolean; item: string }[];
+      }>(`/api/admin/players/${id}/worn-items`),
+  });
   const [item, setItem] = useState(FORM_ITEMS[0]!.slug);
   const [qty, setQty] = useState(1);
   if (!data) return <p className="hint">Chargement…</p>;
   return (
     <>
       <BagView bag={data} />
+      <h5>Objets de forme portés ({worn?.worn.length ?? '…'})</h5>
+      {worn && !worn.worn.length && <p className="hint">Aucun Pokémon ne porte d’objet de forme.</p>}
+      <div className="stat-table">
+        {worn?.worn.map((w) => (
+          <div key={w.id} className="stat-row">
+            <span className="stat-name">
+              <PokeSprite id={w.speciesId} shiny={w.shiny} size={36} /> {getSpecies(w.speciesId).name}
+            </span>
+            <span className="stat-users">{FORM_ITEM_BY_SLUG[w.item]?.name ?? w.item}</span>
+            <span className="stat-hits">
+              Niv. {w.level} · {w.stars}★
+            </span>
+          </div>
+        ))}
+      </div>
       <h5>Donner / reprendre un objet de forme (négatif = reprendre)</h5>
       <div className="admin-row">
         <label>
@@ -1376,6 +1405,101 @@ function ArenaAttacks({
         </button>
       </div>
     </>
+  );
+}
+
+const ARENA_REWARD_LABEL: Record<ArenaRewardId, string> = {
+  'arena-league-bronze': 'Ligue Bronze',
+  'arena-league-silver': 'Ligue Argent',
+  'arena-league-gold': 'Ligue Or',
+  'arena-league-master': 'Ligue Maître',
+  'arena-champion': 'Champion (1er)',
+};
+
+/** What each rank of the PvP Arena, and its champion, win at the end of a season */
+function ArenaRewardsCard() {
+  const qc = useQueryClient();
+  const toast = useUi((s) => s.toast);
+  const { data } = useQuery({
+    queryKey: ['admin-arena-rewards'],
+    queryFn: () => api.get<ArenaRewards>('/api/admin/settings/arena-rewards'),
+  });
+  const [draft, setDraft] = useState<ArenaRewards | null>(null);
+  const shown = draft ?? data;
+  if (!shown) return <div className="settings-card">Chargement…</div>;
+  const set = (id: ArenaRewardId, patch: Partial<ArenaRewards[ArenaRewardId]>) =>
+    setDraft({ ...shown, [id]: { ...shown[id], ...patch } });
+  const num = (v: string) => Math.max(0, Math.floor(Number(v) || 0));
+  const save = async () => {
+    try {
+      await api.post('/api/admin/settings/arena-rewards', shown);
+      toast('Récompenses enregistrées.', 'success');
+      await qc.invalidateQueries({ queryKey: ['admin-arena-rewards'] });
+      setDraft(null);
+      await qc.invalidateQueries({ queryKey: ['achievements'] });
+      await qc.invalidateQueries({ queryKey: ['admin-log'] });
+    } catch (e) {
+      toast(err(e), 'error');
+    }
+  };
+  return (
+    <div className="settings-card admin-panel">
+      <h4>🎁 Arène PvP : récompenses de fin de saison</h4>
+      <p className="hint">
+        Données à chaque fin de saison, selon les points atteints. Elles s’additionnent : un joueur en ligue
+        Or reçoit celles de Bronze, d’Argent et d’Or ; le Champion reçoit la sienne en plus de celles de sa
+        ligue.
+      </p>
+      <div className="arena-rewards">
+        <table>
+          <thead>
+            <tr>
+              <th>Rang</th>
+              <th>Pokédollars</th>
+              {BALL_TYPES.map((b) => (
+                <th key={b}>{BALLS[b].label}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {ARENA_REWARD_IDS.map((id) => (
+              <tr key={id}>
+                <th>{ARENA_REWARD_LABEL[id]}</th>
+                <td>
+                  <input
+                    type="number"
+                    min={0}
+                    aria-label={`${ARENA_REWARD_LABEL[id]} : Pokédollars`}
+                    value={shown[id].pokedollars}
+                    onChange={(e) => set(id, { pokedollars: num(e.target.value) })}
+                  />
+                </td>
+                {BALL_TYPES.map((b) => (
+                  <td key={b}>
+                    <input
+                      type="number"
+                      min={0}
+                      max={1000}
+                      aria-label={`${ARENA_REWARD_LABEL[id]} : ${BALLS[b].label}`}
+                      value={shown[id].balls[b] ?? 0}
+                      onChange={(e) => set(id, { balls: { ...shown[id].balls, [b]: num(e.target.value) } })}
+                    />
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="admin-actions">
+        <button className="btn btn-red small" disabled={!draft} onClick={() => void save()}>
+          Enregistrer
+        </button>
+        <button className="btn btn-ghost small" disabled={!draft} onClick={() => setDraft(null)}>
+          Annuler
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -1906,6 +2030,180 @@ function Stats() {
   );
 }
 
+// ---- What players use in the PvP Arena ----------------------------------------------------------------------------
+interface UsageCount<K> {
+  key: K;
+  n: number;
+  wins: number;
+  players: number;
+}
+interface ArenaUsageData {
+  sample: number;
+  wins: number;
+  withoutPartner: number;
+  species: UsageCount<number>[];
+  partners: UsageCount<number>[];
+  attacks: UsageCount<string>[];
+  players: { userId: string; pseudo: string; teams: number; wins: number }[];
+  recent: {
+    id: number;
+    at: string;
+    pseudo: string;
+    opponent: string;
+    won: boolean;
+    team: { speciesId: number; attacks: string[] }[];
+    partner: number | null;
+  }[];
+}
+const attackName = (slug: string) => damageAttack(slug)?.name ?? slug;
+
+function ArenaUsage() {
+  const [side, setSide] = useState<'attack' | 'defense'>('attack');
+  const [period, setPeriod] = useState<'season' | 'all'>('season');
+  const [userId, setUserId] = useState('');
+  const params = new URLSearchParams({ side, period });
+  if (userId) params.set('userId', userId);
+  const { data } = useQuery({
+    queryKey: ['admin-arena-usage', side, period, userId],
+    queryFn: () => api.get<ArenaUsageData>(`/api/admin/arena/usage?${params.toString()}`),
+    placeholderData: (prev) => prev,
+  });
+  const attacking = side === 'attack';
+  const pct = (n: number, of: number) => (of ? Math.round((n / of) * 100) : 0);
+  const rows = <K extends number | string>(
+    title: string,
+    list: UsageCount<K>[],
+    name: (key: K) => string,
+    sprite: boolean,
+  ) => (
+    <>
+      <h5>{title}</h5>
+      {!list.length && <p className="hint">Pas encore de données.</p>}
+      <div className="stat-table">
+        {list.map((x) => (
+          <div key={x.key} className="stat-row">
+            <span className="stat-name">
+              {sprite && <PokeSprite id={Number(x.key)} size={28} />} {name(x.key)}
+            </span>
+            <span className="stat-bar">
+              <i style={{ width: `${pct(x.n, data!.sample)}%` }} />
+            </span>
+            <span className="stat-users" title="Équipes qui l’emmènent">
+              {x.n} <small>({pct(x.n, data!.sample)} %)</small>
+            </span>
+            <span className="stat-hits" title="Joueurs différents">
+              {x.players} joueur{x.players > 1 ? 's' : ''}
+            </span>
+            <span className="stat-hits" title="Victoires de ces combats">
+              {attacking ? `${pct(x.wins, x.n)} % gagnés` : ''}
+            </span>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+  return (
+    <div className="settings-card admin-panel gym-clears">
+      <h4>🏟 Ce que les joueurs utilisent dans l’Arène PvP</h4>
+      <div className="admin-row">
+        <label>
+          Équipes
+          <select value={side} onChange={(e) => setSide(e.target.value as typeof side)}>
+            <option value="attack">Attaque (combats joués)</option>
+            <option value="defense">Défense (en place maintenant)</option>
+          </select>
+        </label>
+        {attacking && (
+          <label>
+            Période
+            <select value={period} onChange={(e) => setPeriod(e.target.value as typeof period)}>
+              <option value="season">Saison en cours</option>
+              <option value="all">Tous les combats</option>
+            </select>
+          </label>
+        )}
+        <label>
+          Joueur
+          <select value={userId} onChange={(e) => setUserId(e.target.value)}>
+            <option value="">Tous les joueurs</option>
+            {data?.players.map((p) => (
+              <option key={p.userId} value={p.userId}>
+                {p.pseudo}
+                {attacking ? ` (${p.teams} combat${p.teams > 1 ? 's' : ''})` : ''}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {!data && <p className="hint">Chargement…</p>}
+      {data && (
+        <>
+          <p className="hint">
+            {data.sample} {attacking ? 'combat' : 'équipe'}
+            {data.sample > 1 ? 's' : ''}
+            {attacking && data.sample > 0 ? ` · ${pct(data.wins, data.sample)} % gagnés par l’attaquant` : ''}
+            {data.sample > 0 ? ` · sans partenaire : ${pct(data.withoutPartner, data.sample)} %` : ''}. Les
+            comptes admin ne sont pas comptés.
+          </p>
+          {rows('Pokémon', data.species, (id) => getSpecies(id).name, true)}
+          {rows(
+            'Partenaires (talent)',
+            data.partners,
+            (id) => `${getSpecies(id).name} · ${talentName(arenaTalent(id).slug)}`,
+            true,
+          )}
+          {rows('Attaques', data.attacks, attackName, false)}
+          {attacking && data.recent.length > 0 && (
+            <>
+              <h5>Derniers combats</h5>
+              <div className="gc-list">
+                {data.recent.map((r) => (
+                  <div key={r.id} className={`gc-row ${r.won ? 'won' : 'lost'}`}>
+                    <div className="gc-who">
+                      <b>
+                        {new Date(r.at).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })}
+                      </b>
+                      <small>
+                        {new Date(r.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
+                      </small>
+                    </div>
+                    <div className="gc-gym">
+                      <b>{r.pseudo}</b>
+                      <small>
+                        contre {r.opponent} · {r.won ? 'victoire' : 'défaite'}
+                      </small>
+                    </div>
+                    <div className="gc-team">
+                      {r.team.map((m, i) => (
+                        <span
+                          key={i}
+                          title={`${getSpecies(m.speciesId).name} : ${m.attacks.map(attackName).join(', ')}`}
+                        >
+                          <PokeSprite id={m.speciesId} size={40} />
+                        </span>
+                      ))}
+                    </div>
+                    <div className="gc-partner">
+                      {r.partner !== null ? (
+                        <span title={getSpecies(r.partner).name}>
+                          <PokeSprite id={r.partner} size={34} />
+                          <small>{talentName(arenaTalent(r.partner).slug)}</small>
+                        </span>
+                      ) : (
+                        <small className="hint">pas de partenaire</small>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 // ---- Settings (changed live, no release needed) -------------------------------------------------------------------
 const PREVIEW_FLOORS = [50, 100, 101, 110, 125, 150, 200, 300];
 
@@ -1920,6 +2218,7 @@ function Settings() {
       <ModesCard />
       <RaidCard />
       <ArenaCard />
+      <ArenaRewardsCard />
       <TowerCard />
     </>
   );
@@ -3138,6 +3437,7 @@ const ACTIONS: Record<string, string> = {
   tower_settings: 'a réglé les gains de la Tour',
   arena_settings: 'a réglé la saison de l’Arène PvP',
   arena_attacks: 'a redonné des attaques d’arène',
+  arena_rewards: 'a réglé les récompenses de l’Arène PvP',
   daily_settings: 'a réglé la récompense quotidienne',
   presence_settings: 'a réglé le contrôle de présence du combat auto',
   mode_settings: 'a changé les modes de jeu',

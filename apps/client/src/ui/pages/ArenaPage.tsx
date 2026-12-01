@@ -147,25 +147,14 @@ function Attacks({ speciesId, attacks, tokens }: { speciesId: number; attacks: s
   );
 }
 
-/** What there is to play for: the week's league, the tokens, the titles */
-function LeagueCard({
-  points,
-  tokens,
-  best,
-  endsAt,
-}: {
-  points: number;
-  tokens: number;
-  best: number;
-  endsAt: string;
-}) {
+/** What there is to play for: the season's league, the tokens, the titles */
+function LeagueCard({ points, tokens, endsAt }: { points: number; tokens: number; endsAt: string }) {
   const { league, next } = arenaLeague(points);
   const from = league?.points ?? 0;
-  const earned = PVP.leagues.filter((l) => best >= l.points);
   return (
     <div className="arena-box league-card">
       <div className="league-line">
-        {league ? <LeagueBadge points={points} /> : <b>Pas encore de ligue cette semaine</b>}
+        {league ? <LeagueBadge points={points} /> : <b>Pas encore de ligue cette saison</b>}
         <span className="arena-tokens" title="Gagnés en combat, ils paient des rerolls">
           🎟 <b>{tokens}</b> jeton{tokens > 1 ? 's' : ''}
         </span>
@@ -190,8 +179,7 @@ function LeagueCard({
         Points remis à zéro <b>{untilText(endsAt)}</b> ; le 1er devient alors Champion de l’Arène.
       </small>
       <small>
-        Chaque ligue atteinte donne un titre, gardé pour toujours
-        {earned.length ? ` (obtenus : ${earned.map((l) => l.name).join(', ')})` : ''}. Combat joué jusqu’au
+        La ligue où tu finis la saison te donne son titre pendant la saison suivante. Combat joué jusqu’au
         bout : {PVP.tokens.win} jetons si tu gagnes, {PVP.tokens.loss} sinon.
       </small>
     </div>
@@ -227,7 +215,7 @@ function LeagueRanking({
           </button>
         ))}
       </div>
-      {list.length === 0 && <p className="hint">Personne dans cette ligue cette semaine.</p>}
+      {list.length === 0 && <p className="hint">Personne dans cette ligue cette saison.</p>}
       {list.map((r) => (
         <div
           key={r.user.id}
@@ -464,10 +452,10 @@ function Arena({ data }: { data: ArenaState }) {
         {PVP.maxLegendary} Légendaire ou Fabuleux au maximum. Combats à 3 contre 3 : tu joues tes tours en
         attaque, la défense d’un joueur est jouée par l’ordinateur.
       </p>
-      <LeagueCard points={data.points} tokens={data.tokens} best={data.best} endsAt={data.weekEndsAt} />
+      <LeagueCard points={data.points} tokens={data.tokens} endsAt={data.weekEndsAt} />
       <div className="arena-score">
         <span>
-          <b>{nf(data.points)}</b> points cette semaine
+          <b>{nf(data.points)}</b> points cette saison
         </span>
         <span>
           {data.wins} victoire{data.wins > 1 ? 's' : ''} · {data.losses} défaite{data.losses > 1 ? 's' : ''}

@@ -18,6 +18,7 @@ const CATEGORIES: AchievementCategory[] = [
   'Éveil',
   'Combat',
   'Tour de Combat',
+  'PvP',
   'Social',
 ];
 
@@ -79,7 +80,7 @@ export function AchievementsPanel() {
             const done = items.filter((a) => a.unlockedAt).length;
             return (
               <Accordion key={c} id={`achievements.${c}`} title={c} count={`${done}/${items.length}`}>
-                <div className="achievement-grid">
+                <div className={`achievement-grid ${c === 'PvP' ? 'level' : ''}`}>
                   {items.map((a) => (
                     <AchievementCard key={a.id} a={a} />
                   ))}

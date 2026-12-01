@@ -162,8 +162,9 @@ describe('achievements', () => {
     // ornaments only come with a title; Silver and above have one
     for (const a of ACHIEVEMENTS) {
       if (!a.title) expect(a.ornament).toBeUndefined();
-      else if (a.tier === 'bronze') expect(a.ornament).toBeUndefined();
-      else expect(a.ornament).toBeDefined();
+      // (the Arena's Bronze title wears its Ball)
+      else if (a.tier === 'bronze' && a.category !== 'PvP') expect(a.ornament).toBeUndefined();
+      else if (a.tier !== 'bronze') expect(a.ornament).toBeDefined();
     }
   });
 

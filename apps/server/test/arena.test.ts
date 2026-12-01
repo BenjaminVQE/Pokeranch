@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { PVP, REROLL, defaultAttacks, rerollCost } from '@pokeranch/shared';
+import { ARENA_REWARDS_DEFAULT, PVP, REROLL, defaultAttacks, rerollCost } from '@pokeranch/shared';
+import { setArenaRewards } from '../src/lib/settings';
 import { db, sql } from '../src/db/client';
 import {
   arenaFights,
@@ -25,6 +26,7 @@ import {
   reroll,
   setArenaTeam,
 } from '../src/modules/arena/service';
+import { arenaUsage } from '../src/modules/admin/service';
 
 const newUser = async () => {
   const [u] = await db
@@ -174,8 +176,8 @@ describe('PvP Arena', () => {
     expect(fight.mine[0]!.choices).toEqual(free.attacks);
   });
 
-  it('gives the league titles when reached, and the champion title to the first until the next week', async () => {
-    const [a, b, c] = [await newUser(), await newUser(), await newUser()];
+  it('gives the league titles of a finished season, and the champion title to the first for the next season', async () => {
+    const [a, b] = [await newUser(), await newUser()];
     const titlesOf = async (userId: string) =>
       (await db.select().from(userAchievements).where(eq(userAchievements.userId, userId)))
         .map((r) => r.achievementId)
@@ -183,24 +185,32 @@ describe('PvP Arena', () => {
         .sort();
     const week = (w: string, points: [string, number][]) =>
       db.insert(arenaScores).values(points.map(([userId, p]) => ({ userId, week: w, points: p })));
-    await week('2020-01-06', [
+    // nothing during the running season, whatever the points
+    const running = (await currentSeason()).season;
+    await week(running, [
       [a, 300],
       [b, 120],
-      [c, 0],
     ]);
+    await syncAchievements(a);
+    expect(await titlesOf(a)).toEqual([]);
+    // it ends (its scores are now of a past one): the leagues and the first get their titles for the next
+    const move = (from: string, to: string) =>
+      db
+        .update(arenaScores)
+        .set({ week: to })
+        .where(and(eq(arenaScores.week, from), inArray(arenaScores.userId, [a, b])));
+    await move(running, '2020-01-06');
     await closeArenaWeeks();
     await closeArenaWeeks();
     expect(await titlesOf(a)).toEqual(
       ['arena-champion', 'arena-league-bronze', 'arena-league-gold', 'arena-league-silver'].sort(),
     );
-    await syncAchievements(b);
     expect(await titlesOf(b)).toEqual(['arena-league-bronze', 'arena-league-silver']);
     await db.update(users).set({ titleAchievement: 'arena-champion' }).where(eq(users.id, a));
-    // the next week has another first: the champion's title changes hands, the league ones stay
+    // the next one ends with another first, and without the former one: their titles go
     await week('2020-01-13', [[b, 500]]);
     await closeArenaWeeks();
-    expect(await titlesOf(a)).not.toContain('arena-champion');
-    expect(await titlesOf(a)).toContain('arena-league-gold');
+    expect(await titlesOf(a)).toEqual([]);
     expect(await titlesOf(b)).toEqual(expect.arrayContaining(['arena-champion', 'arena-league-master']));
     const [u] = await db.select({ title: users.titleAchievement }).from(users).where(eq(users.id, a));
     expect(u!.title).toBeNull();
@@ -228,5 +238,48 @@ describe('PvP Arena', () => {
     expect(next.season).toBe(end.toISOString());
     expect(new Date(next.endsAt).getTime()).toBe(end.getTime() + 3 * 86_400_000);
     expect((await getArenaState(a)).points).toBe(0);
+  });
+});
+
+describe('PvP Arena: what players use', () => {
+  it('counts the Pokémon, partners and attacks of the fights and of the defense teams', async () => {
+    await sql`truncate users cascade`;
+    const a = await withTeam([143, 9, 6]);
+    const b = await withTeam([143, 3, 6]);
+    await attack(a, b, key());
+    await forfeit(a);
+
+    // (every fight: an earlier test moved the season into the future)
+    const fights = await arenaUsage({ side: 'attack', period: 'all' });
+    expect(fights.sample).toBe(1);
+    expect(fights.species.map((s) => s.key).sort((x, y) => x - y)).toEqual([6, 9, 143]);
+    expect(fights.attacks.length).toBeGreaterThan(0);
+    expect(fights.recent[0]).toMatchObject({ won: false, partner: null });
+
+    const defense = await arenaUsage({ side: 'defense' });
+    expect(defense.sample).toBe(2);
+    expect(defense.species.find((s) => s.key === 143)).toMatchObject({ n: 2, players: 2 });
+    expect((await arenaUsage({ side: 'defense', userId: b })).sample).toBe(1);
+  });
+});
+
+describe('PvP Arena: the rewards of the ranks', () => {
+  it('are those the admins set, and add up from Bronze to the rank reached', async () => {
+    await sql`truncate users cascade`;
+    const a = await newUser();
+    await setArenaRewards(
+      {
+        ...ARENA_REWARDS_DEFAULT,
+        'arena-league-bronze': { pokedollars: 100, balls: {} },
+        'arena-league-silver': { pokedollars: 1000, balls: {} },
+        'arena-champion': { pokedollars: 5000, balls: {} },
+      },
+      a,
+    );
+    await db.insert(arenaScores).values({ userId: a, week: '2020-01-06', points: 120 });
+    await closeArenaWeeks();
+    const [w] = await db.select().from(wallets).where(eq(wallets.userId, a));
+    expect(w!.pokedollars).toBe(6100);
+    await setArenaRewards(ARENA_REWARDS_DEFAULT, a);
   });
 });

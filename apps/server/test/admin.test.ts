@@ -351,6 +351,21 @@ describe('admin: giving regional and alternate forms', () => {
     expect(ids).toContain(6); // the Mega counts as Charizard
     expect(ids).not.toContain(mega.id);
   });
+
+  it('shows the form items a player’s Pokémon wear (a Mega, not a regional form)', async () => {
+    const { FORMS, REGIONAL_FORMS } = await import('@pokeranch/shared');
+    const t = await meOf((await login('WornTarget')).cookie);
+    const mega = FORMS.find((f) => f.formOf === 6)!;
+    const regional = REGIONAL_FORMS[0]!;
+    for (const speciesId of [6, mega.id, regional.id])
+      await call('POST', `/api/admin/players/${t.id}/pokemon`, admin, { speciesId, level: 20 });
+    const r = await call('GET', `/api/admin/players/${t.id}/worn-items`, admin);
+    expect(r.statusCode).toBe(200);
+    const worn = (r.json() as { worn: { speciesId: number; item: string; baseId: number }[] }).worn;
+    expect(worn).toHaveLength(1);
+    expect(worn[0]).toMatchObject({ speciesId: mega.id, baseId: 6 });
+    expect(worn[0]!.item).toBeTruthy();
+  });
 });
 
 describe('switching a mode off', () => {

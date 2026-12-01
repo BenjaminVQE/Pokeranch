@@ -1545,3 +1545,644 @@
   width: 3.2em;
   height: 3.2em;
 }
+
+/* ---- The Arena's titles: their own plaques, and little balls instead of sparks ---- */
+.title-banner.orn-arena-ball .tb-plate,
+.title-banner.orn-arena-silver .tb-plate {
+  border-radius: 99px;
+}
+/* a ball's belt: two buttons on the sides of the plaque */
+.title-banner.orn-arena-ball.lv-1 .tb-plate {
+  border-width: 0.16em;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--c2) 70%, #05030f) 80%,
+    var(--c1) 80% 86%,
+    #05030f 86%
+  );
+}
+.title-banner.orn-arena-silver.lv-2 .tb-plate {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--c2) 85%, #0b0820) 78%,
+    var(--c1) 78% 86%,
+    #0b0820 86%
+  );
+}
+.title-banner.orn-arena-silver .tb-text {
+  text-shadow:
+    1px 1px 0 #000,
+    -1px -1px 0 #000,
+    1px -1px 0 #000,
+    -1px 1px 0 #000;
+}
+.title-banner.lv-3.orn-arena-gold .tb-plate {
+  border-radius: 0.2em 1.1em;
+}
+.title-banner[class*='orn-arena-'] .tb-fx i {
+  width: 0.5em;
+  height: 0.5em;
+  border-radius: 50%;
+  clip-path: none;
+  background: linear-gradient(var(--c1) 42%, #0b0820 42% 58%, #fff 58%);
+}
+
+/* the champion's crown rises above its medallion */
+.title-banner.orn-arena-legend .tb-medal svg {
+  overflow: visible;
+}
+
+/* Arena Bronze and Silver: small side pieces (the room they take is kept around the plaque) */
+.tb-mini {
+  position: relative;
+  display: inline-flex;
+}
+.title-banner.orn-arena-ball {
+  margin: 0 1.5em;
+}
+.title-banner.orn-arena-silver {
+  margin: 0 2.4em;
+}
+.tb-mini .tb-flour {
+  width: 2.5em;
+  height: 1.5em;
+  margin-top: -0.75em;
+  filter: drop-shadow(0 0 0.2em var(--c1));
+}
+.tb-mini .tb-flour.left {
+  right: calc(100% - 0.15em);
+}
+.tb-mini .tb-flour.right {
+  left: calc(100% - 0.15em);
+}
+.title-banner.orn-arena-silver .tb-mini .tb-flour {
+  width: 3.4em;
+  height: 2.04em;
+  margin-top: -1.02em;
+  filter: drop-shadow(0 0 0.35em var(--c1));
+}
+
+/* ---- Extreme mode titles: above the Hard ones. A frame of running light, a two-coloured aura, a halo turning round
+   the emblem, side pieces wider than any other ---- */
+[class*='orn-extreme-'] .tb-aura {
+  background: radial-gradient(
+    ellipse,
+    var(--c1),
+    color-mix(in srgb, var(--c2) 70%, transparent) 45%,
+    transparent 72%
+  );
+  animation: tb-glow 1.8s ease-in-out infinite;
+}
+.title-banner.lv-4[class*='orn-extreme-'] .tb-plate::before,
+.title-banner.lv-5[class*='orn-extreme-'] .tb-plate::before {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--c2) 85%, #000), #05030f) padding-box,
+    linear-gradient(100deg, var(--c1), #fff, var(--c2), var(--c1), #fff, var(--c2)) border-box;
+  background-size:
+    100% 100%,
+    300% 100%;
+  border: 0.14em solid transparent;
+  animation: tb-extreme-run 2.8s linear infinite;
+}
+@keyframes tb-extreme-run {
+  from {
+    background-position:
+      0 0,
+      0% 0;
+  }
+  to {
+    background-position:
+      0 0,
+      -300% 0;
+  }
+}
+[class*='orn-extreme-'] .tb-medal {
+  background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--c2) 55%, #0b0820) 0%, #05030f 75%);
+  box-shadow:
+    0 0 0 0.12em #0b0820,
+    0 0 0 0.24em var(--c1),
+    0 0 1.4em var(--c1);
+}
+[class*='orn-extreme-'] .tb-medal::before {
+  content: '';
+  position: absolute;
+  inset: -0.42em;
+  border-radius: 50%;
+  background: conic-gradient(
+    transparent,
+    var(--c1),
+    #fff,
+    transparent 35%,
+    transparent 50%,
+    var(--c1),
+    #fff,
+    transparent 85%
+  );
+  -webkit-mask: radial-gradient(closest-side, transparent 80%, #000 82%);
+  mask: radial-gradient(closest-side, transparent 80%, #000 82%);
+  animation: tb-orbit 2.6s linear infinite;
+}
+[class*='orn-extreme-'] .tb-medal .tb-emblem {
+  width: 74%;
+  height: 74%;
+  filter: none;
+}
+.title-banner.lv-4[class*='orn-extreme-'] .tb-flour {
+  width: 4.1em;
+  height: 2.46em;
+  margin-top: -1.23em;
+  filter: drop-shadow(0 0 0.25em var(--c1)) drop-shadow(0 0 0.5em var(--c2));
+}
+@media (prefers-reduced-motion: reduce) {
+  [class*='orn-extreme-'] .tb-aura,
+  [class*='orn-extreme-'] .tb-medal::before,
+  [class*='orn-extreme-'] .tb-plate::before {
+    animation: none;
+  }
+}
+
+/* the Extreme mode's mark, as the skull is the Hard's: a horned skull with burning eyes on the medallion, violet flames */
+.tb-skull {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  top: -5.75em;
+  width: 2em;
+  height: 2em;
+  translate: -50% 0;
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 0 0.3em #d946ef) drop-shadow(0 0 0.15em #000);
+}
+.tb-skull .tb-emblem {
+  width: 100%;
+  height: 100%;
+}
+.tb-skull .eye {
+  fill: #e879f9;
+  animation: tb-eyes 2.2s ease-in-out infinite;
+}
+[class*='orn-extreme-'] .tb-flames {
+  filter: hue-rotate(265deg) saturate(1.5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tb-skull .eye {
+    animation: none;
+  }
+}
+
+/* the Extreme beat like the Hard: the medallion and its skull pulse together, the teeth chatter, the Master trembles */
+[class*='orn-extreme-'] .tb-medal,
+[class*='orn-extreme-'] .tb-skull {
+  animation: tb-beat 1.5s ease-in-out infinite;
+}
+.tb-skull .teeth {
+  animation: tb-chatter 1.6s ease-in-out infinite;
+}
+.orn-extreme-all .tb-stage {
+  animation: tb-tremble 3.6s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  [class*='orn-extreme-'] .tb-medal,
+  [class*='orn-extreme-'] .tb-skull,
+  .tb-skull .teeth,
+  .orn-extreme-all .tb-stage {
+    animation: none;
+  }
+}
+
+/* (the beating, ringed medallion needs to sit a little higher to leave the text alone) */
+.title-banner.has-mark.lv-4 .tb-medal,
+.title-banner.has-mark.lv-5 .tb-medal {
+  top: -3.8em;
+}
+/* room for the skull above the medallion (5.4em and 5.8em without it) */
+.title-banner.has-mark.lv-4 {
+  padding-top: 6.4em;
+}
+.title-banner.has-mark.lv-5 {
+  padding-top: 6.8em;
+}
+
+/* Hard: the region's logo in the medallion, the red-eyed skull beating on top of it */
+.title-banner.has-mark[class*='orn-hard-'] .tb-medal .tb-emblem {
+  width: 74%;
+  height: 74%;
+  filter: none;
+}
+.title-banner[class*='orn-hard-'] .tb-skull {
+  filter: drop-shadow(0 0 0.3em #ef4444) drop-shadow(0 0 0.15em #000);
+  animation: tb-beat 1.5s ease-in-out infinite;
+}
+.title-banner[class*='orn-hard-'] .tb-skull .eye {
+  fill: #ef4444;
+}
+@media (prefers-reduced-motion: reduce) {
+  .title-banner[class*='orn-hard-'] .tb-skull {
+    animation: none;
+  }
+}
+
+/* ---- Only the Extreme: lightning cracking around the plaque, sparks turning round it, a sweep of light, a second
+   ring of light behind the medallion ---- */
+.tb-storm {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+}
+.tb-bolt-x {
+  position: absolute;
+  width: 0.7em;
+  height: 1.4em;
+  fill: #fff;
+  filter: drop-shadow(0 0 0.15em var(--c1)) drop-shadow(0 0 0.35em #d946ef);
+  opacity: 0;
+  animation: tb-crack 2.2s linear infinite;
+}
+.tb-bolt-x.a {
+  left: -0.2em;
+  top: -1.1em;
+  rotate: -28deg;
+}
+.tb-bolt-x.b {
+  right: -0.2em;
+  bottom: -1.1em;
+  rotate: -28deg;
+  animation-delay: -0.55s;
+}
+.tb-bolt-x.c {
+  right: 18%;
+  top: -1.3em;
+  rotate: 24deg;
+  animation-delay: -1.1s;
+}
+.tb-bolt-x.d {
+  left: 18%;
+  bottom: -1.3em;
+  rotate: 24deg;
+  animation-delay: -1.65s;
+}
+@keyframes tb-crack {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  4%,
+  14% {
+    opacity: 1;
+  }
+  9% {
+    opacity: 0.2;
+  }
+  20% {
+    opacity: 0;
+  }
+}
+.tb-storm i {
+  position: absolute;
+  width: 0.34em;
+  height: 0.34em;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    0 0 0.35em 0.1em var(--c1),
+    0 0 0.8em 0.2em #d946ef;
+  animation: tb-circle 3.2s linear infinite;
+}
+/* around the plaque: along the top, down the right, back along the bottom, up the left */
+@keyframes tb-circle {
+  0%,
+  100% {
+    left: -4%;
+    top: 50%;
+  }
+  12% {
+    left: 8%;
+    top: -12%;
+  }
+  38% {
+    left: 92%;
+    top: -12%;
+  }
+  50% {
+    left: 102%;
+    top: 50%;
+  }
+  62% {
+    left: 92%;
+    top: 104%;
+  }
+  88% {
+    left: 8%;
+    top: 104%;
+  }
+}
+.tb-storm b {
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(0.8em 0, calc(100% - 0.8em) 0, 100% 50%, calc(100% - 0.8em) 100%, 0.8em 100%, 0 50%);
+  background: linear-gradient(100deg, transparent 40%, rgba(255, 255, 255, 0.55) 50%, transparent 60%);
+  background-size: 300% 100%;
+  background-repeat: no-repeat;
+  animation: tb-sweep 2.6s ease-in-out infinite;
+}
+@keyframes tb-sweep {
+  0%,
+  30% {
+    background-position: 150% 0;
+  }
+  80%,
+  100% {
+    background-position: -50% 0;
+  }
+}
+[class*='orn-extreme-'] .tb-medal::after {
+  inset: -0.75em;
+  border: 0.12em dotted #fff;
+  animation: tb-orbit 4s linear infinite reverse;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tb-storm,
+  [class*='orn-extreme-'] .tb-medal::after {
+    display: none;
+  }
+}
+
+/* the Master of the Extreme spreads wings larger than any other title's */
+.title-banner.orn-extreme-all .tb-flour {
+  width: 5.8em;
+  height: 3.48em;
+  margin-top: -1.9em;
+}
+/* (its skull is crowned already) */
+.title-banner.orn-extreme-all .tb-crest {
+  display: none;
+}
+
+/* the Master of the Extreme stays violet all over: its aura, rays and plate (the rainbow frame of the five hardest stays around it) */
+.title-banner.orn-extreme-all .tb-plate::before {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--c2) 85%, #000), #05030f) padding-box,
+    linear-gradient(100deg, #e9d5ff, #fff, #9333ea, #e9d5ff, #fff, #9333ea) border-box;
+  background-size:
+    100% 100%,
+    300% 100%;
+}
+.title-banner.orn-extreme-all .tb-rays,
+.title-banner.orn-extreme-all .tb-halo {
+  filter: grayscale(1) sepia(1) hue-rotate(225deg) saturate(3);
+}
+
+/* ---- The Arena's titles come alive, more at each league: Bronze a glint, Silver beating blades, Gold a ball that
+   shakes in flight, Master waves and circling balls, the Champion all of it under falling gold ---- */
+.tb-arena {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+}
+/* the glint that crosses the plaque: slower at the bottom of the ladder */
+.tb-arena b {
+  position: absolute;
+  inset: 0;
+  border-radius: 99px;
+  background: linear-gradient(100deg, transparent 42%, rgba(255, 255, 255, 0.5) 50%, transparent 58%) 150% 0 /
+    300% 100% no-repeat;
+  animation: tb-sweep 4.6s ease-in-out infinite;
+}
+.orn-arena-silver .tb-arena b {
+  animation-duration: 3.4s;
+}
+.orn-arena-gold .tb-arena b {
+  animation-duration: 2.8s;
+}
+.orn-arena-master .tb-arena b {
+  animation-duration: 2.3s;
+}
+.orn-arena-legend .tb-arena b {
+  animation-duration: 1.8s;
+}
+.tb-mini .tb-arena b {
+  z-index: 4;
+}
+
+/* Bronze: the trails blink in turn */
+.orn-arena-ball .af-line {
+  animation: tb-ar-blink 2.4s ease-in-out infinite;
+}
+.orn-arena-ball .af-line.b {
+  animation-delay: -1.2s;
+}
+@keyframes tb-ar-blink {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* Silver: the blades beat one after the other and the ball shakes */
+.orn-arena-silver .af-blade {
+  animation: tb-ar-beat 1.8s ease-in-out infinite;
+}
+.orn-arena-silver .af-blade.n1 {
+  animation-delay: 0.15s;
+}
+.orn-arena-silver .af-blade.n2 {
+  animation-delay: 0.3s;
+}
+@keyframes tb-ar-beat {
+  50% {
+    translate: -5px -3px;
+    filter: brightness(1.35);
+  }
+}
+[class*='orn-arena-'] .af-ball {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: tb-ar-shake 2.4s ease-in-out infinite;
+}
+/* the shake of a ball that has just caught something */
+@keyframes tb-ar-shake {
+  0%,
+  45%,
+  100% {
+    rotate: 0deg;
+  }
+  55% {
+    rotate: -32deg;
+  }
+  65% {
+    rotate: 28deg;
+  }
+  75% {
+    rotate: -18deg;
+  }
+  85% {
+    rotate: 8deg;
+  }
+}
+
+/* Gold: the trails stream behind the ball, the medal shakes too */
+.orn-arena-gold .af-streak {
+  animation: tb-ar-stream 1.1s ease-in-out infinite;
+}
+.orn-arena-gold .af-streak.n1 {
+  animation-delay: -0.35s;
+}
+.orn-arena-gold .af-streak.n2 {
+  animation-delay: -0.7s;
+}
+@keyframes tb-ar-stream {
+  50% {
+    translate: -9px 0;
+    opacity: 0.45;
+  }
+}
+.orn-arena-gold .tb-medal .tb-emblem,
+.orn-arena-master .tb-medal .tb-emblem,
+.orn-arena-legend .tb-medal .tb-emblem {
+  animation: tb-ar-shake 2.4s ease-in-out infinite;
+}
+.orn-arena-gold .tb-aura {
+  animation: tb-glow 2s ease-in-out infinite;
+}
+
+/* Master: the rings of the capture light up toward the plaque, waves leave the medal, two balls circle */
+.orn-arena-master .af-ring {
+  animation: tb-ar-ring 1.2s linear infinite;
+}
+.orn-arena-master .af-ring.n1 {
+  animation-delay: -0.8s;
+}
+.orn-arena-master .af-ring.n0 {
+  animation-delay: -0.4s;
+}
+@keyframes tb-ar-ring {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  35% {
+    opacity: 1;
+    filter: brightness(1.6);
+  }
+}
+.tb-arena s {
+  position: absolute;
+  left: 50%;
+  top: -1.9em;
+  width: 3.4em;
+  height: 3.4em;
+  translate: -50% -50%;
+  border-radius: 50%;
+  border: 0.16em solid var(--c1);
+  box-shadow: 0 0 0.6em var(--c1);
+  opacity: 0;
+  animation: tb-ar-wave 2.4s ease-out infinite;
+}
+@keyframes tb-ar-wave {
+  0% {
+    scale: 0.8;
+    opacity: 0.9;
+  }
+  100% {
+    scale: 2.1;
+    opacity: 0;
+  }
+}
+.tb-arena i {
+  position: absolute;
+  width: 0.62em;
+  height: 0.62em;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: linear-gradient(var(--c1) 42%, #0b0820 42% 58%, #fff 58%);
+  box-shadow: 0 0 0.45em 0.08em var(--c1);
+  animation: tb-circle 4.8s linear infinite;
+}
+.orn-arena-legend .tb-arena i {
+  background: linear-gradient(#ef4444 42%, #0b0820 42% 58%, #fff 58%);
+  box-shadow: 0 0 0.55em 0.12em var(--c1);
+}
+
+/* Champion: the laurels shimmer leaf by leaf, the ribbons wave, gold falls, the frame runs gold and crimson */
+.orn-arena-legend .af-leaf {
+  animation: tb-ar-leaf 1.6s ease-in-out infinite;
+}
+@keyframes tb-ar-leaf {
+  40% {
+    filter: brightness(1.9) drop-shadow(0 0 3px #fff);
+  }
+}
+.orn-arena-legend .af-ribbon {
+  animation: tb-ar-ribbon 2.2s ease-in-out infinite;
+}
+@keyframes tb-ar-ribbon {
+  50% {
+    translate: -3px 3px;
+  }
+}
+.tb-arena em {
+  position: absolute;
+  top: -1.4em;
+  width: 0.2em;
+  height: 0.42em;
+  background: var(--c1);
+  box-shadow: 0 0 0.35em var(--c1);
+  opacity: 0;
+  animation: tb-ar-fall 3.1s linear infinite;
+}
+.tb-arena em:nth-of-type(3n) {
+  background: #fff;
+}
+.tb-arena em:nth-of-type(3n + 1) {
+  background: #fb7185;
+}
+@keyframes tb-ar-fall {
+  0% {
+    translate: 0 0;
+    rotate: 0deg;
+    opacity: 0;
+  }
+  15%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    translate: 0.5em 4.2em;
+    rotate: 400deg;
+    opacity: 0;
+  }
+}
+.title-banner.orn-arena-legend .tb-plate::before {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--c2) 85%, #000), #05030f) padding-box,
+    linear-gradient(100deg, var(--c1), #fff, #e11d48, var(--c1), #fff, #e11d48) border-box;
+  background-size:
+    100% 100%,
+    300% 100%;
+  border: 0.16em solid transparent;
+  animation: tb-extreme-run 2.4s linear infinite;
+}
+.orn-arena-legend .tb-aura {
+  animation: tb-glow 1.3s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tb-arena,
+  [class*='orn-arena-'] .af-line,
+  [class*='orn-arena-'] .af-blade,
+  [class*='orn-arena-'] .af-ball,
+  [class*='orn-arena-'] .af-streak,
+  [class*='orn-arena-'] .af-ring,
+  [class*='orn-arena-'] .af-leaf,
+  [class*='orn-arena-'] .af-ribbon,
+  [class*='orn-arena-'] .tb-medal .tb-emblem,
+  [class*='orn-arena-'] .tb-aura,
+  .title-banner.orn-arena-legend .tb-plate::before {
+    animation: none;
+  }
+  .tb-arena {
+    display: none;
+  }
+}

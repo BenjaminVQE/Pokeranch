@@ -25,7 +25,584 @@ const feather = (ex: number, ey: number, bend: number, cls: string, key: number)
   </g>
 );
 
+const INK = '#0b0820';
+/** A filled shape with the dark outline of the ornaments */
+const drawn = (d: string, cls: string) => (
+  <path d={d} className={cls} stroke={INK} strokeWidth="2.600" strokeLinejoin="round" />
+);
+
+/** A tiny ball of the Arena's ornaments, in the banner's colour */
+const orb = (x: number, y: number, r: number) => (
+  <g>
+    <circle cx={x} cy={y} r={r + 1.4} className="e-k" />
+    <path d={`M${x - r} ${y}a${r} ${r} 0 0 1 ${2 * r} 0z`} className="e-a" />
+    <path d={`M${x - r} ${y}a${r} ${r} 0 0 0 ${2 * r} 0z`} className="e-w" />
+    <path d={`M${x - r} ${y}h${2 * r}`} className="e-sk" strokeWidth="1.4" />
+    <circle cx={x} cy={y} r={r * 0.32} className="e-w" stroke="#0b0820" strokeWidth="1.1" />
+  </g>
+);
+
 const FLOURISH: Record<FlourishId, ReactNode> = {
+  /** Extreme Kanto: a long curling tail, with the orbs of its mind around it */
+  psytail: (
+    <>
+      {drawn(
+        'M100 27C74 22 66 50 40 52C18 54 4 40 8 24C11 12 28 8 34 18C39 27 30 36 22 31C26 31 30 27 28 22C25 16 16 19 15 27C14 38 26 45 40 43C62 40 68 16 100 34z',
+        'e-a',
+      )}
+      <path d="M97 30C74 27 66 47 40 48C24 49 12 40 11 28" className="e-sw" strokeWidth="1.6" opacity=".8" />
+      {[
+        [52, 14, 6],
+        [70, 7, 4],
+        [34, 6, 3],
+      ].map(([x, y, r]) => (
+        <g key={x}>
+          <circle cx={x} cy={y} r={r} className="e-b" stroke={INK} strokeWidth="2" />
+          <circle cx={x! - r! / 3} cy={y! - r! / 3} r={r! / 3} className="e-w awk-twinkle" />
+        </g>
+      ))}
+    </>
+  ),
+  /** Extreme Johto: the rising feathers of the firebird */
+  phoenix: (
+    <>
+      {drawn('M100 30C80 30 56 20 52 -6C68 4 74 18 100 22z', 'e-b')}
+      {drawn('M100 33C74 36 40 28 28 0C52 8 66 24 100 25z', 'e-a')}
+      {drawn('M100 36C70 46 28 40 6 14C36 20 62 32 100 29z', 'e-b')}
+      {drawn('M100 38C76 54 42 58 14 40C44 42 68 38 100 32z', 'e-a')}
+      <path
+        d="M96 30C72 30 46 20 34 8M94 34C66 38 38 32 18 20"
+        className="e-sw"
+        strokeWidth="1.5"
+        opacity=".85"
+      />
+      <path d="M18 50l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" className="e-w awk-twinkle" />
+    </>
+  ),
+  /** Extreme Hoenn: peaks of the land above, a breaking wave of the sea below */
+  tide: (
+    <>
+      {drawn('M100 30H20L38 8l8 11L60 -2l12 20 8-9 20 18z', 'e-a')}
+      {drawn(
+        'M100 33H34C24 33 14 40 16 50c2 8 14 9 17 2 2-5-3-9-7-6 0-9 16-10 22-2 8 10-2 22-18 22C12 66 0 52 2 40 10 46 12 36 22 33z',
+        'e-b',
+      )}
+      <path d="M38 8l8 11M60 -2l4 16" className="e-sw" strokeWidth="2" />
+      <path d="M96 37H40C30 38 22 44 22 52" className="e-sw" strokeWidth="1.8" opacity=".85" />
+      <circle cx="7" cy="30" r="2.500" className="e-w awk-twinkle" />
+      <circle cx="46" cy="56" r="2" className="e-w awk-twinkle b" />
+    </>
+  ),
+  /** Extreme Sinnoh: the cogs of time */
+  gears: (
+    <>
+      {drawn('M100 27H62v10h38z', 'e-b')}
+      {(
+        [
+          [44, 31, 17, 10],
+          [16, 14, 10, 8],
+          [15, 49, 8, 8],
+        ] as const
+      ).map(([x, y, r, teeth]) => (
+        <g key={x + y}>
+          {drawn(
+            Array.from({ length: teeth * 4 }, (_, i) => {
+              const angle = (i / (teeth * 4)) * Math.PI * 2;
+              const d = i % 4 < 2 ? r : r * 0.76;
+              return `${i ? 'L' : 'M'}${(x + Math.cos(angle) * d).toFixed(1)} ${(y + Math.sin(angle) * d).toFixed(1)}`;
+            }).join('') + 'z',
+            'e-a',
+          )}
+          <circle cx={x} cy={y} r={r * 0.46} className="e-b" stroke={INK} strokeWidth="2" />
+          <circle cx={x} cy={y} r={r * 0.16} className="e-w awk-twinkle" />
+        </g>
+      ))}
+      <path d="M44 31V21M44 31l8 5" className="e-sw" strokeWidth="2.400" strokeLinecap="round" />
+    </>
+  ),
+  /** Extreme Unys: lightning above, black flame below */
+  duality: (
+    <>
+      {drawn('M100 28L66 22l8-8-34 2 10-9L2 4l30 14-9 5 33 2-7 7 51 1z', 'e-a')}
+      {drawn(
+        'M100 34C78 34 70 46 54 44c6-4 6-8 2-10-6 14-26 20-40 12 10 0 14-5 12-10C22 46 8 48 0 38c8 2 12 0 14-4-2 22 8 30 30 28 24-2 34-18 56-22z',
+        'e-b',
+      )}
+      <path d="M92 28L62 20M70 14L42 15M56 11L16 8" className="e-sw" strokeWidth="1.600" opacity=".9" />
+      <path d="M94 36C78 40 64 54 40 55" className="e-sa" strokeWidth="2.200" />
+    </>
+  ),
+  /** Extreme Kalos: the branching antlers of life, with their lights */
+  antlers: (
+    <>
+      {drawn(
+        'M100 28C78 28 62 22 54 10L62 -4l-12 8-6-12-1 15-17-7 13 14-27 3 26 6-18 13 23-8 2 13 7-13c13 7 29 10 54 8z',
+        'e-a',
+      )}
+      {drawn('M100 38C82 42 66 42 56 52l-18 2 14 3-4 11 11-9 13 5-8-10c10-8 22-10 36-11z', 'e-b')}
+      <path d="M96 31C74 31 58 24 50 12" className="e-sw" strokeWidth="1.500" opacity=".85" />
+      {[
+        [27, 8],
+        [17, 25],
+        [44, -6],
+        [34, 35],
+      ].map(([x, y], i) => (
+        <path
+          key={x}
+          d={`M${x} ${y! - 5}l4 5-4 5-4-5z`}
+          className={`e-w awk-twinkle ${i % 2 ? 'b' : ''}`}
+          stroke={INK}
+          strokeWidth="1.500"
+        />
+      ))}
+    </>
+  ),
+  /** Extreme Alola: a fan of sun rays closed by a crescent moon */
+  sunmoon: (
+    <>
+      {[-78, -52, -26, 0, 26, 52, 78].map((turn, i) => {
+        const angle = ((180 + turn) * Math.PI) / 180;
+        const at = (d: number, off: number) =>
+          `${(64 + Math.cos(angle + off) * d).toFixed(1)} ${(31 + Math.sin(angle + off) * d).toFixed(1)}`;
+        const long = i % 2 ? 44 : 60;
+        return (
+          <g key={turn}>
+            {drawn(`M${at(18, -0.17)}L${at(long, 0)}L${at(18, 0.17)}z`, i % 2 ? 'e-b' : 'e-a')}
+          </g>
+        );
+      })}
+      {drawn('M100 27H62v10h38z', 'e-a')}
+      {drawn('M62 11a20 20 0 1 0 0 40 25 25 0 0 1 0-40z', 'e-b')}
+      <path d="M52 20a16 16 0 0 0 0 23" className="e-sw" strokeWidth="2" opacity=".85" />
+      <path d="M66 25l2 4 4 2-4 2-2 4-2-4-4-2 4-2z" className="e-w awk-twinkle" />
+    </>
+  ),
+  /** Extreme Galar: two crossed swords */
+  crossed: (
+    <>
+      {drawn('M92 44L30 12 6 8l18 14 62 31z', 'e-w')}
+      {drawn('M92 18L30 50 6 54l18-14 62-31z', 'e-a')}
+      <path d="M88 48L22 14M88 14L22 48" className="e-sw" strokeWidth="1.400" opacity=".9" />
+      {drawn('M82 36l-9 20-7-3 9-20z', 'e-b')}
+      {drawn('M82 26L73 6l-7 3 9 20z', 'e-b')}
+      <circle cx="94" cy="49" r="5" className="e-a" stroke={INK} strokeWidth="2.400" />
+      <circle cx="94" cy="13" r="5" className="e-a" stroke={INK} strokeWidth="2.400" />
+      <path d="M8 24l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" className="e-w awk-twinkle" />
+    </>
+  ),
+  /** Extreme Paldea: a cluster of standing crystals */
+  geode: (
+    <>
+      {(
+        [
+          [84, 52, 12, 40, -14],
+          [64, 54, 15, 56, -26],
+          [42, 52, 13, 42, -40],
+          [22, 48, 11, 28, -56],
+          [74, 56, 10, 22, 4],
+        ] as const
+      ).map(([x, y, w, h, turn], i) => (
+        <g key={x} transform={`rotate(${turn} ${x} ${y})`}>
+          {drawn(
+            `M${x - w / 2} ${y}V${y - h * 0.74}L${x} ${y - h}L${x + w / 2} ${y - h * 0.74}V${y}z`,
+            i % 2 ? 'e-b' : 'e-a',
+          )}
+          <path
+            d={`M${x - w / 2 + 1} ${y - 1}V${y - h * 0.73}L${x} ${y - h + 2}V${y - 1}z`}
+            className="e-w"
+            opacity=".38"
+          />
+        </g>
+      ))}
+      <path d="M30 6l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" className="e-w awk-twinkle" />
+    </>
+  ),
+  /** Master of the Extreme: great wings, the nine regions' jewels set along their upper edge */
+  greatwings: (
+    <>
+      {/* from the outer feathers to the ones lying on top */}
+      {(
+        [
+          ['M100 30C74 6 40 -16 -6 -14C14 -4 24 6 28 14C54 14 80 22 100 36z', 'e-a'],
+          ['M100 32C72 16 40 2 -2 6C16 12 26 20 30 28C56 24 80 28 100 38z', 'e-b'],
+          ['M100 34C74 24 42 18 4 26C20 30 30 36 34 42C58 36 82 34 100 40z', 'e-a'],
+          ['M100 36C76 34 48 34 16 46C30 46 40 50 44 56C62 46 82 40 100 41z', 'e-b'],
+          ['M100 38C82 42 60 50 38 66C52 62 60 63 64 68C74 54 88 46 100 43z', 'e-a'],
+        ] as const
+      ).map(([d, cls]) => (
+        <g key={d}>{drawn(d, cls)}</g>
+      ))}
+      <path
+        d="M96 31C70 12 42 -4 8 -11M96 33C70 22 40 10 8 8M96 35C70 28 44 24 14 27M96 37C74 36 50 38 26 45M96 39C80 44 66 52 48 62"
+        className="e-sw"
+        strokeWidth="1.500"
+        opacity=".8"
+      />
+      {(
+        [
+          [90, 22, '#f87171'],
+          [82, 15, '#fbbf24'],
+          [73, 8, '#fb923c'],
+          [63, 2, '#cbd5e1'],
+          [52, -4, '#f1f5f9'],
+          [41, -8, '#f472b6'],
+          [30, -11, '#fdba74'],
+          [18, -13, '#c084fc'],
+          [5, -15, '#a3e635'],
+        ] as const
+      ).map(([x, y, color], i) => (
+        <g key={`${x}-${y}`}>
+          <path d={`M${x} ${y - 5}l4 5-4 5-4-5z`} fill={color} stroke={INK} strokeWidth="1.600" />
+          <circle cx={x - 1} cy={y - 1.5} r="1.100" className={`e-w awk-twinkle ${i % 2 ? 'b' : ''}`} />
+        </g>
+      ))}
+    </>
+  ),
+  /** Hard Kanto: three claw slashes */
+  claws: (
+    <>
+      {drawn('M100 20C70 14 38 8 8 -2c20 16 50 24 92 29z', 'e-a')}
+      {drawn('M100 30C70 30 34 28 0 20c24 18 60 21 100 18z', 'e-a')}
+      {drawn('M100 40C76 46 46 50 14 46c20 16 56 12 86 2z', 'e-b')}
+      <path
+        d="M96 23C70 18 44 12 22 6M96 33C70 33 42 30 16 26M96 43C76 47 52 50 30 49"
+        className="e-sw"
+        strokeWidth="1.500"
+        opacity=".85"
+      />
+      <circle cx="9" cy="52" r="3" className="e-a" stroke={INK} strokeWidth="1.500" />
+    </>
+  ),
+  /** Hard Johto: two burning torches */
+  torches: (
+    <>
+      {drawn('M100 29L40 34l2 8 58-5z', 'e-b')}
+      {drawn('M46 30l-22 2 6 16 16-4z', 'e-w')}
+      {drawn(
+        'M36 33C12 34 2 18 14 -4c0 12 6 14 10 13C20 -1 30 -5 36 -8c-4 12 12 16 12 28 0 8-4 12-12 13z',
+        'e-a',
+      )}
+      <path d="M35 30c-10 0-14-8-8-18 1 7 5 8 7 6 0 4 8 5 6 12z" className="e-w awk-twinkle" />
+      <circle cx="9" cy="40" r="2.500" className="e-a awk-twinkle b" />
+      <circle cx="56" cy="12" r="2" className="e-a awk-twinkle" />
+    </>
+  ),
+  /** Hard Hoenn: open jaws full of fangs */
+  fangs: (
+    <>
+      {drawn('M100 26C70 22 40 2 6 6l12 6-2 16 11-13 4 18 8-15 7 17 6-13 10 12 38 1z', 'e-a')}
+      {drawn('M100 38C70 42 40 60 10 56l11-6-1-14 11 11 5-15 8 13 8-14 6 11 10-9 32 4z', 'e-b')}
+      <path
+        d="M18 12l-2 16 11-13M31 33l8-15M52 35l6-13M20 50l-1-14 11 11M36 32l8 13"
+        className="e-sw"
+        strokeWidth="1.600"
+      />
+    </>
+  ),
+  /** Hard Sinnoh: heavy chains and a hook */
+  chains: (
+    <>
+      {[
+        [86, 31, 0],
+        [68, 31, 1],
+        [50, 31, 0],
+        [32, 31, 1],
+      ].map(([x, y, thin]) => (
+        <g key={x}>
+          <ellipse cx={x} cy={y} rx="12" ry={thin ? 4 : 9} fill="none" stroke={INK} strokeWidth="8" />
+          <ellipse
+            cx={x}
+            cy={y}
+            rx="12"
+            ry={thin ? 4 : 9}
+            fill="none"
+            className={thin ? 'e-sw' : 'e-sa'}
+            strokeWidth="4"
+          />
+        </g>
+      ))}
+      {drawn('M22 28C8 26 0 36 4 48c3 8 15 10 18 1l-7 3c-5-3-4-12 7-13z', 'e-a')}
+      {drawn('M24 26L12 4l-2 12-8-2 14 15z', 'e-b')}
+    </>
+  ),
+  /** Hard Unys: a bat wing */
+  batwing: (
+    <>
+      {drawn(
+        'M100 28C80 8 46 -6 2 2c10 6 12 14 10 20 8-4 18-2 20 8 6-6 18-6 22 4 6-6 16-4 18 4 8-4 18-2 28-1z',
+        'e-b',
+      )}
+      <path
+        d="M98 28C76 10 44 2 8 4M98 29C74 18 44 16 14 22M98 30C74 24 52 24 33 30M98 31C82 28 66 30 55 34"
+        className="e-sa"
+        strokeWidth="2.400"
+        strokeLinecap="round"
+      />
+      {drawn('M2 2l9-9 1 12z', 'e-a')}
+    </>
+  ),
+  /** Hard Kalos: a thorny vine and its rose */
+  thorns: (
+    <>
+      <path
+        d="M100 32C84 20 70 44 54 34S30 18 20 30"
+        fill="none"
+        stroke={INK}
+        strokeWidth="9"
+        strokeLinecap="round"
+      />
+      <path
+        d="M100 32C84 20 70 44 54 34S30 18 20 30"
+        fill="none"
+        className="e-sb"
+        strokeWidth="5"
+        strokeLinecap="round"
+      />
+      {drawn(
+        'M86 27l-2-14 10 11zM70 36l-8 14 13-8zM52 32l1-16 8 15zM34 25l-10-12 15 7zM40 25l-1 15-7-13z',
+        'e-w',
+      )}
+      <circle cx="15" cy="32" r="14" className="e-a" stroke={INK} strokeWidth="2.600" />
+      <path
+        d="M15 22c8 0 11 8 7 13s-13 4-13-3c0-5 7-7 9-3s-2 6-4 3"
+        fill="none"
+        stroke={INK}
+        strokeWidth="2.200"
+        strokeLinecap="round"
+      />
+      <path d="M6 26a11 11 0 0 1 9-7" className="e-sw" strokeWidth="2" />
+    </>
+  ),
+  /** Hard Alola: great curved bull horns */
+  bull: (
+    <>
+      {drawn('M100 22C62 22 26 28 10 -6 0 26 22 48 56 44c16-2 28-6 44-7z', 'e-a')}
+      <path d="M12 6C14 30 34 40 56 37" className="e-sw" strokeWidth="2.200" opacity=".85" />
+      <path
+        d="M24 24l6-8M36 33l4-10M50 36l2-11M64 34v-9"
+        fill="none"
+        stroke={INK}
+        strokeWidth="2.600"
+        strokeLinecap="round"
+      />
+      {drawn('M78 20h10v22H78z', 'e-b')}
+      <circle cx="83" cy="31" r="3" className="e-w" />
+    </>
+  ),
+  /** Hard Galar: two scythes */
+  scythes: (
+    <>
+      {drawn('M98 26L22 52l3 7 75-23z', 'e-b')}
+      {drawn('M98 36L22 12l3-7 75 21z', 'e-b')}
+      {drawn('M30 6C12 6 2 18 0 34c8-12 18-17 28-14z', 'e-w')}
+      {drawn('M30 58C12 58 2 46 0 30c8 12 18 17 28 14z', 'e-a')}
+      <circle cx="62" cy="31" r="5" className="e-a" stroke={INK} strokeWidth="2.600" />
+    </>
+  ),
+  /** Hard Paldea: crossed bones */
+  bones: (
+    <>
+      {[28, -28].map((turn) => (
+        <g key={turn} transform={`rotate(${turn} 46 31)`}>
+          {drawn(
+            'M20 27h52c0-7 12-9 12-1 7 1 7 9 0 10 0 8-12 6-12-1H20c0 7-12 9-12 1-7-1-7-9 0-10 0-8 12-6 12 1z',
+            turn > 0 ? 'e-a' : 'e-w',
+          )}
+        </g>
+      ))}
+      <circle cx="46" cy="31" r="7" className="e-b" stroke={INK} strokeWidth="2.600" />
+      <path d="M100 31H68" className="e-sa" strokeWidth="5" />
+    </>
+  ),
+  /** Master of the Hard: demon wings */
+  demon: (
+    <>
+      {drawn(
+        'M100 26C84 14 74 -10 40 -6c6 4 8 8 6 12C34 0 18 2 2 14c14-2 20 4 20 10C14 24 8 30 6 42c10-8 20-8 24-2 0 8 4 14 12 18-2-12 6-18 16-14 4-8 22-12 42-7z',
+        'e-b',
+      )}
+      <path
+        d="M98 27C80 16 66 0 44 -2M98 29C74 20 40 10 12 12M98 32C70 28 36 28 10 38M98 34C78 34 58 40 44 54"
+        className="e-sa"
+        strokeWidth="2.600"
+        strokeLinecap="round"
+      />
+      {drawn('M40 -6l-4-10 12 8zM2 14L-6 6l14 2zM6 42l-7 8 3-13z', 'e-a')}
+    </>
+  ),
+  /** Arena Bronze: two short trails and a stud */
+  dash: (
+    <>
+      <path d="M100 22H56l8 7h36z" className="e-a af-line" stroke="#0b0820" strokeWidth="3" />
+      <path d="M100 34H72l7 7h21z" className="e-b af-line b" stroke="#0b0820" strokeWidth="3" />
+      <path d="M48 25.500l7-7 7 7-7 7z" className="e-w af-stud" stroke="#0b0820" strokeWidth="2.500" />
+    </>
+  ),
+  /** Arena Silver: three rising blades, a ball at the tip and a spark */
+  rise: (
+    <>
+      {[
+        ['M100 20C78 18 56 14 34 4l8 14c20 7 38 9 58 10z', 'e-w'],
+        ['M100 30C82 30 62 30 42 24l9 11c17 3 31 3 49 2z', 'e-a'],
+        ['M100 39C86 41 72 44 56 42l9 9c13 0 23-2 35-5z', 'e-b'],
+      ].map(([d, cls], i) => (
+        <path
+          key={d}
+          d={d}
+          className={`${cls} af-blade n${i}`}
+          stroke="#0b0820"
+          strokeWidth="3"
+          strokeLinejoin="round"
+        />
+      ))}
+      <g className="af-ball">{orb(24, 29, 8.5)}</g>
+      <path
+        d="M17 1l2.500 7.500L27 11l-7.500 2.500L17 21l-2.500-7.500L7 11l7.500-2.500z"
+        className="e-w awk-twinkle"
+      />
+      <path
+        d="M33 45l1.500 4.500 4.500 1.500-4.500 1.500L33 57l-1.500-4.500L27 51l4.500-1.500z"
+        className="e-w awk-twinkle b"
+      />
+    </>
+  ),
+  /** A thrown ball and the trails it leaves behind */
+  throw: (
+    <>
+      {[
+        ['M100 24L34 14l4 6 62 10z', 'e-a'],
+        ['M100 31L26 30l6 5 68 2z', 'e-w'],
+        ['M100 38L40 48l7 3 53-7z', 'e-b'],
+      ].map(([d, cls], i) => (
+        <g key={d} className={`af-streak n${i}`}>
+          <path d={d} className="e-sk" strokeWidth="3" strokeLinejoin="round" />
+          <path d={d} className={cls} />
+        </g>
+      ))}
+      <g className="af-ball">{orb(21, 15, 9)}</g>
+      <path d="M8 32h10M24 49h9M2 22h6" className="e-sa" strokeWidth="2" strokeLinecap="round" />
+    </>
+  ),
+  /** The rings of a capture closing around, with a ball caught on the outer one */
+  capture: (
+    <>
+      {[
+        ['M92 8C70 14 70 46 92 52', 5],
+        ['M70 4C42 14 42 46 70 56', 3.4],
+        ['M46 6C18 18 18 42 46 54', 2],
+      ].map(([d, w], i) => (
+        <g key={d} className={`af-ring n${i}`}>
+          <path
+            d={d as string}
+            className="e-sk"
+            strokeWidth={(w as number) + 2.6}
+            strokeLinecap="round"
+            fill="none"
+          />
+          <path
+            d={d as string}
+            className="e-sa"
+            strokeWidth={w as number}
+            strokeLinecap="round"
+            fill="none"
+          />
+        </g>
+      ))}
+      <path d="M100 30H62" className="e-sw" strokeWidth="1.4" strokeDasharray="3 4" />
+      <g className="af-ball">{orb(25, 30, 8)}</g>
+      <path
+        d="M8 12l1.5 4 4 1.5-4 1.5L8 23l-1.5-4-4-1.5 4-1.5zM9 42l1 3 3 1-3 1-1 3-1-3-3-1 3-1z"
+        className="e-w"
+      />
+    </>
+  ),
+  /** The champion's golden laurels over crimson ribbons, each ending on a jewel */
+  triumph: (
+    <>
+      {/* ribbons */}
+      {[
+        'M100 28C74 24 56 36 30 30l9 7-11 8c30 4 46-10 72-6z',
+        'M100 36C84 40 70 56 48 55l7-5-9-5c22 1 32-13 54-13z',
+      ].map((d) => (
+        <g key={d} className="af-ribbon">
+          <path d={d} className="e-k e-sk" strokeWidth="2.6" strokeLinejoin="round" />
+          <path d={d} className="e-b" />
+        </g>
+      ))}
+      <path d="M99 32C76 30 58 40 36 37" className="e-sa" strokeWidth="1.2" fill="none" opacity=".8" />
+      {/* the two branches of the laurel */}
+      <path
+        d="M100 29C78 28 50 24 28 5"
+        className="e-sa"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        fill="none"
+      />
+      <path
+        d="M100 37C78 40 52 46 26 42"
+        className="e-sa"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        fill="none"
+      />
+      {(
+        [
+          [84, 28, -128, 15],
+          [84, 28, 150, 11],
+          [70, 25.5, -130, 17],
+          [70, 25.5, 158, 13],
+          [55, 20.5, -122, 16],
+          [55, 20.5, 170, 13],
+          [41, 14, -110, 13],
+          [41, 14, 188, 12],
+          [29, 6, -145, 9],
+          [78, 40, 140, 13],
+          [62, 43, 145, 13],
+          [62, 43, -150, 11],
+          [45, 44, 150, 12],
+          [45, 44, -155, 11],
+        ] as const
+      ).map(([x, y, turn, len], i) => {
+        const w = len * 0.36;
+        return (
+          <g
+            key={i}
+            className="af-leaf"
+            style={{ animationDelay: `${(i >> 1) * 0.16}s` }}
+            transform={`translate(${x} ${y}) rotate(${turn})`}
+          >
+            <path
+              d={`M0 0Q${len * 0.45} ${-w} ${len} 0Q${len * 0.45} ${w} 0 0z`}
+              className="e-a"
+              stroke="#0b0820"
+              strokeWidth="0.8"
+            />
+            <path d={`M1 0Q${len * 0.45} ${-w * 0.7} ${len - 1} 0z`} className="e-w" opacity=".4" />
+          </g>
+        );
+      })}
+      {/* the jewel */}
+      <path
+        d="M12 18l10 13-10 15L2 31z"
+        className="e-a"
+        stroke="#0b0820"
+        strokeWidth="2.4"
+        strokeLinejoin="round"
+      />
+      <path d="M12 23l6 8-6 9-6-9z" className="e-b" />
+      <path d="M12 23l-6 8h6z" className="e-w" opacity=".85" />
+      <path d="M12 31h6l-6 9z" className="e-a" opacity=".55" />
+      <path
+        d="M17 4l1.5 4.5 4.500 1.5-4.5 1.500L17 16l-1.500-4.5-4.5-1.500 4.500-1.5z"
+        className="e-w awk-twinkle"
+      />
+      <path
+        d="M17 47l1.2 3.800 3.800 1.200-3.800 1.200L17 57l-1.200-3.800-3.800-1.200 3.8-1.200z"
+        className="e-w awk-twinkle b"
+      />
+      <circle cx="35" cy="22" r="1.4" className="e-w awk-twinkle b" />
+    </>
+  ),
   /** Layered feathered wing */
   feathers: (
     <>

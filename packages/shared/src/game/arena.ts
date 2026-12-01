@@ -2,6 +2,8 @@
  * The PvP Arena: players fight each other's teams without being online together. Everybody's Pokémon fight at the same
  * level, without stars nor awakening, with their own base stats; the partner's talent counts at its base strength.
  */
+import { z } from 'zod';
+import { BALL_TYPES, type BallType } from '../types/pokemon';
 import { getSpecies } from '../data';
 import type { SideMods, Weather } from './talents';
 import { talentBattle, talentOf } from './talents';
@@ -100,3 +102,28 @@ export function arenaBattleMods(
   const weather = a.weather && b.weather && a.weather !== b.weather ? null : (a.weather ?? b.weather ?? null);
   return { mods: [add(a.mods[0], b.mods[1]), add(b.mods[0], a.mods[1])], weather };
 }
+
+/** The titles of the Arena that pay a reward, in rising order: set live by an admin, paid each season they are earned */
+export const ARENA_REWARD_IDS = [
+  'arena-league-bronze',
+  'arena-league-silver',
+  'arena-league-gold',
+  'arena-league-master',
+  'arena-champion',
+] as const;
+export type ArenaRewardId = (typeof ARENA_REWARD_IDS)[number];
+
+const arenaRewardSchema = z.object({
+  pokedollars: z.number().int().min(0).max(10_000_000),
+  balls: z.record(z.enum(BALL_TYPES as [BallType, ...BallType[]]), z.number().int().min(0).max(1000)),
+});
+export const arenaRewardsSchema = z.object(
+  Object.fromEntries(ARENA_REWARD_IDS.map((id) => [id, arenaRewardSchema])) as Record<
+    ArenaRewardId,
+    typeof arenaRewardSchema
+  >,
+);
+export type ArenaRewards = z.infer<typeof arenaRewardsSchema>;
+export const ARENA_REWARDS_DEFAULT = Object.fromEntries(
+  ARENA_REWARD_IDS.map((id) => [id, { pokedollars: 0, balls: {} }]),
+) as unknown as ArenaRewards;

@@ -12,6 +12,7 @@ import {
   adminGrantSchema,
   adminNoteSchema,
   adminSetAwakeningSchema,
+  arenaRewardsSchema,
 } from '@pokeranch/shared';
 import { requireAuth } from '../../lib/session';
 import { GameError } from '../../lib/errors';
@@ -42,6 +43,8 @@ import {
   setPresenceTuning,
   setDisabledModes,
   setTowerTuning,
+  getArenaRewards,
+  setArenaRewards,
 } from '../../lib/settings';
 import {
   AWAKENING,
@@ -69,6 +72,7 @@ import {
   adminEndBoss,
   grantFormItem,
   playerBag,
+  wornFormItems,
   adminSpawnBoss,
   givePokemon,
   grant,
@@ -82,6 +86,7 @@ import {
   setTowerFloor,
   setBadges,
   setBanned,
+  arenaUsage,
   gymClears,
   gymClearPlayers,
   suspects,
@@ -297,6 +302,14 @@ export async function adminRoutes(app: FastifyInstance) {
     await logAdmin(req.userId, 'tower_settings', null, { reset: true });
     return { tuning: TOWER_TUNING_DEFAULT, defaults: TOWER_TUNING_DEFAULT };
   });
+  // What the Arena's titles pay each season
+  app.get('/api/admin/settings/arena-rewards', async () => getArenaRewards());
+  app.post('/api/admin/settings/arena-rewards', async (req) => {
+    const rewards = arenaRewardsSchema.parse(req.body);
+    await setArenaRewards(rewards, req.userId);
+    await logAdmin(req.userId, 'arena_rewards', null, rewards);
+    return rewards;
+  });
   // The PvP Arena: when the ranking starts again, and attacks given back
   app.get('/api/admin/settings/arena', async () => currentSeason());
   app.post('/api/admin/settings/arena', async (req) => {
@@ -347,6 +360,18 @@ export async function adminRoutes(app: FastifyInstance) {
       userId: q.userId,
     });
   });
+  // What players use in the PvP Arena: Pokémon, partners and attacks
+  app.get('/api/admin/arena/usage', async (req) =>
+    arenaUsage(
+      z
+        .object({
+          side: z.enum(['attack', 'defense']).default('attack'),
+          period: z.enum(['season', 'all']).default('season'),
+          userId: z.string().uuid().optional(),
+        })
+        .parse(req.query),
+    ),
+  );
   app.get('/api/admin/stats', async (req) =>
     usageStats(z.object({ days: z.coerce.number().int().min(1).max(90).default(7) }).parse(req.query).days),
   );
@@ -459,6 +484,7 @@ export async function adminRoutes(app: FastifyInstance) {
     return r;
   });
   app.get('/api/admin/players/:id/bag', async (req) => playerBag(id.parse(req.params).id));
+  app.get('/api/admin/players/:id/worn-items', async (req) => wornFormItems(id.parse(req.params).id));
   app.post('/api/admin/players/:id/form-item', async (req) => {
     const b = z
       .object({

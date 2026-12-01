@@ -60,7 +60,7 @@ function scriptOf(id: CinematicId, s: CinematicSubject): { lines: Line[]; cta: s
           stage: 'attacks',
         },
         {
-          text: `Gagne des points pour grimper de ligue en ligue et décrocher leurs titres. À la fin de chaque saison les points repartent à zéro, et le premier devient Champion de l’Arène !`,
+          text: `Gagne des points pour grimper de ligue en ligue. À la fin de la saison, ta ligue te donne ses titres pour la suivante, le premier devient Champion de l’Arène, et les points repartent à zéro !`,
           stage: 'leagues',
         },
         {

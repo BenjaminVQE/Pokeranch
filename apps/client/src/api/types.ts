@@ -822,8 +822,6 @@ export interface ArenaState {
   resetsAt: string;
   weekEndsAt: string;
   tokens: number;
-  /** The most points reached in a week (they give the league titles) */
-  best: number;
   unranked: boolean;
   opponents: {
     userId: string;

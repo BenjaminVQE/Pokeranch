@@ -55,6 +55,34 @@ function Media({ ballSlug, glyph }: { ballSlug: string | null; glyph: string | n
   return glyph ? <span className="tb-sym">{glyph}</span> : null;
 }
 
+/** The Arena's titles move more at each league: how many balls circle them, shock waves and falling gold */
+const ARENA_SHOW: Record<string, { balls?: number; waves?: number; gold?: number }> = {
+  'arena-master': { balls: 2, waves: 1 },
+  'arena-legend': { balls: 4, waves: 2, gold: 10 },
+};
+
+function ArenaShow({ ornament }: { ornament: string }) {
+  const { balls = 0, waves = 0, gold = 0 } = ARENA_SHOW[ornament] ?? {};
+  return (
+    <span className="tb-arena" aria-hidden>
+      <b />
+      {Array.from({ length: waves }, (_, n) => (
+        <s key={n} style={{ animationDelay: `${n * -1.2}s` }} />
+      ))}
+      {Array.from({ length: balls }, (_, n) => (
+        <i key={n} style={{ animationDelay: `${(n * -4.8) / balls}s` }} />
+      ))}
+      {Array.from({ length: gold }, (_, n) => (
+        // on both sides of the name, which stays readable
+        <em
+          key={n}
+          style={{ left: `${(n % 2 ? 80 : -2) + ((n * 7) % 21)}%`, animationDelay: `${n * -0.31}s` }}
+        />
+      ))}
+    </span>
+  );
+}
+
 /**
  * THE way a title is displayed everywhere in the app. The style grows with the difficulty:
  *  1 Bronze: plain text · 2 Silver: simple plaque + small symbol · 3 Gold: plaque, medallion, wings, glow
@@ -64,6 +92,10 @@ function Media({ ballSlug, glyph }: { ballSlug: string | null; glyph: string | n
 export function TitleBanner({ title, size = 'md' }: { title?: TitleData | null; size?: TitleSize }) {
   if (!title) return null;
   const lv = titleLevel(title);
+  // The Hard and Extreme titles wear their region in the medallion, and their mode's skull on top of it
+  // (the first and the Master of each mode have the skull as their emblem already)
+  const mode = /^(hard|extreme)-(?!first)/.exec(title.ornament ?? '')?.[1];
+  const marked = !!mode && title.ornament !== `${mode}-all`;
   const orn =
     title.ornament && title.ornament in ORNAMENT_STYLE ? ORNAMENT_STYLE[title.ornament as OrnamentId] : null;
   const look = { ...(orn ?? TIER_STYLE[title.tier] ?? TIER_STYLE.bronze!) };
@@ -89,7 +121,7 @@ export function TitleBanner({ title, size = 'md' }: { title?: TitleData | null; 
   );
   return (
     <span
-      className={`title-banner sz-${size} lv-${lv} tier-${title.tier} fx-${fx}${orn && title.ornament ? ` orn-${title.ornament}` : ''}`}
+      className={`title-banner sz-${size} lv-${lv} tier-${title.tier} fx-${fx}${marked ? ' has-mark' : ''}${orn && title.ornament ? ` orn-${title.ornament}` : ''}`}
       style={{ '--c1': look.c1, '--c2': look.c2 } as CSSProperties}
     >
       {lv >= 3 && orn ? (
@@ -115,7 +147,27 @@ export function TitleBanner({ title, size = 'md' }: { title?: TitleData | null; 
               {lv >= 4 && <span className="tb-wing right b" aria-hidden />}
             </>
           )}
-          {title.ornament?.startsWith('hard-') && <span className="tb-flames" aria-hidden />}
+          {(mode || title.ornament?.startsWith('hard-')) && <span className="tb-flames" aria-hidden />}
+          {/* what only the Extreme has: lightning, orbiting sparks, a sweep of light */}
+          {mode === 'extreme' && (
+            <span className="tb-storm" aria-hidden>
+              {['a', 'b', 'c', 'd'].map((k) => (
+                <svg key={k} className={`tb-bolt-x ${k}`} viewBox="0 0 12 24">
+                  <path d="M8 0 1 13h4l-2 11 8-14H7z" />
+                </svg>
+              ))}
+              {[0, 1, 2, 3].map((n) => (
+                <i key={n} style={{ animationDelay: `${n * -0.8}s` }} />
+              ))}
+              <b />
+            </span>
+          )}
+          {title.ornament?.startsWith('arena-') && <ArenaShow ornament={title.ornament} />}
+          {marked && (
+            <span className="tb-skull" aria-hidden>
+              <TitleEmblem id={mode === 'extreme' ? 'skullcrown' : 'skull'} />
+            </span>
+          )}
           {/* the awakening titles: the rank they stand for, as lit diamonds under the plaque */}
           {AWAKENING_ORNAMENT_PIPS[title.ornament as OrnamentId] !== undefined && (
             <span className="tb-ranks" aria-hidden>
@@ -133,6 +185,14 @@ export function TitleBanner({ title, size = 'md' }: { title?: TitleData | null; 
             ))}
           </span>
           {text}
+        </span>
+      ) : title.ornament?.startsWith('arena-') && orn?.flourish ? (
+        // The first two Arena plaques wear small side pieces of their own, richer at each league
+        <span className="tb-mini">
+          <TitleFlourish id={orn.flourish} side="left" />
+          {text}
+          <TitleFlourish id={orn.flourish} side="right" />
+          <ArenaShow ornament={title.ornament} />
         </span>
       ) : (
         text

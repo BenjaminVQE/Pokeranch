@@ -1,5 +1,6 @@
-import { ne, and, count, desc, eq, inArray, lt, sql, max } from 'drizzle-orm';
+import { ne, and, count, desc, eq, inArray, lt, sql } from 'drizzle-orm';
 import {
+  ACHIEVEMENTS,
   PVP,
   arenaBattleMods,
   arenaCanAct,
@@ -119,15 +120,16 @@ export async function setArenaTeam(
 }
 
 /**
- * Closes the weeks that are over: their first one becomes the champion (the title leaves the former one). Done the first time somebody comes
- * after Monday, and safe to call at any moment.
+ * Closes the seasons that are over: every Arena title is taken back, then the ones the finished season earned are
+ * given for the next one (leagues from the points it ended with, and the champion for its first).
+ * Done the first time somebody comes after its end, and safe to call at any moment.
  */
 export async function closeArenaWeeks(running?: string) {
   const season = running ?? (await currentSeason()).season;
   const open = and(ne(arenaScores.week, season), eq(arenaScores.closed, false));
   const [pending] = await db.select({ n: count() }).from(arenaScores).where(open);
   if (!pending?.n) return;
-  const winners = await db.transaction(async (tx) => {
+  const players = await db.transaction(async (tx) => {
     await lockArena(tx);
     const rows = await tx
       .select()
@@ -147,17 +149,13 @@ export async function closeArenaWeeks(running?: string) {
         .where(and(eq(arenaScores.userId, r.userId), eq(arenaScores.week, r.week)));
     }
     await tx.update(arenaScores).set({ closed: true }).where(open);
-    // The champion's title is held until the next week's first: the former one gives it back
-    if (first.length) {
-      await tx.delete(userAchievements).where(eq(userAchievements.achievementId, 'arena-champion'));
-      await tx
-        .update(users)
-        .set({ titleAchievement: null })
-        .where(eq(users.titleAchievement, 'arena-champion'));
-    }
-    return first;
+    // The titles of the season before go (those just earned are given right after)
+    const titleIds = ACHIEVEMENTS.filter((x) => x.category === 'PvP').map((x) => x.id);
+    await tx.delete(userAchievements).where(inArray(userAchievements.achievementId, titleIds));
+    await tx.update(users).set({ titleAchievement: null }).where(inArray(users.titleAchievement, titleIds));
+    return rows.filter((r) => r.points > 0).map((r) => r.userId);
   });
-  for (const id of new Set(winners)) await notifyAchievements(id).catch(() => undefined);
+  for (const id of new Set(players)) await notifyAchievements(id).catch(() => undefined);
 }
 
 interface ArenaRank {
@@ -279,7 +277,6 @@ export async function getArenaState(userId: string) {
     defense: await view('defense'),
     points: score?.points ?? 0,
     tokens: await tokensOf(db, userId),
-    best: await bestPoints(userId),
     wins: score?.wins ?? 0,
     losses: score?.losses ?? 0,
     attacksLeft: Math.max(0, PVP.attacksPerDay - attacked.length),
@@ -306,13 +303,6 @@ const entrant =
     attacks: movesets.get(m.speciesId) ?? defaultAttacks(m.speciesId),
   });
 
-const bestPoints = async (userId: string) => {
-  const [r] = await db
-    .select({ best: max(arenaScores.points) })
-    .from(arenaScores)
-    .where(eq(arenaScores.userId, userId));
-  return r?.best ?? 0;
-};
 const tokensOf = async (q: Db, userId: string) => {
   const [w] = await q.select().from(arenaWallets).where(eq(arenaWallets.userId, userId));
   return w?.tokens ?? 0;
@@ -366,6 +356,7 @@ export async function reroll(
 }
 
 type FightRow = typeof arenaFights.$inferSelect;
+type FightState = ArenaState3 & { partners?: [number | null, number | null] };
 const expiresAt = (row: FightRow) => new Date(row.startedAt.getTime() + PVP.fightMinutes * 60_000);
 
 /** The fight as the attacker may see it: not the seed, nor what the opponent's Pokémon know */
@@ -427,7 +418,7 @@ async function settle(tx: Tx, row: FightRow, won: boolean, played = false) {
         target: arenaWallets.userId,
         set: { tokens: sql`${arenaWallets.tokens} + ${tokens}` },
       });
-  const state = row.state as ArenaState3;
+  const state = row.state as FightState;
   const team = (units: ArenaUnit[]) =>
     units.map((u) => ({
       speciesId: u.speciesId,
@@ -435,6 +426,7 @@ async function settle(tx: Tx, row: FightRow, won: boolean, played = false) {
       stars: 1,
       shiny: u.shiny,
       instanceId: u.instanceId,
+      attacks: u.attacks,
     }));
   await tx.insert(battles).values({
     userId,
@@ -444,7 +436,7 @@ async function settle(tx: Tx, row: FightRow, won: boolean, played = false) {
     playerTeam: team(state.teams[0]),
     enemyTeam: team(state.teams[1]),
     winner: won ? 0 : 1,
-    rewards: { won, arenaPoints: points - score!.points },
+    rewards: { won, arenaPoints: points - score!.points, partners: state.partners },
   });
   await tx.delete(arenaFights).where(eq(arenaFights.userId, userId));
   return { won, arenaPoints: points - score!.points, tokens };
@@ -506,7 +498,7 @@ export async function attack(userId: string, opponentId: string, idempotencyKey:
       mine.partner?.speciesId ?? null,
       theirs.partner?.speciesId ?? null,
     );
-    const state = createArenaFight({
+    const fresh = createArenaFight({
       teams: [
         mine.team.map(entrant(await movesetsOf(tx, userId))),
         theirs.team.map(entrant(await movesetsOf(tx, opponentId))),
@@ -515,6 +507,11 @@ export async function attack(userId: string, opponentId: string, idempotencyKey:
       weather,
       seed: Math.floor(cryptoRandom() * 2 ** 31),
     });
+    // The partners are kept with the fight, for the statistics of what players use
+    const state: FightState = {
+      ...fresh,
+      partners: [mine.partner?.speciesId ?? null, theirs.partner?.speciesId ?? null],
+    };
     const [row] = await tx.insert(arenaFights).values({ userId, opponentId, state }).returning();
     return { fight: await viewOf(tx, row!), replayed: false };
   });

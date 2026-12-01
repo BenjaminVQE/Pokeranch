@@ -22,7 +22,227 @@ const spark = (x: number, y: number, r: number) =>
 const diamond = (x: number, y: number, w: number, h: number) =>
   `M${x} ${y - h}L${x + w} ${y}L${x} ${y + h}L${x - w} ${y}z`;
 
+/** A Poké Ball drawn for the Arena titles, in its own colours whatever the plaque's: `top` is what its upper half wears */
+const ball = (color: string, top?: ReactNode) => (
+  <>
+    <circle cx="32" cy="32" r="28" fill="#0b0820" />
+    <path d="M7 32a25 25 0 0 1 50 0z" fill={color} />
+    <path d="M7 32a25 25 0 0 0 50 0z" fill="#f8fafc" />
+    {top}
+    <rect x="5" y="29" width="54" height="6" fill="#0b0820" />
+    <circle cx="32" cy="32" r="10" fill="#0b0820" />
+    <circle cx="32" cy="32" r="6" fill="#f8fafc" />
+    <path
+      d="M12 25a21 21 0 0 1 8-10"
+      stroke="#fff"
+      strokeWidth="3"
+      strokeLinecap="round"
+      fill="none"
+      opacity=".7"
+    />
+  </>
+);
+
+const INK = '#0b0820';
+// (the banner's two colours, so an emblem matches its side pieces)
+const MAIN = 'var(--c1)';
+const SHADE = 'var(--c2)';
+const LIGHT = '#fff';
+/** An outlined shape (in the title's main colour by default) */
+const ink = (d: string, fill = MAIN, width = 3) => (
+  <path d={d} fill={fill} stroke={INK} strokeWidth={width} strokeLinejoin="round" />
+);
+/** A line in the main colour, with its dark edge */
+const line = (d: string, width = 5) => (
+  <>
+    <path
+      d={d}
+      fill="none"
+      stroke={INK}
+      strokeWidth={width + 4}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <path d={d} fill="none" stroke={MAIN} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" />
+  </>
+);
+
+/*
+ * The regions' emblems of the Hard and Extreme titles: one simple shape each, in the title's own colours (and white for the light)
+ */
 const EMBLEM: Record<EmblemId, ReactNode> = {
+  // Kanto: a double helix, its two strands in the two colours
+  'ex-kanto': (
+    <>
+      {line('M22 8c0 12 20 12 20 24S22 44 22 56', 5)}
+      <path
+        d="M42 8c0 12-20 12-20 24s20 12 20 24"
+        fill="none"
+        stroke={INK}
+        strokeWidth="9"
+        strokeLinecap="round"
+      />
+      <path
+        d="M42 8c0 12-20 12-20 24s20 12 20 24"
+        fill="none"
+        stroke={SHADE}
+        strokeWidth="5"
+        strokeLinecap="round"
+      />
+      <path d="M27 14h10M28 32h8M27 50h10" stroke={LIGHT} strokeWidth="3.500" strokeLinecap="round" />
+    </>
+  ),
+  // Johto: a feather
+  'ex-johto': (
+    <>
+      {ink('M16 48C14 28 28 10 52 8c2 22-10 38-32 40z')}
+      <path d="M20 46c14-4 26-16 31-37 2 22-10 38-31 37z" fill={SHADE} />
+      <path d="M21 41c0-12 8-23 24-29-6 6-11 12-14 18z" fill={LIGHT} opacity=".75" />
+      {line('M10 56L38 26', 3)}
+    </>
+  ),
+  // Hoenn: an orb in its two halves
+  'ex-hoenn': (
+    <>
+      <circle cx="32" cy="32" r="25" fill={INK} />
+      <path d="M32 10a22 22 0 0 0 0 44c-9-8 9-15 0-22s9-14 0-22z" fill={MAIN} />
+      <path d="M32 10a22 22 0 0 1 0 44c-9-8 9-15 0-22s9-14 0-22z" fill={SHADE} />
+      <path
+        d="M16 24l8 8-8 8M24 32H14M48 24l-8 8 8 8M40 32h10"
+        fill="none"
+        stroke={LIGHT}
+        strokeWidth="3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </>
+  ),
+  // Sinnoh: a diamond and its facets
+  'ex-sinnoh': (
+    <>
+      {ink('M32 6l20 26-20 26-20-26z')}
+      <path d="M32 6v52L12 32z" fill={MAIN} />
+      <path d="M32 32h20L32 58z" fill={SHADE} />
+      <path d="M32 6L12 32h20z" fill={LIGHT} opacity=".85" />
+      <path
+        d="M32 6l20 26-20 26-20-26zM12 32h40"
+        fill="none"
+        stroke={INK}
+        strokeWidth="2.500"
+        strokeLinejoin="round"
+      />
+    </>
+  ),
+  // Unys: the two opposites
+  'ex-unys': (
+    <>
+      <circle cx="32" cy="32" r="25" fill={INK} />
+      <circle cx="32" cy="32" r="22" fill={LIGHT} />
+      <path d="M32 10a22 22 0 0 1 0 44 11 11 0 0 1 0-22 11 11 0 0 0 0-22z" fill={SHADE} />
+      <circle cx="32" cy="21" r="4" fill={SHADE} />
+      <circle cx="32" cy="43" r="4" fill={MAIN} />
+    </>
+  ),
+  // Kalos: a cross
+  'ex-kalos': (
+    <>
+      {ink('M10 18l8-8 14 14 14-14 8 8-14 14 14 14-8 8-14-14-14 14-8-8 14-14z')}
+      <path d="M54 18l-8-8-14 14v16l14 14 8-8-14-14z" fill={SHADE} />
+      <path d="M14 18l4-4 14 14" fill="none" stroke={LIGHT} strokeWidth="3" strokeLinecap="round" />
+      <circle cx="32" cy="32" r="5" fill={LIGHT} stroke={INK} strokeWidth="2.500" />
+    </>
+  ),
+  // Alola: the sun and the moon in front of it
+  'ex-alola': (
+    <>
+      {ink('M32 3l7 11 13-3-2 13 11 8-11 8 2 13-13-3-7 11-7-11-13 3 2-13-11-8 11-8-2-13 13 3z', MAIN, 2.5)}
+      <circle cx="32" cy="32" r="15" fill={LIGHT} stroke={INK} strokeWidth="2.500" />
+      <path
+        d="M38 18a15 15 0 1 0 8 24 14 14 0 0 1-8-24z"
+        fill={SHADE}
+        stroke={INK}
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+    </>
+  ),
+  // Galar: a shield and its blade
+  'ex-galar': (
+    <>
+      {ink('M32 7l21 7v15c0 13-9 23-21 28-12-5-21-15-21-28V14z')}
+      <path d="M32 13l16 5v11c0 10-6 18-16 22z" fill={SHADE} />
+      {ink('M32 13l4 7v18h8v6h-8v9h-8v-9h-8v-6h8V20z', LIGHT, 2.5)}
+    </>
+  ),
+  // Paldea: a crystal
+  'ex-paldea': (
+    <>
+      {ink('M20 12h24l10 14-22 30-22-30z')}
+      <path d="M20 12l5 14H10z" fill={LIGHT} opacity=".85" />
+      <path d="M39 26h15L32 56z" fill={SHADE} />
+      <path d="M25 26h14L32 12z" fill={LIGHT} opacity=".6" />
+      <path
+        d="M10 26h44M20 12l5 14 7 30 7-30 5-14M25 26l7-14 7 14"
+        fill="none"
+        stroke={INK}
+        strokeWidth="2.200"
+        strokeLinejoin="round"
+      />
+    </>
+  ),
+  'ball-poke': ball('#ef4444'),
+  // Great Ball: blue with its two red bands
+  'ball-great': ball(
+    '#2563eb',
+    <>
+      <path d="M11 20 18 12.5l7 10.5-11 4z" fill="#ef4444" />
+      <path d="M53 20 46 12.5 39 23l11 4z" fill="#ef4444" />
+    </>,
+  ),
+  // Ultra Ball: black with its yellow « H »
+  'ball-ultra': ball(
+    '#27272a',
+    <>
+      <path d="M16 29V15.5l8-5.500V20h16V10l8 5.500V29h-8v-3H24v3z" fill="#facc15" />
+    </>,
+  ),
+  // Master Ball: purple, two pink bumps and the « M »
+  'ball-master': ball(
+    '#7e22ce',
+    <>
+      <circle cx="16" cy="19" r="5.500" fill="#f472b6" />
+      <circle cx="48" cy="19" r="5.500" fill="#f472b6" />
+      <path
+        d="M24 23V10.500l8 7 8-7V23"
+        stroke="#f8fafc"
+        strokeWidth="3.500"
+        fill="none"
+        strokeLinejoin="round"
+      />
+    </>,
+  ),
+  // The champion's: a red and gold Ball in the middle, the crown set on top of the medallion
+  'ball-champion': (
+    <>
+      <g transform="translate(-5.8 -5.8) scale(1.18)" style={ROT}>
+        {ball('#be123c', <path d="M26 8h12v21H26z" fill="#facc15" />)}
+      </g>
+      <g className="crown-over" transform="translate(0 -24)" style={ROT}>
+        <path
+          d="M15 8 11-14l12 10 9-14 9 14 12-10-4 22z"
+          fill="#facc15"
+          stroke="#0b0820"
+          strokeWidth="3"
+          strokeLinejoin="round"
+        />
+        <path d="M17 3h30" stroke="#a16207" strokeWidth="3" />
+        <circle cx="11" cy="-14" r="3" fill="#fff7ae" />
+        <circle cx="32" cy="-18" r="3.5" fill="#fff7ae" />
+        <circle cx="53" cy="-14" r="3" fill="#fff7ae" />
+        <circle cx="32" cy="-3" r="3" fill="#be123c" stroke="#fff7ae" strokeWidth="1.2" />
+      </g>
+    </>
+  ),
   // Hard mode: a horned skull whose eyes burn in the colour of the region
   skull: (
     <>

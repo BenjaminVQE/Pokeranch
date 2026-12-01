@@ -10,6 +10,7 @@ import {
   reachedAchievements,
   regionalsOfGen,
   rewardOf,
+  type AchievementReward,
   statValue,
   unlockedCosmetics,
   type AchievementStats,
@@ -30,6 +31,7 @@ import {
 } from '../../db/schema';
 import { addBalls, addPokedollars, lockWallet } from '../../lib/economy';
 import { GameError } from '../../lib/errors';
+import { getArenaRewards } from '../../lib/settings';
 
 export async function computeAchievementStats(userId: string): Promise<AchievementStats> {
   const dex = await db
@@ -67,21 +69,12 @@ export async function computeAchievementStats(userId: string): Promise<Achieveme
     .select({ n: count() })
     .from(battles)
     .where(and(eq(battles.userId, userId), eq(battles.winner, 0)));
+  // The Arena titles reward the season that ended last, and are held during the next one
+  const lastSeason = sql`${arenaScores.week} = (select max(week) from arena_scores where closed)`;
   const [arena] = await db
-    .select({ best: max(arenaScores.points) })
+    .select({ points: arenaScores.points, first: arenaScores.podium })
     .from(arenaScores)
-    .where(eq(arenaScores.userId, userId));
-  // (the week closed last: its first one holds the champion's title)
-  const [champion] = await db
-    .select({ id: arenaScores.userId })
-    .from(arenaScores)
-    .where(
-      and(
-        eq(arenaScores.userId, userId),
-        eq(arenaScores.podium, true),
-        sql`${arenaScores.week} = (select max(week) from arena_scores where closed)`,
-      ),
-    );
+    .where(and(eq(arenaScores.userId, userId), lastSeason));
   const [chat] = await db
     .select({ n: count() })
     .from(chatMessages)
@@ -109,8 +102,8 @@ export async function computeAchievementStats(userId: string): Promise<Achieveme
     awakened: awake?.some ?? 0,
     awakenedMax: awake?.last ?? 0,
     tower: pve?.towerMaxFloor ?? 0,
-    arenaBest: arena?.best ?? 0,
-    arenaChampion: champion ? 1 : 0,
+    arenaBest: arena?.points ?? 0,
+    arenaChampion: arena?.first ? 1 : 0,
     chatMessages: chat?.n ?? 0,
     // Discord ids are long numbers; development logins are `dev:name` and tests `test:…`
     discordLinked: /^\d{15,25}$/.test(account?.discordId ?? '') || Boolean(discordLink),
@@ -118,6 +111,12 @@ export async function computeAchievementStats(userId: string): Promise<Achieveme
       LEGEND_GROUPS.map((g) => [g.id, g.species.filter((id) => caught.has(id)).length]),
     ),
   };
+}
+
+/** The reward of an achievement as it stands now (the Arena's ones are set by the admins) */
+export async function liveRewards() {
+  const arena: Partial<Record<string, AchievementReward>> = await getArenaRewards();
+  return (a: { id: string }): AchievementReward => arena[a.id] ?? rewardOf(a);
 }
 
 /**
@@ -128,6 +127,7 @@ export async function syncAchievements(userId: string) {
   const stats = await computeAchievementStats(userId);
   const reached = reachedAchievements(stats);
   if (!reached.length) return { stats, unlocked: [] as string[] };
+  const rewardFor = await liveRewards();
   const unlocked = await db.transaction(async (tx) => {
     const inserted = await tx
       .insert(userAchievements)
@@ -139,7 +139,7 @@ export async function syncAchievements(userId: string) {
     for (const { id } of inserted) {
       const a = ACHIEVEMENT_BY_ID[id];
       if (!a) continue;
-      const reward = rewardOf(a);
+      const reward = rewardFor(a);
       if (reward.pokedollars > 0) await addPokedollars(tx, userId, reward.pokedollars);
       for (const b of BALL_TYPES) if (reward.balls[b]) await addBalls(tx, userId, b, reward.balls[b]!);
     }
@@ -153,11 +153,12 @@ export async function getAchievements(userId: string) {
   const rows = await db.select().from(userAchievements).where(eq(userAchievements.userId, userId));
   const [u] = await db.select({ title: users.titleAchievement }).from(users).where(eq(users.id, userId));
   const at = new Map(rows.map((r) => [r.achievementId, r.unlockedAt]));
+  const rewardFor = await liveRewards();
   return {
     achievements: ACHIEVEMENTS.map((x) => ({
       ...x,
       current: Math.min(statValue(stats, x.stat), x.target),
-      reward: rewardOf(x),
+      reward: rewardFor(x),
       unlockedAt: at.get(x.id)?.toISOString() ?? null,
     })),
     equipped: { title: u?.title ?? null },

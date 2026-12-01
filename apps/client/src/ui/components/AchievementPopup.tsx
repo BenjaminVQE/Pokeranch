@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { TIER_LABEL, rewardOf } from '@pokeranch/shared';
+import { TIER_LABEL, rewardOf, type AchievementReward } from '@pokeranch/shared';
 import { useEffect } from 'react';
 import { sfx } from '../../audio/sfx';
 import { useUi } from '../../stores/ui';
@@ -55,7 +55,7 @@ export function AchievementPopup() {
             />
           </span>
         )}
-        <RewardLine reward={rewardOf(a)} />
+        <RewardLine reward={(a as { reward?: AchievementReward }).reward ?? rewardOf(a)} />
       </span>
     </button>
   );
