@@ -15,6 +15,17 @@ export interface PatchNote {
  */
 export const PATCH_NOTES: PatchNote[] = [
   {
+    id: '2026-12-01b',
+    date: '1 décembre 2026',
+    title: 'Raid : bouton « Prêt »',
+    items: [
+      {
+        kind: 'improved',
+        text: 'Raid : chaque membre du salon doit appuyer sur « Je suis prêt » avant que le chef puisse lancer le combat. Plus personne n’est embarqué sans l’avoir voulu.',
+      },
+    ],
+  },
+  {
     id: '2026-12-01a',
     date: '1 décembre 2026',
     title: 'Collection : recherche',

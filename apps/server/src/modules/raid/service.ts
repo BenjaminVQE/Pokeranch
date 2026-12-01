@@ -111,6 +111,8 @@ export interface LobbyMember {
   /** Awakening rank (a lobby saved before it existed has none) */
   awakening?: number;
   shiny: boolean;
+  /** Said they are ready to fight (the leader's launch is their own) */
+  ready?: boolean;
 }
 interface Lobby {
   id: string;
@@ -283,6 +285,19 @@ export async function pickMon(userId: string, instanceId: string) {
   return { ok: true };
 }
 
+/** A member says they are ready (or no longer): nobody is taken into a fight without it */
+export async function setReady(userId: string, ready: boolean) {
+  const id = await myLobbyId(userId);
+  if (!id) throw new GameError(400, 'Tu n’es dans aucun salon.');
+  await withLock(id, async () => {
+    const l = await getLobby(id);
+    if (!l) throw new GameError(404, 'Ce salon n’existe plus.');
+    l.members = l.members.map((x) => (x.userId === userId ? { ...x, ready } : x));
+    await saveLobby(l);
+  });
+  return { ok: true };
+}
+
 // ---- State ------------------------------------------------------------------------------------------------------------
 
 /** The players of a run as the board shows them: the admins are left out */
@@ -437,6 +452,9 @@ export async function launchLobby(userId: string) {
     const l = await getLobby(id);
     if (!l) throw new GameError(404, 'Ce salon n’existe plus.');
     if (l.leader !== userId) throw new GameError(403, 'Seul le chef du salon peut lancer.');
+    const waiting = l.members.filter((m) => m.userId !== l.leader && !m.ready);
+    if (waiting.length)
+      throw new GameError(409, `Pas encore prêt : ${waiting.map((m) => m.pseudo).join(', ')}.`);
     const day = parisDay(new Date());
     const crystal = l.crystalId ? await getCrystal(l.crystalId) : null;
     if (l.crystalId && !crystal) throw new GameError(404, 'Cette faille s’est refermée.');
