@@ -15,6 +15,17 @@ export interface PatchNote {
  */
 export const PATCH_NOTES: PatchNote[] = [
   {
+    id: '2026-12-01a',
+    date: '1 décembre 2026',
+    title: 'Collection : recherche',
+    items: [
+      {
+        kind: 'improved',
+        text: 'Collection : chercher un Pokémon montre aussi ses évolutions et pré-évolutions (« Reptincel » trouve Salamèche et Dracaufeu), et le plus proche de ce que tu tapes en premier.',
+      },
+    ],
+  },
+  {
     id: '2026-11-29c',
     date: '29 novembre 2026',
     title: 'Collection : filtres',

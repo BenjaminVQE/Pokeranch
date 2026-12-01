@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   EVOLUTION_LEVELS,
+  FORMS,
   SPECIES,
+  speciesLine,
   evolutionChoices,
   evolutionLevelOf,
   getSpecies,
@@ -69,5 +71,20 @@ describe('evolution by level', () => {
       const to = levelEvolution(id, 100);
       if (to !== id) expect(getSpecies(to).stage).toBeGreaterThan(getSpecies(id).stage);
     }
+  });
+});
+
+describe('species line', () => {
+  const ids = (id: number) =>
+    speciesLine(id)
+      .map((s) => s.id)
+      .sort((a, b) => a - b);
+  it('goes back to the first form', () => {
+    expect(ids(6)).toEqual([4, 5, 6]);
+    expect(ids(4)).toEqual([4]);
+  });
+  it('includes the base species of a form', () => {
+    const mega = FORMS.find((f) => f.formOf === 6)!;
+    expect(ids(mega.id)).toEqual([4, 5, 6, mega.id]);
   });
 });
