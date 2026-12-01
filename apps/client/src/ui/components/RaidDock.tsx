@@ -47,6 +47,16 @@ export function RaidDock() {
       toast(e instanceof ApiError ? e.message : 'Erreur', 'error');
     }
   };
+  const mine = data.lobby?.members.find((m) => m.userId === me.id);
+  const setReady = async (ready: boolean) => {
+    try {
+      await api.post('/api/raid/lobby/ready', { ready });
+      await qc.invalidateQueries({ queryKey: ['raid-dock'] });
+      await qc.invalidateQueries({ queryKey: ['raid'] });
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : 'Erreur', 'error');
+    }
+  };
   const toggle = () => {
     const next = !min;
     setMin(next);
@@ -82,7 +92,7 @@ export function RaidDock() {
                 <div key={m.userId} className={m.userId === me.id ? 'me' : ''} title={m.pseudo}>
                   <PokeSprite id={m.speciesId} shiny={m.shiny} size={40} />
                   <small>
-                    {m.userId === data.lobby!.leader ? '👑 ' : ''}
+                    {m.userId === data.lobby!.leader ? '👑 ' : m.ready ? '✔ ' : ''}
                     {m.pseudo}
                   </small>
                 </div>
@@ -95,6 +105,14 @@ export function RaidDock() {
             </div>
           )}
           <div className="rd-actions">
+            {mine && !data.result && data.lobby!.leader !== me.id && (
+              <button
+                className={`btn small ${mine.ready ? 'btn-ghost' : 'btn-blue'}`}
+                onClick={() => void setReady(!mine.ready)}
+              >
+                {mine.ready ? 'Plus prêt' : 'Prêt !'}
+              </button>
+            )}
             <button className="btn btn-red small" onClick={open}>
               {data.result ? 'Voir le résultat' : 'Ouvrir le groupe'}
             </button>

@@ -1,6 +1,8 @@
 import { confirmDialog } from '../../stores/confirm';
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  REGIONAL_FORMS,
+  SPECIES,
   BATTLE,
   FUSION,
   SOCIAL,
@@ -12,6 +14,7 @@ import {
   computeStats,
   getSpecies,
   evolutionChoices,
+  speciesLine,
   FORMS,
   FORM_ITEM_BY_SLUG,
   baseSpeciesId,
@@ -106,6 +109,30 @@ function buildGroups(list: Instance[], minAwakeningStars: number): Group[] {
   });
 }
 
+/**
+ * The species a search finds, each with how close it is to what is typed (the smallest first): its name (or number)
+ * exactly, then a name starting with it, then containing it, then the evolutions and pre-evolutions of those (the
+ * nearest first).
+ */
+function searchRanks(q: string): Map<number, number> {
+  const ranks = new Map<number, number>();
+  const keep = (id: number, rank: number) => ranks.set(id, Math.min(rank, ranks.get(id) ?? Infinity));
+  const matches = (s: { id: number; name: string }) => plain(s.name).includes(q) || String(s.id) === q;
+  for (const species of [...SPECIES, ...FORMS, ...REGIONAL_FORMS]) {
+    const line = speciesLine(species.id);
+    if (matches(species)) {
+      const name = plain(species.name);
+      keep(species.id, name === q || String(species.id) === q ? 0 : name.startsWith(q) ? 1 : 2);
+      // What it evolved from
+      line.slice(1).forEach((from, i) => keep(from.id, 3 + i));
+    }
+    // What it evolves into is found from here: something in its own line matches
+    const from = line.findIndex(matches);
+    if (from > 0) keep(species.id, 2 + from);
+  }
+  return ranks;
+}
+
 /** Has a copy of the group the level for one of its evolutions, waiting for the player to choose? */
 const waitsToEvolve = (g: Group) => g.items.some((i) => evolutionChoices(i.speciesId, i.level).length > 0);
 
@@ -149,10 +176,13 @@ export function CollectionPage() {
   );
   const shown = useMemo(() => {
     const q = plain(search);
+    const ranks = q ? searchRanks(q) : new Map<number, number>();
+    const rank = (g: Group) => ranks.get(g.speciesId) ?? 0;
     const out = groups.filter((g) => {
       const s = getSpecies(g.speciesId);
       return (
-        (!q || plain(s.name).includes(q) || String(s.id) === q) &&
+        // Searching a Pokémon also finds its evolutions and pre-evolutions
+        (!q || ranks.has(g.speciesId)) &&
         (!rarity || s.rarity === rarity) &&
         speciesHasTypes(s, types) &&
         (!onlyEvolving || waitsToEvolve(g)) &&
@@ -179,7 +209,8 @@ export function CollectionPage() {
       spd: (a, b) => b.stats.spd - a.stats.spd,
       spe: (a, b) => b.stats.spe - a.stats.spe,
     };
-    return out.sort(cmp[sort]);
+    // When searching, the closest to what is typed come first; the chosen sort orders those that are as close
+    return out.sort((a, b) => rank(a) - rank(b) || cmp[sort](a, b));
   }, [
     groups,
     search,

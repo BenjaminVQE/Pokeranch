@@ -667,6 +667,8 @@ export interface Bag {
   shinyCharm: boolean;
 }
 export interface RaidMember {
+  /** Said they are ready to fight (never needed from the leader) */
+  ready?: boolean;
   userId: string;
   pseudo: string;
   instanceId?: string;

@@ -69,6 +69,8 @@ export function RaidLobby({ data, crystalId }: { data: RaidState; crystalId?: st
   const lobby = data.lobby && inScope(data.lobby.crystalId) ? data.lobby : null;
   const elsewhere = data.lobby && !lobby;
   const isLeader = !!lobby && lobby.leader === me;
+  const ready = !!lobby?.members.find((m) => m.userId === me)?.ready;
+  const waiting = lobby?.members.filter((m) => m.userId !== lobby.leader && !m.ready) ?? [];
   const crystal = crystalId ? data.crystals.find((c) => c.id === crystalId) : null;
   // A crystal's Raid is fought with a Pokémon of an army that stands at the crystal
   const here = crystal?.mons ?? [];
@@ -101,7 +103,7 @@ export function RaidLobby({ data, crystalId }: { data: RaidState; crystalId?: st
             {Array.from({ length: data.partySize }, (_, i) => {
               const m = lobby.members[i];
               return (
-                <div key={i} className={`raid-slot ${m ? '' : 'empty'}`}>
+                <div key={i} className={`raid-slot ${m ? '' : 'empty'} ${m?.ready ? 'ready' : ''}`}>
                   {m ? (
                     <>
                       <PokeSprite id={m.speciesId} shiny={m.shiny} size={72} />
@@ -110,6 +112,11 @@ export function RaidLobby({ data, crystalId }: { data: RaidState; crystalId?: st
                       </b>
                       <small>Niv. {m.level}</small>
                       <RankBadge stars={m.stars} awakening={m.awakening} />
+                      {m.userId !== lobby.leader && (
+                        <span className={`raid-ready ${m.ready ? 'on' : ''}`}>
+                          {m.ready ? '✔ Prêt' : 'Pas prêt'}
+                        </span>
+                      )}
                       {m.userId === me && (
                         <button className="btn btn-ghost small" onClick={() => setPicking({ kind: 'pick' })}>
                           Changer
@@ -134,15 +141,33 @@ export function RaidLobby({ data, crystalId }: { data: RaidState; crystalId?: st
           </div>
           <div className="raid-actions">
             {isLeader ? (
-              <button
-                className="btn btn-red big"
-                disabled={busy}
-                onClick={() => void call('/api/raid/lobby/launch')}
-              >
-                Entrer dans la faille ({lobby.members.length} joueur{lobby.members.length > 1 ? 's' : ''})
-              </button>
+              <>
+                <button
+                  className="btn btn-red big"
+                  disabled={busy || waiting.length > 0}
+                  onClick={() => void call('/api/raid/lobby/launch')}
+                >
+                  Entrer dans la faille ({lobby.members.length} joueur{lobby.members.length > 1 ? 's' : ''})
+                </button>
+                {waiting.length > 0 && (
+                  <span className="hint">En attente de : {waiting.map((m) => m.pseudo).join(', ')}</span>
+                )}
+              </>
             ) : (
-              <span className="hint">Le chef du salon lancera le combat.</span>
+              <>
+                <button
+                  className={`btn big ${ready ? 'btn-ghost' : 'btn-red'}`}
+                  disabled={busy}
+                  onClick={() => void call('/api/raid/lobby/ready', { ready: !ready })}
+                >
+                  {ready ? 'Je ne suis plus prêt' : 'Je suis prêt !'}
+                </button>
+                <span className="hint">
+                  {ready
+                    ? 'Le chef du salon lancera le combat.'
+                    : 'Le combat ne peut pas partir tant que tu n’es pas prêt.'}
+                </span>
+              </>
             )}
             <button
               className="btn btn-ghost"

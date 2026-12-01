@@ -12,6 +12,7 @@ import {
   launchLobby,
   leaveLobby,
   pickMon,
+  setReady,
 } from './service';
 
 const mon = z.object({ instanceId: z.string().uuid(), crystalId: z.string().uuid().optional() });
@@ -33,6 +34,9 @@ export async function raidRoutes(app: FastifyInstance) {
   });
   app.post('/api/raid/lobby/leave', limit, async (req) => leaveLobby(req.userId));
   app.post('/api/raid/lobby/pick', limit, async (req) => pickMon(req.userId, mon.parse(req.body).instanceId));
+  app.post('/api/raid/lobby/ready', limit, async (req) =>
+    setReady(req.userId, z.object({ ready: z.boolean() }).parse(req.body).ready),
+  );
   app.post('/api/raid/lobby/kick', limit, async (req) =>
     kickMember(req.userId, z.object({ userId: z.string().uuid() }).parse(req.body).userId),
   );

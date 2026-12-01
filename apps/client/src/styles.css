@@ -9591,6 +9591,21 @@ body:has(.auto-lock) .toasts {
   min-height: 150px;
   align-content: center;
 }
+.raid-slot.ready {
+  box-shadow: inset 0 0 0 2px #22c55e;
+}
+.raid-ready {
+  padding: 0 0.6rem;
+  border-radius: 99px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  background: rgba(148, 163, 184, 0.2);
+  color: #cbd5e1;
+}
+.raid-ready.on {
+  background: #15803d;
+  color: #fff;
+}
 .raid-slot.empty {
   opacity: 0.5;
   border: 2px dashed #6b7280;

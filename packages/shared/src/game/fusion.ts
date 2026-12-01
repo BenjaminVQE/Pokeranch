@@ -1,5 +1,6 @@
 import { FUSION } from '../config/balance';
 import { EVOLUTION_LEVELS, getSpecies } from '../data';
+import type { SpeciesData } from '../types/pokemon';
 
 export interface FusionInput {
   speciesId: number;
@@ -46,6 +47,24 @@ export function levelEvolution(speciesId: number, level: number): number {
     cur = next[0]!;
   }
   return cur;
+}
+
+/**
+ * A species and all it comes from (Dracaufeu: Dracaufeu, Reptincel, Salamèche). A form also comes from the species it
+ * is a form of, so a Mega Evolution belongs to the line of its base species.
+ */
+export function speciesLine(speciesId: number): SpeciesData[] {
+  const line = new Map<number, SpeciesData>();
+  const todo = [speciesId];
+  while (todo.length > 0) {
+    const id = todo.pop()!;
+    if (line.has(id)) continue;
+    const s = getSpecies(id);
+    line.set(id, s);
+    if (s.evolvesFrom) todo.push(s.evolvesFrom);
+    if (s.formOf) todo.push(s.formOf);
+  }
+  return [...line.values()];
 }
 
 /** The level at which a species evolves (null when it is a final form, or when the player has to choose between several) */

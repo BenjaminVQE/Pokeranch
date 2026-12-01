@@ -15,8 +15,8 @@ export interface PatchNote {
  */
 export const PATCH_NOTES: PatchNote[] = [
   {
-    id: '2026-11-29d',
-    date: '29 novembre 2026',
+    id: '2026-12-01c',
+    date: '1 décembre 2026',
     title: 'Arène PvP',
     items: [
       {
@@ -26,6 +26,28 @@ export const PATCH_NOTES: PatchNote[] = [
       {
         kind: 'improved',
         text: 'Titres des modes Hard et Extrême refaits : chaque région a ses couleurs, son emblème et ses propres ornements, avec le crâne de son mode au-dessus ; les Extrême ont en plus un cadre de lumière.',
+      },
+    ],
+  },
+  {
+    id: '2026-12-01b',
+    date: '1 décembre 2026',
+    title: 'Raid : bouton « Prêt »',
+    items: [
+      {
+        kind: 'improved',
+        text: 'Raid : chaque membre du salon doit appuyer sur « Je suis prêt » avant que le chef puisse lancer le combat. Plus personne n’est embarqué sans l’avoir voulu.',
+      },
+    ],
+  },
+  {
+    id: '2026-12-01a',
+    date: '1 décembre 2026',
+    title: 'Collection : recherche',
+    items: [
+      {
+        kind: 'improved',
+        text: 'Collection : chercher un Pokémon montre aussi ses évolutions et pré-évolutions (« Reptincel » trouve Salamèche et Dracaufeu), et le plus proche de ce que tu tapes en premier.',
       },
     ],
   },

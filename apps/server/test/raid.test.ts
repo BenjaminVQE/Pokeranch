@@ -17,6 +17,7 @@ import {
   launchLobby,
   leaveLobby,
   pickMon,
+  setReady,
 } from '../src/modules/raid/service';
 
 const newPlayer = async () => {
@@ -42,6 +43,12 @@ describe('raid (4 players)', () => {
     await expect(joinLobby(extra.userId, lobby.id, extra.mon)).rejects.toThrow(/complet/);
     // Only the leader launches
     await expect(launchLobby(ps[1]!.userId)).rejects.toThrow(/chef/);
+    // Nobody is taken into the fight before saying they are ready (the leader's launch is their own)
+    await expect(launchLobby(ps[0]!.userId)).rejects.toThrow(/Pas encore prêt/);
+    for (const p of ps.slice(1, 4)) await setReady(p.userId, true);
+    await setReady(ps[1]!.userId, false);
+    await expect(launchLobby(ps[0]!.userId)).rejects.toThrow(/Pas encore prêt/);
+    await setReady(ps[1]!.userId, true);
     await launchLobby(ps[0]!.userId);
     const s = await getRaidState(ps[2]!.userId);
     expect(s.lobby).toBeNull();
@@ -266,6 +273,7 @@ describe('raid board', () => {
     try {
       const lobby = await createLobby(a.userId, a.mon);
       await joinLobby(admin.userId, lobby.id, admin.mon);
+      await setReady(admin.userId, true);
       await launchLobby(a.userId);
       // (other tests fill the board too: this run is put first)
       for (const p of [a, admin])
