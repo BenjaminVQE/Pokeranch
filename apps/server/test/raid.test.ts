@@ -334,6 +334,9 @@ describe('raid board', () => {
 describe('Nightmare Raid', () => {
   it('is open to any Pokémon, has its own boss, attempts, rewards and board', async () => {
     const { NIGHTMARE_TUNING_DEFAULT: NT } = await import('@pokeranch/shared');
+    const { parisDay } = await import('../src/modules/mining/service');
+    // The day's board lives in Redis: earlier runs of the tests must not push this one out of the top 10
+    await redis.del(`raid:nm:board:${parisDay(new Date())}`);
     const a = await newPlayer();
     const b = await newPlayer();
     // The awakening is only advised: b enters without any
