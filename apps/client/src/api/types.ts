@@ -669,6 +669,8 @@ export interface Bag {
 export interface RaidMember {
   /** Said they are ready to fight (never needed from the leader) */
   ready?: boolean;
+  /** No attempt left: helps without reward nor ranking */
+  helper?: boolean;
   userId: string;
   pseudo: string;
   instanceId?: string;
@@ -716,7 +718,8 @@ export interface RaidResultView {
   baies?: number;
   difficulty?: number;
   balls: Partial<Record<BallType, number>>;
-  me: { formItem: string | null; record: boolean; attemptsLeft: number };
+  /** `helper`: came without an attempt left, to help (no reward, not ranked) */
+  me: { formItem: string | null; record: boolean; attemptsLeft: number; helper?: boolean };
 }
 export interface RaidState {
   day: string;

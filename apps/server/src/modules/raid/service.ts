@@ -113,6 +113,11 @@ export interface LobbyMember {
   shiny: boolean;
   /** Said they are ready to fight (the leader's launch is their own) */
   ready?: boolean;
+  /**
+   * No daily attempt left: comes to help the others. Fights like everybody, but gets no reward, uses no attempt and is
+   * not ranked (kept up to date while waiting; decided again at the launch)
+   */
+  helper?: boolean;
 }
 interface Lobby {
   id: string;
@@ -181,12 +186,6 @@ async function memberOf(userId: string, instanceId: string): Promise<LobbyMember
   };
 }
 
-async function assertAttempts(userId: string) {
-  const p = await ensureRow(db, userId, parisDay(new Date()));
-  if (p.attempts >= (await getRaidTuning()).attemptsPerDay)
-    throw new GameError(429, 'Plus de tentative de Raid aujourd’hui : la faille se rouvre demain !');
-}
-
 /** A crystal's Raid is fought with a Pokémon of an army that stands at the crystal */
 async function assertAtCrystal(userId: string, crystalId: string, instanceId: string) {
   const c = await getCrystal(crystalId);
@@ -195,9 +194,16 @@ async function assertAtCrystal(userId: string, crystalId: string, instanceId: st
     throw new GameError(400, 'Ce Pokémon n’est pas dans une de tes armées arrivées à la faille.');
 }
 
-/** Can this player enter a Raid (the daily one, or the one of a crystal)? */
+/** Has this player used every attempt of the day? (they may still join a daily Raid to help, without reward) */
+async function outOfAttempts(userId: string) {
+  const p = await ensureRow(db, userId, parisDay(new Date()));
+  return p.attempts >= (await getRaidTuning()).attemptsPerDay;
+}
+
+/** Can this player enter a Raid (the daily one, or the one of a crystal)? The daily one is always open: without an
+ * attempt left, they come as a helper */
 async function assertCanEnter(userId: string, crystalId?: string) {
-  if (!crystalId) return assertAttempts(userId);
+  if (!crystalId) return;
   if (!(await getCrystal(crystalId))) throw new GameError(404, 'Cette faille s’est refermée.');
   if (await redis.sismember(crystalDoneKey(crystalId), userId))
     throw new GameError(409, 'Tu as déjà affronté cette faille.');
@@ -215,6 +221,7 @@ export async function createLobby(userId: string, instanceId: string, crystalId?
   await assertCanEnter(userId, crystalId);
   if (crystalId) await assertAtCrystal(userId, crystalId, instanceId);
   const m = await memberOf(userId, instanceId);
+  if (!crystalId && (await outOfAttempts(userId))) m.helper = true;
   const l: Lobby = { id: randomUUID(), crystalId, leader: userId, createdAt: Date.now(), members: [m] };
   await saveLobby(l);
   return { id: l.id };
@@ -227,6 +234,7 @@ export async function joinLobby(userId: string, lobbyId: string, instanceId: str
   await assertCanEnter(userId, target.crystalId);
   if (target.crystalId) await assertAtCrystal(userId, target.crystalId, instanceId);
   const m = await memberOf(userId, instanceId);
+  if (!target.crystalId && (await outOfAttempts(userId))) m.helper = true;
   await withLock(lobbyId, async () => {
     const l = await getLobby(lobbyId);
     if (!l) throw new GameError(404, 'Ce salon n’existe plus.');
@@ -279,7 +287,7 @@ export async function pickMon(userId: string, instanceId: string) {
   await withLock(id, async () => {
     const l = await getLobby(id);
     if (!l) throw new GameError(404, 'Ce salon n’existe plus.');
-    l.members = l.members.map((x) => (x.userId === userId ? m : x));
+    l.members = l.members.map((x) => (x.userId === userId ? { ...m, helper: x.helper } : x));
     await saveLobby(l);
   });
   return { ok: true };
@@ -484,6 +492,12 @@ export async function launchLobby(userId: string) {
           ),
         );
       const progress = new Map<string, Awaited<ReturnType<typeof ensureRow>>>();
+      // The members out of attempts: they help, without reward, attempt or ranking
+      const helperIds = new Set<string>();
+      const helpers = {
+        add: (id: string, yes: boolean) => void (yes && helperIds.add(id)),
+        has: (id: string) => helperIds.has(id),
+      };
       for (const m of order) {
         await lockWallet(tx, m.userId);
         const p = await ensureRow(tx, m.userId, day);
@@ -491,13 +505,14 @@ export async function launchLobby(userId: string) {
           // A crystal's Raid has its own single attempt, whatever happened to the daily ones
           if (await redis.sismember(crystalDoneKey(crystal.id), m.userId))
             throw new GameError(409, `${m.pseudo} a déjà affronté cette faille : il doit quitter le salon.`);
-        } else if (p.attempts >= tuning.attemptsPerDay)
-          throw new GameError(
-            409,
-            `${m.pseudo} n’a plus de tentative aujourd’hui : il doit quitter le salon.`,
-          );
+        } else helpers.add(m.userId, p.attempts >= tuning.attemptsPerDay);
         progress.set(m.userId, p);
       }
+      if (!crystal && order.every((m) => helpers.has(m.userId)))
+        throw new GameError(
+          409,
+          'Plus personne n’a de tentative aujourd’hui : il faut au moins un joueur qui en a encore une.',
+        );
       const mons: BattleMon[] = l.members.map((m) => {
         const r = rows.find((x) => x.id === m.instanceId && x.userId === m.userId);
         if (!r) throw new GameError(409, `Le Pokémon de ${m.pseudo} n’est plus disponible.`);
@@ -521,6 +536,7 @@ export async function launchLobby(userId: string) {
           stars: mon.stars,
           awakening: mon.awakening ?? 0,
           shiny: !!mon.shiny,
+          ...(helpers.has(m.userId) ? { helper: true } : {}),
         };
       });
       // Partner talents do not count in the Raids: the fight is Pokémon against boss, nothing else
@@ -532,6 +548,10 @@ export async function launchLobby(userId: string) {
       const mine: Record<string, unknown> = {};
       for (const m of order) {
         const p = progress.get(m.userId)!;
+        if (helpers.has(m.userId)) {
+          mine[m.userId] = { formItem: null, record: false, attemptsLeft: 0, helper: true };
+          continue;
+        }
         // A crystal pays Pokédollars and Baies by tier; the daily Raid pays Balls and may drop a form item
         const cr = crystalReward(boss.speciesId, tier, tuning.tiers);
         if (crystal) {
@@ -566,7 +586,7 @@ export async function launchLobby(userId: string) {
           attemptsLeft: tuning.attemptsPerDay - p.attempts - (crystal ? 0 : 1),
         };
       }
-      return { mons, result, pct, tier, t, mine };
+      return { mons, result, pct, tier, t, mine, helperIds };
     });
 
     const base = {
@@ -582,6 +602,7 @@ export async function launchLobby(userId: string) {
         stars: out.mons[i]!.stars,
         awakening: out.mons[i]!.awakening ?? 0,
         shiny: !!out.mons[i]!.shiny,
+        helper: out.helperIds.has(m.userId),
       })),
       result: out.result,
       pct: Math.round(out.pct * 10) / 10,
@@ -601,7 +622,8 @@ export async function launchLobby(userId: string) {
     for (const [i, m] of l.members.entries()) void trackFight(m.userId, [out.mons[i]!.speciesId]);
     const points = tuning.tiers[out.tier]?.points ?? 0;
     for (const m of l.members)
-      gameEvents.emit('progress', { userId: m.userId, weeklyPoints: points, newSpecies: [] });
+      if (!out.helperIds.has(m.userId))
+        gameEvents.emit('progress', { userId: m.userId, weeklyPoints: points, newSpecies: [] });
     return { ok: true };
   });
 }

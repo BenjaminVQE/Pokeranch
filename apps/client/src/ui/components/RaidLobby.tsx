@@ -74,7 +74,9 @@ export function RaidLobby({ data, crystalId }: { data: RaidState; crystalId?: st
   const crystal = crystalId ? data.crystals.find((c) => c.id === crystalId) : null;
   // A crystal's Raid is fought with a Pokémon of an army that stands at the crystal
   const here = crystal?.mons ?? [];
-  const canCreate = crystalId ? !!crystal && !crystal.done && here.length > 0 : data.attemptsLeft > 0;
+  // The daily Raid stays open without an attempt left: the player comes to help, without reward nor ranking
+  const canCreate = crystalId ? !!crystal && !crystal.done && here.length > 0 : true;
+  const helping = !crystalId && data.attemptsLeft === 0;
   const hidden = crystalId ? (collection ?? []).filter((m) => !here.includes(m.id)).map((m) => m.id) : [];
   const open = data.open.filter((l) => inScope(l.crystalId));
 
@@ -112,6 +114,14 @@ export function RaidLobby({ data, crystalId }: { data: RaidState; crystalId?: st
                       </b>
                       <small>Niv. {m.level}</small>
                       <RankBadge stars={m.stars} awakening={m.awakening} />
+                      {m.helper && (
+                        <span
+                          className="raid-helper"
+                          title="Plus de tentative : aide sans récompense ni classement"
+                        >
+                          🤝 Soutien
+                        </span>
+                      )}
                       {m.userId !== lobby.leader && (
                         <span className={`raid-ready ${m.ready ? 'on' : ''}`}>
                           {m.ready ? '✔ Prêt' : 'Pas prêt'}
@@ -139,6 +149,12 @@ export function RaidLobby({ data, crystalId }: { data: RaidState; crystalId?: st
               );
             })}
           </div>
+          {lobby.members.some((m) => m.helper) && !lobby.crystalId && (
+            <p className="hint">
+              🤝 Les joueurs en soutien n’ont plus de tentative : ils combattent pour aider, sans récompense
+              ni classement. Il faut au moins un joueur qui en a encore une pour lancer.
+            </p>
+          )}
           <div className="raid-actions">
             {isLeader ? (
               <>
@@ -181,8 +197,12 @@ export function RaidLobby({ data, crystalId }: { data: RaidState; crystalId?: st
       ) : (
         <section className="raid-lobby">
           <h3>Salons ouverts</h3>
-          {!crystalId && data.attemptsLeft === 0 && (
-            <p className="hint">Plus de tentative aujourd’hui : la faille se rouvre demain.</p>
+          {helping && (
+            <p className="hint raid-helping">
+              🤝 Plus de tentative aujourd’hui, mais tu peux encore aider : rejoins un groupe en{' '}
+              <b>soutien</b>. Ton Pokémon combat avec eux, sans récompense ni classement pour toi, et sans
+              utiliser de tentative.
+            </p>
           )}
           {crystal?.done && <p className="hint">Tu as déjà affronté cette faille.</p>}
           {crystal && !crystal.done && here.length === 0 && (
@@ -196,7 +216,7 @@ export function RaidLobby({ data, crystalId }: { data: RaidState; crystalId?: st
             disabled={busy || !canCreate}
             onClick={() => setPicking({ kind: 'create' })}
           >
-            Créer un salon
+            {helping ? 'Créer un salon (soutien)' : 'Créer un salon'}
           </button>
           {open.length === 0 && <p className="hint">Aucun salon pour l’instant : crée le tien !</p>}
           {open.map((l) => (
@@ -215,7 +235,7 @@ export function RaidLobby({ data, crystalId }: { data: RaidState; crystalId?: st
                 disabled={busy || !canCreate}
                 onClick={() => setPicking({ kind: 'join', id: l.id })}
               >
-                Rejoindre
+                {helping ? 'Aider (soutien)' : 'Rejoindre'}
               </button>
             </div>
           ))}

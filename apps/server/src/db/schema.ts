@@ -715,6 +715,8 @@ export interface RaidPartyMember {
   stars: number;
   awakening: number;
   shiny: boolean;
+  /** Came to help without an attempt left (no reward, not ranked) */
+  helper?: boolean;
 }
 
 /** Raid: attempts and best damage of the day (`pity` is not used any more: there is no drop guarantee) */

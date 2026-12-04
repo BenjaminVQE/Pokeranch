@@ -83,14 +83,46 @@ describe('raid (4 players)', () => {
     expect((await getRaidState(b.userId)).lobby).toBeNull();
   });
 
-  it('a player with no attempt left cannot create or join a lobby', async () => {
+  it('a player with no attempt left comes as a helper: no reward, no attempt, not ranked', async () => {
+    const { wallets, ballsInventory } = await import('../src/db/schema');
     const a = await newPlayer();
     for (let i = 0; i < RAID.attemptsPerDay; i++) {
       await createLobby(a.userId, a.mon);
       await launchLobby(a.userId);
+      await ackResult(a.userId);
     }
-    await expect(createLobby(a.userId, a.mon)).rejects.toThrow(/Plus de tentative/);
     expect((await getRaidState(a.userId)).attemptsLeft).toBe(0);
+    // Alone, a helper fights for nobody: refused
+    await createLobby(a.userId, a.mon);
+    expect((await getRaidState(a.userId)).lobby?.members[0]).toMatchObject({ helper: true });
+    await expect(launchLobby(a.userId)).rejects.toThrow(/au moins un joueur/);
+    // With a player who still has attempts: the fight takes place, only that player is paid and ranked
+    const b = await newPlayer();
+    const lobby = (await getRaidState(a.userId)).lobby!;
+    await joinLobby(b.userId, lobby.id, b.mon);
+    await setReady(b.userId, true);
+    const before = await getRaidState(a.userId);
+    const money = async (u: string) =>
+      (await db.select().from(wallets).where(eq(wallets.userId, u)))[0]!.pokedollars;
+    const ballsOf = async (u: string) =>
+      (await db.select().from(ballsInventory).where(eq(ballsInventory.userId, u))).reduce(
+        (n, x) => n + x.quantity,
+        0,
+      );
+    const [aMoney, aBalls, bMoney] = [await money(a.userId), await ballsOf(a.userId), await money(b.userId)];
+    await launchLobby(a.userId);
+    const sa = await getRaidState(a.userId);
+    const res = sa.result as { me: { helper?: boolean }; members: { userId: string; helper?: boolean }[] };
+    expect(res.me.helper).toBe(true);
+    expect(res.members.find((m) => m.userId === a.userId)?.helper).toBe(true);
+    expect(sa.attemptsLeft).toBe(0);
+    expect(sa.bestDamage).toBe(before.bestDamage);
+    expect(await money(a.userId)).toBe(aMoney);
+    expect(await ballsOf(a.userId)).toBe(aBalls);
+    expect(await money(b.userId)).toBeGreaterThan(bMoney);
+    const sb = await getRaidState(b.userId);
+    expect(sb.attemptsLeft).toBe(RAID.attemptsPerDay - 1);
+    expect(sb.bestDamage).toBeGreaterThan(0);
   });
 });
 
@@ -148,7 +180,7 @@ describe('raid crystals (World)', () => {
       await createLobby(a.userId, a.mon);
       await launchLobby(a.userId);
     }
-    await expect(createLobby(a.userId, a.mon)).rejects.toThrow(/Plus de tentative/);
+    expect((await getRaidState(a.userId)).attemptsLeft).toBe(0);
     // …a crystal's Raid is still there for them, and costs the daily Raid nothing
     const crystal = await spawnCrystal(0);
     await stationAt(a.userId, a.mon, crystal!.x, crystal!.y);

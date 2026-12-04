@@ -9606,6 +9606,20 @@ body:has(.auto-lock) .toasts {
   background: #15803d;
   color: #fff;
 }
+.raid-helper {
+  padding: 0 0.6rem;
+  border-radius: 99px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  background: #1d4ed8;
+  color: #fff;
+}
+.raid-helping {
+  padding: 0.5rem 0.8rem;
+  border-radius: 10px;
+  background: rgba(59, 130, 246, 0.15);
+  border: 1px solid rgba(96, 165, 250, 0.4);
+}
 .raid-slot.empty {
   opacity: 0.5;
   border: 2px dashed #6b7280;

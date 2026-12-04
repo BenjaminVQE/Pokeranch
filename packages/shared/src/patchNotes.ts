@@ -15,6 +15,17 @@ export interface PatchNote {
  */
 export const PATCH_NOTES: PatchNote[] = [
   {
+    id: '2026-12-04a',
+    date: '4 décembre 2026',
+    title: 'Raid : venir en soutien',
+    items: [
+      {
+        kind: 'new',
+        text: 'Raid : sans tentative restante, tu peux encore rejoindre (ou créer) un groupe en soutien. Ton Pokémon combat pour aider les autres, sans récompense ni classement pour toi et sans utiliser de tentative. Il faut au moins un joueur qui a encore une tentative pour lancer.',
+      },
+    ],
+  },
+  {
     id: '2026-12-01c',
     date: '1 décembre 2026',
     title: 'Arène PvP',
