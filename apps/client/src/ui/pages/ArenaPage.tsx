@@ -1,6 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  BALLS,
   PVP,
   SUPPORTS,
   arenaLeague,
@@ -16,7 +15,6 @@ import {
   hasArenaTalent,
   isSupport,
   type ArenaTeamKind,
-  type BallType,
 } from '@pokeranch/shared';
 import { useEffect, useState, type CSSProperties } from 'react';
 import { api, ApiError, newIdempotencyKey } from '../../api/client';
@@ -29,6 +27,7 @@ import { ItemIcon, PokeSprite, TypeBadge, TypeDots } from '../components/common'
 import { ArenaFight } from '../components/ArenaFight';
 import { AttackRoulette } from '../components/AttackRoulette';
 import { LeagueBadge } from '../components/LeagueBadge';
+import { TitleEmblem } from '../components/TitleEmblem';
 import { PokemonPicker } from '../components/PokemonPicker';
 
 type Slot = { instanceId: string; speciesId: number; shiny: boolean };
@@ -150,12 +149,11 @@ function Attacks({ speciesId, attacks, tokens }: { speciesId: number; attacks: s
   );
 }
 
-/** The market: what the Arena tokens buy. A stall of form items that changes every day, and Balls and Baies always there. */
+/** The market: what the Arena tokens buy, a stall of form items that changes every day */
 function ArenaShop({ shop, tokens }: { shop: ArenaState['shop']; tokens: number }) {
   const qc = useQueryClient();
   const toast = useUi((s) => s.toast);
   const [busy, setBusy] = useState(false);
-  if (!shop.offers.length) return null;
   const buy = async (o: ArenaState['shop']['offers'][number]) => {
     if (busy) return;
     setBusy(true);
@@ -173,20 +171,10 @@ function ArenaShop({ shop, tokens }: { shop: ArenaState['shop']; tokens: number 
   };
   const card = (o: ArenaState['shop']['offers'][number]) => {
     const left = o.limit ? o.limit - o.bought : null;
-    const gives =
-      o.kind === 'form' ? [...new Set(formsOfItem(o.slug).map((f) => getSpecies(f.formOf!).name))] : [];
+    const gives = [...new Set(formsOfItem(o.slug).map((f) => getSpecies(f.formOf!).name))];
     return (
       <div key={o.id} className={`shop-offer ${o.kind} ${left === 0 ? 'sold' : ''}`}>
-        <ItemIcon
-          slug={
-            o.kind === 'ball'
-              ? BALLS[o.slug as BallType].itemSlug
-              : o.kind === 'baies'
-                ? 'oran-berry'
-                : o.slug
-          }
-          size={40}
-        />
+        <ItemIcon slug={o.slug} size={40} />
         <b>
           {o.quantity > 1 ? `${o.quantity.toLocaleString('fr-FR')} × ` : ''}
           {o.name}
@@ -201,10 +189,8 @@ function ArenaShop({ shop, tokens }: { shop: ArenaState['shop']; tokens: number 
           {left === null
             ? 'sans limite'
             : left === 0
-              ? o.per === 'day'
-                ? 'acheté aujourd’hui'
-                : 'épuisé cette saison'
-              : `${left} restant${left > 1 ? 's' : ''} ${o.per === 'day' ? 'aujourd’hui' : 'cette saison'}`}
+              ? 'acheté aujourd’hui'
+              : `${left} restant${left > 1 ? 's' : ''} aujourd’hui`}
         </small>
         <button
           className="btn btn-red small"
@@ -216,20 +202,29 @@ function ArenaShop({ shop, tokens }: { shop: ArenaState['shop']; tokens: number 
       </div>
     );
   };
-  const stall = shop.offers.filter((o) => o.kind === 'form');
-  const shelves = shop.offers.filter((o) => o.kind !== 'form');
-  const renews = new Date(shop.renewsAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  const stall = shop.offers;
   return (
     <section className="arena-box arena-shop">
-      <h3>Marché de l’Arène</h3>
-      <p className="hint">
-        Tes jetons : 🎟 {tokens}. Gagnés en combat, ils se dépensent ici et pour les rerolls.
-      </p>
+      <div className="shop-merchant">
+        <img src="/assets/ui/arena-merchant.png" alt="Le marchand de l’Arène" draggable={false} />
+        <div className="shop-bubble">
+          <b>Le marchand de l’Arène</b>
+          <p>
+            Bienvenue, champion ! Mes objets ne se paient qu’en jetons d’arène, gagnés en combat. L’étal
+            change chaque jour à minuit : ne tarde pas trop.
+          </p>
+          <span className="shop-wallet">
+            Tes jetons : 🎟 <b>{tokens}</b>
+          </span>
+        </div>
+      </div>
+      {stall.length === 0 && (
+        <p className="hint">Le marchand est fermé pour l’instant. Reviens plus tard !</p>
+      )}
       {stall.length > 0 && (
         <>
-          <h4>
-            Étal du jour <small>· renouvelé à {renews}</small>
-          </h4>
+          <h4>Étal du jour</h4>
+          <StallTimer renewsAt={shop.renewsAt} />
           <p className="hint">
             Méga-Gemmes, Plaques, Orbes… : des objets qu’on ne trouve sinon qu’au Raid. Les plus rares coûtent
             plus cher.
@@ -237,13 +232,47 @@ function ArenaShop({ shop, tokens }: { shop: ArenaState['shop']; tokens: number 
           <div className="shop-offers">{stall.map(card)}</div>
         </>
       )}
-      {shelves.length > 0 && (
-        <>
-          <h4>Toujours en rayon</h4>
-          <div className="shop-offers">{shelves.map(card)}</div>
-        </>
-      )}
     </section>
+  );
+}
+
+/** Time left before the stall changes: a countdown and a bar that empties, green then yellow, orange and red */
+function StallTimer({ renewsAt }: { renewsAt: string }) {
+  const qc = useQueryClient();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  const left = Math.max(0, new Date(renewsAt).getTime() - now);
+  // A new stall at midnight: ask for it
+  useEffect(() => {
+    if (left === 0) void qc.invalidateQueries({ queryKey: ['arena'] });
+  }, [left, qc]);
+  const day = 24 * 3600_000;
+  const share = Math.min(1, left / day);
+  const level = share > 0.5 ? 'ok' : share > 0.25 ? 'mid' : share > 0.1 ? 'low' : 'end';
+  const h = Math.floor(left / 3600_000);
+  const m = Math.floor((left % 3600_000) / 60_000);
+  const sec = Math.floor((left % 60_000) / 1000);
+  const text =
+    h > 0 ? `${h} h ${String(m).padStart(2, '0')} min` : `${m} min ${String(sec).padStart(2, '0')} s`;
+  return (
+    <div className={`stall-timer ${level}`}>
+      <span>
+        Nouvel étal dans <b>{text}</b>
+      </span>
+      <div
+        className="stall-bar"
+        role="progressbar"
+        aria-label="Temps restant avant le prochain étal"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(share * 100)}
+      >
+        <i style={{ width: `${share * 100}%` }} />
+      </div>
+    </div>
   );
 }
 
@@ -519,6 +548,7 @@ function Arena({ data }: { data: ArenaState }) {
   // The fight window: open when a fight starts or is taken up again; its fight is kept until its result is read
   const [fighting, setFighting] = useState<ArenaFightView | null>(null);
   const [tab, setTab] = useState<ArenaTeamKind>('attack');
+  const [view, setView] = useState<'fight' | 'market'>('fight');
   const [attackDirty, setAttackDirty] = useState(false);
   const [, setDefenseDirty] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -553,132 +583,170 @@ function Arena({ data }: { data: ArenaState }) {
         attaque, la défense d’un joueur est jouée par l’ordinateur.
       </p>
       <LeagueCard points={data.points} tokens={data.tokens} endsAt={data.weekEndsAt} />
-      <div className="arena-score">
-        <span>
-          <b>{nf(data.points)}</b> points cette saison
-        </span>
-        <span>
-          {data.wins} victoire{data.wins > 1 ? 's' : ''} · {data.losses} défaite{data.losses > 1 ? 's' : ''}
-        </span>
-        <span>
-          <b>{data.attacksLeft}</b>/{PVP.attacksPerDay} attaques aujourd’hui
-        </span>
+      <div className="difficulty-switch arena-views">
+        <button
+          className={view === 'fight' ? 'active' : ''}
+          onClick={() => {
+            sfx.click();
+            setView('fight');
+          }}
+        >
+          <ArenaViewIcon emblem="shieldsword" c1="#fde68a" c2="#7c2d12" /> Combats
+          <small>
+            {data.attacksLeft}/{PVP.attacksPerDay} attaques
+          </small>
+        </button>
+        <button
+          className={`market ${view === 'market' ? 'active' : ''}`}
+          onClick={() => {
+            sfx.click();
+            setView('market');
+          }}
+        >
+          <ArenaViewIcon emblem="gem" c1="#a7f3d0" c2="#064e3b" /> Marché
+          <small>🎟 {data.tokens}</small>
+        </button>
       </div>
+      {view === 'market' && <ArenaShop shop={data.shop} tokens={data.tokens} />}
+      <div hidden={view !== 'fight'} className="arena-fight-view">
+        <div className="arena-score">
+          <span>
+            <b>{nf(data.points)}</b> points cette saison
+          </span>
+          <span>
+            {data.wins} victoire{data.wins > 1 ? 's' : ''} · {data.losses} défaite{data.losses > 1 ? 's' : ''}
+          </span>
+          <span>
+            <b>{data.attacksLeft}</b>/{PVP.attacksPerDay} attaques aujourd’hui
+          </span>
+        </div>
 
-      {data.fight && !fighting && (
-        <section className="arena-box arena-resume">
-          <b>Un combat contre {data.fight.opponent} t’attend</b>
-          <button className="btn btn-gold" onClick={() => setFighting(data.fight)}>
-            Reprendre le combat
-          </button>
-        </section>
-      )}
-      {fighting && (
-        <ArenaFight
-          fight={fighting}
-          onLeave={() => {
-            setFighting(null);
-            void qc.invalidateQueries({ queryKey: ['arena'] });
-          }}
-          onOver={() => {
-            setFighting(null);
-            for (const k of ['arena', 'player']) void qc.invalidateQueries({ queryKey: [k] });
-          }}
-        />
-      )}
-
-      <section className="arena-box">
-        <h3>Mes équipes</h3>
-        <div className="arena-tabs">
-          {(['attack', 'defense'] as const).map((k) => (
-            <button
-              key={k}
-              className={`btn btn-ghost small ${tab === k ? 'active' : ''}`}
-              onClick={() => setTab(k)}
-            >
-              {TEAM_LABEL[k].tab}
-              {!data[k].ready && ' (à composer)'}
+        {data.fight && !fighting && (
+          <section className="arena-box arena-resume">
+            <b>Un combat contre {data.fight.opponent} t’attend</b>
+            <button className="btn btn-gold" onClick={() => setFighting(data.fight)}>
+              Reprendre le combat
             </button>
-          ))}
-        </div>
-        {/* both stay mounted: switching tabs loses nothing of a draft */}
-        <div hidden={tab !== 'attack'}>
-          <TeamEditor
-            kind="attack"
-            saved={data.attack}
-            other={data.defense}
-            movesets={data.movesets}
-            tokens={data.tokens}
-            onDirty={setAttackDirty}
-          />
-        </div>
-        <div hidden={tab !== 'defense'}>
-          <TeamEditor
-            kind="defense"
-            saved={data.defense}
-            other={data.attack}
-            movesets={data.movesets}
-            tokens={data.tokens}
-            onDirty={setDefenseDirty}
-          />
-        </div>
-      </section>
-
-      <section className="arena-box">
-        <h3>Adversaires</h3>
-        {!ready && <p className="hint">Enregistre tes deux équipes pour pouvoir attaquer.</p>}
-        {data.opponents.length === 0 && (
-          <p className="hint">
-            Personne à affronter pour l’instant : les équipes des autres joueurs apparaîtront ici.
-          </p>
+          </section>
         )}
-        {data.opponents.map((o) => (
-          <div key={o.userId} className="arena-opponent">
-            <div className="arena-who">
-              <button className="link" onClick={() => setProfile(o.userId)}>
-                {o.pseudo}
+        {fighting && (
+          <ArenaFight
+            fight={fighting}
+            onLeave={() => {
+              setFighting(null);
+              void qc.invalidateQueries({ queryKey: ['arena'] });
+            }}
+            onOver={() => {
+              setFighting(null);
+              for (const k of ['arena', 'player']) void qc.invalidateQueries({ queryKey: [k] });
+            }}
+          />
+        )}
+
+        <section className="arena-box">
+          <h3>Mes équipes</h3>
+          <div className="arena-tabs">
+            {(['attack', 'defense'] as const).map((k) => (
+              <button
+                key={k}
+                className={`btn btn-ghost small ${tab === k ? 'active' : ''}`}
+                onClick={() => setTab(k)}
+              >
+                {TEAM_LABEL[k].tab}
+                {!data[k].ready && ' (à composer)'}
               </button>
-              <small>{nf(o.points)} points</small>
-            </div>
-            <div className="arena-foes">
-              {o.team.map((m, i) => (
-                <span key={i} className="arena-foe">
-                  <PokeSprite id={m.speciesId} shiny={m.shiny} size={48} />
-                  <TypeDots types={getSpecies(m.speciesId).types} />
-                </span>
-              ))}
-              {o.partner && (
-                <small title={arenaTalent(o.partner.speciesId).description}>
-                  Talent : <span className="talent-name">{arenaTalent(o.partner.speciesId).name}</span>
-                </small>
-              )}
-            </div>
-            <button
-              className="btn btn-red small"
-              disabled={busy || !!data.fight || !ready || attackDirty || data.attacksLeft <= 0}
-              title={attackDirty ? 'Enregistre d’abord ton équipe d’attaque' : undefined}
-              onClick={() => void fight(o)}
-            >
-              Attaquer
-            </button>
+            ))}
           </div>
-        ))}
-        <p className="hint">
-          Victoire : +{PVP.points.win} points. Défaite (ou combat abandonné, ou non terminé en{' '}
-          {PVP.fightMinutes} minutes) : {PVP.leagues.map((l) => `−${l.loss} en ${l.name}`).join(', ')}. Une
-          attaque réussie contre toi : {PVP.points.beaten} points, repoussée : +{PVP.points.defended}.
-        </p>
-      </section>
+          {/* both stay mounted: switching tabs loses nothing of a draft */}
+          <div hidden={tab !== 'attack'}>
+            <TeamEditor
+              kind="attack"
+              saved={data.attack}
+              other={data.defense}
+              movesets={data.movesets}
+              tokens={data.tokens}
+              onDirty={setAttackDirty}
+            />
+          </div>
+          <div hidden={tab !== 'defense'}>
+            <TeamEditor
+              kind="defense"
+              saved={data.defense}
+              other={data.attack}
+              movesets={data.movesets}
+              tokens={data.tokens}
+              onDirty={setDefenseDirty}
+            />
+          </div>
+        </section>
 
-      <ArenaShop shop={data.shop} tokens={data.tokens} />
+        <section className="arena-box">
+          <h3>Adversaires</h3>
+          {!ready && <p className="hint">Enregistre tes deux équipes pour pouvoir attaquer.</p>}
+          {data.opponents.length === 0 && (
+            <p className="hint">
+              Personne à affronter pour l’instant : les équipes des autres joueurs apparaîtront ici.
+            </p>
+          )}
+          {data.opponents.map((o) => (
+            <div key={o.userId} className="arena-opponent">
+              <div className="arena-who">
+                <button className="link" onClick={() => setProfile(o.userId)}>
+                  {o.pseudo}
+                </button>
+                <small>{nf(o.points)} points</small>
+              </div>
+              <div className="arena-foes">
+                {o.team.map((m, i) => (
+                  <span key={i} className="arena-foe">
+                    <PokeSprite id={m.speciesId} shiny={m.shiny} size={48} />
+                    <TypeDots types={getSpecies(m.speciesId).types} />
+                  </span>
+                ))}
+                {o.partner && (
+                  <small title={arenaTalent(o.partner.speciesId).description}>
+                    Talent : <span className="talent-name">{arenaTalent(o.partner.speciesId).name}</span>
+                  </small>
+                )}
+              </div>
+              <button
+                className="btn btn-red small"
+                disabled={busy || !!data.fight || !ready || attackDirty || data.attacksLeft <= 0}
+                title={attackDirty ? 'Enregistre d’abord ton équipe d’attaque' : undefined}
+                onClick={() => void fight(o)}
+              >
+                Attaquer
+              </button>
+            </div>
+          ))}
+          <p className="hint">
+            Victoire : +{PVP.points.win} points. Défaite (ou combat abandonné, ou non terminé en{' '}
+            {PVP.fightMinutes} minutes) : {PVP.leagues.map((l) => `−${l.loss} en ${l.name}`).join(', ')}. Une
+            attaque réussie contre toi : {PVP.points.beaten} points, repoussée : +{PVP.points.defended}.
+          </p>
+        </section>
 
-      <section className="arena-box">
-        <h3>Classement des ligues</h3>
-        {data.unranked && (
-          <p className="hint">Compte admin : tes combats ne comptent pas dans le classement.</p>
-        )}
-        <LeagueRanking ranking={data.ranking} points={data.points} onProfile={setProfile} />
-      </section>
+        <section className="arena-box">
+          <h3>Classement des ligues</h3>
+          {data.unranked && (
+            <p className="hint">Compte admin : tes combats ne comptent pas dans le classement.</p>
+          )}
+          <LeagueRanking ranking={data.ranking} points={data.points} onProfile={setProfile} />
+        </section>
+      </div>
     </div>
+  );
+}
+
+/** The icon of a tab of the Arena page, drawn like the Arenas' difficulty icons */
+function ArenaViewIcon({ emblem, c1, c2 }: { emblem: 'shieldsword' | 'gem'; c1: string; c2: string }) {
+  return (
+    <span
+      className="hard-icon"
+      style={{ '--c1': c1, '--c2': c2, width: 20, height: 20 } as CSSProperties}
+      aria-hidden
+    >
+      <TitleEmblem id={emblem} />
+    </span>
   );
 }

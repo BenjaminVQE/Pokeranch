@@ -857,13 +857,13 @@ export interface ArenaState {
   shop: {
     offers: {
       id: string;
-      kind: 'ball' | 'baies' | 'form';
+      kind: 'form';
       slug: string;
       name: string;
       quantity: number;
       tokens: number;
       limit: number;
-      per: 'season' | 'day';
+      per: 'day';
       bought: number;
     }[];
     renewsAt: string;

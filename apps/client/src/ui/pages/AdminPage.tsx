@@ -60,6 +60,7 @@ import { AwakeningPips } from '../components/Awakening';
 import { badgeUrl, typeIconUrl } from '../../lib/assets';
 import { ItemIcon, PokeSprite } from '../components/common';
 import { StarChip } from '../components/StarChip';
+import { ExtremeIcon, HardIcon } from '../components/TitleEmblem';
 
 type View = 'codes' | 'players' | 'world' | 'gyms' | 'arena' | 'stats' | 'settings' | 'log';
 const nf = (n: number) => n.toLocaleString('fr-FR');
@@ -128,30 +129,38 @@ const err = (e: unknown) => (e instanceof ApiError ? e.message : 'Erreur');
 
 /** Moderation tools, only reachable (and only answered by the server) for the accounts listed in ADMIN_IDS */
 export function AdminPage() {
-  const [view, setView] = useState<View>('codes');
+  const [view, setView] = useState<View>('players');
+  // In groups: the players, what they do in the game, and the game's settings
+  const groups: [View, string][][] = [
+    [
+      ['players', 'Joueurs'],
+      ['stats', 'Stats'],
+      ['log', 'Journal'],
+    ],
+    [
+      ['codes', 'Codes cadeaux'],
+      ['world', 'Monde'],
+      ['gyms', 'Arènes'],
+      ['arena', 'Arène PvP'],
+    ],
+    [['settings', 'Réglages']],
+  ];
   return (
     <div className="admin-page">
       <header className="admin-head">
         <h2>Administration</h2>
-        <nav className="email-tabs">
-          {(
-            [
-              ['codes', 'Codes cadeaux'],
-              ['players', 'Joueurs'],
-              ['world', 'Monde'],
-              ['gyms', 'Arènes'],
-              ['arena', 'Arène PvP'],
-              ['stats', 'Stats'],
-              ['settings', 'Réglages'],
-              ['log', 'Journal'],
-            ] as [View, string][]
-          ).map(([v, label]) => (
-            <button key={v} className={view === v ? 'on' : ''} onClick={() => setView(v)}>
-              {label}
-            </button>
-          ))}
-        </nav>
       </header>
+      <nav className="admin-subtabs admin-nav" aria-label="Administration">
+        {groups.map((g, i) => (
+          <div key={i} className="admin-nav-group">
+            {g.map(([v, label]) => (
+              <button key={v} className={view === v ? 'on' : ''} onClick={() => setView(v)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        ))}
+      </nav>
       {view === 'codes' && <Codes />}
       {view === 'players' && <Players />}
       {view === 'world' && <WorldAdmin />}
@@ -428,6 +437,8 @@ interface PlayerDetail {
   extremeBadges: number;
   /** Last Tower floor beaten */
   towerFloor: number;
+  /** Arena PvP tokens */
+  arenaTokens: number;
   maxBadges: number;
   pokemon: {
     id: string;
@@ -565,7 +576,15 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
   const [hardBadges, setHardBadges] = useState<number | null>(null);
   const [extremeBadges, setExtremeBadges] = useState<number | null>(null);
   const [tower, setTower] = useState<number | null>(null);
-  const [money, setMoney] = useState({ pokedollars: 0, baies: 0, poke: 0, great: 0, ultra: 0, master: 0 });
+  const [money, setMoney] = useState({
+    pokedollars: 0,
+    baies: 0,
+    poke: 0,
+    great: 0,
+    ultra: 0,
+    master: 0,
+    tokens: 0,
+  });
   const [search, setSearch] = useState('');
   const [pick, setPick] = useState<number | null>(null);
   const [mon, setMon] = useState({ level: 5, stars: 1, shiny: false, count: 1, awakening: 0 });
@@ -617,7 +636,7 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
         {p.guildRole && ` · guilde (${p.guildRole})`}
       </small>
       <small>
-        {nf(p.pokedollars)} ₽ · {nf(p.baies)} Baies ·{' '}
+        {nf(p.pokedollars)} ₽ · {nf(p.baies)} Baies · 🎟 {nf(p.arenaTokens)} jetons d’arène ·{' '}
         {BALL_TYPES.map((b) => `${p.balls[b]} ${BALLS[b].label}`).join(' · ')}
       </small>
 
@@ -642,9 +661,15 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
         <>
           <h5>Donner / reprendre (négatif = reprendre)</h5>
           <div className="admin-row">
-            {(['pokedollars', 'baies', ...BALL_TYPES] as const).map((k) => (
+            {(['pokedollars', 'baies', ...BALL_TYPES, 'tokens'] as const).map((k) => (
               <label key={k}>
-                {k === 'pokedollars' ? 'Pokédollars' : k === 'baies' ? 'Baies' : BALLS[k].label}
+                {k === 'pokedollars'
+                  ? 'Pokédollars'
+                  : k === 'baies'
+                    ? 'Baies'
+                    : k === 'tokens'
+                      ? '🎟 Jetons d’arène'
+                      : BALLS[k].label}
                 <input
                   type="number"
                   value={money[k]}
@@ -661,8 +686,9 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
                   pokedollars: money.pokedollars,
                   baies: money.baies,
                   balls: { poke: money.poke, great: money.great, ultra: money.ultra, master: money.master },
+                  tokens: money.tokens,
                 });
-                setMoney({ pokedollars: 0, baies: 0, poke: 0, great: 0, ultra: 0, master: 0 });
+                setMoney({ pokedollars: 0, baies: 0, poke: 0, great: 0, ultra: 0, master: 0, tokens: 0 });
               }, 'Fait')
             }
           >
@@ -1488,6 +1514,7 @@ function ArenaRewardsCard() {
               {BALL_TYPES.map((b) => (
                 <th key={b}>{BALLS[b].label}</th>
               ))}
+              <th>🎟 Jetons</th>
             </tr>
           </thead>
           <tbody>
@@ -1515,6 +1542,15 @@ function ArenaRewardsCard() {
                     />
                   </td>
                 ))}
+                <td>
+                  <input
+                    type="number"
+                    min={0}
+                    aria-label={`${ARENA_REWARD_LABEL[id]} : jetons d’arène`}
+                    value={shown[id].tokens ?? 0}
+                    onChange={(e) => set(id, { tokens: num(e.target.value) })}
+                  />
+                </td>
               </tr>
             ))}
           </tbody>
@@ -1532,7 +1568,6 @@ function ArenaRewardsCard() {
   );
 }
 
-type ShopOffer = ArenaShop['baies'];
 const WEIGHT_LABEL = {
   w1: 'Plaques (les plus rares)',
   w2: 'Méga-Gemmes',
@@ -1564,30 +1599,6 @@ function ArenaShopCard() {
       toast(err(e), 'error');
     }
   };
-  const row = (label: string, o: ShopOffer, put: (o: ShopOffer) => void) => (
-    <tr key={label}>
-      <th>{label}</th>
-      <td>
-        <input
-          type="checkbox"
-          aria-label={`${label} : vendu`}
-          checked={o.enabled}
-          onChange={(e) => put({ ...o, enabled: e.target.checked })}
-        />
-      </td>
-      {(['quantity', 'tokens', 'perSeason'] as const).map((f) => (
-        <td key={f}>
-          <input
-            type="number"
-            min={f === 'perSeason' ? 0 : 1}
-            aria-label={`${label} : ${f}`}
-            value={o[f]}
-            onChange={(e) => put({ ...o, [f]: num(e.target.value) })}
-          />
-        </td>
-      ))}
-    </tr>
-  );
   const forms = shown.forms;
   const setForms = (patch: Partial<ArenaShop['forms']>) =>
     setDraft({ ...shown, forms: { ...forms, ...patch } });
@@ -1645,28 +1656,6 @@ function ArenaShopCard() {
             />
           </label>
         ))}
-      </div>
-      <h5>Toujours en rayon (limite par saison : 0 = aucune)</h5>
-      <div className="arena-rewards">
-        <table>
-          <thead>
-            <tr>
-              <th>Article</th>
-              <th>Vendu</th>
-              <th>Quantité</th>
-              <th>Prix (jetons)</th>
-              <th>Limite / saison</th>
-            </tr>
-          </thead>
-          <tbody>
-            {row('Baies', shown.baies, (o) => setDraft({ ...shown, baies: o }))}
-            {BALL_TYPES.map((b) =>
-              row(BALLS[b].label, shown.balls[b], (o) =>
-                setDraft({ ...shown, balls: { ...shown.balls, [b]: o } }),
-              ),
-            )}
-          </tbody>
-        </table>
       </div>
       <div className="admin-actions">
         <button className="btn btn-red small" disabled={!draft} onClick={() => void save()}>
@@ -2384,21 +2373,71 @@ function ArenaUsage() {
 // ---- Settings (changed live, no release needed) -------------------------------------------------------------------
 const PREVIEW_FLOORS = [50, 100, 101, 110, 125, 150, 200, 300];
 
-function Settings() {
+type SettingsTab = 'general' | 'economy' | 'raid' | 'tower' | 'arena';
+const SETTINGS_TABS: [SettingsTab, string][] = [
+  ['general', 'Général'],
+  ['economy', 'Économie'],
+  ['raid', 'Raids'],
+  ['tower', 'Tour'],
+  ['arena', 'Arène PvP'],
+];
+
+/** The Raids' settings: the daily Raid and the Nightmare, one tab each */
+function RaidSettings() {
+  const [raid, setRaid] = useState<'daily' | 'nightmare'>('daily');
   return (
     <>
-      <AnnouncementsCard />
-      <BallPricesCard />
-      <DailyCard />
-      <PresenceCard />
-      <AwakeningCard />
-      <ModesCard />
-      <RaidCard />
-      <NightmareCard />
-      <ArenaCard />
-      <ArenaRewardsCard />
-      <ArenaShopCard />
-      <TowerCard />
+      <div className="difficulty-switch">
+        <button className={raid === 'daily' ? 'active' : ''} onClick={() => setRaid('daily')}>
+          <HardIcon /> Raid du jour
+        </button>
+        <button
+          className={`nightmare ${raid === 'nightmare' ? 'active' : ''}`}
+          onClick={() => setRaid('nightmare')}
+        >
+          <ExtremeIcon /> Raid Cauchemar
+        </button>
+      </div>
+      {raid === 'daily' ? <RaidCard /> : <NightmareCard />}
+    </>
+  );
+}
+
+/** The live settings of the game, by theme */
+function Settings() {
+  const [tab, setTab] = useState<SettingsTab>('general');
+  return (
+    <>
+      <nav className="admin-subtabs" aria-label="Réglages">
+        {SETTINGS_TABS.map(([k, label]) => (
+          <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
+            {label}
+          </button>
+        ))}
+      </nav>
+      {tab === 'general' && (
+        <>
+          <AnnouncementsCard />
+          <ModesCard />
+          <PresenceCard />
+        </>
+      )}
+      {tab === 'economy' && (
+        <>
+          <BallPricesCard />
+          <DailyCard />
+          <AwakeningCard />
+        </>
+      )}
+      {tab === 'raid' && <RaidSettings />}
+      {tab === 'tower' && <TowerCard />}
+      {tab === 'arena' && (
+        <>
+          <ArenaCard />
+          <ArenaRewardsCard />
+          <ArenaShopCard />
+        </>
+      )}
     </>
   );
 }

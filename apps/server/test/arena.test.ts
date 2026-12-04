@@ -270,9 +270,9 @@ describe('PvP Arena: the rewards of the ranks', () => {
     await setArenaRewards(
       {
         ...ARENA_REWARDS_DEFAULT,
-        'arena-league-bronze': { pokedollars: 100, balls: {} },
-        'arena-league-silver': { pokedollars: 1000, balls: {} },
-        'arena-champion': { pokedollars: 5000, balls: {} },
+        'arena-league-bronze': { pokedollars: 100, balls: {}, tokens: 10 },
+        'arena-league-silver': { pokedollars: 1000, balls: {}, tokens: 0 },
+        'arena-champion': { pokedollars: 5000, balls: {}, tokens: 20 },
       },
       a,
     );
@@ -280,37 +280,32 @@ describe('PvP Arena: the rewards of the ranks', () => {
     await closeArenaWeeks();
     const [w] = await db.select().from(wallets).where(eq(wallets.userId, a));
     expect(w!.pokedollars).toBe(6100);
+    // Arena tokens too, added up the same way
+    const [t] = await db.select().from(arenaWallets).where(eq(arenaWallets.userId, a));
+    expect(t!.tokens).toBe(30);
     await setArenaRewards(ARENA_REWARDS_DEFAULT, a);
   });
 });
 
 describe('PvP Arena: the market', () => {
-  it('sells Balls, Baies and the form items of the day for tokens, within their limits', async () => {
+  it('sells the form items of the day for tokens, once a day each, and nothing else', async () => {
     await sql`truncate users cascade`;
     const { ARENA_SHOP_DEFAULT, arenaMarketStock, arenaFormPrice } = await import('@pokeranch/shared');
     const { setArenaShop } = await import('../src/lib/settings');
     const { buyOffer, shopView } = await import('../src/modules/arena/shop');
-    const { ballsInventory, formItems } = await import('../src/db/schema');
+    const { formItems } = await import('../src/db/schema');
     const { parisDay } = await import('../src/modules/mining/service');
     const u = await newUser();
-    const shop = {
-      ...ARENA_SHOP_DEFAULT,
-      balls: {
-        ...ARENA_SHOP_DEFAULT.balls,
-        great: { enabled: true, quantity: 5, tokens: 4, perSeason: 2 },
-        master: { ...ARENA_SHOP_DEFAULT.balls.master, enabled: false },
-      },
-    };
+    const shop = ARENA_SHOP_DEFAULT;
     await setArenaShop(shop, u);
     await db.insert(arenaWallets).values({ userId: u, tokens: 10 });
-    await expect(buyOffer(u, 'ball:master', key())).rejects.toThrow(/ne vend pas/);
-    await buyOffer(u, 'ball:great', key());
-    await buyOffer(u, 'ball:great', key());
-    await expect(buyOffer(u, 'ball:great', key())).rejects.toThrow(/limite/);
-    const balls = await db.select().from(ballsInventory).where(eq(ballsInventory.userId, u));
-    expect(balls.find((b) => b.ballType === 'great')?.quantity).toBe(10);
-    expect((await db.select().from(arenaWallets).where(eq(arenaWallets.userId, u)))[0]!.tokens).toBe(2);
-    await expect(buyOffer(u, 'ball:ultra', key())).rejects.toThrow(/Il te faut 8 jetons/);
+    // No Balls nor Baies at the market
+    await expect(buyOffer(u, 'ball:great', key())).rejects.toThrow(/ne vend pas/);
+    await expect(buyOffer(u, 'baies', key())).rejects.toThrow(/ne vend pas/);
+    // Not enough tokens
+    await expect(
+      buyOffer(u, `form:${arenaMarketStock(parisDay(new Date()), shop.forms.stock)[0]}`, key()),
+    ).rejects.toThrow(/Il te faut/);
 
     // The stall: the same items for everybody on a day, once a day each
     const stock = arenaMarketStock(parisDay(new Date()), shop.forms.stock);
@@ -329,9 +324,8 @@ describe('PvP Arena: the market', () => {
       1000 - arenaFormPrice(shop, item),
     );
     const view = await shopView(u);
-    expect(view.offers.find((o) => o.id === 'ball:great')).toMatchObject({ bought: 2, limit: 2 });
     expect(view.offers.find((o) => o.id === `form:${item}`)).toMatchObject({ bought: 1, per: 'day' });
-    expect(view.offers.some((o) => o.id === 'ball:master')).toBe(false);
+    expect(view.offers.every((o) => o.kind === 'form')).toBe(true);
     await setArenaShop(ARENA_SHOP_DEFAULT, u);
   });
 });

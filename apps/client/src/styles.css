@@ -13177,3 +13177,136 @@ body:has(.auto-lock) .toasts {
 .raid-admin-row.nightmare-admin {
   grid-template-columns: 1.3fr 1.1fr 1.2fr 0.7fr 0.7fr 0.7fr 0.9fr 0.9fr 34px;
 }
+
+/* The Arena: Fights / Market tabs, and the merchant */
+.difficulty-switch.arena-views {
+  margin: 8px 0 18px;
+}
+.arena-views button {
+  padding: 12px 18px;
+  font-size: 16px;
+}
+.difficulty-switch button.market.active {
+  border-color: #10b981;
+  background: linear-gradient(90deg, rgba(6, 78, 59, 0.85), rgba(5, 20, 15, 0.95));
+  box-shadow: 0 0 16px rgba(16, 185, 129, 0.45);
+}
+.arena-fight-view {
+  display: contents;
+}
+.arena-fight-view[hidden] {
+  display: none;
+}
+.shop-merchant {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+.shop-merchant img {
+  width: 120px;
+  height: 120px;
+  image-rendering: pixelated;
+  flex: none;
+  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.45));
+}
+.shop-bubble {
+  position: relative;
+  flex: 1;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: #f8fafc;
+  color: #1e293b;
+  margin-bottom: 28px;
+}
+.shop-bubble::before {
+  content: '';
+  position: absolute;
+  left: -10px;
+  bottom: 18px;
+  border: 10px solid transparent;
+  border-right-color: #f8fafc;
+  border-left: 0;
+}
+.shop-bubble p {
+  margin: 4px 0 6px;
+  font-size: 14px;
+}
+.shop-wallet {
+  font-weight: 700;
+  font-size: 13px;
+}
+@media (max-width: 600px) {
+  .shop-merchant img {
+    width: 84px;
+    height: 84px;
+  }
+}
+
+/* Time left before the Arena stall changes */
+.stall-timer {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 12px;
+  font-size: 14px;
+}
+.stall-bar {
+  height: 10px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.stall-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--stall-c);
+  box-shadow: 0 0 10px var(--stall-c);
+  transition:
+    width 1s linear,
+    background 0.6s;
+}
+.stall-timer b {
+  color: var(--stall-c);
+}
+.stall-timer.ok {
+  --stall-c: #22c55e;
+}
+.stall-timer.mid {
+  --stall-c: #eab308;
+}
+.stall-timer.low {
+  --stall-c: #f97316;
+}
+.stall-timer.end {
+  --stall-c: #ef4444;
+}
+.stall-timer.end .stall-bar i {
+  animation: stall-blink 1s ease-in-out infinite;
+}
+@keyframes stall-blink {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* The admin's main navigation: one bar, in groups */
+.admin-nav {
+  margin-bottom: 14px;
+  gap: 4px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  z-index: 3;
+}
+.admin-nav-group {
+  display: flex;
+  gap: 4px;
+  flex: 1 1 auto;
+}
+.admin-nav-group + .admin-nav-group {
+  border-left: 1px solid rgba(255, 255, 255, 0.14);
+  padding-left: 4px;
+}
+.admin-nav button {
+  white-space: nowrap;
+}

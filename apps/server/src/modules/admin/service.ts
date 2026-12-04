@@ -31,6 +31,7 @@ import {
   arenaTeams,
   users,
   wallets,
+  arenaWallets,
 } from '../../db/schema';
 import { addBaies, addBalls, addFormItem, addPokedollars, lockWallet } from '../../lib/economy';
 import { GameError } from '../../lib/errors';
@@ -225,6 +226,10 @@ export async function playerDetail(id: string, f: MonFilter = {}) {
     hardBadges: pg?.hardBadges ?? 0,
     extremeBadges: pg?.extremeBadges ?? 0,
     towerFloor: pg?.towerMaxFloor ?? 0,
+    /** Arena PvP tokens (the market's and the rerolls' currency) */
+    arenaTokens:
+      (await db.select({ t: arenaWallets.tokens }).from(arenaWallets).where(eq(arenaWallets.userId, id)))[0]
+        ?.t ?? 0,
     maxBadges: GYMS.length,
     pokemon: mons,
     pokemonTotal: monsAll,
@@ -236,7 +241,7 @@ export async function playerDetail(id: string, f: MonFilter = {}) {
 export async function grant(
   adminId: string,
   id: string,
-  g: { pokedollars: number; baies: number; balls: Record<string, number>; note: string },
+  g: { pokedollars: number; baies: number; balls: Record<string, number>; tokens?: number; note: string },
 ) {
   const t = await target(id);
   await db.transaction(async (tx) => {
@@ -244,6 +249,16 @@ export async function grant(
     if (g.pokedollars) await addPokedollars(tx, id, g.pokedollars);
     if (g.baies) await addBaies(tx, id, g.baies);
     for (const b of BALL_TYPES) if (g.balls[b]) await addBalls(tx, id, b as BallType, g.balls[b]!);
+    // Arena tokens: never below zero
+    if (g.tokens) {
+      await tx.insert(arenaWallets).values({ userId: id, tokens: 0 }).onConflictDoNothing();
+      const [w] = await tx
+        .update(arenaWallets)
+        .set({ tokens: sql`${arenaWallets.tokens} + ${g.tokens}` })
+        .where(and(eq(arenaWallets.userId, id), sql`${arenaWallets.tokens} + ${g.tokens} >= 0`))
+        .returning({ tokens: arenaWallets.tokens });
+      if (!w) throw new GameError(400, 'Pas assez de jetons d’arène à reprendre.');
+    }
   });
   await logAdmin(adminId, 'grant', t, g);
 }

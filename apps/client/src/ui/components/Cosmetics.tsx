@@ -9,7 +9,7 @@ export function TrainerAvatar({ size = 32 }: { avatar?: string | null; size?: nu
 /** "+3 000 ₽ · +2 Hyper Balls" style reward line (only what the achievement pays; nothing if it pays nothing) */
 export function RewardLine({ reward }: { reward: AchievementReward }) {
   const balls = BALL_TYPES.filter((b) => reward.balls[b]);
-  if (!reward.pokedollars && !balls.length) return null;
+  if (!reward.pokedollars && !balls.length && !reward.tokens) return null;
   return (
     <span className="reward-line">
       {reward.pokedollars > 0 && (
@@ -20,6 +20,7 @@ export function RewardLine({ reward }: { reward: AchievementReward }) {
           +{reward.balls[b]} <ItemIcon slug={BALLS[b].itemSlug} size={20} />
         </span>
       ))}
+      {!!reward.tokens && <span className="reward-ball">+{reward.tokens} 🎟</span>}
     </span>
   );
 }

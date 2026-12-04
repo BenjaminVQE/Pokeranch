@@ -1039,6 +1039,8 @@ export const ORNAMENT_STYLE: Record<OrnamentId, OrnamentStyle> = {
 export interface AchievementReward {
   pokedollars: number;
   balls: Partial<Record<BallType, number>>;
+  /** Arena PvP tokens (only the Arena's season rewards pay some) */
+  tokens?: number;
 }
 /** Money / Balls paid when the achievement unlocks (may be empty: some achievements only grant a title) */
 export const rewardOf = (a: { id: string }): AchievementReward => ({

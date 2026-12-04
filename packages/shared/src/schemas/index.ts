@@ -97,7 +97,7 @@ export const arenaRerollSchema = z.object({
   idempotencyKey: idempotencyKeySchema,
 });
 export const arenaBuySchema = z.object({
-  /** `ball:<type>`, `baies` or `form:<item>` */
+  /** `form:<item>` */
   offer: z.string().min(1).max(60),
   idempotencyKey: idempotencyKeySchema,
 });
@@ -324,15 +324,17 @@ export const createGiftCodeSchema = z.object({
 
 // ---- Admin: players -------------------------------------------------------------------------------------------------
 const ballDelta = z.number().int().min(-5000).max(5000).default(0);
-/** Gives (or, negative, takes back) money, Berries and Balls */
+/** Gives (or, negative, takes back) money, Berries, Balls and Arena tokens */
 export const adminGrantSchema = z
   .object({
     pokedollars: z.number().int().min(-10_000_000).max(10_000_000).default(0),
     baies: z.number().int().min(-100_000).max(100_000).default(0),
     balls: z.object({ poke: ballDelta, great: ballDelta, ultra: ballDelta, master: ballDelta }).default({}),
+    /** Arena PvP tokens */
+    tokens: z.number().int().min(-100_000).max(100_000).default(0),
     note: z.string().trim().max(200).default(''),
   })
-  .refine((g) => g.pokedollars || g.baies || Object.values(g.balls).some(Boolean), {
+  .refine((g) => g.pokedollars || g.baies || g.tokens || Object.values(g.balls).some(Boolean), {
     message: 'Indique au moins un montant.',
   });
 export const adminGivePokemonSchema = z.object({

@@ -117,6 +117,8 @@ export type ArenaRewardId = (typeof ARENA_REWARD_IDS)[number];
 const arenaRewardSchema = z.object({
   pokedollars: z.number().int().min(0).max(10_000_000),
   balls: z.record(z.enum(BALL_TYPES as [BallType, ...BallType[]]), z.number().int().min(0).max(1000)),
+  /** Arena tokens (the market's currency) */
+  tokens: z.number().int().min(0).max(100_000).default(0),
 });
 export const arenaRewardsSchema = z.object(
   Object.fromEntries(ARENA_REWARD_IDS.map((id) => [id, arenaRewardSchema])) as Record<
@@ -126,30 +128,16 @@ export const arenaRewardsSchema = z.object(
 );
 export type ArenaRewards = z.infer<typeof arenaRewardsSchema>;
 export const ARENA_REWARDS_DEFAULT = Object.fromEntries(
-  ARENA_REWARD_IDS.map((id) => [id, { pokedollars: 0, balls: {} }]),
+  ARENA_REWARD_IDS.map((id) => [id, { pokedollars: 0, balls: {}, tokens: 0 }]),
 ) as unknown as ArenaRewards;
 
 /**
- * The Arena market: what Arena tokens buy. Balls and Baies are always on the shelves (`perSeason` 0 = no limit; the count
- * starts again with each season); a stall of form items (Mega Stones, Plates, Orbs…) changes every day, the same for
- * everybody, each item priced by how rare it drops. Set live by an admin. A token is worth about 800 ₽ (a reroll costs 10
- * of them for 8 000 ₽).
+ * The Arena market: what Arena tokens buy. A stall of form items (Mega Stones, Plates, Orbs…) that changes every day,
+ * the same for everybody, each item priced by how rare it drops. Set live by an admin. A token is worth about 800 ₽ (a
+ * reroll costs 10 of them for 8 000 ₽).
  */
-const arenaOfferSchema = z.object({
-  enabled: z.boolean(),
-  quantity: z.number().int().min(1).max(100_000),
-  tokens: z.number().int().min(1).max(10_000),
-  perSeason: z.number().int().min(0).max(1000),
-});
 const price = z.number().int().min(1).max(10_000);
 export const arenaShopSchema = z.object({
-  balls: z.object({
-    poke: arenaOfferSchema,
-    great: arenaOfferSchema,
-    ultra: arenaOfferSchema,
-    master: arenaOfferSchema,
-  }),
-  baies: arenaOfferSchema,
   forms: z.object({
     enabled: z.boolean(),
     /** How many form items are on the stall each day */
@@ -162,13 +150,6 @@ export const arenaShopSchema = z.object({
 });
 export type ArenaShop = z.infer<typeof arenaShopSchema>;
 export const ARENA_SHOP_DEFAULT: ArenaShop = {
-  balls: {
-    poke: { enabled: true, quantity: 10, tokens: 1, perSeason: 0 },
-    great: { enabled: true, quantity: 5, tokens: 4, perSeason: 10 },
-    ultra: { enabled: true, quantity: 1, tokens: 8, perSeason: 5 },
-    master: { enabled: true, quantity: 1, tokens: 50, perSeason: 1 },
-  },
-  baies: { enabled: true, quantity: 300, tokens: 2, perSeason: 20 },
   forms: { enabled: true, stock: 6, perDay: 1, prices: { w1: 150, w2: 90, w3: 70, w4: 50 } },
 };
 

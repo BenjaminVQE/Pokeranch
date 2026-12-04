@@ -28,6 +28,7 @@ import {
   pveProgress,
   userAchievements,
   users,
+  arenaWallets,
 } from '../../db/schema';
 import { addBalls, addPokedollars, lockWallet } from '../../lib/economy';
 import { GameError } from '../../lib/errors';
@@ -142,6 +143,14 @@ export async function syncAchievements(userId: string) {
       const reward = rewardFor(a);
       if (reward.pokedollars > 0) await addPokedollars(tx, userId, reward.pokedollars);
       for (const b of BALL_TYPES) if (reward.balls[b]) await addBalls(tx, userId, b, reward.balls[b]!);
+      if (reward.tokens && reward.tokens > 0)
+        await tx
+          .insert(arenaWallets)
+          .values({ userId, tokens: reward.tokens })
+          .onConflictDoUpdate({
+            target: arenaWallets.userId,
+            set: { tokens: sql`${arenaWallets.tokens} + ${reward.tokens}` },
+          });
     }
     return inserted.map((r) => r.id);
   });

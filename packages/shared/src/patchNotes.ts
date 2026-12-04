@@ -21,7 +21,15 @@ export const PATCH_NOTES: PatchNote[] = [
     items: [
       {
         kind: 'new',
-        text: 'Arène PvP : un marché où dépenser tes jetons d’arène. Chaque jour, un nouvel étal d’objets de forme (Méga-Gemmes, Plaques, Orbes…), qu’on ne trouvait jusqu’ici qu’au Raid ; et toujours en rayon, des Baies et des Balls (limitées par saison pour les plus rares).',
+        text: 'Arène PvP : un marché où dépenser tes jetons d’arène. Chaque jour, un nouvel étal d’objets de forme (Méga-Gemmes, Plaques, Orbes…), qu’on ne trouvait jusqu’ici qu’au Raid. Les plus rares coûtent plus cher.',
+      },
+      {
+        kind: 'new',
+        text: 'Arène PvP : la page a maintenant deux onglets, Combats et Marché. Le marchand y attend tes jetons, avec le temps restant avant le prochain étal.',
+      },
+      {
+        kind: 'new',
+        text: 'Arène PvP : les récompenses de fin de saison peuvent aussi donner des jetons d’arène.',
       },
     ],
   },
