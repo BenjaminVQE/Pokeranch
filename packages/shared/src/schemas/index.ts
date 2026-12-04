@@ -96,6 +96,11 @@ export const arenaRerollSchema = z.object({
   pay: z.enum(['money', 'tokens']).default('money'),
   idempotencyKey: idempotencyKeySchema,
 });
+export const arenaBuySchema = z.object({
+  /** `ball:<type>`, `baies` or `form:<item>` */
+  offer: z.string().min(1).max(60),
+  idempotencyKey: idempotencyKeySchema,
+});
 export const arenaAttackSchema = z.object({
   opponentId: z.string().uuid(),
   idempotencyKey: idempotencyKeySchema,

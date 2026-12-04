@@ -283,3 +283,55 @@ describe('PvP Arena: the rewards of the ranks', () => {
     await setArenaRewards(ARENA_REWARDS_DEFAULT, a);
   });
 });
+
+describe('PvP Arena: the market', () => {
+  it('sells Balls, Baies and the form items of the day for tokens, within their limits', async () => {
+    await sql`truncate users cascade`;
+    const { ARENA_SHOP_DEFAULT, arenaMarketStock, arenaFormPrice } = await import('@pokeranch/shared');
+    const { setArenaShop } = await import('../src/lib/settings');
+    const { buyOffer, shopView } = await import('../src/modules/arena/shop');
+    const { ballsInventory, formItems } = await import('../src/db/schema');
+    const { parisDay } = await import('../src/modules/mining/service');
+    const u = await newUser();
+    const shop = {
+      ...ARENA_SHOP_DEFAULT,
+      balls: {
+        ...ARENA_SHOP_DEFAULT.balls,
+        great: { enabled: true, quantity: 5, tokens: 4, perSeason: 2 },
+        master: { ...ARENA_SHOP_DEFAULT.balls.master, enabled: false },
+      },
+    };
+    await setArenaShop(shop, u);
+    await db.insert(arenaWallets).values({ userId: u, tokens: 10 });
+    await expect(buyOffer(u, 'ball:master', key())).rejects.toThrow(/ne vend pas/);
+    await buyOffer(u, 'ball:great', key());
+    await buyOffer(u, 'ball:great', key());
+    await expect(buyOffer(u, 'ball:great', key())).rejects.toThrow(/limite/);
+    const balls = await db.select().from(ballsInventory).where(eq(ballsInventory.userId, u));
+    expect(balls.find((b) => b.ballType === 'great')?.quantity).toBe(10);
+    expect((await db.select().from(arenaWallets).where(eq(arenaWallets.userId, u)))[0]!.tokens).toBe(2);
+    await expect(buyOffer(u, 'ball:ultra', key())).rejects.toThrow(/Il te faut 8 jetons/);
+
+    // The stall: the same items for everybody on a day, once a day each
+    const stock = arenaMarketStock(parisDay(new Date()), shop.forms.stock);
+    expect(stock).toHaveLength(shop.forms.stock);
+    expect(new Set(stock).size).toBe(stock.length);
+    expect(arenaMarketStock('2020-01-01', 6)).not.toEqual(arenaMarketStock('2020-01-02', 6));
+    const item = stock[0]!;
+    await db.update(arenaWallets).set({ tokens: 1000 }).where(eq(arenaWallets.userId, u));
+    await buyOffer(u, `form:${item}`, key());
+    await expect(buyOffer(u, `form:${item}`, key())).rejects.toThrow(/aujourd’hui/);
+    const notToday = (await import('@pokeranch/shared')).FORM_ITEMS.find((i) => !stock.includes(i.slug))!;
+    await expect(buyOffer(u, `form:${notToday.slug}`, key())).rejects.toThrow(/ne vend pas/);
+    const owned = await db.select().from(formItems).where(eq(formItems.userId, u));
+    expect(owned).toEqual([expect.objectContaining({ item, quantity: 1 })]);
+    expect((await db.select().from(arenaWallets).where(eq(arenaWallets.userId, u)))[0]!.tokens).toBe(
+      1000 - arenaFormPrice(shop, item),
+    );
+    const view = await shopView(u);
+    expect(view.offers.find((o) => o.id === 'ball:great')).toMatchObject({ bought: 2, limit: 2 });
+    expect(view.offers.find((o) => o.id === `form:${item}`)).toMatchObject({ bought: 1, per: 'day' });
+    expect(view.offers.some((o) => o.id === 'ball:master')).toBe(false);
+    await setArenaShop(ARENA_SHOP_DEFAULT, u);
+  });
+});

@@ -1,9 +1,16 @@
 import type { FastifyInstance } from 'fastify';
-import { arenaAttackSchema, arenaRerollSchema, arenaTeamSchema, arenaTurnSchema } from '@pokeranch/shared';
+import {
+  arenaAttackSchema,
+  arenaBuySchema,
+  arenaRerollSchema,
+  arenaTeamSchema,
+  arenaTurnSchema,
+} from '@pokeranch/shared';
 import { assertModeOpen } from '../../lib/modes';
 import { GameError } from '../../lib/errors';
 import { requireAuth } from '../../lib/session';
 import { worldAccess } from '../world/service';
+import { buyOffer } from './shop';
 import { attack, forfeit, getArenaState, playTurn, reroll, setArenaTeam } from './service';
 
 export async function arenaRoutes(app: FastifyInstance) {
@@ -44,6 +51,15 @@ export async function arenaRoutes(app: FastifyInstance) {
       await assertModeOpen(req.userId, 'arena');
       const { turn, actions } = arenaTurnSchema.parse(req.body);
       return playTurn(req.userId, turn, actions);
+    },
+  );
+  app.post(
+    '/api/arena/shop/buy',
+    { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } },
+    async (req) => {
+      await assertModeOpen(req.userId, 'arena');
+      const { offer, idempotencyKey } = arenaBuySchema.parse(req.body);
+      return buyOffer(req.userId, offer, idempotencyKey);
     },
   );
   app.post('/api/arena/forfeit', async (req) => forfeit(req.userId));

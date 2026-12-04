@@ -42,6 +42,7 @@ import { cosmeticsOf } from '../achievements/service';
 import { notifyAchievements } from '../achievements/notify';
 import { isAdminCached } from '../admin/access';
 import { currentSeason } from './season';
+import { shopView } from './shop';
 import { nextDigReset, parisDay } from '../mining/service';
 
 type Db = Tx | typeof db;
@@ -277,6 +278,7 @@ export async function getArenaState(userId: string) {
     defense: await view('defense'),
     points: score?.points ?? 0,
     tokens: await tokensOf(db, userId),
+    shop: await shopView(userId),
     wins: score?.wins ?? 0,
     losses: score?.losses ?? 0,
     attacksLeft: Math.max(0, PVP.attacksPerDay - attacked.length),

@@ -13075,3 +13075,41 @@ body:has(.auto-lock) .toasts {
   width: 100%;
   min-width: 80px;
 }
+
+/* The Arena merchant */
+.arena-shop .shop-offers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+.arena-shop .shop-offer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  text-align: center;
+}
+.arena-shop .shop-offer small {
+  color: #94a3b8;
+}
+.arena-shop h4 {
+  margin: 14px 0 6px;
+}
+.arena-shop h4 small {
+  font-weight: 400;
+  color: #94a3b8;
+}
+.arena-shop .shop-offer.form {
+  background: linear-gradient(160deg, rgba(168, 85, 247, 0.16), rgba(255, 255, 255, 0.05));
+  border: 1px solid rgba(192, 132, 252, 0.35);
+}
+.arena-shop .shop-offer.sold {
+  opacity: 0.55;
+}
+.arena-shop .shop-gives {
+  font-size: 11px;
+  line-height: 1.2;
+}

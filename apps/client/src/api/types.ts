@@ -824,6 +824,21 @@ export interface ArenaState {
   resetsAt: string;
   weekEndsAt: string;
   tokens: number;
+  /** The market: what tokens buy (the stall of form items changes every day) */
+  shop: {
+    offers: {
+      id: string;
+      kind: 'ball' | 'baies' | 'form';
+      slug: string;
+      name: string;
+      quantity: number;
+      tokens: number;
+      limit: number;
+      per: 'season' | 'day';
+      bought: number;
+    }[];
+    renewsAt: string;
+  };
   unranked: boolean;
   opponents: {
     userId: string;

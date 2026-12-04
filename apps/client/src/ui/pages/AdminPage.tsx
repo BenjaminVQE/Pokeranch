@@ -20,6 +20,8 @@ import {
   ARENA_REWARD_IDS,
   type ArenaRewardId,
   type ArenaRewards,
+  type ArenaShop,
+  type BallType,
   damageAttack,
   type Announcement,
   type AnnouncementKind,
@@ -40,7 +42,6 @@ import {
   type RaidTier,
   type RaidTuning,
   raidTuningSchema,
-  type BallType,
   type TowerTuning,
   type DailyTuning,
   DAILY_LIMITS,
@@ -1503,6 +1504,154 @@ function ArenaRewardsCard() {
   );
 }
 
+type ShopOffer = ArenaShop['baies'];
+const WEIGHT_LABEL = {
+  w1: 'Plaques (les plus rares)',
+  w2: 'Méga-Gemmes',
+  w3: 'Masques, Rouleaux, Orbe Vert…',
+  w4: 'Orbes de Sinnoh, Gracidée… (les plus courants)',
+} as const;
+
+/** What the Arena market sells: Balls and Baies (per season), and the daily stall of form items (priced by rarity) */
+function ArenaShopCard() {
+  const qc = useQueryClient();
+  const toast = useUi((s) => s.toast);
+  const { data } = useQuery({
+    queryKey: ['admin-arena-shop'],
+    queryFn: () => api.get<ArenaShop>('/api/admin/settings/arena-shop'),
+  });
+  const [draft, setDraft] = useState<ArenaShop | null>(null);
+  const shown = draft ?? data;
+  if (!shown) return <div className="settings-card">Chargement…</div>;
+  const num = (v: string) => Math.max(0, Math.floor(Number(v) || 0));
+  const save = async () => {
+    try {
+      await api.post('/api/admin/settings/arena-shop', shown);
+      toast('Marché enregistré.', 'success');
+      setDraft(null);
+      await qc.invalidateQueries({ queryKey: ['admin-arena-shop'] });
+      await qc.invalidateQueries({ queryKey: ['arena'] });
+      await qc.invalidateQueries({ queryKey: ['admin-log'] });
+    } catch (e) {
+      toast(err(e), 'error');
+    }
+  };
+  const row = (label: string, o: ShopOffer, put: (o: ShopOffer) => void) => (
+    <tr key={label}>
+      <th>{label}</th>
+      <td>
+        <input
+          type="checkbox"
+          aria-label={`${label} : vendu`}
+          checked={o.enabled}
+          onChange={(e) => put({ ...o, enabled: e.target.checked })}
+        />
+      </td>
+      {(['quantity', 'tokens', 'perSeason'] as const).map((f) => (
+        <td key={f}>
+          <input
+            type="number"
+            min={f === 'perSeason' ? 0 : 1}
+            aria-label={`${label} : ${f}`}
+            value={o[f]}
+            onChange={(e) => put({ ...o, [f]: num(e.target.value) })}
+          />
+        </td>
+      ))}
+    </tr>
+  );
+  const forms = shown.forms;
+  const setForms = (patch: Partial<ArenaShop['forms']>) =>
+    setDraft({ ...shown, forms: { ...forms, ...patch } });
+  return (
+    <div className="settings-card admin-panel">
+      <h4>🛒 Arène PvP : marché</h4>
+      <p className="hint">
+        Payé en jetons d’arène (3 par victoire, 1 par défaite ; un reroll en coûte 10 pour 8 000 ₽, soit
+        environ 800 ₽ le jeton).
+      </p>
+      <h5>Étal du jour : objets de forme</h5>
+      <p className="hint">
+        Chaque jour à minuit, de nouveaux objets tirés au hasard parmi les {FORM_ITEMS.length} (les mêmes pour
+        tous). Prix selon leur rareté au Raid.
+      </p>
+      <div className="admin-row">
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={forms.enabled}
+            onChange={(e) => setForms({ enabled: e.target.checked })}
+          />{' '}
+          Étal ouvert
+        </label>
+        <label>
+          Objets par jour
+          <input
+            type="number"
+            min={1}
+            max={30}
+            value={forms.stock}
+            onChange={(e) => setForms({ stock: num(e.target.value) })}
+          />
+        </label>
+        <label>
+          Achats par objet et par jour
+          <input
+            type="number"
+            min={1}
+            max={10}
+            value={forms.perDay}
+            onChange={(e) => setForms({ perDay: num(e.target.value) })}
+          />
+        </label>
+      </div>
+      <div className="admin-row">
+        {(Object.keys(WEIGHT_LABEL) as (keyof typeof WEIGHT_LABEL)[]).map((w) => (
+          <label key={w}>
+            {WEIGHT_LABEL[w]} (jetons)
+            <input
+              type="number"
+              min={1}
+              value={forms.prices[w]}
+              onChange={(e) => setForms({ prices: { ...forms.prices, [w]: num(e.target.value) } })}
+            />
+          </label>
+        ))}
+      </div>
+      <h5>Toujours en rayon (limite par saison : 0 = aucune)</h5>
+      <div className="arena-rewards">
+        <table>
+          <thead>
+            <tr>
+              <th>Article</th>
+              <th>Vendu</th>
+              <th>Quantité</th>
+              <th>Prix (jetons)</th>
+              <th>Limite / saison</th>
+            </tr>
+          </thead>
+          <tbody>
+            {row('Baies', shown.baies, (o) => setDraft({ ...shown, baies: o }))}
+            {BALL_TYPES.map((b) =>
+              row(BALLS[b].label, shown.balls[b], (o) =>
+                setDraft({ ...shown, balls: { ...shown.balls, [b]: o } }),
+              ),
+            )}
+          </tbody>
+        </table>
+      </div>
+      <div className="admin-actions">
+        <button className="btn btn-red small" disabled={!draft} onClick={() => void save()}>
+          Enregistrer
+        </button>
+        <button className="btn btn-ghost small" disabled={!draft} onClick={() => setDraft(null)}>
+          Annuler
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /** When the PvP Arena's ranking starts again, and attacks given back to everybody */
 function ArenaCard() {
   const qc = useQueryClient();
@@ -2219,6 +2368,7 @@ function Settings() {
       <RaidCard />
       <ArenaCard />
       <ArenaRewardsCard />
+      <ArenaShopCard />
       <TowerCard />
     </>
   );
@@ -3438,6 +3588,7 @@ const ACTIONS: Record<string, string> = {
   arena_settings: 'a réglé la saison de l’Arène PvP',
   arena_attacks: 'a redonné des attaques d’arène',
   arena_rewards: 'a réglé les récompenses de l’Arène PvP',
+  arena_shop: 'a réglé le marché de l’Arène PvP',
   daily_settings: 'a réglé la récompense quotidienne',
   presence_settings: 'a réglé le contrôle de présence du combat auto',
   mode_settings: 'a changé les modes de jeu',

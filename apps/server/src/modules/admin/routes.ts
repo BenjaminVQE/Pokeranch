@@ -13,6 +13,7 @@ import {
   adminNoteSchema,
   adminSetAwakeningSchema,
   arenaRewardsSchema,
+  arenaShopSchema,
 } from '@pokeranch/shared';
 import { requireAuth } from '../../lib/session';
 import { GameError } from '../../lib/errors';
@@ -44,6 +45,8 @@ import {
   setDisabledModes,
   setTowerTuning,
   getArenaRewards,
+  getArenaShop,
+  setArenaShop,
   setArenaRewards,
 } from '../../lib/settings';
 import {
@@ -309,6 +312,14 @@ export async function adminRoutes(app: FastifyInstance) {
     await setArenaRewards(rewards, req.userId);
     await logAdmin(req.userId, 'arena_rewards', null, rewards);
     return rewards;
+  });
+  // What the Arena merchant sells
+  app.get('/api/admin/settings/arena-shop', async () => getArenaShop());
+  app.post('/api/admin/settings/arena-shop', async (req) => {
+    const shop = arenaShopSchema.parse(req.body);
+    await setArenaShop(shop, req.userId);
+    await logAdmin(req.userId, 'arena_shop', null, shop);
+    return shop;
   });
   // The PvP Arena: when the ranking starts again, and attacks given back
   app.get('/api/admin/settings/arena', async () => currentSeason());

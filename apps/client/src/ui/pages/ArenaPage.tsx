@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  BALLS,
   PVP,
   SUPPORTS,
   arenaLeague,
@@ -10,10 +11,12 @@ import {
   attackTier,
   damageAttack,
   defaultAttacks,
+  formsOfItem,
   getSpecies,
   hasArenaTalent,
   isSupport,
   type ArenaTeamKind,
+  type BallType,
 } from '@pokeranch/shared';
 import { useEffect, useState, type CSSProperties } from 'react';
 import { api, ApiError, newIdempotencyKey } from '../../api/client';
@@ -22,7 +25,7 @@ import type { ArenaFightView, ArenaState, ArenaTeam } from '../../api/types';
 import { sfx } from '../../audio/sfx';
 import { STATUS_LABEL, statusIconUrl } from '../../lib/statusIcons';
 import { useUi } from '../../stores/ui';
-import { PokeSprite, TypeBadge, TypeDots } from '../components/common';
+import { ItemIcon, PokeSprite, TypeBadge, TypeDots } from '../components/common';
 import { ArenaFight } from '../components/ArenaFight';
 import { AttackRoulette } from '../components/AttackRoulette';
 import { LeagueBadge } from '../components/LeagueBadge';
@@ -147,6 +150,103 @@ function Attacks({ speciesId, attacks, tokens }: { speciesId: number; attacks: s
   );
 }
 
+/** The market: what the Arena tokens buy. A stall of form items that changes every day, and Balls and Baies always there. */
+function ArenaShop({ shop, tokens }: { shop: ArenaState['shop']; tokens: number }) {
+  const qc = useQueryClient();
+  const toast = useUi((s) => s.toast);
+  const [busy, setBusy] = useState(false);
+  if (!shop.offers.length) return null;
+  const buy = async (o: ArenaState['shop']['offers'][number]) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await api.post('/api/arena/shop/buy', { offer: o.id, idempotencyKey: newIdempotencyKey() });
+      sfx.click();
+      toast(`Acheté : ${o.quantity > 1 ? `${o.quantity.toLocaleString('fr-FR')} ` : ''}${o.name}`, 'success');
+      for (const k of ['arena', 'player', 'bag']) void qc.invalidateQueries({ queryKey: [k] });
+    } catch (e) {
+      sfx.error();
+      toast(e instanceof ApiError ? e.message : 'Erreur réseau', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const card = (o: ArenaState['shop']['offers'][number]) => {
+    const left = o.limit ? o.limit - o.bought : null;
+    const gives =
+      o.kind === 'form' ? [...new Set(formsOfItem(o.slug).map((f) => getSpecies(f.formOf!).name))] : [];
+    return (
+      <div key={o.id} className={`shop-offer ${o.kind} ${left === 0 ? 'sold' : ''}`}>
+        <ItemIcon
+          slug={
+            o.kind === 'ball'
+              ? BALLS[o.slug as BallType].itemSlug
+              : o.kind === 'baies'
+                ? 'oran-berry'
+                : o.slug
+          }
+          size={40}
+        />
+        <b>
+          {o.quantity > 1 ? `${o.quantity.toLocaleString('fr-FR')} × ` : ''}
+          {o.name}
+        </b>
+        {gives.length > 0 && (
+          <small className="shop-gives">
+            Pour {gives.slice(0, 3).join(', ')}
+            {gives.length > 3 ? '…' : ''}
+          </small>
+        )}
+        <small>
+          {left === null
+            ? 'sans limite'
+            : left === 0
+              ? o.per === 'day'
+                ? 'acheté aujourd’hui'
+                : 'épuisé cette saison'
+              : `${left} restant${left > 1 ? 's' : ''} ${o.per === 'day' ? 'aujourd’hui' : 'cette saison'}`}
+        </small>
+        <button
+          className="btn btn-red small"
+          disabled={busy || tokens < o.tokens || left === 0}
+          onClick={() => void buy(o)}
+        >
+          🎟 {o.tokens}
+        </button>
+      </div>
+    );
+  };
+  const stall = shop.offers.filter((o) => o.kind === 'form');
+  const shelves = shop.offers.filter((o) => o.kind !== 'form');
+  const renews = new Date(shop.renewsAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  return (
+    <section className="arena-box arena-shop">
+      <h3>Marché de l’Arène</h3>
+      <p className="hint">
+        Tes jetons : 🎟 {tokens}. Gagnés en combat, ils se dépensent ici et pour les rerolls.
+      </p>
+      {stall.length > 0 && (
+        <>
+          <h4>
+            Étal du jour <small>· renouvelé à {renews}</small>
+          </h4>
+          <p className="hint">
+            Méga-Gemmes, Plaques, Orbes… : des objets qu’on ne trouve sinon qu’au Raid. Les plus rares coûtent
+            plus cher.
+          </p>
+          <div className="shop-offers">{stall.map(card)}</div>
+        </>
+      )}
+      {shelves.length > 0 && (
+        <>
+          <h4>Toujours en rayon</h4>
+          <div className="shop-offers">{shelves.map(card)}</div>
+        </>
+      )}
+    </section>
+  );
+}
+
 /** What there is to play for: the season's league, the tokens, the titles */
 function LeagueCard({ points, tokens, endsAt }: { points: number; tokens: number; endsAt: string }) {
   const { league, next } = arenaLeague(points);
@@ -155,7 +255,7 @@ function LeagueCard({ points, tokens, endsAt }: { points: number; tokens: number
     <div className="arena-box league-card">
       <div className="league-line">
         {league ? <LeagueBadge points={points} /> : <b>Pas encore de ligue cette saison</b>}
-        <span className="arena-tokens" title="Gagnés en combat, ils paient des rerolls">
+        <span className="arena-tokens" title="Gagnés en combat, ils paient des rerolls et le marchand">
           🎟 <b>{tokens}</b> jeton{tokens > 1 ? 's' : ''}
         </span>
       </div>
@@ -569,6 +669,8 @@ function Arena({ data }: { data: ArenaState }) {
           attaque réussie contre toi : {PVP.points.beaten} points, repoussée : +{PVP.points.defended}.
         </p>
       </section>
+
+      <ArenaShop shop={data.shop} tokens={data.tokens} />
 
       <section className="arena-box">
         <h3>Classement des ligues</h3>

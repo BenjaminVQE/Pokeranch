@@ -9,6 +9,8 @@ import {
   type Announcement,
   AWAKENING_TUNING_DEFAULT,
   ARENA_REWARDS_DEFAULT,
+  ARENA_SHOP_DEFAULT,
+  type ArenaShop,
   type ArenaRewards,
   applyAwakeningLive,
   type AwakeningTuning,
@@ -57,6 +59,10 @@ export async function resetTowerTuning(by: string) {
 /** What the Arena's titles pay each season they are earned */
 export const getArenaRewards = () => read<ArenaRewards>('arena-rewards', ARENA_REWARDS_DEFAULT);
 export const setArenaRewards = (r: ArenaRewards, by: string) => write('arena-rewards', r, by);
+
+/** What the Arena merchant sells, and for how many tokens */
+export const getArenaShop = () => read<ArenaShop>('arena-shop', ARENA_SHOP_DEFAULT);
+export const setArenaShop = (s: ArenaShop, by: string) => write('arena-shop', s, by);
 
 /** The modes an admin switched off (see `GAME_MODES`) */
 export async function getDisabledModes(): Promise<GameModeId[]> {

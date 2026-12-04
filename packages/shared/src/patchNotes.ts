@@ -15,6 +15,17 @@ export interface PatchNote {
  */
 export const PATCH_NOTES: PatchNote[] = [
   {
+    id: '2026-12-01d',
+    date: '1 décembre 2026',
+    title: 'Arène PvP : le marché',
+    items: [
+      {
+        kind: 'new',
+        text: 'Arène PvP : un marché où dépenser tes jetons d’arène. Chaque jour, un nouvel étal d’objets de forme (Méga-Gemmes, Plaques, Orbes…), qu’on ne trouvait jusqu’ici qu’au Raid ; et toujours en rayon, des Baies et des Balls (limitées par saison pour les plus rares).',
+      },
+    ],
+  },
+  {
     id: '2026-12-01c',
     date: '1 décembre 2026',
     title: 'Arène PvP',

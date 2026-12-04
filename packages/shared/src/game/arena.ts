@@ -4,7 +4,8 @@
  */
 import { z } from 'zod';
 import { BALL_TYPES, type BallType } from '../types/pokemon';
-import { getSpecies } from '../data';
+import { FORM_ITEMS, FORM_ITEM_BY_SLUG, getSpecies } from '../data';
+import { mulberry32 } from '../rng';
 import type { SideMods, Weather } from './talents';
 import { talentBattle, talentOf } from './talents';
 
@@ -127,3 +128,63 @@ export type ArenaRewards = z.infer<typeof arenaRewardsSchema>;
 export const ARENA_REWARDS_DEFAULT = Object.fromEntries(
   ARENA_REWARD_IDS.map((id) => [id, { pokedollars: 0, balls: {} }]),
 ) as unknown as ArenaRewards;
+
+/**
+ * The Arena market: what Arena tokens buy. Balls and Baies are always on the shelves (`perSeason` 0 = no limit; the count
+ * starts again with each season); a stall of form items (Mega Stones, Plates, Orbs…) changes every day, the same for
+ * everybody, each item priced by how rare it drops. Set live by an admin. A token is worth about 800 ₽ (a reroll costs 10
+ * of them for 8 000 ₽).
+ */
+const arenaOfferSchema = z.object({
+  enabled: z.boolean(),
+  quantity: z.number().int().min(1).max(100_000),
+  tokens: z.number().int().min(1).max(10_000),
+  perSeason: z.number().int().min(0).max(1000),
+});
+const price = z.number().int().min(1).max(10_000);
+export const arenaShopSchema = z.object({
+  balls: z.object({
+    poke: arenaOfferSchema,
+    great: arenaOfferSchema,
+    ultra: arenaOfferSchema,
+    master: arenaOfferSchema,
+  }),
+  baies: arenaOfferSchema,
+  forms: z.object({
+    enabled: z.boolean(),
+    /** How many form items are on the stall each day */
+    stock: z.number().int().min(1).max(30),
+    /** How many of each item of the stall a player may buy a day */
+    perDay: z.number().int().min(1).max(10),
+    /** Price by how often the item drops (weight 1 = the rarest, 4 = the most common) */
+    prices: z.object({ w1: price, w2: price, w3: price, w4: price }),
+  }),
+});
+export type ArenaShop = z.infer<typeof arenaShopSchema>;
+export const ARENA_SHOP_DEFAULT: ArenaShop = {
+  balls: {
+    poke: { enabled: true, quantity: 10, tokens: 1, perSeason: 0 },
+    great: { enabled: true, quantity: 5, tokens: 4, perSeason: 10 },
+    ultra: { enabled: true, quantity: 1, tokens: 8, perSeason: 5 },
+    master: { enabled: true, quantity: 1, tokens: 50, perSeason: 1 },
+  },
+  baies: { enabled: true, quantity: 300, tokens: 2, perSeason: 20 },
+  forms: { enabled: true, stock: 6, perDay: 1, prices: { w1: 150, w2: 90, w3: 70, w4: 50 } },
+};
+
+/** The price of a form item at the market, by how rare it drops */
+export const arenaFormPrice = (shop: ArenaShop, slug: string) => {
+  const w = Math.min(4, Math.max(1, FORM_ITEM_BY_SLUG[slug]?.weight ?? 2));
+  return shop.forms.prices[`w${w}` as 'w1' | 'w2' | 'w3' | 'w4'];
+};
+
+/** The form items on the stall on a given day (YYYY-MM-DD): the same for everybody, different each day */
+export function arenaMarketStock(day: string, size: number): string[] {
+  let seed = 7;
+  for (const ch of `market:${day}`) seed = (Math.imul(seed, 31) + ch.charCodeAt(0)) | 0;
+  const rng = mulberry32(seed);
+  const pool = FORM_ITEMS.map((i) => i.slug);
+  const out: string[] = [];
+  while (pool.length && out.length < size) out.push(...pool.splice(Math.floor(rng() * pool.length), 1));
+  return out;
+}
