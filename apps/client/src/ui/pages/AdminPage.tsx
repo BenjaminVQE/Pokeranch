@@ -44,6 +44,7 @@ import {
   type RaidTuning,
   raidTuningSchema,
   nightmareTuningSchema,
+  PVP,
   type TowerTuning,
   type NightmareTuning,
   type NightmareTier,
@@ -1671,6 +1672,54 @@ function ArenaShopCard() {
 }
 
 /** When the PvP Arena's ranking starts again, and attacks given back to everybody */
+/** How many PvP attacks a player has each day */
+function AttacksPerDay() {
+  const qc = useQueryClient();
+  const toast = useUi((s) => s.toast);
+  const { data } = useQuery({
+    queryKey: ['admin-arena-attacks-per-day'],
+    queryFn: () => api.get<{ perDay: number }>('/api/admin/settings/arena-attacks'),
+  });
+  const [draft, setDraft] = useState<number | null>(null);
+  if (!data) return null;
+  const value = draft ?? data.perDay;
+  const save = async () => {
+    try {
+      await api.post('/api/admin/settings/arena-attacks', { perDay: value });
+      toast('Attaques par jour enregistrées : actif tout de suite.', 'success');
+      setDraft(null);
+      for (const k of ['admin-arena-attacks-per-day', 'arena', 'admin-log'])
+        await qc.invalidateQueries({ queryKey: [k] });
+    } catch (e) {
+      toast(err(e), 'error');
+    }
+  };
+  return (
+    <div className="admin-row">
+      <label>
+        Attaques par jour et par joueur
+        <input
+          type="number"
+          min={1}
+          max={50}
+          value={value}
+          onChange={(e) => setDraft(Math.max(1, Math.floor(Number(e.target.value) || 1)))}
+        />
+        <small className="hint">
+          Par défaut : {PVP.attacksPerDay}. Un même adversaire une fois par jour.
+        </small>
+      </label>
+      <button
+        className="btn btn-red small"
+        disabled={draft === null || draft === data.perDay}
+        onClick={() => void save()}
+      >
+        Enregistrer
+      </button>
+    </div>
+  );
+}
+
 function ArenaCard() {
   const qc = useQueryClient();
   const toast = useUi((s) => s.toast);
@@ -1703,6 +1752,7 @@ function ArenaCard() {
   return (
     <div className="settings-card admin-panel">
       <h4>⚔ Arène PvP : saison du classement</h4>
+      <AttacksPerDay />
       <p className="hint">
         À la remise à zéro, les points repartent à zéro et le 1er devient Champion de l’Arène. Les saisons
         suivantes durent le nombre de jours indiqué.

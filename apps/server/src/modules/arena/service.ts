@@ -41,6 +41,7 @@ import { cryptoRandom } from '../../lib/rng';
 import { cosmeticsOf } from '../achievements/service';
 import { notifyAchievements } from '../achievements/notify';
 import { isAdminCached } from '../admin/access';
+import { getArenaAttacksPerDay } from '../../lib/settings';
 import { currentSeason } from './season';
 import { shopView } from './shop';
 import { nextDigReset, parisDay } from '../mining/service';
@@ -281,7 +282,8 @@ export async function getArenaState(userId: string) {
     shop: await shopView(userId),
     wins: score?.wins ?? 0,
     losses: score?.losses ?? 0,
-    attacksLeft: Math.max(0, PVP.attacksPerDay - attacked.length),
+    attacksLeft: Math.max(0, (await getArenaAttacksPerDay()) - attacked.length),
+    attacksPerDay: await getArenaAttacksPerDay(),
     resetsAt: nextDigReset().toISOString(),
     weekEndsAt: (await currentSeason()).endsAt,
     // Admins play with cheats: they are in no ranking, and the page says so
@@ -488,7 +490,7 @@ export async function attack(userId: string, opponentId: string, idempotencyKey:
       .from(arenaScores)
       .where(and(eq(arenaScores.userId, userId), eq(arenaScores.week, week)));
     const attacked = score!.day === day ? score!.attacked : [];
-    if (attacked.length >= PVP.attacksPerDay)
+    if (attacked.length >= (await getArenaAttacksPerDay()))
       throw new GameError(400, 'Plus d’attaques aujourd’hui : reviens demain !');
     if (attacked.includes(opponentId)) throw new GameError(400, 'Tu l’as déjà affronté aujourd’hui.');
     await tx
@@ -584,5 +586,8 @@ export async function arenaAttacksOf(userId: string) {
     .select()
     .from(arenaScores)
     .where(and(eq(arenaScores.userId, userId), eq(arenaScores.week, season)));
-  return { used: s?.day === parisDay(new Date()) ? s.attacked.length : 0, perDay: PVP.attacksPerDay };
+  return {
+    used: s?.day === parisDay(new Date()) ? s.attacked.length : 0,
+    perDay: await getArenaAttacksPerDay(),
+  };
 }

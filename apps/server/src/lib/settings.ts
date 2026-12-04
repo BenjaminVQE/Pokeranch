@@ -12,6 +12,7 @@ import {
   AWAKENING_TUNING_DEFAULT,
   ARENA_REWARDS_DEFAULT,
   ARENA_SHOP_DEFAULT,
+  PVP,
   type ArenaShop,
   type ArenaRewards,
   applyAwakeningLive,
@@ -61,6 +62,11 @@ export async function resetTowerTuning(by: string) {
 /** What the Arena's titles pay each season they are earned */
 export const getArenaRewards = () => read<ArenaRewards>('arena-rewards', ARENA_REWARDS_DEFAULT);
 export const setArenaRewards = (r: ArenaRewards, by: string) => write('arena-rewards', r, by);
+
+/** How many PvP attacks a player has each day */
+export const getArenaAttacksPerDay = async () =>
+  (await read<{ perDay: number }>('arena-attacks', { perDay: PVP.attacksPerDay })).perDay;
+export const setArenaAttacksPerDay = (perDay: number, by: string) => write('arena-attacks', { perDay }, by);
 
 /** What the Arena merchant sells, and for how many tokens */
 export const getArenaShop = () => read<ArenaShop>('arena-shop', ARENA_SHOP_DEFAULT);

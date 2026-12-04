@@ -853,6 +853,8 @@ export interface ArenaState {
   resetsAt: string;
   weekEndsAt: string;
   tokens: number;
+  /** PvP attacks a day (set by the admins) */
+  attacksPerDay: number;
   /** The market: what tokens buy (the stall of form items changes every day) */
   shop: {
     offers: {

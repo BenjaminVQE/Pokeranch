@@ -225,6 +225,14 @@ describe('PvP Arena', () => {
     await giveArenaAttacks(a, null);
     expect((await arenaAttacksOf(a)).used).toBe(0);
     expect((await getArenaState(a)).attacksLeft).toBe(PVP.attacksPerDay);
+    // The admins set how many attacks a day there are, live
+    const { setArenaAttacksPerDay } = await import('../src/lib/settings');
+    await setArenaAttacksPerDay(8, a);
+    await new Promise((r) => setTimeout(r, 0));
+    const st = await getArenaState(a);
+    expect(st.attacksPerDay).toBe(8);
+    expect(st.attacksLeft).toBe(8);
+    await setArenaAttacksPerDay(PVP.attacksPerDay, a);
     const before = await currentSeason();
     const end = new Date(Date.now() + 3 * 86_400_000);
     await setSeasonEnd(end, 3, a);

@@ -593,7 +593,7 @@ function Arena({ data }: { data: ArenaState }) {
         >
           <ArenaViewIcon emblem="shieldsword" c1="#fde68a" c2="#7c2d12" /> Combats
           <small>
-            {data.attacksLeft}/{PVP.attacksPerDay} attaques
+            {data.attacksLeft}/{data.attacksPerDay} attaques
           </small>
         </button>
         <button
@@ -617,7 +617,7 @@ function Arena({ data }: { data: ArenaState }) {
             {data.wins} victoire{data.wins > 1 ? 's' : ''} · {data.losses} défaite{data.losses > 1 ? 's' : ''}
           </span>
           <span>
-            <b>{data.attacksLeft}</b>/{PVP.attacksPerDay} attaques aujourd’hui
+            <b>{data.attacksLeft}</b>/{data.attacksPerDay} attaques aujourd’hui
           </span>
         </div>
 

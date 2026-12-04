@@ -49,6 +49,8 @@ import {
   setTowerTuning,
   getArenaRewards,
   getArenaShop,
+  getArenaAttacksPerDay,
+  setArenaAttacksPerDay,
   setArenaShop,
   setArenaRewards,
 } from '../../lib/settings';
@@ -371,6 +373,14 @@ export async function adminRoutes(app: FastifyInstance) {
     const next = await setSeasonEnd(endsAt, b.days, req.userId);
     await logAdmin(req.userId, 'arena_settings', null, b);
     return next;
+  });
+  // How many PvP attacks a player has each day
+  app.get('/api/admin/settings/arena-attacks', async () => ({ perDay: await getArenaAttacksPerDay() }));
+  app.post('/api/admin/settings/arena-attacks', async (req) => {
+    const { perDay } = z.object({ perDay: z.number().int().min(1).max(50) }).parse(req.body);
+    await setArenaAttacksPerDay(perDay, req.userId);
+    await logAdmin(req.userId, 'arena_attacks_per_day', null, { perDay });
+    return { perDay };
   });
   app.post('/api/admin/arena/attacks', async (req) => {
     const r = await giveArenaAttacks(null, null);
