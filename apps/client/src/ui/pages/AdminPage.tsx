@@ -37,11 +37,14 @@ import {
   scaledPct,
   talentName,
   towerPokedollarsOf,
+  towerFloor,
   type RaidTier,
   type RaidTuning,
   raidTuningSchema,
   type BallType,
   type TowerTuning,
+  type NightmareTuning,
+  type NightmareTier,
   type DailyTuning,
   DAILY_LIMITS,
   PRESENCE_LIMITS,
@@ -1292,11 +1295,14 @@ function RaidAttempts({
   const qc = useQueryClient();
   const { data } = useQuery({
     queryKey: ['admin-raid-attempts', id],
-    queryFn: () => api.get<{ attempts: number; perDay: number }>(`/api/admin/players/${id}/raid-attempts`),
+    queryFn: () =>
+      api.get<{ attempts: number; perDay: number; nightmare: { attempts: number; perDay: number } }>(
+        `/api/admin/players/${id}/raid-attempts`,
+      ),
   });
-  const give = (amount: number | null, ok: string) =>
+  const give = (amount: number | null, ok: string, nightmare = false) =>
     void act(async () => {
-      await api.post(`/api/admin/players/${id}/raid-attempts`, { amount });
+      await api.post(`/api/admin/players/${id}/raid-attempts`, { amount, nightmare });
       await qc.invalidateQueries({ queryKey: ['admin-raid-attempts', id] });
     }, ok);
   return (
@@ -1316,6 +1322,28 @@ function RaidAttempts({
           className="btn btn-red small"
           disabled={!data?.attempts}
           onClick={() => give(null, 'Tentatives du jour remises à zéro')}
+        >
+          Tout redonner
+        </button>
+      </div>
+      <h5>
+        Raid Cauchemar :{' '}
+        {data
+          ? `${data.nightmare.attempts} / ${data.nightmare.perDay} tentatives utilisées aujourd’hui`
+          : 'tentatives'}
+      </h5>
+      <div className="admin-actions">
+        <button
+          className="btn btn-ghost small"
+          disabled={!data?.nightmare.attempts}
+          onClick={() => give(1, '1 tentative Cauchemar redonnée', true)}
+        >
+          Redonner 1 tentative
+        </button>
+        <button
+          className="btn btn-red small"
+          disabled={!data?.nightmare.attempts}
+          onClick={() => give(null, 'Tentatives Cauchemar remises à zéro', true)}
         >
           Tout redonner
         </button>
@@ -2217,6 +2245,7 @@ function Settings() {
       <AwakeningCard />
       <ModesCard />
       <RaidCard />
+      <NightmareCard />
       <ArenaCard />
       <ArenaRewardsCard />
       <TowerCard />
@@ -3064,6 +3093,156 @@ function PresenceCard() {
   );
 }
 
+/** The Nightmare Raid: its boss's strength, attempts, entry rank, tiers and rewards */
+function NightmareCard() {
+  const qc = useQueryClient();
+  const toast = useUi((s) => s.toast);
+  const { data } = useQuery({
+    queryKey: ['admin-settings-nightmare'],
+    queryFn: () =>
+      api.get<{
+        tuning: NightmareTuning;
+        defaults: NightmareTuning;
+        scales: { speciesId: number; name: string; scale: number }[];
+      }>('/api/admin/settings/nightmare'),
+  });
+  const [draft, setDraft] = useState<NightmareTuning | null>(null);
+  useEffect(() => {
+    if (data && !draft) setDraft(data.tuning);
+  }, [data, draft]);
+  if (!data || !draft) return <div className="settings-card">Chargement…</div>;
+  const dirty = JSON.stringify(draft) !== JSON.stringify(data.tuning);
+  const setTier = (i: number, patch: Partial<NightmareTier>) =>
+    setDraft({ ...draft, tiers: draft.tiers.map((t, k) => (k === i ? { ...t, ...patch } : t)) });
+  const send = async (path: string, body?: object) => {
+    try {
+      const r = await api.post<{ tuning: NightmareTuning }>(path, body ?? {});
+      setDraft(r.tuning);
+      toast('Raid Cauchemar enregistré : actif tout de suite.', 'success');
+      await qc.invalidateQueries({ queryKey: ['admin-settings-nightmare'] });
+      await qc.invalidateQueries({ queryKey: ['raid'] });
+      await qc.invalidateQueries({ queryKey: ['admin-log'] });
+    } catch (e) {
+      toast(err(e), 'error');
+    }
+  };
+  const bossHp = 30_000;
+  const num = (v: number, set: (n: number) => void, step = 1) => (
+    <input type="number" min={0} step={step} value={v} onChange={(e) => set(Number(e.target.value))} />
+  );
+  return (
+    <div className="settings-card admin-panel">
+      <h4>😈 Raid Cauchemar : difficulté, paliers et récompenses</h4>
+      <p className="hint">
+        Un Légendaire par jour (rotation à part), conseillé aux Pokémon éveillés (sans obligation), avec ses
+        propres tentatives et son classement. Les stats du boss sont multipliées par la « solidité » (Raid du
+        jour : 0,7). Avec 2,5, une équipe de Légendaires éveil 5 fait ~30 % en moyenne, une équipe éveil 3 ~18
+        %. Comme pour le Raid, chaque boss a son facteur de seuils (calculé d’après une équipe éveil 5).
+      </p>
+      <div className="admin-row">
+        <label>
+          Solidité du boss
+          {num(draft.boost, (n) => setDraft({ ...draft, boost: n }), 0.1)}
+          <small className="hint">Multiplie ses stats</small>
+        </label>
+        <label>
+          Tentatives par jour
+          {num(draft.attemptsPerDay, (n) => setDraft({ ...draft, attemptsPerDay: n }))}
+          <small className="hint">À part du Raid du jour</small>
+        </label>
+        <label>
+          Éveil conseillé
+          {num(draft.recommendedAwakening, (n) => setDraft({ ...draft, recommendedAwakening: n }))}
+          <small className="hint">Affiché aux joueurs, pas obligatoire</small>
+        </label>
+      </div>
+      <div className="raid-admin">
+        <div className="raid-admin-head nightmare-admin">
+          <span>Palier</span>
+          <span>Dès % PV</span>
+          <span>₽</span>
+          <span>Super</span>
+          <span>Hyper</span>
+          <span>Master</span>
+          <span>Objet rare %</span>
+          <span>Points hebdo</span>
+          <span />
+        </div>
+        {draft.tiers.map((t, i) => (
+          <div key={i} className="raid-admin-row nightmare-admin">
+            <input value={t.label} maxLength={24} onChange={(e) => setTier(i, { label: e.target.value })} />
+            <span>
+              {num(t.pct, (n) => setTier(i, { pct: n }), 1)}
+              <small>≈ {Math.round((t.pct / 100) * bossHp).toLocaleString('fr-FR')}</small>
+            </span>
+            {num(t.pokedollars, (n) => setTier(i, { pokedollars: n }), 1000)}
+            {num(t.balls.great ?? 0, (n) => setTier(i, { balls: { ...t.balls, great: n } }))}
+            {num(t.balls.ultra ?? 0, (n) => setTier(i, { balls: { ...t.balls, ultra: n } }))}
+            {num(t.balls.master ?? 0, (n) => setTier(i, { balls: { ...t.balls, master: n } }))}
+            {num(Math.round(t.drop * 1000) / 10, (n) => setTier(i, { drop: n / 100 }), 0.1)}
+            {num(t.points, (n) => setTier(i, { points: n }))}
+            <button
+              className="btn btn-ghost small"
+              disabled={draft.tiers.length <= 1 || i === 0}
+              title="Supprimer ce palier"
+              onClick={() => setDraft({ ...draft, tiers: draft.tiers.filter((_, k) => k !== i) })}
+            >
+              ✕
+            </button>
+          </div>
+        ))}
+      </div>
+      <details>
+        <summary>Facteur des seuils de chaque boss ({data.scales.length})</summary>
+        <div className="admin-preview">
+          {data.scales.map((b) => (
+            <div key={b.speciesId}>
+              <small>{b.name}</small>
+              <b>×{b.scale.toFixed(2)}</b>
+            </div>
+          ))}
+        </div>
+      </details>
+      <div className="admin-actions">
+        <button
+          className="btn btn-ghost small"
+          disabled={draft.tiers.length >= 10}
+          onClick={() => {
+            const last = draft.tiers[draft.tiers.length - 1]!;
+            setDraft({
+              ...draft,
+              tiers: [
+                ...draft.tiers,
+                { ...last, label: 'Nouveau palier', pct: Math.min(100, last.pct + 10) },
+              ],
+            });
+          }}
+        >
+          + Palier
+        </button>
+        <button
+          className="btn btn-red small"
+          disabled={!dirty}
+          onClick={() => void send('/api/admin/settings/nightmare', draft)}
+        >
+          Enregistrer
+        </button>
+        <button className="btn btn-ghost small" disabled={!dirty} onClick={() => setDraft(data.tuning)}>
+          Annuler
+        </button>
+        <button
+          className="btn btn-ghost small"
+          onClick={() => void send('/api/admin/settings/nightmare/reset')}
+        >
+          Valeurs par défaut
+        </button>
+      </div>
+    </div>
+  );
+}
+
+const STEEP_PREVIEW_FLOORS = [420, 500, 550, 600, 700];
+
 function TowerCard() {
   const qc = useQueryClient();
   const toast = useUi((s) => s.toast);
@@ -3112,6 +3291,26 @@ function TowerCard() {
         {num('from', 'À partir de l’étage', 'En dessous : récompense normale', 1)}
         {num('multiplier', 'Multiplicateur', 'Appliqué dès l’étage suivant', 0.5)}
         {num('growth', 'Hausse par étage', '0,03 = +3 % par étage au-dessus', 0.01)}
+      </div>
+      <h5>Difficulté de fin de tour</h5>
+      <p className="hint">
+        Au-delà de l’étage 100, les adversaires gagnent +0,5 % de stats par étage. À partir de l’étage choisi
+        ici, s’y ajoute une hausse composée par étage : la Tour devient un mur pour les équipes éveillées.
+      </p>
+      <div className="admin-row">
+        {num('steepFrom', 'Raide à partir de l’étage', 'Avant : progression normale', 10)}
+        {num('steepGrowth', 'Hausse composée par étage', '0,01 = +1 % par étage, cumulé', 0.005)}
+      </div>
+      <div className="admin-preview">
+        {STEEP_PREVIEW_FLOORS.map((f) => (
+          <div key={f}>
+            <small>Étage {f}</small>
+            <b>×{towerFloor(f, draft).team[0]!.boost!.toFixed(1)}</b>
+            {dirty && (
+              <small className="hint">avant : ×{towerFloor(f, data.tuning).team[0]!.boost!.toFixed(1)}</small>
+            )}
+          </div>
+        ))}
       </div>
       <h5>Aperçu (récompense par victoire)</h5>
       <div className="admin-preview">

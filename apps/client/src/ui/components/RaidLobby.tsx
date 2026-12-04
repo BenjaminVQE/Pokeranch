@@ -23,7 +23,16 @@ export function useRaidState() {
  * Lobbies, party and fight of one Raid: the daily one (`crystalId` undefined) or the one of a World crystal.
  * Used by the Raid page and by the crystal's window on the World map.
  */
-export function RaidLobby({ data, crystalId }: { data: RaidState; crystalId?: string }) {
+export function RaidLobby({
+  data,
+  crystalId,
+  nightmare,
+}: {
+  data: RaidState;
+  crystalId?: string;
+  /** The Nightmare Raid's lobbies instead of the daily Raid's */
+  nightmare?: boolean;
+}) {
   const { data: collection } = useCollection();
   const qc = useQueryClient();
   const toast = useUi((s) => s.toast);
@@ -36,10 +45,15 @@ export function RaidLobby({ data, crystalId }: { data: RaidState; crystalId?: st
     queryKey: ['me'],
     queryFn: () => api.get<{ user: { id: string } | null }>('/api/auth/me'),
   }).data?.user?.id;
-  const inScope = (c?: string | boolean) => (crystalId ? c === crystalId || c === true : !c);
+  // A lobby of this Raid (a crystal's, the Nightmare's, or the daily one)
+  const inScope = (x: { crystalId?: string; nightmare?: boolean }) =>
+    crystalId ? x.crystalId === crystalId : !x.crystalId && !!x.nightmare === !!nightmare;
 
   // A fight just ended (the leader launched): everybody in the lobby sees it
-  const result = data.result && !!data.result.crystal === !!crystalId ? data.result : null;
+  const result =
+    data.result && !!data.result.crystal === !!crystalId && !!data.result.nightmare === !!nightmare
+      ? data.result
+      : null;
   useEffect(() => {
     if (result && playing !== result.id) setPlaying(result.id);
   }, [result, playing]);
@@ -61,12 +75,17 @@ export function RaidLobby({ data, crystalId }: { data: RaidState; crystalId?: st
     const p = picking;
     setPicking(null);
     if (!p) return;
-    if (p.kind === 'create') void call('/api/raid/lobby/create', { instanceId: m.id, crystalId });
+    if (p.kind === 'create')
+      void call('/api/raid/lobby/create', {
+        instanceId: m.id,
+        crystalId,
+        ...(nightmare ? { nightmare: true } : {}),
+      });
     else if (p.kind === 'join') void call('/api/raid/lobby/join', { lobbyId: p.id, instanceId: m.id });
     else void call('/api/raid/lobby/pick', { instanceId: m.id });
   };
 
-  const lobby = data.lobby && inScope(data.lobby.crystalId) ? data.lobby : null;
+  const lobby = data.lobby && inScope(data.lobby) ? data.lobby : null;
   const elsewhere = data.lobby && !lobby;
   const isLeader = !!lobby && lobby.leader === me;
   const ready = !!lobby?.members.find((m) => m.userId === me)?.ready;
@@ -76,9 +95,10 @@ export function RaidLobby({ data, crystalId }: { data: RaidState; crystalId?: st
   const here = crystal?.mons ?? [];
   // The daily Raid stays open without an attempt left: the player comes to help, without reward nor ranking
   const canCreate = crystalId ? !!crystal && !crystal.done && here.length > 0 : true;
-  const helping = !crystalId && data.attemptsLeft === 0;
+  const helping = !crystalId && (nightmare ? data.nightmare.attemptsLeft : data.attemptsLeft) === 0;
+  // A crystal's Raid only offers the Pokémon standing at the crystal
   const hidden = crystalId ? (collection ?? []).filter((m) => !here.includes(m.id)).map((m) => m.id) : [];
-  const open = data.open.filter((l) => inScope(l.crystalId));
+  const open = data.open.filter(inScope);
 
   return (
     <>
@@ -86,7 +106,12 @@ export function RaidLobby({ data, crystalId }: { data: RaidState; crystalId?: st
         <section className="raid-lobby">
           <p className="hint">
             Tu es déjà dans un autre salon de Raid (
-            {data.lobby!.crystalId ? 'faille du Monde' : 'Raid du jour'}).
+            {data.lobby!.crystalId
+              ? 'faille du Monde'
+              : data.lobby!.nightmare
+                ? 'Raid Cauchemar'
+                : 'Raid du jour'}
+            ).
           </p>
           <button
             className="btn btn-ghost"
@@ -244,7 +269,11 @@ export function RaidLobby({ data, crystalId }: { data: RaidState; crystalId?: st
 
       {picking && (
         <PokemonPicker
-          title="Quel Pokémon emmènes-tu dans la faille ?"
+          title={
+            nightmare
+              ? `Quel Pokémon affronte le Cauchemar ? (éveil ${data.nightmare.recommendedAwakening}+ conseillé)`
+              : 'Quel Pokémon emmènes-tu dans la faille ?'
+          }
           unique={false}
           exclude={hidden}
           onPick={onPick}

@@ -363,13 +363,23 @@ export interface TowerTuning {
   from: number;
   multiplier: number;
   growth: number;
+  /** Difficulty: from this floor on, the enemies' stats also grow by `steepGrowth` per floor, compounding */
+  steepFrom: number;
+  steepGrowth: number;
 }
 /**
  * The last floor (300) pays about what the last Hard Arenas pay for a first victory (~125 000 ₽: the average of the last
  * eight is ~129 000), so that the top of the Tower is worth the same as the top of the Arenas. The money climbs on its own
  * curve (+2.25 % per floor beyond the Summit), not on the difficulty one.
  */
-export const TOWER_TUNING_DEFAULT: TowerTuning = { from: 100, multiplier: 3, growth: 0.0225 };
+export const TOWER_TUNING_DEFAULT: TowerTuning = {
+  from: 100,
+  multiplier: 3,
+  growth: 0.0225,
+  // Awakening 5 made the floors 300-450 easy: beyond 500, +1 % compounding per floor (×1.6 at 550, ×2.7 at 600)
+  steepFrom: 500,
+  steepGrowth: 0.01,
+};
 
 export function towerPokedollarsOf(floor: number, t: TowerTuning = TOWER_TUNING_DEFAULT) {
   const base = 100 + floor * 25;

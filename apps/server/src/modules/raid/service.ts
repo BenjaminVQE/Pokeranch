@@ -6,7 +6,11 @@ import {
   crystalDifficulty,
   crystalReward,
   RAID_TUNING_DEFAULT,
+  nightmareBeastOf,
+  nightmareTierScale,
+  type NightmareTuning,
   raidTierOf,
+  scaledPct,
   raidTierScale,
   tiersFor,
   type RaidTier,
@@ -22,7 +26,7 @@ import { GameError } from '../../lib/errors';
 import { gameEvents } from '../../lib/events';
 import { redis } from '../../lib/redis';
 import { cryptoRandom } from '../../lib/rng';
-import { getRaidTuning } from '../../lib/settings';
+import { getNightmareTuning, getRaidTuning } from '../../lib/settings';
 import { trackFight } from '../../lib/usage';
 import { isAdminCached } from '../admin/access';
 import { parisDay } from '../mining/service';
@@ -42,6 +46,40 @@ export const raidBoss = (day: string): BattleMon => ({
   stars: RAID.boss.stars,
   boost: RAID.boss.boost,
 });
+
+/** The Nightmare Raid's boss of a given Paris day (a Legendary, much sturdier) */
+export const nightmareBoss = (day: string, t: Pick<NightmareTuning, 'boost'>): BattleMon => ({
+  speciesId: nightmareBeastOf(day),
+  level: RAID.boss.level,
+  stars: RAID.boss.stars,
+  boost: t.boost,
+});
+
+// The Nightmare Raid keeps its daily counters in Redis: attempts, each player's best of the day, and the board's runs
+const NM_TTL = 3 * 86_400;
+const nmAttemptsKey = (day: string) => `raid:nm:att:${day}`;
+const nmBestKey = (day: string) => `raid:nm:best:${day}`;
+const nmBoardKey = (day: string) => `raid:nm:board:${day}`;
+const nmRunKey = (id: string) => `raid:nm:run:${id}`;
+
+async function nightmareAttempts(userId: string, day: string = parisDay(new Date())) {
+  return Number((await redis.hget(nmAttemptsKey(day), userId)) ?? 0);
+}
+
+/** The Nightmare attempts a player has used today and what a day allows (for the admin) */
+export async function nightmareAttemptsOf(userId: string) {
+  return { attempts: await nightmareAttempts(userId), perDay: (await getNightmareTuning()).attemptsPerDay };
+}
+
+/** Admin: gives Nightmare attempts back to a player for today (`amount` null = all of them) */
+export async function giveNightmareAttempts(userId: string, amount: number | null) {
+  const day = parisDay(new Date());
+  const used = await nightmareAttempts(userId, day);
+  const attempts = amount === null ? 0 : Math.max(0, used - amount);
+  await redis.hset(nmAttemptsKey(day), userId, attempts);
+  await redis.expire(nmAttemptsKey(day), NM_TTL);
+  return { attempts, perDay: (await getNightmareTuning()).attemptsPerDay };
+}
 
 /** Highest tier reached by `pct` % of the boss's HP removed */
 export const raidTier = (pct: number, tiers?: RaidTier[]): number => raidTierOf(pct, tiers);
@@ -121,6 +159,8 @@ export interface LobbyMember {
 }
 interface Lobby {
   id: string;
+  /** The Nightmare Raid (its own boss, attempts and rewards) */
+  nightmare?: boolean;
   /** A World crystal's Raid (an extra one, without the daily attempts) */
   crystalId?: string;
   leader: string;
@@ -195,7 +235,8 @@ async function assertAtCrystal(userId: string, crystalId: string, instanceId: st
 }
 
 /** Has this player used every attempt of the day? (they may still join a daily Raid to help, without reward) */
-async function outOfAttempts(userId: string) {
+async function outOfAttempts(userId: string, nightmare?: boolean) {
+  if (nightmare) return (await nightmareAttempts(userId)) >= (await getNightmareTuning()).attemptsPerDay;
   const p = await ensureRow(db, userId, parisDay(new Date()));
   return p.attempts >= (await getRaidTuning()).attemptsPerDay;
 }
@@ -216,13 +257,26 @@ async function myLobbyId(userId: string) {
   return null;
 }
 
-export async function createLobby(userId: string, instanceId: string, crystalId?: string) {
+export async function createLobby(
+  userId: string,
+  instanceId: string,
+  crystalId?: string,
+  nightmare?: boolean,
+) {
   if (await myLobbyId(userId)) throw new GameError(400, 'Tu es déjà dans un salon.');
+  if (crystalId && nightmare) throw new GameError(400, 'Une faille du Monde n’est pas un Raid Cauchemar.');
   await assertCanEnter(userId, crystalId);
   if (crystalId) await assertAtCrystal(userId, crystalId, instanceId);
   const m = await memberOf(userId, instanceId);
-  if (!crystalId && (await outOfAttempts(userId))) m.helper = true;
-  const l: Lobby = { id: randomUUID(), crystalId, leader: userId, createdAt: Date.now(), members: [m] };
+  if (!crystalId && (await outOfAttempts(userId, nightmare))) m.helper = true;
+  const l: Lobby = {
+    id: randomUUID(),
+    crystalId,
+    ...(nightmare ? { nightmare: true } : {}),
+    leader: userId,
+    createdAt: Date.now(),
+    members: [m],
+  };
   await saveLobby(l);
   return { id: l.id };
 }
@@ -234,7 +288,7 @@ export async function joinLobby(userId: string, lobbyId: string, instanceId: str
   await assertCanEnter(userId, target.crystalId);
   if (target.crystalId) await assertAtCrystal(userId, target.crystalId, instanceId);
   const m = await memberOf(userId, instanceId);
-  if (!target.crystalId && (await outOfAttempts(userId))) m.helper = true;
+  if (!target.crystalId && (await outOfAttempts(userId, target.nightmare))) m.helper = true;
   await withLock(lobbyId, async () => {
     const l = await getLobby(lobbyId);
     if (!l) throw new GameError(404, 'Ce salon n’existe plus.');
@@ -362,7 +416,13 @@ export async function getRaidState(userId: string) {
   const mineId = await myLobbyId(userId);
   const mine = mineId ? await getLobby(mineId) : null;
   // Open lobbies (the ones that are full, or mine, are not offered)
-  const open: { id: string; leader: string; crystalId?: string; members: LobbyMember[] }[] = [];
+  const open: {
+    id: string;
+    leader: string;
+    crystalId?: string;
+    nightmare?: boolean;
+    members: LobbyMember[];
+  }[] = [];
   for (const id of await redis.smembers(LOBBIES)) {
     const l = await getLobby(id);
     if (!l) {
@@ -370,7 +430,13 @@ export async function getRaidState(userId: string) {
       continue;
     }
     if (l.id !== mineId && l.members.length < RAID.partySize)
-      open.push({ id: l.id, leader: l.leader, crystalId: l.crystalId, members: l.members });
+      open.push({
+        id: l.id,
+        leader: l.leader,
+        crystalId: l.crystalId,
+        nightmare: l.nightmare,
+        members: l.members,
+      });
   }
   const tuning = await getRaidTuning();
   const [myCity] = await db.select({ realm: cities.realm }).from(cities).where(eq(cities.userId, userId));
@@ -391,7 +457,44 @@ export async function getRaidState(userId: string) {
       )
     : [];
   const rawResult = await redis.get(resultKey(userId));
+  const nt = await getNightmareTuning();
+  const nBoss = nightmareBoss(day, nt);
+  const nScale = nightmareTierScale(nBoss.speciesId, nt.boost);
+  const nUsed = await nightmareAttempts(userId, day);
+  const nBest = Number((await redis.hget(nmBestKey(day), userId)) ?? 0);
+  // The board: the best runs of the day (one line per run), without the admins
+  const nBoard = [];
+  for (const runId of await redis.zrevrange(nmBoardKey(day), 0, 30)) {
+    const raw = await redis.get(nmRunKey(runId));
+    if (!raw) continue;
+    const run = JSON.parse(raw) as { damage: number; party: RaidPartyMember[] };
+    const players = await rankedMembers(run.party);
+    if (!players.length) continue;
+    nBoard.push({
+      rank: nBoard.length + 1,
+      players,
+      damage: run.damage,
+      me: run.party.some((m) => m.userId === userId && !m.helper),
+    });
+    if (nBoard.length >= 10) break;
+  }
   return {
+    nightmare: {
+      boss: nBoss,
+      tierScale: nScale,
+      attemptsLeft: Math.max(0, nt.attemptsPerDay - nUsed),
+      attemptsPerDay: nt.attemptsPerDay,
+      recommendedAwakening: nt.recommendedAwakening,
+      bestDamage: nBest,
+      tiers: nt.tiers.map((t) => ({
+        pct: t.pct,
+        label: t.label,
+        pokedollars: t.pokedollars,
+        balls: t.balls,
+        drop: t.drop,
+      })),
+      board: nBoard,
+    },
     day,
     boss: raidBoss(day),
     /** The tier thresholds are multiplied by this for the boss of the day (and by the `tierScale` of each crystal) */
@@ -416,7 +519,13 @@ export async function getRaidState(userId: string) {
     board,
     crystals,
     lobby: mine
-      ? { id: mine.id, crystalId: mine.crystalId, leader: mine.leader, members: mine.members }
+      ? {
+          id: mine.id,
+          crystalId: mine.crystalId,
+          nightmare: mine.nightmare,
+          leader: mine.leader,
+          members: mine.members,
+        }
       : null,
     open: open.slice(0, 20),
     result: rawResult ? (JSON.parse(rawResult) as unknown) : null,
@@ -428,7 +537,7 @@ export async function getRaidDock(userId: string) {
   const id = await myLobbyId(userId);
   const l = id ? await getLobby(id) : null;
   const raw = await redis.get(resultKey(userId));
-  const pending = raw ? (JSON.parse(raw) as { crystal?: boolean }) : null;
+  const pending = raw ? (JSON.parse(raw) as { crystal?: boolean; nightmare?: boolean }) : null;
   // Groups of the day's Raid that can still be joined (the badge on the Raid menu icon). Crystal Raids are
   // not counted: they are joined from the World, by the armies standing at the crystal.
   let openGroups = 0;
@@ -439,9 +548,11 @@ export async function getRaidDock(userId: string) {
   }
   return {
     openGroups,
-    lobby: l ? { id: l.id, crystalId: l.crystalId, leader: l.leader, members: l.members } : null,
+    lobby: l
+      ? { id: l.id, crystalId: l.crystalId, nightmare: l.nightmare, leader: l.leader, members: l.members }
+      : null,
     partySize: RAID.partySize,
-    result: pending ? { crystal: !!pending.crystal } : null,
+    result: pending ? { crystal: !!pending.crystal, nightmare: !!pending.nightmare } : null,
   };
 }
 
@@ -466,7 +577,15 @@ export async function launchLobby(userId: string) {
     const day = parisDay(new Date());
     const crystal = l.crystalId ? await getCrystal(l.crystalId) : null;
     if (l.crystalId && !crystal) throw new GameError(404, 'Cette faille s’est refermée.');
-    const boss: BattleMon = crystal ? { ...raidBoss(day), speciesId: crystal.speciesId } : raidBoss(day);
+    // The Nightmare has its own boss, attempts and rewards (as the admins set them now)
+    const nt = l.nightmare ? await getNightmareTuning() : null;
+    const boss: BattleMon = nt
+      ? nightmareBoss(day, nt)
+      : crystal
+        ? { ...raidBoss(day), speciesId: crystal.speciesId }
+        : raidBoss(day);
+    const nmUsed = new Map<string, number>();
+    if (nt) for (const m of l.members) nmUsed.set(m.userId, await nightmareAttempts(m.userId, day));
     const seed = Math.floor(cryptoRandom() * 2 ** 31);
     const order = [...l.members].sort((a, b) => a.userId.localeCompare(b.userId));
 
@@ -505,7 +624,8 @@ export async function launchLobby(userId: string) {
           // A crystal's Raid has its own single attempt, whatever happened to the daily ones
           if (await redis.sismember(crystalDoneKey(crystal.id), m.userId))
             throw new GameError(409, `${m.pseudo} a déjà affronté cette faille : il doit quitter le salon.`);
-        } else helpers.add(m.userId, p.attempts >= tuning.attemptsPerDay);
+        } else if (nt) helpers.add(m.userId, nmUsed.get(m.userId)! >= nt.attemptsPerDay);
+        else helpers.add(m.userId, p.attempts >= tuning.attemptsPerDay);
         progress.set(m.userId, p);
       }
       if (!crystal && order.every((m) => helpers.has(m.userId)))
@@ -543,13 +663,38 @@ export async function launchLobby(userId: string) {
       const result: RaidResult = simulateRaid(mons, boss, seed, RAID.turns, RAID.bossHp);
       const pct = (result.damage / result.bossMax) * 100;
       // (the thresholds are the ones of this boss: see `RAID.tierScale`)
-      const tier = raidTier(pct, tiersFor(boss.speciesId, tuning.tiers, tuning.scaleOverrides));
-      const t = tuning.tiers[tier]!;
+      const tier = nt
+        ? raidTierOf(
+            pct,
+            nt.tiers.map((x) => ({
+              ...x,
+              pct: scaledPct(x.pct, nightmareTierScale(boss.speciesId, nt.boost)),
+            })) as never,
+          )
+        : raidTier(pct, tiersFor(boss.speciesId, tuning.tiers, tuning.scaleOverrides));
+      const t = nt ? nt.tiers[tier]! : tuning.tiers[tier]!;
       const mine: Record<string, unknown> = {};
       for (const m of order) {
         const p = progress.get(m.userId)!;
         if (helpers.has(m.userId)) {
           mine[m.userId] = { formItem: null, record: false, attemptsLeft: 0, helper: true };
+          continue;
+        }
+        if (nt) {
+          // The Nightmare: its own rewards and attempts (counted in Redis once the fight is saved)
+          await addPokedollars(tx, m.userId, t.pokedollars);
+          for (const [b, n] of Object.entries(t.balls)) if (n) await addBalls(tx, m.userId, b as never, n);
+          const item = t.drop && cryptoRandom() < t.drop ? pickFormItem() : null;
+          if (item) await addFormItem(tx, m.userId, item, 1);
+          await tx
+            .update(raidProgress)
+            .set({ drops: p.drops + (item ? 1 : 0) })
+            .where(eq(raidProgress.userId, m.userId));
+          mine[m.userId] = {
+            formItem: item,
+            record: false,
+            attemptsLeft: Math.max(0, nt.attemptsPerDay - nmUsed.get(m.userId)! - 1),
+          };
           continue;
         }
         // A crystal pays Pokédollars and Baies by tier; the daily Raid pays Balls and may drop a form item
@@ -586,7 +731,7 @@ export async function launchLobby(userId: string) {
           attemptsLeft: tuning.attemptsPerDay - p.attempts - (crystal ? 0 : 1),
         };
       }
-      return { mons, result, pct, tier, t, mine, helperIds };
+      return { mons, result, pct, tier, t, mine, helperIds, party, runId };
     });
 
     const base = {
@@ -594,6 +739,7 @@ export async function launchLobby(userId: string) {
       day,
       boss,
       crystal: !!crystal,
+      nightmare: !!nt,
       members: l.members.map((m, i) => ({
         userId: m.userId,
         pseudo: m.pseudo,
@@ -608,9 +754,11 @@ export async function launchLobby(userId: string) {
       pct: Math.round(out.pct * 10) / 10,
       tier: out.tier,
       tierLabel: out.t.label,
-      pokedollars: crystal
-        ? crystalReward(boss.speciesId, out.tier, tuning.tiers).pokedollars
-        : out.t.pokedollars,
+      pokedollars: nt
+        ? out.t.pokedollars
+        : crystal
+          ? crystalReward(boss.speciesId, out.tier, tuning.tiers).pokedollars
+          : out.t.pokedollars,
       baies: crystal ? crystalReward(boss.speciesId, out.tier, tuning.tiers).baies : 0,
       difficulty: crystal ? crystalDifficulty(boss.speciesId) : 1,
       balls: crystal ? {} : out.t.balls,
@@ -618,9 +766,25 @@ export async function launchLobby(userId: string) {
     for (const m of l.members)
       await redis.set(resultKey(m.userId), JSON.stringify({ ...base, me: out.mine[m.userId] }), 'EX', 3600);
     if (crystal) for (const m of l.members) await redis.sadd(crystalDoneKey(crystal.id), m.userId);
+    if (nt) {
+      const players = l.members.filter((m) => !out.helperIds.has(m.userId));
+      for (const m of players) {
+        await redis.hincrby(nmAttemptsKey(day), m.userId, 1);
+        const best = Number((await redis.hget(nmBestKey(day), m.userId)) ?? 0);
+        if (out.result.damage > best) await redis.hset(nmBestKey(day), m.userId, out.result.damage);
+      }
+      await redis.set(
+        nmRunKey(out.runId),
+        JSON.stringify({ damage: out.result.damage, party: out.party }),
+        'EX',
+        NM_TTL,
+      );
+      await redis.zadd(nmBoardKey(day), out.result.damage, out.runId);
+      for (const k of [nmAttemptsKey(day), nmBestKey(day), nmBoardKey(day)]) await redis.expire(k, NM_TTL);
+    }
     await dropLobby(l);
     for (const [i, m] of l.members.entries()) void trackFight(m.userId, [out.mons[i]!.speciesId]);
-    const points = tuning.tiers[out.tier]?.points ?? 0;
+    const points = (nt ? nt.tiers[out.tier]?.points : tuning.tiers[out.tier]?.points) ?? 0;
     for (const m of l.members)
       if (!out.helperIds.has(m.userId))
         gameEvents.emit('progress', { userId: m.userId, weeklyPoints: points, newSpecies: [] });

@@ -203,7 +203,15 @@ export function TopBar() {
             <span>PokéRanch</span>
           </div>
           <div className="wallet">
-            {player && <Pokedollars value={player.pokedollars} />}
+            {player && (
+              <div className="wallet-money">
+                <Pokedollars value={player.pokedollars} />
+                <span className="wallet-baies" title="Baies">
+                  <ItemIcon slug="oran-berry" size={16} />
+                  {player.baies.toLocaleString('fr-FR')}
+                </span>
+              </div>
+            )}
             <div className="ball-counts">
               {player &&
                 BALL_TYPES.map((b) => (

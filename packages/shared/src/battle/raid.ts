@@ -177,15 +177,17 @@ export function crystalDifficulty(speciesId: number): number {
 }
 
 /** What a typical team does to a boss (average of `runs` fights with fixed seeds, so it is always the same number) */
-function referenceDamage(speciesId: number): number {
+function referenceDamage(
+  speciesId: number,
+  team: BattleMon[] = RAID.tierScale.team.map((id) => ({
+    speciesId: id,
+    level: RAID.tierScale.level,
+    stars: RAID.tierScale.stars,
+  })),
+  boost: number = RAID.boss.boost,
+): number {
   const c = RAID.tierScale;
-  const team: BattleMon[] = c.team.map((id) => ({ speciesId: id, level: c.level, stars: c.stars }));
-  const boss: BattleMon = {
-    speciesId,
-    level: RAID.boss.level,
-    stars: RAID.boss.stars,
-    boost: RAID.boss.boost,
-  };
+  const boss: BattleMon = { speciesId, level: RAID.boss.level, stars: RAID.boss.stars, boost };
   let sum = 0;
   for (let k = 1; k <= c.runs; k++) sum += simulateRaid(team, boss, k * 7919, RAID.turns, RAID.bossHp).damage;
   return sum / c.runs;
@@ -294,4 +296,93 @@ export function mergeFoeMods(list: SideMods[]): SideMods {
   for (const k of Object.keys(out.stat) as StatKey[]) out.stat[k] = Math.max(-0.5, out.stat[k] ?? 0);
   out.accuracyBonus = Math.max(-0.4, out.accuracyBonus);
   return out;
+}
+
+// ---- The Nightmare Raid -------------------------------------------------------------------------------------------------
+
+/**
+ * The Nightmare Raid: the endgame one, for awakened teams. A Legendary Pokémon (its own rotation) with much stronger
+ * stats, its own daily attempts, tiers, rewards and board. Meant for awakened Pokémon (advised, not required).
+ */
+export const NIGHTMARE = {
+  beasts: [
+    150, 249, 250, 382, 383, 384, 483, 484, 487, 643, 644, 646, 716, 717, 791, 792, 888, 889, 890, 1007, 1008,
+  ] as number[],
+  /** The team its tiers are measured with: four Legendaries awakened to the maximum */
+  reference: { team: [150, 384, 491, 6] as number[], stars: 6, awakening: 5 },
+};
+
+export interface NightmareTier {
+  pct: number;
+  label: string;
+  pokedollars: number;
+  balls: { great?: number; ultra?: number; master?: number };
+  /** Chance (0..1) of a form item */
+  drop: number;
+  points: number;
+}
+export interface NightmareTuning {
+  /** The boss's stats are multiplied by this (the daily Raid's boss: 0.7) */
+  boost: number;
+  attemptsPerDay: number;
+  /** The awakening rank advised to the players (only a hint: anyone may enter) */
+  recommendedAwakening: number;
+  tiers: NightmareTier[];
+}
+/**
+ * A team awakened to the maximum does ~30 % on average (Hantise needs good types, Cauchemar a lucky day); an awakening 3
+ * team ~18 %. The rewards are a first guess: the admin sets them.
+ */
+export const NIGHTMARE_TUNING_DEFAULT: NightmareTuning = {
+  boost: 2.5,
+  attemptsPerDay: 3,
+  recommendedAwakening: 3,
+  tiers: [
+    { pct: 0, label: 'Frisson', pokedollars: 10_000, balls: { ultra: 2 }, drop: 0.01, points: 5 },
+    { pct: 8, label: 'Effroi', pokedollars: 30_000, balls: { ultra: 4 }, drop: 0.02, points: 12 },
+    { pct: 16, label: 'Terreur', pokedollars: 60_000, balls: { master: 1 }, drop: 0.04, points: 25 },
+    { pct: 26, label: 'Épouvante', pokedollars: 120_000, balls: { master: 2 }, drop: 0.07, points: 45 },
+    { pct: 38, label: 'Hantise', pokedollars: 220_000, balls: { master: 3 }, drop: 0.1, points: 75 },
+    { pct: 52, label: 'Cauchemar', pokedollars: 400_000, balls: { master: 5 }, drop: 0.15, points: 120 },
+  ],
+};
+
+/** The Nightmare boss of a given Paris day: one after the other */
+export function nightmareBeastOf(day: string): number {
+  const n = Math.floor(Date.parse(`${day}T00:00:00Z`) / 86_400_000);
+  const b = NIGHTMARE.beasts;
+  return b[((n % b.length) + b.length) % b.length]!;
+}
+
+const nightmareScales = new Map<string, number>();
+const nightmareAnchors = new Map<number, number>();
+/**
+ * Like `raidTierScale`, for the Nightmare: what the reference team (awakened) does to this boss compared with the
+ * average of the rotation, so that the same tier means the same effort every day.
+ */
+export function nightmareTierScale(
+  speciesId: number,
+  boost: number = NIGHTMARE_TUNING_DEFAULT.boost,
+): number {
+  const k = `${speciesId}:${boost}`;
+  const known = nightmareScales.get(k);
+  if (known !== undefined) return known;
+  const r = NIGHTMARE.reference;
+  const team: BattleMon[] = r.team.map((id) => ({
+    speciesId: id,
+    level: 100,
+    stars: r.stars,
+    awakening: r.awakening,
+  }));
+  let anchor = nightmareAnchors.get(boost);
+  if (!anchor) {
+    anchor =
+      NIGHTMARE.beasts.reduce((s, b) => s + referenceDamage(b, team, boost), 0) / NIGHTMARE.beasts.length;
+    nightmareAnchors.set(boost, anchor);
+  }
+  const { min, max } = RAID.tierScale;
+  const scale =
+    Math.round(Math.min(max, Math.max(min, referenceDamage(speciesId, team, boost) / anchor)) * 100) / 100;
+  nightmareScales.set(k, scale);
+  return scale;
 }

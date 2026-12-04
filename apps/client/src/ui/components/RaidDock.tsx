@@ -71,7 +71,9 @@ export function RaidDock() {
     <aside className={`raid-dock ${min ? 'min' : ''}`} aria-label="Groupe de Raid">
       <button className="rd-head" onClick={toggle} aria-expanded={!min}>
         <span className="rd-title">
-          {data.result ? '⚔ Raid terminé !' : `${crystal ? '💎' : '🌀'} Groupe de Raid`}
+          {data.result
+            ? '⚔ Raid terminé !'
+            : `${crystal ? '💎' : data.lobby?.nightmare ? '😈' : '🌀'} Groupe de Raid`}
         </span>
         {data.lobby && (
           <small>

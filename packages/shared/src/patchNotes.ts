@@ -15,6 +15,36 @@ export interface PatchNote {
  */
 export const PATCH_NOTES: PatchNote[] = [
   {
+    id: '2026-12-04c',
+    date: '4 décembre 2026',
+    title: 'Raid Cauchemar',
+    items: [
+      {
+        kind: 'new',
+        text: 'Raid Cauchemar : un nouvel onglet sur la page Raid. Chaque jour, un Légendaire déchaîné, bien plus solide que le Raid du jour, attend les équipes éveillées (éveil 3 ou plus conseillé). 3 tentatives par jour, à part de celles du Raid du jour, avec ses propres paliers, récompenses (Master Balls, objets rares plus fréquents) et classement.',
+      },
+      {
+        kind: 'new',
+        text: 'Raid Cauchemar : sans tentative restante, tu peux venir en soutien, comme au Raid du jour.',
+      },
+    ],
+  },
+  {
+    id: '2026-12-04b',
+    date: '4 décembre 2026',
+    title: 'La Tour se durcit après l’étage 500',
+    items: [
+      {
+        kind: 'balance',
+        text: 'Tour de Combat : à partir de l’étage 500, les adversaires se renforcent beaucoup plus vite à chaque étage. Les équipes éveillées au maximum vont enfin trouver un mur.',
+      },
+      {
+        kind: 'improved',
+        text: 'Mobile : tes Baies s’affichent en haut de l’écran, à côté des Pokédollars.',
+      },
+    ],
+  },
+  {
     id: '2026-12-04a',
     date: '4 décembre 2026',
     title: 'Raid : venir en soutien',

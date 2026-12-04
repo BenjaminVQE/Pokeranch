@@ -1,4 +1,4 @@
-import { GACHA } from '../config/balance';
+import { GACHA, TOWER_TUNING_DEFAULT, type TowerTuning } from '../config/balance';
 import { SPECIES, getSpecies } from '../data';
 import { GYMS, REGION_END, REGION_NAMES } from './gyms';
 import { mulberry32, weightedPick } from '../rng';
@@ -257,7 +257,10 @@ export const TOWER_SUMMIT = 100;
 export const TOWER_BEYOND_GROWTH = 0.005;
 
 /** Deterministic floor generator: everybody faces the same team on the same floor. */
-export function towerFloor(floor: number): TowerFloor {
+export function towerFloor(
+  floor: number,
+  t: Pick<TowerTuning, 'steepFrom' | 'steepGrowth'> = TOWER_TUNING_DEFAULT,
+): TowerFloor {
   const rng = mulberry32(Math.imul(floor, 2654435761) ^ 0x5eed);
   const boss = floor % 10 === 0;
   const count = floor < 5 ? 1 : floor < 15 ? 2 : 3;
@@ -265,7 +268,9 @@ export function towerFloor(floor: number): TowerFloor {
   const stars = Math.min(6, 1 + Math.floor(floor / 30) + (boss && floor >= 20 ? 1 : 0));
   const beyond = floor > TOWER_SUMMIT;
   // Beyond the Summit the enemies' stats grow with each floor (see TOWER_BEYOND_GROWTH)
-  const boost = 1 + Math.max(0, floor - TOWER_SUMMIT) * TOWER_BEYOND_GROWTH;
+  // From `steepFrom` on, a compounding growth on top of it: the Tower turns into a wall for awakened teams
+  const steep = Math.pow(1 + t.steepGrowth, Math.max(0, floor - t.steepFrom));
+  const boost = (1 + Math.max(0, floor - TOWER_SUMMIT) * TOWER_BEYOND_GROWTH) * steep;
   const weights: Record<Rarity, number> = {
     common: Math.max(0, 60 - floor),
     uncommon: Math.max(5, 40 - floor / 3),

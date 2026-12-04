@@ -39,7 +39,7 @@ function RaidReplayInner({ r, me, onClose }: { r: RaidResultView; me?: string; o
       <div className="raid-entrance" role="status">
         <div className="raid-ring-halo" />
         <div className="raid-ring" />
-        <p className="raid-warn">Une faille s’ouvre…</p>
+        <p className="raid-warn">{r.nightmare ? 'Le Cauchemar s’éveille…' : 'Une faille s’ouvre…'}</p>
       </div>
     );
 
@@ -88,7 +88,10 @@ function RaidSummary({ r, me, onClose }: { r: RaidResultView; me?: string; onClo
       <div className="battle-result raid-result">
         <h2 className="win">{r.tierLabel.toUpperCase()} !</h2>
         <div className="raid-dmg">
-          <b>{r.result.damage.toLocaleString('fr-FR')}</b> dégâts d’équipe <em>({r.pct} % de la Chimère)</em>
+          <b>{r.result.damage.toLocaleString('fr-FR')}</b> dégâts d’équipe{' '}
+          <em>
+            ({r.pct} % {r.nightmare ? 'du Cauchemar' : 'de la Chimère'})
+          </em>
         </div>
         {mine.record && <div className="badge-won">🏆 Nouveau record personnel !</div>}
         {mine.helper && (
