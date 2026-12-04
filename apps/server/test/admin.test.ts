@@ -297,6 +297,18 @@ describe('admin: Hard badges', () => {
   });
 });
 
+describe('live settings: Nightmare Raid', () => {
+  it('a first tier above 0 % is refused with a message that says why', async () => {
+    const { NIGHTMARE_TUNING_DEFAULT: NT } = await import('@pokeranch/shared');
+    const bad = { ...NT, tiers: NT.tiers.map((t, i) => (i === 0 ? { ...t, pct: 2 } : t)) };
+    const r = await call('POST', '/api/admin/settings/nightmare', admin, bad);
+    expect(r.statusCode).toBe(400);
+    expect(r.json().error).toMatch(/premier palier doit commencer à 0/);
+    expect((await call('POST', '/api/admin/settings/nightmare', admin, NT)).statusCode).toBe(200);
+    expect((await call('POST', '/api/admin/settings/nightmare/reset', admin)).statusCode).toBe(200);
+  });
+});
+
 describe('live settings: Tower money', () => {
   it('an admin changes the money beyond the first floors, players feel it at once, and others cannot', async () => {
     const { TOWER_TUNING_DEFAULT, towerPokedollarsOf } = await import('@pokeranch/shared');

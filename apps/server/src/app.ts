@@ -76,7 +76,11 @@ export async function buildApp() {
 
   app.setErrorHandler((err, _req, reply) => {
     if (err instanceof ZodError)
-      return reply.status(400).send({ error: 'Requête invalide.', issues: err.issues });
+      return reply.status(400).send({
+        // A rule of the form (a `refine`) says what is wrong in words: shown as is
+        error: err.issues.find((i) => i.code === 'custom')?.message ?? 'Requête invalide.',
+        issues: err.issues,
+      });
     if (err instanceof GameError) return reply.status(err.status).send({ error: err.message, ...err.extra });
     if ((err as { statusCode?: number }).statusCode === 429) return reply.status(429).send(err);
     app.log.error(err);
