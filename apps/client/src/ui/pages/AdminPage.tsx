@@ -43,6 +43,7 @@ import {
   type RaidTier,
   type RaidTuning,
   raidTuningSchema,
+  nightmareTuningSchema,
   type TowerTuning,
   type NightmareTuning,
   type NightmareTier,
@@ -3316,9 +3317,31 @@ function NightmareCard() {
     }
   };
   const bossHp = 30_000;
-  const num = (v: number, set: (n: number) => void, step = 1) => (
-    <input type="number" min={0} step={step} value={v} onChange={(e) => set(Number(e.target.value))} />
+  const num = (v: number, set: (n: number) => void, step = 1, disabled = false) => (
+    <input
+      type="number"
+      min={0}
+      step={step}
+      value={v}
+      disabled={disabled}
+      onChange={(e) => set(Number(e.target.value))}
+    />
   );
+  // What the server would refuse, said before saving
+  const check = nightmareTuningSchema.safeParse(draft);
+  const problems = check.success
+    ? []
+    : check.error.issues.map((issue) => {
+        const [root, key] = issue.path;
+        if (root === 'tiers' && typeof key === 'number') {
+          const field = String(issue.path[issue.path.length - 1]);
+          return `Palier « ${draft.tiers[key]?.label ?? key + 1} » : ${RAID_FIELDS[field] ?? field} à corriger.`;
+        }
+        if (root === 'boost') return 'Solidité du boss : entre 0,3 et 20.';
+        if (root === 'attemptsPerDay') return 'Tentatives par jour : un nombre entier de 1 à 20.';
+        if (root === 'recommendedAwakening') return 'Éveil conseillé : un nombre entier de 0 à 5.';
+        return issue.message;
+      });
   return (
     <div className="settings-card admin-panel">
       <h4>😈 Raid Cauchemar : difficulté, paliers et récompenses</h4>
@@ -3361,7 +3384,7 @@ function NightmareCard() {
           <div key={i} className="raid-admin-row nightmare-admin">
             <input value={t.label} maxLength={24} onChange={(e) => setTier(i, { label: e.target.value })} />
             <span>
-              {num(t.pct, (n) => setTier(i, { pct: n }), 1)}
+              {num(t.pct, (n) => setTier(i, { pct: n }), 1, i === 0 && t.pct === 0)}
               <small>≈ {Math.round((t.pct / 100) * bossHp).toLocaleString('fr-FR')}</small>
             </span>
             {num(t.pokedollars, (n) => setTier(i, { pokedollars: n }), 1000)}
@@ -3411,7 +3434,7 @@ function NightmareCard() {
         </button>
         <button
           className="btn btn-red small"
-          disabled={!dirty}
+          disabled={!dirty || problems.length > 0}
           onClick={() => void send('/api/admin/settings/nightmare', draft)}
         >
           Enregistrer
@@ -3426,6 +3449,13 @@ function NightmareCard() {
           Valeurs par défaut
         </button>
       </div>
+      {problems.length > 0 && (
+        <ul className="admin-problems" role="alert">
+          {problems.map((p) => (
+            <li key={p}>{p}</li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
