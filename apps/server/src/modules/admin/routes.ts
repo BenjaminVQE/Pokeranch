@@ -35,6 +35,9 @@ import {
   resetRaidTuning,
   setRaidTuning,
   getTowerTuning,
+  getNightmareTuning,
+  setNightmareTuning,
+  resetNightmareTuning,
   resetDailyTuning,
   resetTowerTuning,
   getDailyTuning,
@@ -69,6 +72,10 @@ import {
   getSpecies,
   raidTierScale,
   raidTuningSchema,
+  nightmareTuningSchema,
+  NIGHTMARE_TUNING_DEFAULT,
+  NIGHTMARE,
+  nightmareTierScale,
 } from '@pokeranch/shared';
 import {
   adminBosses,
@@ -237,6 +244,36 @@ export async function adminRoutes(app: FastifyInstance) {
     await logAdmin(req.userId, 'raid_settings', null, { reset: true });
     return { tuning: RAID_TUNING_DEFAULT, defaults: RAID_TUNING_DEFAULT };
   });
+  // Live settings: the Nightmare Raid
+  app.get('/api/admin/settings/nightmare', async () => {
+    const tuning = await getNightmareTuning();
+    return {
+      tuning,
+      defaults: NIGHTMARE_TUNING_DEFAULT,
+      // The factor of the tier thresholds of each boss of the rotation (with the boost set now)
+      scales: NIGHTMARE.beasts.map((id) => ({
+        speciesId: id,
+        name: getSpecies(id).name,
+        scale: nightmareTierScale(id, tuning.boost),
+      })),
+    };
+  });
+  app.post('/api/admin/settings/nightmare', async (req) => {
+    const b = nightmareTuningSchema.parse(req.body);
+    await setNightmareTuning(b, req.userId);
+    await logAdmin(req.userId, 'nightmare_settings', null, {
+      boost: b.boost,
+      attemptsPerDay: b.attemptsPerDay,
+      recommendedAwakening: b.recommendedAwakening,
+      tiers: b.tiers.length,
+    });
+    return { tuning: b, defaults: NIGHTMARE_TUNING_DEFAULT };
+  });
+  app.post('/api/admin/settings/nightmare/reset', async (req) => {
+    await resetNightmareTuning();
+    await logAdmin(req.userId, 'nightmare_settings', null, { reset: true });
+    return { tuning: NIGHTMARE_TUNING_DEFAULT, defaults: NIGHTMARE_TUNING_DEFAULT };
+  });
   // Live settings: the daily gift
   app.get('/api/admin/settings/daily', async () => ({
     tuning: await getDailyTuning(),
@@ -294,6 +331,8 @@ export async function adminRoutes(app: FastifyInstance) {
         from: z.number().int().min(1).max(1000),
         multiplier: z.number().min(0).max(100),
         growth: z.number().min(0).max(2),
+        steepFrom: z.number().int().min(101).max(10000).default(TOWER_TUNING_DEFAULT.steepFrom),
+        steepGrowth: z.number().min(0).max(0.2).default(TOWER_TUNING_DEFAULT.steepGrowth),
       })
       .parse(req.body);
     await setTowerTuning(b, req.userId);
@@ -449,22 +488,27 @@ export async function adminRoutes(app: FastifyInstance) {
       .object({
         amount: z.number().int().min(1).max(20).nullable(),
         note: z.string().trim().max(200).default(''),
+        /** The Nightmare Raid's attempts instead of the daily Raid's */
+        nightmare: z.boolean().default(false),
       })
       .parse(req.body);
     const target = id.parse(req.params).id;
-    const { giveRaidAttempts } = await import('../raid/service');
-    const r = await giveRaidAttempts(target, b.amount);
+    const { giveRaidAttempts, giveNightmareAttempts } = await import('../raid/service');
+    const r = b.nightmare
+      ? await giveNightmareAttempts(target, b.amount)
+      : await giveRaidAttempts(target, b.amount);
     await logAdmin(
       req.userId,
-      'raid_attempts',
+      b.nightmare ? 'nightmare_attempts' : 'raid_attempts',
       { id: target, pseudo: '' },
       { amount: b.amount, note: b.note },
     );
     return r;
   });
   app.get('/api/admin/players/:id/raid-attempts', async (req) => {
-    const { raidAttemptsOf } = await import('../raid/service');
-    return raidAttemptsOf(id.parse(req.params).id);
+    const { raidAttemptsOf, nightmareAttemptsOf } = await import('../raid/service');
+    const target = id.parse(req.params).id;
+    return { ...(await raidAttemptsOf(target)), nightmare: await nightmareAttemptsOf(target) };
   });
   // Gives Mine digs back to one player for today (a number, or all of them)
   app.post('/api/admin/players/:id/mine-digs', async (req) => {

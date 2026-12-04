@@ -323,6 +323,22 @@ describe('live settings: Tower money', () => {
     expect((await getTowerTuning()).multiplier).toBe(10);
     const state = (await call('GET', '/api/pve/state', player)).json();
     expect(state.towerTuning.multiplier).toBe(10);
+    // The difficulty beyond floor 500 is tuned the same way: the next floor's enemies follow it
+    const { towerFloor } = await import('@pokeranch/shared');
+    expect(towerFloor(499).team[0]!.boost).toBeCloseTo(1 + 399 * 0.005);
+    expect(towerFloor(600).team[0]!.boost).toBeGreaterThan(3.5 * 2.6);
+    expect(towerFloor(600, { steepFrom: 500, steepGrowth: 0 }).team[0]!.boost).toBeCloseTo(3.5);
+    const steep = await call('POST', '/api/admin/settings/tower', admin, {
+      from: 100,
+      multiplier: 10,
+      growth: 0,
+      steepFrom: 150,
+      steepGrowth: 0.05,
+    });
+    expect(steep.statusCode).toBe(200);
+    await new Promise((r) => setTimeout(r, 0));
+    const next = (await call('GET', '/api/pve/state', player)).json().nextFloor;
+    expect(next.team[0].boost).toBe(towerFloor(1, { steepFrom: 150, steepGrowth: 0.05 }).team[0]!.boost);
     // Invalid values are refused
     expect(
       (await call('POST', '/api/admin/settings/tower', admin, { from: 0, multiplier: 1, growth: 0 }))

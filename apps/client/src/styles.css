@@ -206,6 +206,25 @@ h4 {
   padding: 6px 10px;
   border-radius: 10px;
 }
+.wallet-money {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+/* the Baies beside the Pokédollars (the top bar of phones: elsewhere they are in the account menu) */
+.wallet-baies {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-family: var(--pixel);
+  font-size: 13px;
+  color: #86efac;
+  text-shadow: 2px 2px 0 #000;
+  background: rgba(0, 0, 0, 0.3);
+  padding: 6px 10px;
+  border-radius: 10px;
+}
 .ball-counts {
   display: flex;
   gap: 8px;
@@ -5128,11 +5147,15 @@ main:has(.world-page) {
   .wallet {
     display: contents;
   }
-  .wallet > .pokedollars {
+  .wallet-money {
     grid-area: money;
     justify-self: start;
-    font-size: 12px;
-    padding: 6px 12px;
+    min-width: 0;
+  }
+  .wallet-money .pokedollars,
+  .wallet-money .wallet-baies {
+    font-size: 11px;
+    padding: 6px 8px;
   }
   .ball-counts {
     grid-area: balls;
@@ -9606,6 +9629,20 @@ body:has(.auto-lock) .toasts {
   background: #15803d;
   color: #fff;
 }
+.raid-helper {
+  padding: 0 0.6rem;
+  border-radius: 99px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  background: #1d4ed8;
+  color: #fff;
+}
+.raid-helping {
+  padding: 0.5rem 0.8rem;
+  border-radius: 10px;
+  background: rgba(59, 130, 246, 0.15);
+  border: 1px solid rgba(96, 165, 250, 0.4);
+}
 .raid-slot.empty {
   opacity: 0.5;
   border: 2px dashed #6b7280;
@@ -13112,4 +13149,31 @@ body:has(.auto-lock) .toasts {
 .arena-shop .shop-gives {
   font-size: 11px;
   line-height: 1.2;
+}
+
+/* ---- Raid Cauchemar ---- */
+.raid-switch {
+  margin-bottom: 0;
+}
+.difficulty-switch button.nightmare.active {
+  border-color: #dc2626;
+  background: linear-gradient(90deg, rgba(69, 10, 10, 0.9), rgba(10, 5, 5, 0.95));
+  box-shadow: 0 0 16px rgba(220, 38, 38, 0.55);
+}
+.raid-hero.nightmare {
+  background: radial-gradient(circle at 25% 50%, #450a0a, #0a0505 72%);
+  color: #fee2e2;
+  box-shadow: inset 0 0 0 2px #7f1d1d;
+}
+.raid-hero.nightmare .raid-rift {
+  background: conic-gradient(from 0deg, #dc2626, #18181b, #7c3aed, #dc2626);
+  opacity: 0.45;
+  animation-duration: 8s;
+}
+.raid-hero.nightmare .raid-boss {
+  filter: drop-shadow(0 0 26px #ef4444) saturate(1.25) contrast(1.1);
+}
+.raid-admin-head.nightmare-admin,
+.raid-admin-row.nightmare-admin {
+  grid-template-columns: 1.3fr 1.1fr 1.2fr 0.7fr 0.7fr 0.7fr 0.9fr 0.9fr 34px;
 }

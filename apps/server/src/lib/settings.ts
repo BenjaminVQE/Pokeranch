@@ -5,6 +5,8 @@ import {
   type PresenceTuning,
   GAME_MODES,
   RAID_TUNING_DEFAULT,
+  NIGHTMARE_TUNING_DEFAULT,
+  type NightmareTuning,
   TOWER_TUNING_DEFAULT,
   type Announcement,
   AWAKENING_TUNING_DEFAULT,
@@ -83,6 +85,14 @@ export const setRaidTuning = (t: RaidTuning, by: string) => write('raid', t, by)
 export async function resetRaidTuning() {
   await db.delete(gameSettings).where(eq(gameSettings.key, 'raid'));
   cache.delete('raid');
+}
+
+/** The Nightmare Raid: its boss's strength, attempts, entry rank, tiers and rewards */
+export const getNightmareTuning = () => read<NightmareTuning>('raid-nightmare', NIGHTMARE_TUNING_DEFAULT);
+export const setNightmareTuning = (t: NightmareTuning, by: string) => write('raid-nightmare', t, by);
+export async function resetNightmareTuning() {
+  await db.delete(gameSettings).where(eq(gameSettings.key, 'raid-nightmare'));
+  cache.delete('raid-nightmare');
 }
 
 /** The pop-up announcements of the admins (newest first) */

@@ -15,7 +15,11 @@ import {
   setReady,
 } from './service';
 
-const mon = z.object({ instanceId: z.string().uuid(), crystalId: z.string().uuid().optional() });
+const mon = z.object({
+  instanceId: z.string().uuid(),
+  crystalId: z.string().uuid().optional(),
+  nightmare: z.boolean().optional(),
+});
 const join = mon.extend({ lobbyId: z.string().uuid() });
 const limit = { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } };
 
@@ -26,7 +30,7 @@ export async function raidRoutes(app: FastifyInstance) {
   app.get('/api/raid/state', async (req) => getRaidState(req.userId));
   app.post('/api/raid/lobby/create', limit, async (req) => {
     const b = mon.parse(req.body);
-    return createLobby(req.userId, b.instanceId, b.crystalId);
+    return createLobby(req.userId, b.instanceId, b.crystalId, b.nightmare);
   });
   app.post('/api/raid/lobby/join', limit, async (req) => {
     const b = join.parse(req.body);

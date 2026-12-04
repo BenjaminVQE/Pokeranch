@@ -669,6 +669,8 @@ export interface Bag {
 export interface RaidMember {
   /** Said they are ready to fight (never needed from the leader) */
   ready?: boolean;
+  /** No attempt left: helps without reward nor ranking */
+  helper?: boolean;
   userId: string;
   pseudo: string;
   instanceId?: string;
@@ -700,6 +702,8 @@ export interface RaidResultView {
   id: string;
   day: string;
   crystal?: boolean;
+  /** A Nightmare Raid */
+  nightmare?: boolean;
   boss: { speciesId: number; level: number; stars: number };
   members: RaidMember[];
   result: {
@@ -716,7 +720,8 @@ export interface RaidResultView {
   baies?: number;
   difficulty?: number;
   balls: Partial<Record<BallType, number>>;
-  me: { formItem: string | null; record: boolean; attemptsLeft: number };
+  /** `helper`: came without an attempt left, to help (no reward, not ranked) */
+  me: { formItem: string | null; record: boolean; attemptsLeft: number; helper?: boolean };
 }
 export interface RaidState {
   day: string;
@@ -771,18 +776,42 @@ export interface RaidState {
     /** Pokémon of my armies standing at the crystal: the only ones that can fight there */
     mons: string[];
   }[];
-  lobby: { id: string; crystalId?: string; leader: string; members: RaidMember[] } | null;
-  open: { id: string; leader: string; crystalId?: string; members: RaidMember[] }[];
+  lobby: {
+    id: string;
+    crystalId?: string;
+    nightmare?: boolean;
+    leader: string;
+    members: RaidMember[];
+  } | null;
+  open: { id: string; leader: string; crystalId?: string; nightmare?: boolean; members: RaidMember[] }[];
   result: RaidResultView | null;
+  /** The Nightmare Raid: a Legendary much sturdier, for awakened Pokémon, with its own attempts and board */
+  nightmare: {
+    boss: { speciesId: number; level: number; stars: number; boost: number };
+    tierScale: number;
+    attemptsLeft: number;
+    attemptsPerDay: number;
+    /** Advised only: anyone may enter */
+    recommendedAwakening: number;
+    bestDamage: number;
+    tiers: RaidState['tiers'];
+    board: RaidState['board'];
+  };
 }
 
 /** The small Raid group window: my lobby, and whether a fight I was in has ended */
 export interface RaidDockState {
   /** Groups of the day's Raid with a free place (mine excluded) */
   openGroups: number;
-  lobby: { id: string; crystalId?: string; leader: string; members: RaidMember[] } | null;
+  lobby: {
+    id: string;
+    crystalId?: string;
+    nightmare?: boolean;
+    leader: string;
+    members: RaidMember[];
+  } | null;
   partySize: number;
-  result: { crystal: boolean } | null;
+  result: { crystal: boolean; nightmare?: boolean } | null;
 }
 
 export interface ArenaFighter {

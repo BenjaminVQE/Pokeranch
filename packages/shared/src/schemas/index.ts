@@ -412,6 +412,31 @@ export const raidTuningSchema = z
     'Les paliers doivent monter (chaque seuil au-dessus du précédent).',
   );
 
+export const nightmareTuningSchema = z
+  .object({
+    boost: z.number().min(0.3).max(20),
+    attemptsPerDay: z.number().int().min(1).max(20),
+    recommendedAwakening: z.number().int().min(0).max(5),
+    tiers: z
+      .array(
+        z.object({
+          pct: z.number().min(0).max(100),
+          label: z.string().trim().min(1).max(24),
+          pokedollars: z.number().int().min(0).max(100_000_000),
+          balls: z.object({ great: raidBalls, ultra: raidBalls, master: raidBalls }),
+          drop: z.number().min(0).max(1),
+          points: z.number().int().min(0).max(100_000),
+        }),
+      )
+      .min(1)
+      .max(10),
+  })
+  .refine((v) => v.tiers[0]!.pct === 0, 'Le premier palier doit commencer à 0 %.')
+  .refine(
+    (v) => v.tiers.every((t, i) => i === 0 || t.pct > v.tiers[i - 1]!.pct),
+    'Les paliers doivent monter (chaque seuil au-dessus du précédent).',
+  );
+
 export const arenaTurnSchema = z.object({
   /** The turn being played: sending it twice plays it once */
   turn: z.number().int().min(1),

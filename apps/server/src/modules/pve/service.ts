@@ -125,6 +125,7 @@ export async function getPveState(userId: string) {
   const [w] = await db.select().from(wallets).where(eq(wallets.userId, userId));
   if (!w) throw new GameError(404, 'Joueur introuvable.');
   const p = await getProgress(db, userId);
+  const towerTuning = await getTowerTuning();
   const team = await loadTeam(db, userId);
   return {
     badges: p.gymBadges,
@@ -159,8 +160,8 @@ export async function getPveState(userId: string) {
             }))
           : [],
     },
-    nextFloor: towerFloor(p.towerMaxFloor + 1),
-    towerTuning: await getTowerTuning(),
+    nextFloor: towerFloor(p.towerMaxFloor + 1, towerTuning),
+    towerTuning,
     rematch: await rematchesLeft(userId),
     partner: await loadPartner(db, userId),
   };
@@ -462,7 +463,7 @@ export async function fightTower(userId: string, key: string) {
     return {
       mode: 'tower',
       ref: String(floor),
-      enemy: towerFloor(floor).team,
+      enemy: towerFloor(floor, tuning).team,
       trainer: true,
       onWin: async (t) => {
         await t.update(pveProgress).set({ towerMaxFloor: floor }).where(eq(pveProgress.userId, userId));

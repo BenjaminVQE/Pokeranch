@@ -39,7 +39,7 @@ function RaidReplayInner({ r, me, onClose }: { r: RaidResultView; me?: string; o
       <div className="raid-entrance" role="status">
         <div className="raid-ring-halo" />
         <div className="raid-ring" />
-        <p className="raid-warn">Une faille s’ouvre…</p>
+        <p className="raid-warn">{r.nightmare ? 'Le Cauchemar s’éveille…' : 'Une faille s’ouvre…'}</p>
       </div>
     );
 
@@ -88,31 +88,44 @@ function RaidSummary({ r, me, onClose }: { r: RaidResultView; me?: string; onClo
       <div className="battle-result raid-result">
         <h2 className="win">{r.tierLabel.toUpperCase()} !</h2>
         <div className="raid-dmg">
-          <b>{r.result.damage.toLocaleString('fr-FR')}</b> dégâts d’équipe <em>({r.pct} % de la Chimère)</em>
+          <b>{r.result.damage.toLocaleString('fr-FR')}</b> dégâts d’équipe{' '}
+          <em>
+            ({r.pct} % {r.nightmare ? 'du Cauchemar' : 'de la Chimère'})
+          </em>
         </div>
         {mine.record && <div className="badge-won">🏆 Nouveau record personnel !</div>}
+        {mine.helper && (
+          <div className="raid-helping">
+            🤝 Merci pour ton aide ! Tu étais en soutien : pas de récompense ni de classement pour toi.
+          </div>
+        )}
         <div className="raid-contrib">
           {r.members.map((m, k) => (
             <div key={m.userId} className={m.userId === me ? 'me' : ''}>
               <PokeSprite id={m.speciesId} shiny={m.shiny} size={48} />
-              <small>{m.pseudo}</small>
+              <small>
+                {m.helper ? '🤝 ' : ''}
+                {m.pseudo}
+              </small>
               <b>{r.result.byMember[k]!.toLocaleString('fr-FR')}</b>
             </div>
           ))}
         </div>
-        <div className="loot">
-          <span className="pokedollars">+{r.pokedollars.toLocaleString('fr-FR')} ₽</span>
-          {!!r.baies && (
-            <span className="loot-ball">
-              +{r.baies.toLocaleString('fr-FR')} <ItemIcon slug="oran-berry" size={26} /> Baies
-            </span>
-          )}
-          {balls.map(([b, q]) => (
-            <span key={b} className="loot-ball">
-              +{q} <ItemIcon slug={BALLS[b].itemSlug} size={28} />
-            </span>
-          ))}
-        </div>
+        {!mine.helper && (
+          <div className="loot">
+            <span className="pokedollars">+{r.pokedollars.toLocaleString('fr-FR')} ₽</span>
+            {!!r.baies && (
+              <span className="loot-ball">
+                +{r.baies.toLocaleString('fr-FR')} <ItemIcon slug="oran-berry" size={26} /> Baies
+              </span>
+            )}
+            {balls.map(([b, q]) => (
+              <span key={b} className="loot-ball">
+                +{q} <ItemIcon slug={BALLS[b].itemSlug} size={28} />
+              </span>
+            ))}
+          </div>
+        )}
         {mine.formItem && (
           <div className="raid-drop">
             <ItemIcon slug={mine.formItem} size={48} />
@@ -124,7 +137,7 @@ function RaidSummary({ r, me, onClose }: { r: RaidResultView; me?: string; onClo
         <p className="hint">
           {mine.attemptsLeft > 0
             ? `Il te reste ${mine.attemptsLeft} tentative(s) aujourd’hui.`
-            : 'Plus de tentative aujourd’hui : la faille se rouvre demain.'}
+            : 'Plus de tentative aujourd’hui : tu peux encore aider les autres en soutien.'}
         </p>
         <button className="btn btn-red big" onClick={onClose}>
           Continuer
