@@ -427,6 +427,8 @@ interface PlayerDetail {
   extremeBadges: number;
   /** Last Tower floor beaten */
   towerFloor: number;
+  /** Arena PvP tokens */
+  arenaTokens: number;
   maxBadges: number;
   pokemon: {
     id: string;
@@ -616,7 +618,7 @@ function PlayerPanel({ id, onGone }: { id: string; onGone: () => void }) {
         {p.guildRole && ` · guilde (${p.guildRole})`}
       </small>
       <small>
-        {nf(p.pokedollars)} ₽ · {nf(p.baies)} Baies ·{' '}
+        {nf(p.pokedollars)} ₽ · {nf(p.baies)} Baies · 🎟 {nf(p.arenaTokens)} jetons d’arène ·{' '}
         {BALL_TYPES.map((b) => `${p.balls[b]} ${BALLS[b].label}`).join(' · ')}
       </small>
 

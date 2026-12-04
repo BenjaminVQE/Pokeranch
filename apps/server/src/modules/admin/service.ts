@@ -31,6 +31,7 @@ import {
   arenaTeams,
   users,
   wallets,
+  arenaWallets,
 } from '../../db/schema';
 import { addBaies, addBalls, addFormItem, addPokedollars, lockWallet } from '../../lib/economy';
 import { GameError } from '../../lib/errors';
@@ -225,6 +226,10 @@ export async function playerDetail(id: string, f: MonFilter = {}) {
     hardBadges: pg?.hardBadges ?? 0,
     extremeBadges: pg?.extremeBadges ?? 0,
     towerFloor: pg?.towerMaxFloor ?? 0,
+    /** Arena PvP tokens (the market's and the rerolls' currency) */
+    arenaTokens:
+      (await db.select({ t: arenaWallets.tokens }).from(arenaWallets).where(eq(arenaWallets.userId, id)))[0]
+        ?.t ?? 0,
     maxBadges: GYMS.length,
     pokemon: mons,
     pokemonTotal: monsAll,

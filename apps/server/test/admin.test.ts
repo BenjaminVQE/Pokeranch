@@ -812,6 +812,7 @@ describe('admin: Tower floor of a player', () => {
     const p = await login(`Tour${randomUUID().slice(0, 5)}`);
     const id = (await meOf(p.cookie)).id as string;
     expect((await call('GET', `/api/admin/players/${id}`, admin)).json().towerFloor).toBe(0);
+    expect((await call('GET', `/api/admin/players/${id}`, admin)).json().arenaTokens).toBe(0);
     const ok = await call('POST', `/api/admin/players/${id}/tower`, admin, { floor: 120 });
     expect(ok.statusCode).toBe(200);
     expect((await call('GET', `/api/admin/players/${id}`, admin)).json().towerFloor).toBe(120);
