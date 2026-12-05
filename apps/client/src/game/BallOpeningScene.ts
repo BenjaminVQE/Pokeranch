@@ -46,7 +46,36 @@ export class BallOpeningScene extends Phaser.Scene {
 
   preload() {
     this.load.image('ball', itemUrl(BALLS[this.d.ball].itemSlug));
-    for (const p of this.d.pulls) this.load.image(this.artKey(p), artworkUrl(p.speciesId, p.shiny));
+    // Only the first artwork: the others are loaded one at a time when their turn comes (a batch of hundreds of Balls
+    // would otherwise download hundreds of images, even the ones the player skips)
+    const first = this.d.pulls[0];
+    if (first) this.load.image(this.artKey(first), artworkUrl(first.speciesId, first.shiny));
+  }
+
+  private artLoads = new Map<string, Promise<void>>();
+
+  /** Loads the artwork of a pull if it is not there yet (an error resolves too: the reveal goes on without it) */
+  private loadArt(p: Pull | undefined): Promise<void> {
+    if (!p) return Promise.resolve();
+    const key = this.artKey(p);
+    if (this.textures.exists(key)) return Promise.resolve();
+    let pending = this.artLoads.get(key);
+    if (!pending) {
+      pending = new Promise<void>((resolve) => {
+        const done = () => {
+          this.load.off(`filecomplete-image-${key}`, done);
+          this.load.off('loaderror', onError);
+          resolve();
+        };
+        const onError = (f: Phaser.Loader.File) => f.key === key && done();
+        this.load.once(`filecomplete-image-${key}`, done);
+        this.load.on('loaderror', onError);
+      });
+      this.artLoads.set(key, pending);
+      this.load.image(key, artworkUrl(p.speciesId, p.shiny));
+      this.load.start();
+    }
+    return pending;
   }
 
   private artKey(p: Pull) {
@@ -136,6 +165,9 @@ export class BallOpeningScene extends Phaser.Scene {
     this.busy = true;
     this.setSpeed(1);
     const pull = this.d.pulls[this.index]!;
+    // This pull's artwork (needed at the reveal) and the next one's, ahead of time
+    const artReady = this.loadArt(pull);
+    void this.loadArt(this.d.pulls[this.index + 1]);
     const rank = RARITY_ORDER.indexOf(pull.rarity);
     const color = hex(RARITY_COLOR[pull.rarity]);
     const { cx } = this;
@@ -280,6 +312,7 @@ export class BallOpeningScene extends Phaser.Scene {
       .setAlpha(0)
       .setBlendMode('ADD')
       .setScale((size * 1.3) / 1400);
+    await artReady;
     const art = this.add.image(cx, restY, this.artKey(pull)).setDisplaySize(size, size);
     const artScale = art.scaleX;
     art.setScale(0).setTintFill(0xffffff);

@@ -23,7 +23,7 @@ import type { ArenaFightView, ArenaState, ArenaTeam } from '../../api/types';
 import { sfx } from '../../audio/sfx';
 import { STATUS_LABEL, statusIconUrl } from '../../lib/statusIcons';
 import { useUi } from '../../stores/ui';
-import { ItemIcon, PokeSprite, TypeBadge, TypeDots } from '../components/common';
+import { ItemIcon, MoveClassBadge, PokeSprite, TypeBadge, TypeDots } from '../components/common';
 import { ArenaFight } from '../components/ArenaFight';
 import { AttackRoulette } from '../components/AttackRoulette';
 import { LeagueBadge } from '../components/LeagueBadge';
@@ -125,7 +125,8 @@ function Attacks({ speciesId, attacks, tokens }: { speciesId: number; attacks: s
               </b>
               {move ? (
                 <small>
-                  <TypeBadge type={move.type} small /> Puiss. {move.power} · Préc. {move.accuracy}
+                  <TypeBadge type={move.type} small /> <MoveClassBadge category={move.category} /> Puiss.{' '}
+                  {move.power} · Préc. {move.accuracy}
                   {move.recharge ? ' · repos ensuite' : ''}
                   {move.recoil ? ' · contrecoup' : ''}
                   {move.drop ? ' · baisse ses stats' : ''}

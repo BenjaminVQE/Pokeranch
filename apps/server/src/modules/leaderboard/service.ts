@@ -34,9 +34,21 @@ function computeWeekKey(date: Date): string {
 }
 export const weeklyKey = (week = weekKey()) => key('weekly', `:${week}`);
 
+/**
+ * A tie on a board goes to whoever got there first: the stored score is the real one plus a fraction (below 1) that is
+ * bigger the earlier `reachedAt` was. The score shown is always rounded down (`shown`).
+ */
+const withTieBreak = (score: number, reachedAt: Date | null | undefined) =>
+  score > 0 && reachedAt ? score + (1 - reachedAt.getTime() / 1e13) : score;
+const shown = (stored: number) => Math.floor(stored);
+
 async function computeScores(userId: string) {
   const [dex] = await db
-    .select({ n: count() })
+    .select({
+      n: count(),
+      // When the last species of the count was caught: the moment that number was reached
+      at: sql<string | null>`max(${pokedexEntries.firstCaughtAt})`,
+    })
     .from(pokedexEntries)
     .where(and(eq(pokedexEntries.userId, userId), eq(pokedexEntries.caught, true)));
   const [shiny] = await db
@@ -73,7 +85,7 @@ async function computeScores(userId: string) {
     worldPower: city ? worldPow : 0,
     kills: city?.k ?? 0,
     tower: pve?.tower ?? 0,
-    pokedex: dex?.n ?? 0,
+    pokedex: withTieBreak(dex?.n ?? 0, dex?.at ? new Date(dex.at) : null),
     shiny: shiny?.n ?? 0,
     power: mons.reduce((sum, m) => sum + computePower(m.s, m.st, m.l, m.a), 0),
   };
@@ -190,11 +202,11 @@ export async function getLeaderboard(board: LeaderboardId, me: string, limit = 5
         const u = byId.get(e.userId)!;
         return {
           rank: i + 1,
-          score: e.score,
+          score: shown(e.score),
           user: { id: u.id, pseudo: u.pseudo, avatar: u.avatar, ...cosmeticsOf(u) },
         };
       }),
-    me: myRank === null ? null : { rank: myRank + 1, score: myScore },
+    me: myRank === null ? null : { rank: myRank + 1, score: shown(myScore) },
   };
 }
 
@@ -218,7 +230,7 @@ export async function getRanks(userId: string) {
       continue;
     }
     const [r, s] = await Promise.all([rankAmongPlayers(k, userId), redis.zscore(k, userId)]);
-    out[board] = r === null || !Number(s) ? null : { rank: r + 1, score: Number(s) };
+    out[board] = r === null || !Number(s) ? null : { rank: r + 1, score: shown(Number(s)) };
   }
   return out;
 }

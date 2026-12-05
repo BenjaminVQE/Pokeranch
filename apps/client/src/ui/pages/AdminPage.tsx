@@ -2455,10 +2455,43 @@ function RaidSettings() {
 }
 
 /** The live settings of the game, by theme */
+/** Every value set in the admin panel, as JSON: copied and downloaded, to give to Claude */
+function ExportSettingsButton() {
+  const toast = useUi((s) => s.toast);
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    setBusy(true);
+    try {
+      const data = await api.get<unknown>('/api/admin/settings/export');
+      const text = JSON.stringify(data, null, 2);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+      a.download = `pokeranch-reglages-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      const copied = await navigator.clipboard?.writeText(text).then(
+        () => true,
+        () => false,
+      );
+      toast(copied ? 'Réglages téléchargés et copiés.' : 'Réglages téléchargés.', 'success');
+    } catch (e) {
+      toast(err(e), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <button className="btn btn-blue admin-export" disabled={busy} onClick={() => void run()}>
+      📋 Exporter tous les réglages
+    </button>
+  );
+}
+
 function Settings() {
   const [tab, setTab] = useState<SettingsTab>('general');
   return (
     <>
+      <ExportSettingsButton />
       <nav className="admin-subtabs" aria-label="Réglages">
         {SETTINGS_TABS.map(([k, label]) => (
           <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>

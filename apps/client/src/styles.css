@@ -567,6 +567,19 @@ main:has(.world-page) {
   width: 16px;
   height: 16px;
 }
+.rl-badges {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  flex-shrink: 0;
+}
+/* (the move name gives way rather than the badges touching the edge) */
+.rl-item b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .rarity-tag {
   display: inline-block;
   padding: 3px 10px;
@@ -597,6 +610,18 @@ main:has(.world-page) {
     0 0 6px rgba(245, 197, 24, 0.6),
     1px 1px 0 #000;
   font-size: 15px;
+}
+.summary-count {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-family: var(--pixel);
+  font-size: 9px;
+  padding: 3px 5px;
+  border-radius: 6px;
+  z-index: 2;
 }
 .new-badge {
   position: absolute;
@@ -12502,7 +12527,10 @@ body:has(.auto-lock) .toasts {
   font-size: 13px;
 }
 .arena-attack-info small {
-  display: block;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 4px;
   color: var(--muted);
   font-size: 11px;
 }
@@ -12824,11 +12852,11 @@ body:has(.auto-lock) .toasts {
 }
 .rl-item {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
   height: 64px;
-  padding: 0 10px;
+  padding: 0 14px 0 10px;
   font-size: 14px;
 }
 .rl-line {
@@ -13309,4 +13337,11 @@ body:has(.auto-lock) .toasts {
 }
 .admin-nav button {
   white-space: nowrap;
+}
+
+/* Admin: the button that exports every setting */
+.admin-export {
+  display: block;
+  margin: 0 0 12px auto;
+  padding: 8px 14px;
 }

@@ -8,7 +8,7 @@ import { capWeeklyPoints } from '../leaderboard/service';
 import { withIdempotency } from '../../lib/idempotency';
 import { cryptoRandom } from '../../lib/rng';
 import { getBalls } from '../player/service';
-import { hasShinyCharm, registerCaught } from '../pokedex/service';
+import { hasShinyCharm, registerCaughtMany } from '../pokedex/service';
 
 export interface OpenedPull {
   instanceId: string;
@@ -45,9 +45,10 @@ export async function openBalls(
       .values(pulls.map((p) => ({ userId, speciesId: p.speciesId, isShiny: p.shiny })))
       .returning({ id: pokemonInstances.id });
 
+    const allFlags = await registerCaughtMany(tx, userId, pulls);
     const opened: OpenedPull[] = [];
     for (const [i, p] of pulls.entries()) {
-      const flags = await registerCaught(tx, userId, p.speciesId, p.shiny);
+      const flags = allFlags[i]!;
       opened.push({
         instanceId: instances[i]!.id,
         speciesId: p.speciesId,

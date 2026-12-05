@@ -18,7 +18,7 @@ import { usePatchPlayer, usePlayer } from '../../api/hooks';
 import { sfx } from '../../audio/sfx';
 import { confirmDialog } from '../../stores/confirm';
 import { useUi } from '../../stores/ui';
-import { TypeBadge } from './common';
+import { MoveClassBadge, TypeBadge } from './common';
 
 /** Height of a line of a reel (see `.rl-item`) and how many go by before the result */
 const ITEM = 64;
@@ -32,7 +32,14 @@ function Item({ id }: { id: string }) {
     <div className={`rl-item rl-${tier}`}>
       <span className={`arena-tier tier-${tier}`}>{tier}</span>
       <b>{attackName(id)}</b>
-      {move ? <TypeBadge type={move.type} small /> : <small>Statut</small>}
+      {move ? (
+        <span className="rl-badges">
+          <TypeBadge type={move.type} small />
+          <MoveClassBadge category={move.category} />
+        </span>
+      ) : (
+        <small>Statut</small>
+      )}
     </div>
   );
 }

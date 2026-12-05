@@ -46,6 +46,9 @@ function useCountdown(iso: string | null) {
   return `${h}h ${String(m).padStart(2, '0')}m ${String(s).padStart(2, '0')}s`;
 }
 
+/** Highest quantity in the box: one request opens or buys at most this many Balls */
+const MAX_QTY = Math.min(GACHA.maxPerOpen, GACHA.maxPerBuy);
+
 export function GachaPage() {
   const { data: player } = usePlayer();
   const prices = useBallPrices();
@@ -58,9 +61,7 @@ export function GachaPage() {
   const setQ = (b: BallType, v: number) =>
     setQty((q) => ({
       ...q,
-      [b]: Number.isFinite(v)
-        ? Math.max(1, Math.min(Math.max(GACHA.maxPerOpen, GACHA.maxPerBuy), Math.round(v)))
-        : 1,
+      [b]: Number.isFinite(v) ? Math.max(1, Math.min(MAX_QTY, Math.round(v))) : 1,
     }));
   const countdown = useCountdown(player?.nextDailyAt ?? null);
 
@@ -193,7 +194,7 @@ export function GachaPage() {
                   type="number"
                   inputMode="numeric"
                   min={1}
-                  max={Math.max(GACHA.maxPerOpen, GACHA.maxPerBuy)}
+                  max={MAX_QTY}
                   value={qty[b] ?? 1}
                   aria-label="Quantité"
                   onChange={(e) => setQ(b, Number(e.target.value))}
@@ -203,7 +204,7 @@ export function GachaPage() {
                 </button>
               </div>
               <div className="qty-chips">
-                {[1, 5, 10, 25, 50, 100].map((v) => (
+                {[1, 10, 50, 100, 500].map((v) => (
                   <button key={v} type="button" className={n === v ? 'on' : ''} onClick={() => setQ(b, v)}>
                     {v}
                   </button>
@@ -211,24 +212,21 @@ export function GachaPage() {
                 <button
                   type="button"
                   className="qty-max"
-                  onClick={() => setQ(b, Math.min(GACHA.maxPerOpen, Math.max(1, owned)))}
+                  title="Toutes tes Balls (500 au plus)"
+                  onClick={() => setQ(b, owned)}
                 >
                   Max
                 </button>
               </div>
               <div className="actions">
-                <button
-                  className="btn btn-red"
-                  disabled={busy || owned < n || n > GACHA.maxPerOpen}
-                  onClick={() => open(b, n)}
-                >
+                <button className="btn btn-red" disabled={busy || owned < n} onClick={() => open(b, n)}>
                   <span className="btn-top">Ouvrir</span>
                   <span className="btn-sub">×{n}</span>
                 </button>
                 {unit !== null && (
                   <button
                     className="btn btn-blue"
-                    disabled={busy || player.pokedollars < price || n > GACHA.maxPerBuy}
+                    disabled={busy || player.pokedollars < price}
                     onClick={() => buy(b, n)}
                   >
                     <span className="btn-top">Acheter ×{n}</span>

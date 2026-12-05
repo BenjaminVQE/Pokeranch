@@ -13,6 +13,21 @@ export function TypeBadge({ type, small }: { type: TypeSlug; small?: boolean }) 
   );
 }
 
+/** The physical / special icon of a damaging move (the same badge as in the Collection) */
+export function MoveClassBadge({ category }: { category: 'physical' | 'special' }) {
+  return (
+    <img
+      className="move-cat"
+      src={`/assets/ui/move-${category}.png?v=1`}
+      width={32}
+      height={14}
+      alt={category === 'physical' ? 'Physique' : 'Spéciale'}
+      title={category === 'physical' ? 'Attaque physique' : 'Attaque spéciale'}
+      draggable={false}
+    />
+  );
+}
+
 /** Compact round type icons to read a Pokémon's types at a glance (glyph centred, see TYPE_ICON_FIT) */
 const DOT = 26;
 const ZOOM = 1.25;

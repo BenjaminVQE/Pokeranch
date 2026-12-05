@@ -441,6 +441,34 @@ export async function adminRoutes(app: FastifyInstance) {
       z.object({ days: z.coerce.number().int().min(1).max(14).default(1) }).parse(req.query).days,
     ),
   }));
+  // Every value set in the admin panel at once (what each settings page shows), to hand to Claude for balancing
+  const EXPORTED_SETTINGS = [
+    'modes',
+    'ball-prices',
+    'daily',
+    'awakening',
+    'presence',
+    'raid',
+    'nightmare',
+    'tower',
+    'arena',
+    'arena-attacks',
+    'arena-rewards',
+    'arena-shop',
+  ];
+  app.get('/api/admin/settings/export', async (req) => {
+    const settings: Record<string, unknown> = {};
+    for (const key of EXPORTED_SETTINGS) {
+      // The same answer as the page of that setting, with the admin's own session
+      const r = await app.inject({
+        method: 'GET',
+        url: `/api/admin/settings/${key}`,
+        headers: { cookie: req.headers.cookie ?? '', authorization: req.headers.authorization ?? '' },
+      });
+      settings[key] = r.statusCode === 200 ? r.json() : { error: r.statusCode };
+    }
+    return { exportedAt: new Date().toISOString(), settings };
+  });
   app.get('/api/admin/me', async () => ({ ok: true }));
   app.get('/api/admin/players', async (req) => {
     const f = z

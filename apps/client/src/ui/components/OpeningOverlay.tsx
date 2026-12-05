@@ -40,33 +40,63 @@ export function OpeningOverlay() {
   );
 }
 
+/** Above this many pulls the summary groups the same Pokémon together, so a big batch stays readable */
+const GROUP_FROM = 100;
+
 function Summary({ pulls, onClose }: { pulls: OpeningPull[]; onClose: () => void }) {
   useEffect(() => {
-    pulls.forEach((p, i) =>
-      setTimeout(
-        () => {
-          const rank = RARITY_ORDER.indexOf(p.rarity);
-          if (p.shiny) sfx.shiny();
-          else sfx.coin(i + rank * 2);
-        },
-        120 + i * 110,
-      ),
-    );
+    // A big batch only plays the sounds of its first cards and of its shinies (not hundreds of coins)
+    const timers = pulls
+      .map((p, i) => ({ p, i }))
+      .filter(({ p, i }) => i < 20 || p.shiny)
+      .slice(0, 40)
+      .map(({ p }, k) =>
+        setTimeout(
+          () => {
+            const rank = RARITY_ORDER.indexOf(p.rarity);
+            if (p.shiny) sfx.shiny();
+            else sfx.coin(k + rank * 2);
+          },
+          120 + k * 110,
+        ),
+      );
+    return () => timers.forEach(clearTimeout);
   }, [pulls]);
   if (pulls.length === 1) return <SingleResult pull={pulls[0]!} onClose={onClose} />;
-  const best = [...pulls].sort((a, b) => RARITY_ORDER.indexOf(b.rarity) - RARITY_ORDER.indexOf(a.rarity))[0];
+  const rank = (p: OpeningPull) => RARITY_ORDER.indexOf(p.rarity) * 2 + (p.shiny ? 1 : 0);
+  const grouped = pulls.length > GROUP_FROM;
+  // Grouped: one card per Pokémon (shiny apart), the rarest first, with how many came out
+  const cards = grouped
+    ? [
+        ...pulls
+          .reduce((m, p) => {
+            const k = `${p.speciesId}-${p.shiny ? 1 : 0}`;
+            const g = m.get(k);
+            if (g) {
+              g.count++;
+              g.isNew ||= !!(p.isNewSpecies || p.isNewShiny);
+            } else m.set(k, { pull: p, count: 1, isNew: !!(p.isNewSpecies || p.isNewShiny) });
+            return m;
+          }, new Map<string, { pull: OpeningPull; count: number; isNew: boolean }>())
+          .values(),
+      ].sort((a, b) => rank(b.pull) - rank(a.pull) || b.count - a.count)
+    : pulls.map((p) => ({ pull: p, count: 1, isNew: !!(p.isNewSpecies || p.isNewShiny) }));
+  const best = [...pulls].sort((a, b) => rank(b) - rank(a))[0];
   return (
     <div className="overlay summary" onClick={onClose}>
-      <h2>Résultats</h2>
+      <h2>{grouped ? `Résultats · ${pulls.length} Balls` : 'Résultats'}</h2>
       <div className="summary-grid">
-        {pulls.map((p, i) => (
+        {cards.map(({ pull: p, count, isNew }, i) => (
           <div
             key={p.instanceId}
             className={`summary-card rarity-${p.rarity} ${p.shiny ? 'shiny' : ''} ${p === best ? 'best' : ''}`}
-            style={{ '--rc': RARITY_COLOR[p.rarity], animationDelay: `${i * 110}ms` } as CSSProperties}
+            style={
+              { '--rc': RARITY_COLOR[p.rarity], animationDelay: `${Math.min(i, 30) * 60}ms` } as CSSProperties
+            }
           >
-            {(p.isNewSpecies || p.isNewShiny) && <span className="new-badge">NEW</span>}
+            {isNew && <span className="new-badge">NEW</span>}
             {p.shiny && <span className="shiny-mark">✦</span>}
+            {count > 1 && <span className="summary-count">×{count}</span>}
             <PokeSprite id={p.speciesId} shiny={p.shiny} size={88} />
             <span className="name">{getSpecies(p.speciesId).name}</span>
           </div>

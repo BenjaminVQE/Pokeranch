@@ -1,4 +1,4 @@
-import { and, count, eq } from 'drizzle-orm';
+import { and, count, eq, inArray } from 'drizzle-orm';
 import { BALL_TYPES, POKEDEX_MILESTONES, DEX_TOTAL, REGIONAL_FORMS, type BallType } from '@pokeranch/shared';
 import { db, type Tx } from '../../db/client';
 import { claimedRewards, pokedexEntries } from '../../db/schema';
@@ -37,6 +37,64 @@ export async function registerCaught(tx: Tx, userId: string, speciesId: number, 
       .where(and(eq(pokedexEntries.userId, userId), eq(pokedexEntries.speciesId, speciesId)));
   }
   return { isNewSpecies, isNewShiny };
+}
+
+/**
+ * Registers many captures at once (an opening of hundreds of Balls): one read of the Pokédex and one write per species
+ * that changes, instead of a read and a write per capture. Returns the flags of each capture, in order (only the first
+ * capture of a new species / shiny is « new »).
+ */
+export async function registerCaughtMany(
+  tx: Tx,
+  userId: string,
+  caught: { speciesId: number; shiny: boolean }[],
+): Promise<{ isNewSpecies: boolean; isNewShiny: boolean }[]> {
+  const ids = [...new Set(caught.map((c) => c.speciesId))];
+  if (!ids.length) return [];
+  const rows = await tx
+    .select()
+    .from(pokedexEntries)
+    .where(and(eq(pokedexEntries.userId, userId), inArray(pokedexEntries.speciesId, ids)))
+    .for('update');
+  const state = new Map(rows.map((r) => [r.speciesId, { caught: r.caught, shiny: r.caughtShiny }]));
+  const known = new Set(rows.map((r) => r.speciesId));
+  const changed = new Set<number>();
+  const flags = caught.map(({ speciesId, shiny }) => {
+    const s = state.get(speciesId) ?? { caught: false, shiny: false };
+    const isNewSpecies = !s.caught;
+    const isNewShiny = shiny && !s.shiny;
+    if (isNewSpecies || isNewShiny) changed.add(speciesId);
+    state.set(speciesId, { caught: true, shiny: s.shiny || shiny });
+    return { isNewSpecies, isNewShiny };
+  });
+  const now = new Date();
+  const fresh = [...changed].filter((id) => !known.has(id));
+  if (fresh.length)
+    await tx.insert(pokedexEntries).values(
+      fresh.map((speciesId) => ({
+        userId,
+        speciesId,
+        seen: true,
+        caught: true,
+        caughtShiny: state.get(speciesId)!.shiny,
+        isNew: true,
+        firstCaughtAt: now,
+      })),
+    );
+  for (const speciesId of changed) {
+    if (!known.has(speciesId)) continue;
+    const before = rows.find((r) => r.speciesId === speciesId)!;
+    await tx
+      .update(pokedexEntries)
+      .set({
+        caught: true,
+        caughtShiny: state.get(speciesId)!.shiny,
+        isNew: true,
+        firstCaughtAt: before.firstCaughtAt ?? now,
+      })
+      .where(and(eq(pokedexEntries.userId, userId), eq(pokedexEntries.speciesId, speciesId)));
+  }
+  return flags;
 }
 
 /** Charme Chroma: owned once every species of the Pokédex has been caught. */

@@ -102,9 +102,9 @@ export const GACHA = {
   /** Guaranteed epic (or better) after this many pulls without one */
   pityThreshold: 80,
   /** Balls a player can open at once (any number from 1) */
-  maxPerOpen: 100,
+  maxPerOpen: 500,
   /** Balls a player can buy at once */
-  maxPerBuy: 100,
+  maxPerBuy: 500,
   /** Buying at least this many Balls at once gives a discount… */
   bulkDiscountFrom: 10,
   /** …the price is multiplied by this */
@@ -1327,7 +1327,7 @@ export const WORLD_QUESTS = {
 export type WorldQuestId = keyof typeof WORLD_QUESTS.list;
 
 /** Marché: Baies and Pokédollars traded at a base price, minus a tax that shrinks with its level */
-export const MARKET = { baiePrice: 10, tax: 0.3, taxPerLevel: 0.02, dailyBaiesPerLevel: 30_000 };
+export const MARKET = { baiePrice: 10, tax: 0.3, taxPerLevel: 0.02, dailyBaiesPerLevel: 3_000 };
 /** Dojo: one type chosen; the Pokémon of that type get more stats when your army attacks (not bosses nor rallies) */
 export const DOJO = { perLevel: 0.02, changeHours: 12 };
 /** Arène de ville: Pokémon that always defend the city, with more stats */

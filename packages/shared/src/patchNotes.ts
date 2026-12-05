@@ -15,6 +15,33 @@ export interface PatchNote {
  */
 export const PATCH_NOTES: PatchNote[] = [
   {
+    id: '2026-12-05c',
+    date: '5 décembre 2026',
+    title: 'Des Balls par centaines',
+    items: [
+      {
+        kind: 'new',
+        text: 'Fini les clics à répétition : ouvre ou achète jusqu’à 500 Balls d’un coup ! Le bouton « Max » prend directement toutes tes Balls (jusqu’à 500).',
+      },
+      {
+        kind: 'improved',
+        text: 'Après une grosse ouverture, tes Pokémon sont rangés : les doublons sont regroupés (×2, ×3…) et tes plus belles prises s’affichent en premier.',
+      },
+      {
+        kind: 'improved',
+        text: 'Les ouvertures démarrent plus vite, même quand tu ouvres des centaines de Balls.',
+      },
+      {
+        kind: 'improved',
+        text: 'Arène PvP : chaque attaque montre maintenant si elle est physique ou spéciale, sur ta carte comme pendant la relance. Pratique pour savoir quelle stat compte !',
+      },
+      {
+        kind: 'fix',
+        text: 'Classement du Pokédex : à égalité, c’est maintenant le premier à avoir atteint son total qui passe devant. Fini l’ordre alphabétique !',
+      },
+    ],
+  },
+  {
     id: '2026-12-05b',
     date: '5 décembre 2026',
     title: 'Titres de la Tour, plus de Baies',
