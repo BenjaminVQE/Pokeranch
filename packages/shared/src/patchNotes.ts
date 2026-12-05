@@ -15,6 +15,17 @@ export interface PatchNote {
  */
 export const PATCH_NOTES: PatchNote[] = [
   {
+    id: '2026-12-05',
+    date: '5 décembre 2026',
+    title: 'Correctif du Raid Cauchemar',
+    items: [
+      {
+        kind: 'fix',
+        text: 'Raid Cauchemar : une même équipe n’apparaît plus plusieurs fois au classement du jour, seul son meilleur score compte.',
+      },
+    ],
+  },
+  {
     id: '2026-12-04d',
     date: '4 décembre 2026',
     title: 'Arène PvP : le marché',

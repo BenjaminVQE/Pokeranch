@@ -462,14 +462,22 @@ export async function getRaidState(userId: string) {
   const nScale = nightmareTierScale(nBoss.speciesId, nt.boost);
   const nUsed = await nightmareAttempts(userId, day);
   const nBest = Number((await redis.hget(nmBestKey(day), userId)) ?? 0);
-  // The board: the best runs of the day (one line per run), without the admins
+  // The board: the best run of each team of the day (the same team only shows its best run), without the admins
   const nBoard = [];
-  for (const runId of await redis.zrevrange(nmBoardKey(day), 0, 30)) {
+  const seenTeams = new Set<string>();
+  for (const runId of await redis.zrevrange(nmBoardKey(day), 0, 300)) {
     const raw = await redis.get(nmRunKey(runId));
     if (!raw) continue;
     const run = JSON.parse(raw) as { damage: number; party: RaidPartyMember[] };
     const players = await rankedMembers(run.party);
     if (!players.length) continue;
+    const team = run.party
+      .filter((m) => !m.helper)
+      .map((m) => m.userId)
+      .sort()
+      .join(',');
+    if (seenTeams.has(team)) continue;
+    seenTeams.add(team);
     nBoard.push({
       rank: nBoard.length + 1,
       players,
