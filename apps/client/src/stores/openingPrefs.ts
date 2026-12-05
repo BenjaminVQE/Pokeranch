@@ -1,11 +1,14 @@
 import { create } from 'zustand';
 import { RARITY_ORDER, type Rarity } from '@pokeranch/shared';
 
-/** Which Ball openings are animated: `none` = all of them, a rarity = only from that rarity up, `all` = none (summary only) */
-export type SkipBelow = 'none' | Rarity | 'all';
+/**
+ * Which Ball openings are animated: `none` = all of them, a rarity = only from that rarity up, `shiny` = only the shinies,
+ * `all` = none (summary only)
+ */
+export type SkipBelow = 'none' | Rarity | 'shiny' | 'all';
 
 const KEY = 'pokeranch.skipBelow';
-const VALID = new Set<string>(['none', 'all', ...RARITY_ORDER]);
+const VALID = new Set<string>(['none', 'all', 'shiny', ...RARITY_ORDER]);
 
 function load(): SkipBelow {
   try {
@@ -37,6 +40,7 @@ export function pullsToAnimate<T extends { rarity: Rarity; shiny: boolean }>(
 ): T[] {
   if (skipBelow === 'none') return pulls;
   if (skipBelow === 'all') return [];
+  if (skipBelow === 'shiny') return pulls.filter((p) => p.shiny);
   const min = RARITY_ORDER.indexOf(skipBelow);
   return pulls.filter((p) => p.shiny || RARITY_ORDER.indexOf(p.rarity) >= min);
 }

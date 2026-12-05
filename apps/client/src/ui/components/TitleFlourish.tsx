@@ -42,6 +42,24 @@ const orb = (x: number, y: number, r: number) => (
   </g>
 );
 
+/** The jewel at the outer tip of an ornament, with its two twinkles (as on the champion's laurels) */
+const jewel = (
+  <>
+    <path
+      d="M12 18l10 13-10 15L2 31z"
+      className="e-a"
+      stroke="#0b0820"
+      strokeWidth="2.4"
+      strokeLinejoin="round"
+    />
+    <path d="M12 23l6 8-6 9-6-9z" className="e-b" />
+    <path d="M12 23l-6 8h6z" className="e-w" opacity=".85" />
+    <path d="M12 31h6l-6 9z" className="e-a" opacity=".55" />
+    <path d="M17 4l1.5 4.5 4.5 1.5-4.5 1.5L17 16l-1.5-4.5-4.5-1.5 4.5-1.5z" className="e-w awk-twinkle" />
+    <path d="M17 47l1.2 3.8 3.8 1.2-3.8 1.2L17 57l-1.2-3.8-3.8-1.2 3.8-1.2z" className="e-w awk-twinkle b" />
+  </>
+);
+
 const FLOURISH: Record<FlourishId, ReactNode> = {
   /** Extreme Kanto: a long curling tail, with the orbs of its mind around it */
   psytail: (
@@ -784,6 +802,91 @@ const FLOURISH: Record<FlourishId, ReactNode> = {
     </>
   ),
   /** Flowing ribbons of light, the northern lights of the awakening (the lower ones are the upper ones seen in a mirror) */
+  /** Tower 150: stone shards flying off the plaque */
+  shards: (
+    <>
+      <path d="M96 29H58M92 32H36" className="e-sa" strokeWidth="1.400" strokeLinecap="round" opacity=".7" />
+      {drawn('M100 24L80 17 86 28z', 'e-a')}
+      {drawn('M100 36L76 42 85 31z', 'e-b')}
+      {drawn('M78 9L58 2 65 15z', 'e-a')}
+      {drawn('M72 51L50 58 59 45z', 'e-b')}
+      {drawn('M54 24L35 19 42 32z', 'e-w')}
+      {drawn('M42 44L22 47 31 36z', 'e-a')}
+      {drawn('M24 11L7 5 13 18z', 'e-b')}
+      {drawn('M14 38L0 38 7 30z', 'e-w')}
+    </>
+  ),
+  /** Tower 400: two pennants streaming from a spear */
+  pennants: (
+    <>
+      <path d="M100 30H14" className="e-sk" strokeWidth="5" strokeLinecap="round" />
+      <path d="M100 30H14" className="e-sw" strokeWidth="2" strokeLinecap="round" />
+      {drawn('M96 28C80 22 64 8 38 5 50 12 56 18 58 23 48 21 38 23 28 28z', 'e-a')}
+      {drawn('M96 32C80 38 64 52 38 55 50 48 56 42 58 37 48 39 38 37 28 32z', 'e-b')}
+      <path d="M88 26C72 20 60 12 46 9" className="e-sw" strokeWidth="1.400" opacity=".6" />
+      {drawn('M14 30L4 24 0 30 4 36z', 'e-w')}
+    </>
+  ),
+  /** Tower 500: bricks knocked off the wall, tumbling away */
+  rubble: (
+    <>
+      {drawn('M98 22l-14-2-2 8 14 2z', 'e-b')}
+      {drawn('M97 38l-16 2 1 8 16-2z', 'e-a')}
+      {drawn('M76 11l-14-4-3 8 14 4z', 'e-a')}
+      {drawn('M72 34H58v8h14z', 'e-b')}
+      {drawn('M66 51l-12 4 2 7 12-4z', 'e-b')}
+      {drawn('M48 21l-12-3-2 7 12 3z', 'e-b')}
+      {drawn('M42 42l-12 2 1 7 12-2z', 'e-a')}
+      <circle cx="30" cy="10" r="2" className="e-w" />
+      {jewel}
+      <circle cx="54" cy="4" r="1.600" className="e-w" />
+      <circle cx="86" cy="30" r="1.600" className="e-w" />
+    </>
+  ),
+  /** Tower 600: a climbing rope ending in a hook */
+  ropes: (
+    <>
+      <path
+        d="M100 31C88 31 84 18 72 18S58 44 46 44 32 18 20 18 10 31 8 31"
+        className="e-sk"
+        strokeWidth="8"
+        strokeLinecap="round"
+      />
+      <path
+        d="M100 31C88 31 84 18 72 18S58 44 46 44 32 18 20 18 10 31 8 31"
+        className="e-sa"
+        strokeWidth="4.500"
+        strokeLinecap="round"
+      />
+      <path
+        d="M100 31C88 31 84 18 72 18S58 44 46 44 32 18 20 18 10 31 8 31"
+        className="e-sb"
+        strokeWidth="4.500"
+        strokeDasharray="2 4"
+      />
+      <circle cx="72" cy="18" r="3.500" className="e-w" stroke="#0b0820" strokeWidth="2" />
+      <circle cx="46" cy="44" r="3.500" className="e-w" stroke="#0b0820" strokeWidth="2" />
+      {jewel}
+    </>
+  ),
+  /** Tower 700: a fan of light rays */
+  rays: (
+    <>
+      {(
+        [
+          [44, -3, 34, 3, 'e-a'],
+          [26, 5, 20, 13, 'e-w'],
+          [20, 49, 26, 57, 'e-w'],
+          [34, 59, 44, 65, 'e-a'],
+        ] as const
+      ).map(([x1, y1, x2, y2, cls]) => (
+        <g key={x1 + '-' + y1}>{drawn(`M100 29L${x1} ${y1} ${x2} ${y2} 100 33z`, cls)}</g>
+      ))}
+      <circle cx="50" cy="12" r="1.800" className="e-w" />
+      <circle cx="52" cy="50" r="1.800" className="e-w" />
+      {jewel}
+    </>
+  ),
   aurora: (
     <>
       {[false, true].map((flip) => (

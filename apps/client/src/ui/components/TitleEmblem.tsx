@@ -1263,6 +1263,86 @@ const EMBLEM: Record<EmblemId, ReactNode> = {
     </>
   ),
   // Master of the Climate: sun, storm cloud, lightning and rain
+  // Tower 150: an arrow breaking through a stone ceiling
+  ceilingbreak: (
+    <>
+      <Out d="M3 7H25L29 13 23 20H3z" />
+      <path d="M3 7H25L29 13 23 20H3z" className="e-b" />
+      <Out d="M61 7H39L36 14 41 20H61z" />
+      <path d="M61 7H39L36 14 41 20H61z" className="e-b" />
+      <path d="M7 11H20M44 11H57" className="e-sw" strokeWidth="1.6" strokeLinecap="round" opacity=".5" />
+      <Out d="M32 2L45 16H37V59H27V16H19z" />
+      <path d="M32 2L45 16H37V59H27V16H19z" className="e-a" />
+      <path d="M30 19V55" className="e-sw" strokeWidth="2" strokeLinecap="round" opacity=".7" />
+      <path d={diamond(14, 28, 3, 3.5)} className="e-w" />
+      <path d={diamond(51, 29, 3, 3.5)} className="e-w" />
+      <path d={diamond(20, 38, 2, 2.5)} className="e-w" opacity=".8" />
+      <path d={diamond(45, 40, 2, 2.5)} className="e-w" opacity=".8" />
+    </>
+  ),
+  // Tower 400: a shield holding two snowy peaks under a star
+  peakshield: (
+    <>
+      <Out d="M32 3L56 11V29C56 46 46 55 32 61 18 55 8 46 8 29V11z" />
+      <path d="M32 3L56 11V29C56 46 46 55 32 61 18 55 8 46 8 29V11z" className="e-b" />
+      <path d="M32 7L52 14V29C52 43 44 51 32 56z" fill={LIGHT} opacity=".08" />
+      {ink('M12 45L24 25 30 34 38 21 52 45z')}
+      <path d="M24 25l-4 7 4-2 3 3zM38 21l-5 8 5-3 4 3z" className="e-w" />
+      <path d={spark(32, 13, 6)} className="e-w" />
+    </>
+  ),
+  // Tower 500: a brick wall with a hole of light knocked through it
+  wallbreak: (
+    <>
+      <Out d="M5 17H59V58H5z" />
+      <path d="M5 17H59V58H5z" className="e-b" />
+      <path
+        d="M5 31H59M5 45H59M22 17V31M42 17V31M14 31V45M32 31V45M50 31V45M22 45V58M42 45V58"
+        stroke={INK}
+        strokeWidth="2.500"
+      />
+      <path d="M23 22L31 27 26 34 34 38 29 47 38 53 45 41 39 34 46 26 37 20z" fill={INK} />
+      <path d="M26 24L31 28 28 34 35 38 32 46 38 49 42 41 36 34 42 27 37 23z" className="e-w" />
+      {ink('M48 2h11v7H48z', MAIN, 2.5)}
+      {ink('M4 4l9-2 1 6-9 2z', MAIN, 2.5)}
+    </>
+  ),
+  // Tower 600: a stairway climbing to a star
+  stairway: (
+    <>
+      <Out d="M4 59V49H16V39H28V29H40V19H52V9H60V59z" />
+      <path d="M4 59V49H16V39H28V29H40V19H52V9H60V59z" className="e-b" />
+      <path
+        d="M5 49H16M17 39H28M29 29H40M41 19H52M53 9H59"
+        stroke={MAIN}
+        strokeWidth="3.500"
+        strokeLinecap="round"
+      />
+      <path d={spark(19, 18, 9)} className="e-k" />
+      <path d={spark(19, 18, 7)} className="e-w" />
+      <path d={spark(33, 8, 4)} className="e-w" opacity=".85" />
+      <circle cx="8" cy="31" r="1.800" className="e-w" opacity=".7" />
+    </>
+  ),
+  // Tower 700: a lone spire under a halo, light pouring from its tip
+  spire: (
+    <>
+      <path
+        d="M32 15L5 4M32 15L59 4M32 15L3 24M32 15L61 24M32 15L9 40M32 15L55 40"
+        className="e-sw"
+        strokeWidth="2"
+        strokeLinecap="round"
+        opacity=".55"
+      />
+      <Out d="M32 3L41 21V56H23V21z" />
+      <path d="M32 3L41 21V56H23V21z" className="e-a" />
+      <path d="M32 3L41 21V56H32z" className="e-b" opacity=".45" />
+      <path d="M30 28h4v9h-4zM30 42h4v7h-4z" fill={INK} />
+      {ink('M13 55H51V62H13z', SHADE, 2.5)}
+      <ellipse cx="32" cy="8" rx="13" ry="3.500" fill="none" stroke={INK} strokeWidth="5" />
+      <ellipse cx="32" cy="8" rx="13" ry="3.500" fill="none" stroke={LIGHT} strokeWidth="2.200" />
+    </>
+  ),
   storm: (
     <>
       {[0, 60, 120, 180, 240, 300].map((r) => (

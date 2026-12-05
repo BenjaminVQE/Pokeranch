@@ -590,6 +590,10 @@ export const ACHIEVEMENT_REWARDS: Record<
   'tower-200': { pokedollars: 120000, balls: { master: 2, ultra: 4 } },
   'tower-250': { pokedollars: 200000, balls: { master: 3, ultra: 6 } },
   'tower-300': { pokedollars: 350000, balls: { master: 5, ultra: 10 } },
+  'tower-400': { pokedollars: 500000, balls: { master: 6, ultra: 10 } },
+  'tower-500': { pokedollars: 750000, balls: { master: 8, ultra: 12 } },
+  'tower-600': { pokedollars: 1000000, balls: { master: 10, ultra: 15 } },
+  'tower-700': { pokedollars: 1500000, balls: { master: 12, ultra: 20 } },
   // Social
   discord: { pokedollars: 3000, balls: { poke: 10, great: 3 } },
   'chat-50': {},
@@ -952,7 +956,7 @@ export const CITY = {
       countByTown: [2, 2, 3, 3, 4, 4, 5, 5, 5, 6],
       cost: { pokedollars: 120, baies: 0, growth: 1.5 },
       seconds: { base: 30, growth: 1.7 },
-      output: { base: 110, growth: 1.3, lateGrowth: 1.1, capacityHours: 8 },
+      output: { base: 180, growth: 1.35, lateGrowth: 1.22, capacityHours: 8 },
     },
     lab: {
       label: 'Labo du Prof',
@@ -1031,7 +1035,7 @@ export const CITY = {
       countByTown: [0, 0, 0, 0, 0, 1, 1, 1, 1, 1],
       cost: { pokedollars: 50_000, baies: 3_000, growth: 1.5 },
       costs: CIVIC_COSTS,
-      seconds: { base: 3600, growth: 1.6 },
+      seconds: { base: 3600, growth: 1.4 },
     },
     market: {
       label: 'Marché',
@@ -1041,7 +1045,7 @@ export const CITY = {
       countByTown: [0, 0, 0, 0, 0, 1, 1, 1, 1, 1],
       cost: { pokedollars: 50_000, baies: 3_000, growth: 1.5 },
       costs: CIVIC_COSTS,
-      seconds: { base: 3600, growth: 1.6 },
+      seconds: { base: 3600, growth: 1.4 },
     },
     dojo: {
       label: 'Dojo',
@@ -1051,7 +1055,7 @@ export const CITY = {
       countByTown: [0, 0, 0, 0, 0, 0, 1, 1, 1, 1],
       cost: { pokedollars: 50_000, baies: 3_000, growth: 1.5 },
       costs: CIVIC_COSTS,
-      seconds: { base: 3600, growth: 1.6 },
+      seconds: { base: 3600, growth: 1.4 },
     },
     arena: {
       label: 'Arène de ville',
@@ -1061,7 +1065,7 @@ export const CITY = {
       countByTown: [0, 0, 0, 0, 0, 0, 0, 1, 1, 1],
       cost: { pokedollars: 50_000, baies: 3_000, growth: 1.5 },
       costs: CIVIC_COSTS,
-      seconds: { base: 3600, growth: 1.6 },
+      seconds: { base: 3600, growth: 1.4 },
     },
     fossil: {
       label: 'Atelier de fossiles',
@@ -1323,7 +1327,7 @@ export const WORLD_QUESTS = {
 export type WorldQuestId = keyof typeof WORLD_QUESTS.list;
 
 /** Marché: Baies and Pokédollars traded at a base price, minus a tax that shrinks with its level */
-export const MARKET = { baiePrice: 10, tax: 0.3, taxPerLevel: 0.02, dailyBaiesPerLevel: 1_000 };
+export const MARKET = { baiePrice: 10, tax: 0.3, taxPerLevel: 0.02, dailyBaiesPerLevel: 30_000 };
 /** Dojo: one type chosen; the Pokémon of that type get more stats when your army attacks (not bosses nor rallies) */
 export const DOJO = { perLevel: 0.02, changeHours: 12 };
 /** Arène de ville: Pokémon that always defend the city, with more stats */

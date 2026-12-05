@@ -24,10 +24,15 @@ export const MINING = {
   fossilChance: 0.45,
   minerals: 3,
   /**
-   * Chance that a wall hides a form item (Mega Stone, Plate, Orb): rare on purpose, about one every ten days for a
-   * player who digs their 5 walls a day and uncovers it.
+   * Chance that a wall hides a form item (Mega Stone, Plate, Orb): about one every two days for a player who digs
+   * their 5 walls a day and uncovers it.
    */
-  itemChance: 0.02,
+  itemChance: 0.1,
+  /**
+   * Which form item it is: its drop weight (1 = the strongest … 4 = the most common) raised to this power, so the
+   * common ones come up much more often in the Mine than the strongest
+   */
+  itemWeightPower: 1.5,
   fossilLevel: 5,
 } as const;
 
@@ -236,8 +241,9 @@ export function generateDig(seed: number): Dig {
   }
   // Rolled last, so that the walls of a given seed keep their rock, fossil and minerals where they were
   if (rand() < MINING.itemChance) {
-    let x = rand() * FORM_ITEMS.reduce((s, i) => s + i.weight, 0);
-    const drop = FORM_ITEMS.find((i) => (x -= i.weight) < 0) ?? FORM_ITEMS[0]!;
+    const w = (i: (typeof FORM_ITEMS)[number]) => i.weight ** MINING.itemWeightPower;
+    let x = rand() * FORM_ITEMS.reduce((s, i) => s + w(i), 0);
+    const drop = FORM_ITEMS.find((i) => (x -= w(i)) < 0) ?? FORM_ITEMS[0]!;
     place(ITEM_SHAPE, 'item', drop.slug);
   }
   return { layers, items };

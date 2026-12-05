@@ -100,6 +100,12 @@ export const HAND_FORM_ITEMS: FormItem[] = [
     weight: 3,
   },
   {
+    slug: 'rotom-catalog',
+    name: 'Catalogue Motisma',
+    description: 'Motisma se glisse dans un appareil : Chaleur, Lavage, Froid, Hélice ou Tonte, au choix.',
+    weight: 3,
+  },
+  {
     slug: 'meteorite',
     name: 'Météorite',
     description: 'Change la forme de Deoxys : Attaque, Défense ou Vitesse, au choix.',
@@ -314,6 +320,11 @@ export const FORM_DEFS: FormDef[] = [
   { pokeapi: 'deoxys-attack', base: 386, label: 'Attaque', item: 'meteorite' },
   { pokeapi: 'deoxys-defense', base: 386, label: 'Défense', item: 'meteorite' },
   { pokeapi: 'deoxys-speed', base: 386, label: 'Vitesse', item: 'meteorite' },
+  { pokeapi: 'rotom-heat', base: 479, label: 'Chaleur', item: 'rotom-catalog' },
+  { pokeapi: 'rotom-wash', base: 479, label: 'Lavage', item: 'rotom-catalog' },
+  { pokeapi: 'rotom-frost', base: 479, label: 'Froid', item: 'rotom-catalog' },
+  { pokeapi: 'rotom-fan', base: 479, label: 'Hélice', item: 'rotom-catalog' },
+  { pokeapi: 'rotom-mow', base: 479, label: 'Tonte', item: 'rotom-catalog' },
   { pokeapi: 'enamorus-therian', base: 905, label: 'Totémique', item: 'reveal-glass' },
   // By evolution: Rocabot (744) evolves into Lougaroc (745, Jour) or one of these
   { pokeapi: 'lycanroc-midnight', base: 745, label: 'Nuit', item: null, evolvesFrom: 744 },

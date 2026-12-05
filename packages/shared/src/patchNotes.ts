@@ -15,6 +15,41 @@ export interface PatchNote {
  */
 export const PATCH_NOTES: PatchNote[] = [
   {
+    id: '2026-12-05b',
+    date: '5 décembre 2026',
+    title: 'Titres de la Tour, plus de Baies',
+    items: [
+      {
+        kind: 'balance',
+        text: 'Mine : cinq fois plus d’objets de forme dans les murs (environ un tous les deux jours). Les plus courants (Orbes, Masques, Catalogue…) sortent bien plus souvent, les plus puissants (Plaques) restent rares.',
+      },
+      {
+        kind: 'new',
+        text: 'Motisma : ses 5 formes (Chaleur, Lavage, Froid, Hélice, Tonte) arrivent avec le Catalogue Motisma, à trouver au Raid ou au marché de l’Arène.',
+      },
+      {
+        kind: 'new',
+        text: 'Tour de Combat : nouveaux titres animés aux étages 150, 400, 500, 600 et 700, avec de grosses récompenses.',
+      },
+      {
+        kind: 'balance',
+        text: 'Champ de Baies : la production grimpe bien plus vite avec le niveau (plus de deux fois plus au niveau 8, quatre fois plus au niveau 14).',
+      },
+      {
+        kind: 'balance',
+        text: 'Marché : tu peux échanger 30 000 Baies par jour et par niveau du Marché (au lieu de 1 000).',
+      },
+      {
+        kind: 'balance',
+        text: 'Académie, Marché, Dojo et Arène de ville : les derniers niveaux se construisent bien plus vite (environ 21 h pour le niveau 10, au lieu de 48 h).',
+      },
+      {
+        kind: 'new',
+        text: 'Animations des Balls : nouveau choix « Seulement les shiny », pour ne voir s’ouvrir que les Balls qui en contiennent un.',
+      },
+    ],
+  },
+  {
     id: '2026-12-05',
     date: '5 décembre 2026',
     title: 'Correctif du Raid Cauchemar',

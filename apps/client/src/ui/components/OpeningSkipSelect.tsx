@@ -14,6 +14,7 @@ export function OpeningSkipSelect() {
             À partir de : {RARITY_LABEL[r]}
           </option>
         ))}
+        <option value="shiny">Seulement les shiny</option>
         <option value="all">Aucune (résultat direct)</option>
       </select>
     </label>
