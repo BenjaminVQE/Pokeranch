@@ -40,6 +40,135 @@ Le brief général du projet reste le [README.md](README.md).
 
 ---
 
+## Inventaire des modes de jeu
+
+Liste des modes disponibles, leur condition d'accès et leurs niveaux de difficulté. Les détails chiffrés sont dans les
+sections indiquées. Chaque mode marqué 🔧 peut être **coupé par l'admin** sans release
+(« en maintenance », [config/modes.ts](packages/shared/src/config/modes.ts) `GAME_MODES`).
+
+### Vue d'ensemble
+
+| Mode                              | Accès                                 | Difficultés                                     | Limite                          | Détails |
+| --------------------------------- | ------------------------------------- | ----------------------------------------------- | ------------------------------- | ------- |
+| **Gacha (Balls)**                 | dès le départ                         | 4 Balls : Poké → Super → Hyper → Master         | 500 Balls par ouverture         | §3      |
+| **Hautes herbes** 🔧              | zones débloquées par les badges       | 37 zones de difficulté croissante sur 9 régions | mode auto : 120 min max         | §7      |
+| **Arènes : Normal** 🔧            | dès le départ                         | 112 combats en rampe continue                   | revanches : 2/jour/dresseur     | §6.1    |
+| **Arènes : Hard** 🔧              | les 112 Arènes Normal battues         | 112 combats, boost ×1,15 → ×1,70                | revanches : 2/jour/dresseur     | §6.2    |
+| **Arènes : Extrême** 🔧           | les 112 Arènes Hard battues           | 112 combats, niv. 100 ★6, Méga                  | revanches : 2/jour/dresseur     | §6.3    |
+| **Tour de Combat** 🔧             | dès le départ                         | 3 paliers (voir ci-dessous), sans fin           | aucune                          | §8      |
+| **Raid quotidien** 🔧             | dès le départ                         | 6 paliers de dégâts                             | 3 tentatives/jour               | §10.1   |
+| **Raid Cauchemar** 🔧 (sous Raid) | dès le départ (Éveil 3 conseillé)     | 6 paliers de dégâts, boss ×2,5                  | 3 tentatives/jour               | §10.2   |
+| **Arène PvP** 🔧                  | 112 badges (comme le Monde)           | 4 ligues : Bronze → Maître                      | 5 attaques/jour                 | §9      |
+| **Monde** 🔧                      | 112 badges (toutes les Arènes Normal) | camps niv. 1–10, boss, villes, sanctuaires      | fatigue des camps               | §11     |
+| **Mine** 🔧                       | dès le départ                         | pas de difficulté (hasard du mur)               | 5 fouilles/jour                 | §10.4   |
+| **Guilde** 🔧                     | dès le départ (création 5 000 ₽)      | Maison niv. 1–5                                 | dons 2 000 ₽ + 100 Baies / 24 h | §12.8   |
+
+> « Dès le départ » = aucune condition de badges trouvée côté serveur. Seuls le Monde et l'Arène PvP sont verrouillés
+> (`WORLD.unlock.badges` = 112).
+
+### Progression type d'un joueur
+
+```
+Gacha + Hautes herbes ─► Arènes Normal (112) ─► Monde + Arène PvP débloqués
+                                    │
+                                    ▼
+                         Arènes Hard (112) ─► Éveil rang 1
+                                    │
+                                    ▼
+                       Arènes Extrême (112) ─► Éveil rangs 2 → 5
+                                    │
+                                    ▼
+          Tour au-delà de 300 · Raid Cauchemar · boss du Monde
+```
+
+La Tour, le Raid quotidien, la Mine et la Guilde sont accessibles en parallèle à tout moment.
+
+### Hautes herbes — 37 zones par région
+
+Chaque zone s'ouvre à un point de la progression des Arènes. Ses niveaux suivent ceux des Arènes autour (environ 70–92 %
+du niveau des Arènes) et ne baissent jamais d'une zone à la suivante (niveau max 98).
+
+| Région | Zones                                                                                                  |
+| ------ | ------------------------------------------------------------------------------------------------------ |
+| Kanto  | Route 1, Forêt de Jade, Mont Sélénite, Centrale, Tour Pokémon, Parc Safari, Îles Écume, Route Victoire |
+| Johto  | Route 30, Forêt d'Ilex, Lac Colère, Mont Argenté                                                       |
+| Hoenn  | Route 101, Grotte Granite, Route 119, Abysse Marin                                                     |
+| Sinnoh | Route 201, Forêt Vestigion, Mont Couronné, Lac Courage                                                 |
+| Unys   | Forêt Blanche, Désert de la Résolution, Mont Foré, Pont Haubans                                        |
+| Kalos  | Route 5, Grotte Reflet, Voie Victoire                                                                  |
+| Alola  | Île Mele-Mele, Jungle d'Akala, Mont Lanakila                                                           |
+| Galar  | Prairie Sauvage, Mine de Galar, Neiges Couronnées                                                      |
+| Paldea | Prairie du Sud, Désert Asado, Mont Glaseado, Zone Zéro                                                 |
+
+Difficulté : plus la zone est tardive, plus les Rares et Épiques remplacent les Communs (§7).
+
+### Arènes — 3 difficultés × 112 combats
+
+|                     | Normal                            | Hard                       | Extrême                          |
+| ------------------- | --------------------------------- | -------------------------- | -------------------------------- |
+| Accès               | dès le départ                     | 112 badges Normal          | 112 badges Hard                  |
+| Niveau ennemi       | 6 → 98 (cap 100)                  | 92 → 100                   | 100 fixe                         |
+| Étoiles ennemies    | ★1 → ★4                           | ★4 → ★6                    | ★6                               |
+| Boost de stats      | ≤ +10 % (milieu), ≤ ×1,06 (fin)   | ×1,15 → ×1,70              | puissance cible 2 950 → 6 200    |
+| Particularités      | équipes fidèles aux jeux          | mêmes équipes, plus fortes | formes finales + Méga/Primo      |
+| Argent 1re victoire | 1 500 → ~25 000 ₽ (Champion ×2,5) | ×4                         | ×8 (plancher 50 000 → 170 000 ₽) |
+| Balls 1re victoire  | ×1                                | ×2                         | ×3                               |
+| Revanches           | 2/jour, 4 ₽ × niveaux             | ×2                         | ×3                               |
+| Débloque            | Monde + Arène PvP                 | Éveil rang 1               | Éveil rangs 2 à 5                |
+| Équipe visée        | ★6 en fin de Normal               | ★6                         | ★6 + Éveil (~70 % de victoires)  |
+
+Structure par région : Arènes → Conseil 4 → Champion. Styles d'équipe : _trio_ (niveaux proches), _ace_ (deux
+échauffements puis un as plus fort, +1 ★), _duo_ (2 Pokémon plus forts, +5 % de stats).
+Une région doit être finie pour ouvrir la suivante.
+
+### Tour de Combat — 3 paliers
+
+| Palier                                                                                                               | Étages              | Ennemis                                                                     | Difficulté                                        |
+| -------------------------------------------------------------------------------------------------------------------- | ------------------- | --------------------------------------------------------------------------- | ------------------------------------------------- |
+| Ascension                                                                                                            | 1 → 100 (le Sommet) | 1 à 3, niv. 4 → 94, ★1 → ★4                                                 | sans boost ; boss tous les 10 (Légendaire dès 30) |
+| Au-delà du Sommet                                                                                                    | 101 → 500           | 3, niv. 100, ★4 → ★6, formes évoluées, Légendaires de plus en plus nombreux | +0,5 % de stats par étage (×3 à 500)              |
+| Le Mur                                                                                                               | 501 et +            | idem                                                                        | +1 % composé par étage en plus (×9,5 à 600)       |
+| Repères donnés par le code : Éveil 1 vers l'étage 150, Éveil 2 vers 250, Éveil 3 pour les derniers étages avant 500. |
+
+### Raids
+
+|                                                                                                          | Raid quotidien                    | Raid Cauchemar               | Cristaux du Monde              |
+| -------------------------------------------------------------------------------------------------------- | --------------------------------- | ---------------------------- | ------------------------------ |
+| Boss                                                                                                     | rotation de 16 Pokémon Dynamax    | rotation de 21 Légendaires   | Pokémon du cristal             |
+| Force du boss                                                                                            | niv. 100 ★6 ×0,7                  | ×2,5                         | adaptée au BST                 |
+| Groupe                                                                                                   | 4 joueurs, 10 tours               | 4 joueurs                    | armée à ≤ 1,5 case             |
+| Tentatives                                                                                               | 3/jour                            | 3/jour                       | 1 par cristal (hors quota)     |
+| Paliers                                                                                                  | Égratignure → Apocalypse (0–72 %) | Frisson → Cauchemar (0–52 %) | mêmes paliers que le quotidien |
+| Objets de forme                                                                                          | 0 → 5 %                           | 1 → 15 %                     | aucun                          |
+| Le boss n'est pas fait pour tomber : seul le % de PV retiré compte. Les seuils s'adaptent à chaque boss. |
+
+### Arène PvP — 4 ligues hebdomadaires
+
+| Ligue                                                                                                              | Points | Perte par défaite |
+| ------------------------------------------------------------------------------------------------------------------ | ------ | ----------------- |
+| Bronze                                                                                                             | 1      | −10               |
+| Argent                                                                                                             | 100    | −15               |
+| Or                                                                                                                 | 250    | −20               |
+| Maître                                                                                                             | 450    | −25               |
+| Difficulté égalisée : niveau 50, sans étoiles ni Éveil, 1 Légendaire/Fabuleux max. Seuls les attaques (rerolls) et |
+| le choix de l'équipe font la différence.                                                                           |
+
+### Monde — contenus et difficultés
+
+| Contenu                                                                                     | Difficulté                                                             |
+| ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Sites de récolte (mines, baies, labos)                                                      | niveaux 1–5 (plus de stock et de valeur)                               |
+| Camps sauvages                                                                              | niveaux 1–10 (Pokémon niv. 4 → 71,5), fatigue après 6 combats          |
+| Villes des autres joueurs                                                                   | selon leurs armées, Remparts (+6 %/niv.), Arène de ville, milice ×1,15 |
+| Boss du Monde                                                                               | niv. 70 ★4 ×2,2, PV ×12, au moins 4 joueurs nécessaires                |
+| Sanctuaires de guilde                                                                       | gardiens niv. 70 ×1,2, puis l'équipe gagnante qui les défend           |
+| Ralliements de guilde                                                                       | jusqu'à 6 armées / 9 Pokémon                                           |
+| Cristaux de Raid                                                                            | voir Raids                                                             |
+| Quêtes quotidiennes                                                                         | 3 par jour + coffre                                                    |
+| Dans le Monde, le niveau compte à 25 % et l'Éveil à 50 % : l'espèce et les étoiles priment. |
+
+---
+
 ## 1. Monnaies et ressources
 
 | Ressource                                          | Rôle                                                     | Source principale                                     |
@@ -115,9 +244,10 @@ Commun 10 ₽ · Peu commun 25 · Rare 80 · Épique 300 · Fabuleux 1 500 · L�
 - Parrain (filleul validé = Kanto + Johto finis) : 20 000 ₽ + 500 Baies + 1 Hyper. Max 50 filleuls.
 - Paliers : 3 → 3 Hyper · 10 → 50 000 ₽ + 2 000 Baies + 1 Master · 25 → 150 000 ₽ + 5 000 Baies + 2 Master.
 
-### 2.6 Codes cadeaux (`GIFT_CODE`) — garde-fous admin
+### 2.6 Codes cadeaux (`GIFT_CODE`) et dons admin
 
-Max 1 000 000 ₽ · 10 000 Baies · 500 Balls/type par code · validité ≤ 365 j · 15 essais faux/h.
+**Aucune limite de montant** sur les codes et les dons aux joueurs (seulement ce que la base peut stocker). Ne pas en
+remettre. Validité d'un code ≤ 365 j (ou sans fin) · 15 essais faux/h par joueur.
 
 ---
 

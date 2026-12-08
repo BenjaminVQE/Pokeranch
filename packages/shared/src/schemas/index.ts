@@ -292,18 +292,15 @@ export const redeemCodeSchema = z.object({
   code: z.string().trim().min(1).max(40),
   idempotencyKey: idempotencyKeySchema,
 });
+// Admin gifts (codes and grants) have no game limit: only what the database can hold
+const giftAmount = z.number().int().safe();
+const GIFT_MAX_COUNT = 1_000_000_000; // (Balls and tokens are 32-bit integers)
+const giftBalls = z.number().int().min(0).max(GIFT_MAX_COUNT).default(0);
 export const giftRewardsSchema = z
   .object({
-    pokedollars: z.number().int().min(0).max(1_000_000).default(0),
-    baies: z.number().int().min(0).max(10_000).default(0),
-    balls: z
-      .object({
-        poke: z.number().int().min(0).max(500).default(0),
-        great: z.number().int().min(0).max(500).default(0),
-        ultra: z.number().int().min(0).max(500).default(0),
-        master: z.number().int().min(0).max(500).default(0),
-      })
-      .default({}),
+    pokedollars: giftAmount.min(0).default(0),
+    baies: giftAmount.min(0).default(0),
+    balls: z.object({ poke: giftBalls, great: giftBalls, ultra: giftBalls, master: giftBalls }).default({}),
   })
   .refine((r) => r.pokedollars + r.baies + Object.values(r.balls).reduce((a, b) => a + b, 0) > 0, {
     message: 'Mets au moins une récompense.',
@@ -323,15 +320,15 @@ export const createGiftCodeSchema = z.object({
 });
 
 // ---- Admin: players -------------------------------------------------------------------------------------------------
-const ballDelta = z.number().int().min(-5000).max(5000).default(0);
+const ballDelta = z.number().int().min(-GIFT_MAX_COUNT).max(GIFT_MAX_COUNT).default(0);
 /** Gives (or, negative, takes back) money, Berries, Balls and Arena tokens */
 export const adminGrantSchema = z
   .object({
-    pokedollars: z.number().int().min(-10_000_000).max(10_000_000).default(0),
-    baies: z.number().int().min(-100_000).max(100_000).default(0),
+    pokedollars: giftAmount.default(0),
+    baies: giftAmount.default(0),
     balls: z.object({ poke: ballDelta, great: ballDelta, ultra: ballDelta, master: ballDelta }).default({}),
     /** Arena PvP tokens */
-    tokens: z.number().int().min(-100_000).max(100_000).default(0),
+    tokens: ballDelta,
     note: z.string().trim().max(200).default(''),
   })
   .refine((g) => g.pokedollars || g.baies || g.tokens || Object.values(g.balls).some(Boolean), {

@@ -1176,10 +1176,6 @@ export const REFERRAL = {
 
 /** Gift codes created by the admin and typed in by players */
 export const GIFT_CODE = {
-  /** Largest reward an admin can put in one code (a typo guard, not a game rule) */
-  maxPokedollars: 1_000_000,
-  maxBaies: 10_000,
-  maxBallsPerType: 500,
   /** Wrong codes a player may type per hour before being paused (against guessing) */
   wrongAttemptsPerHour: 15,
   /** Longest validity an admin can set */
