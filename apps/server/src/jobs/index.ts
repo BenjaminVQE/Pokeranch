@@ -15,7 +15,8 @@ export async function startJobs(log: (msg: string) => void) {
   const refreshing = new Map<string, { timer: NodeJS.Timeout; newSpecies: number[]; dirty: boolean }>();
   const REFRESH_EVERY = 3000;
   const refresh = async (userId: string, newSpecies: number[]) => {
-    await refreshUserScores(userId);
+    // The rankings first, on their own: an error in the achievements must not keep them from moving
+    await refreshUserScores(userId).catch((e) => log(`scores failed: ${e}`));
     // The last missing species was just caught: Charme Chroma unlocked
     if (newSpecies.length && (await hasShinyCharm(db, userId)))
       gameEvents.emit('announce', { kind: 'charm', userId });
@@ -35,14 +36,15 @@ export async function startJobs(log: (msg: string) => void) {
         newSpecies: [...p.newSpecies],
         dirty: false,
       };
-      // The first event of a burst is handled right away; the ones that follow are gathered into one update
+      // The first event of a burst is handled right away; the ones that follow are gathered into one update.
+      // The timer is set first: even if this update fails, the player is not left out of the rankings for good
       refreshing.set(p.userId, entry);
-      await refresh(p.userId, entry.newSpecies.splice(0));
       entry.timer = setTimeout(() => {
         refreshing.delete(p.userId);
         if (entry.dirty) void refresh(p.userId, entry.newSpecies).catch((e) => log(`progress failed: ${e}`));
       }, REFRESH_EVERY);
       entry.timer.unref?.();
+      await refresh(p.userId, entry.newSpecies.splice(0));
     })().catch((e) => log(`progress failed: ${e}`));
   });
   const n = await rebuildLeaderboards();

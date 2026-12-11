@@ -61,6 +61,104 @@ const ARENA_SHOW: Record<string, { balls?: number; waves?: number; gold?: number
   'arena-legend': { balls: 4, waves: 2, gold: 10 },
 };
 
+/**
+ * The Pokédex Master's ring: a glossy sphere per type (all 18), each with its own symbol (original drawings, 24×24),
+ * as the Pokédex holds every kind of Pokémon
+ */
+const ELEMENTS: { c: string; d: string }[] = [
+  // fire: three flames
+  {
+    c: '#ef4444',
+    d: 'M12 3c2 3 5 5 5 9a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3-1-3 0-6 1-8zM5 9c0 2-2 3-2 6 0 2 1 4 3 5-1-2-1-4 0-6zm14 0c0 2 2 3 2 6 0 2-1 4-3 5 1-2 1-4 0-6z',
+  },
+  // water: a drop with its glint
+  { c: '#3b82f6', d: 'M18 4c-6 1-11 5-11 11a5 5 0 0 0 10 0c0-4-2-5-2-7 0-2 1-3 3-4zm-7 13a2 1 0 1 1 0-.1z' },
+  // grass: a leaf and its veins
+  {
+    c: '#22c55e',
+    d: 'M12 2C6 5 4 10 6 15c1 3 4 5 5 5v2h2v-2c1 0 4-2 5-5 2-5 0-10-6-13zm0 5v11m0-8-3-2m3 5-4-2m4 0 3-2m-3 5 4-2',
+  },
+  // lightning: a bolt
+  { c: '#eab308', d: 'M14 2 5 14h6l-2 8 10-13h-6l3-7z' },
+  // psychic: an eye
+  {
+    c: '#ec4899',
+    d: 'M12 6C6 6 2 12 2 12s4 6 10 6 10-6 10-6-4-6-10-6zm0 2.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zm-1 1.5a1.3 1.3 0 1 0 0 .1z',
+  },
+  // fighting: a fist
+  { c: '#dc2626', d: 'M5 4h3v6H5zm4 0h3v6H9zm4 0h3v6h-3zm4 1h3v6h-3zM5 11h15v4l-3 2v4h-7v-3l-2-1h-2l-1-2z' },
+  // darkness: a dark moon
+  { c: '#334155', d: 'M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9zm2 0a3 3 0 0 0 6 0z' },
+  // metal: a triangle between brackets
+  { c: '#94a3b8', d: 'M7 9h10l-5 7zM3 5h5l-1 2H5v4H3zm18 0h-5l1 2h2v4h2zM8 19h8l1-2h2l-1 4H6l-1-4h2z' },
+  // dragon: a hooked crest
+  { c: '#a16207', d: 'M19 5C13 2 6 5 5 11c-1 5 2 9 7 10h7l-8-10c2-2 5-4 8-6zm-4 12a1 1 0 1 1 0 .1z' },
+  // fairy: a sparkle held by two arcs
+  {
+    c: '#f9a8d4',
+    d: 'M12 4l1.5 4 3.5 1-3.5 1-1.5 6-1.5-6L7 9l3.5-1zM4 6c0 7 3 13 8 14-3-3-5-8-5-14zm16 0c0 7-3 13-8 14 3-3 5-8 5-14z',
+  },
+  // flying: a wing of three feathers
+  {
+    c: '#93c5fd',
+    d: 'M3 17c4-1 7-4 9-8 2-3 5-5 9-5-1 3-3 5-5 6 1 0 2 0 3-1-1 3-4 5-7 5 1 1 2 1 3 1-2 2-6 3-12 2z',
+  },
+  // poison: a skull drop with bubbles
+  {
+    c: '#a855f7',
+    d: 'M12 3c-4 0-7 3-7 7 0 2 1 4 3 5v3h8v-3c2-1 3-3 3-5 0-4-3-7-7-7zm-3 6a1.6 1.6 0 1 1 0 3.2A1.6 1.6 0 0 1 9 9zm6 0a1.6 1.6 0 1 1 0 3.2A1.6 1.6 0 0 1 15 9zM9 19h6v2H9zM19 3a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z',
+  },
+  // ground: layers of earth under a peak
+  { c: '#d97706', d: 'M12 4l6 8H6zM3 14h18v2H3zm2 3h14v2H5zm3 3h8v2H8z' },
+  // rock: a cut stone
+  { c: '#a8a29e', d: 'M8 3h8l5 6-3 11H6L3 9zm1 2-3 4 3 1 3-5zm6 0 3 5 3-1-3-4zM9 11l-2 7h10l-2-7z' },
+  // bug: a beetle
+  {
+    c: '#84cc16',
+    d: 'M9 3l2 3h2l2-3 1 1-2 3c2 1 3 3 3 5v4c0 3-2 5-5 5s-5-2-5-5v-4c0-2 1-4 3-5L8 4zm2 6v11h2V9zM4 11h3v2H4zm13 0h3v2h-3zM4 16h3v2H4zm13 0h3v2h-3z',
+  },
+  // ice: a snowflake
+  {
+    c: '#67e8f9',
+    d: 'M11 2h2v5l2-2 1 1-3 3v2h2l3-3 1 1-2 2h5v2h-5l2 2-1 1-3-3h-2v2l3 3-1 1-2-2v5h-2v-5l-2 2-1-1 3-3v-2H9l-3 3-1-1 2-2H2v-2h5L5 7l1-1 3 3h2V7L8 4l1-1 2 2z',
+  },
+  // ghost: a floating spirit
+  {
+    c: '#6d28d9',
+    d: 'M12 3a7 7 0 0 0-7 7v11l3-2 2 2 2-2 2 2 2-2 3 2V10a7 7 0 0 0-7-7zm-3 6a1.5 2 0 1 1 0 4 1.5 2 0 0 1 0-4zm6 0a1.5 2 0 1 1 0 4 1.5 2 0 0 1 0-4z',
+  },
+  // normal (colourless): a six-pointed star
+  { c: '#d6d3d1', d: 'M12 2l2.5 6 6.5-1-4 5 4 5-6.5-1L12 22l-2.5-6L3 17l4-5-4-5 6.5 1z' },
+];
+
+function DexShow() {
+  return (
+    <span className="tb-dex" aria-hidden>
+      <b />
+      {/* (behind the plaque: the spheres never cross the name) */}
+      <span className="dx-ring">
+        {ELEMENTS.map((e, n) => {
+          const turn = (n * 360) / ELEMENTS.length;
+          return (
+            <i key={e.c} style={{ '--tc': e.c, rotate: `${turn}deg` } as CSSProperties}>
+              {/* the symbol stays upright while the ring turns */}
+              <svg viewBox="0 0 24 24" style={{ rotate: `${-turn}deg` }}>
+                <path d={e.d} />
+              </svg>
+            </i>
+          );
+        })}
+      </span>
+      {Array.from({ length: 8 }, (_, n) => (
+        <em
+          key={n}
+          style={{ left: `${(n % 2 ? 78 : 0) + ((n * 9) % 22)}%`, animationDelay: `${n * -0.45}s` }}
+        />
+      ))}
+    </span>
+  );
+}
+
 function ArenaShow({ ornament }: { ornament: string }) {
   const { balls = 0, waves = 0, gold = 0 } = ARENA_SHOW[ornament] ?? {};
   return (
@@ -163,6 +261,7 @@ export function TitleBanner({ title, size = 'md' }: { title?: TitleData | null; 
             </span>
           )}
           {title.ornament?.startsWith('arena-') && <ArenaShow ornament={title.ornament} />}
+          {title.ornament === 'galaxy' && <DexShow />}
           {marked && (
             <span className="tb-skull" aria-hidden>
               <TitleEmblem id={mode === 'extreme' ? 'skullcrown' : 'skull'} />

@@ -61,6 +61,34 @@ const jewel = (
 );
 
 const FLOURISH: Record<FlourishId, ReactNode> = {
+  /** Pokédex Master: the pages of the Pokédex fanning out like a wing, a Ball on each, ending on a jewel */
+  codex: (
+    <>
+      {[
+        ['M100 26L30 2L22 12z', 'n0'],
+        ['M100 29L14 14L10 25z', 'n1'],
+        ['M100 32L8 30L10 41z', 'n2'],
+        ['M100 35L16 46L24 55z', 'n3'],
+      ].map(([d, n]) => (
+        <g key={d} className={`dx-page ${n}`}>
+          {drawn(d!, 'e-b')}
+          <path d={d!} className="e-a" opacity=".55" transform="translate(3 0) scale(.97 1)" />
+        </g>
+      ))}
+      {/* the lines written on the pages */}
+      <path
+        d="M84 22L44 9M84 27L34 19M84 33L30 34M84 38L38 47"
+        className="e-sw"
+        strokeWidth="1.1"
+        strokeDasharray="5 3"
+        opacity=".75"
+      />
+      <g className="dx-ball a">{orb(40, 10, 4.2)}</g>
+      <g className="dx-ball b">{orb(26, 31, 4.6)}</g>
+      <g className="dx-ball c">{orb(38, 50, 4.2)}</g>
+      <g transform="translate(-8 -1)">{jewel}</g>
+    </>
+  ),
   /** Extreme Kanto: a long curling tail, with the orbs of its mind around it */
   psytail: (
     <>

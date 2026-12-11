@@ -1,6 +1,6 @@
 import { CloseButton } from './common';
 import { SOCIAL } from '@pokeranch/shared';
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { useGuild } from '../../api/hooks';
 import { useChat } from '../../stores/chat';
 import { useUi } from '../../stores/ui';
@@ -16,6 +16,39 @@ const time = (iso: string) => {
   if (d.toDateString() === yesterday.toDateString()) return `hier ${hour}`;
   return `${d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })} ${hour}`;
 };
+
+type Msg = ReturnType<typeof useChat.getState>['messages'][number];
+
+/**
+ * The messages, apart from the input: typing a letter does not draw the dozens of title plaques again, and a new
+ * message only draws its own row
+ */
+const MessageList = memo(function MessageList({
+  messages,
+  onAuthor,
+}: {
+  messages: Msg[];
+  onAuthor: (id: string) => void;
+}) {
+  return messages
+    .filter((m) => m.type !== 'announce')
+    .map((m) => <MessageRow key={m.id} m={m} onAuthor={onAuthor} />);
+});
+
+const MessageRow = memo(function MessageRow({ m, onAuthor }: { m: Msg; onAuthor: (id: string) => void }) {
+  return (
+    <div className="chat-msg">
+      <div className="chat-head">
+        <button className="chat-author" onClick={() => m.user && onAuthor(m.user.id)}>
+          {m.user?.pseudo ?? 'Système'}
+          <TitleBanner title={m.user?.title} size="sm" />
+        </button>
+        <span className="chat-time">{time(m.createdAt)}</span>
+      </div>
+      <p>{m.content}</p>
+    </div>
+  );
+});
 
 export function Chat() {
   const chat = useChat();
@@ -95,20 +128,8 @@ export function Chat() {
               {chat.loadingOlder ? 'Chargement…' : 'Voir les messages précédents'}
             </button>
           )}
-          {messages
-            .filter((m) => m.type !== 'announce')
-            .map((m) => (
-              <div key={m.id} className="chat-msg">
-                <div className="chat-head">
-                  <button className="chat-author" onClick={() => m.user && openProfile(m.user.id)}>
-                    {m.user?.pseudo ?? 'Système'}
-                    <TitleBanner title={m.user?.title} size="sm" />
-                  </button>
-                  <span className="chat-time">{time(m.createdAt)}</span>
-                </div>
-                <p>{m.content}</p>
-              </div>
-            ))}
+          {/* closed: nothing drawn (the plaques are heavy, and the panel is on every page) */}
+          {open && <MessageList messages={messages} onAuthor={openProfile} />}
         </div>
         {error && <div className="chat-error">{error}</div>}
         <form

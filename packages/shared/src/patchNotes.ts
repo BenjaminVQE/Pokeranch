@@ -15,6 +15,25 @@ export interface PatchNote {
  */
 export const PATCH_NOTES: PatchNote[] = [
   {
+    id: '2026-12-11a',
+    date: '11 décembre 2026',
+    title: 'Classements, chat et un titre de légende',
+    items: [
+      {
+        kind: 'fix',
+        text: 'Certains dresseurs ne bougeaient plus dans les classements (Tour de Combat, Puissance…) malgré leurs progrès. C’est réparé : chaque étage gravi compte de nouveau tout de suite !',
+      },
+      {
+        kind: 'improved',
+        text: 'Le titre « Maître du Pokédex » se refait une beauté : pages qui se déploient, anneau des 18 types et reflets holographiques. Il est dur à décrocher, il le mérite !',
+      },
+      {
+        kind: 'improved',
+        text: 'Le chat est bien plus fluide, même avec plein de titres animés à l’écran.',
+      },
+    ],
+  },
+  {
     id: '2026-12-05c',
     date: '5 décembre 2026',
     title: 'Des Balls par centaines',

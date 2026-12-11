@@ -1608,6 +1608,9 @@ main:has(.world-page) {
   background: var(--navy-3);
   border-radius: 12px;
   padding: 6px 10px;
+  /* the messages out of view are not laid out nor painted (each one carries a heavy title plaque) */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 110px;
 }
 .chat-msg p {
   margin: 2px 0 0;

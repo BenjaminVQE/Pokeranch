@@ -270,6 +270,7 @@ export type EmblemId = (typeof EMBLEMS)[number];
 
 /** Side ornaments drawn for the plaques (see ui/components/TitleFlourish.tsx) */
 export const FLOURISHES = [
+  'codex',
   'feathers',
   'blades',
   'horns',
@@ -429,9 +430,9 @@ export const ORNAMENT_STYLE: Record<OrnamentId, OrnamentStyle> = {
   galaxy: {
     glyph: 'emblem:pokedex',
     emblem: 'pokedex',
-    flourish: 'feathers',
-    c1: '#a5b4fc',
-    c2: '#7c3aed',
+    flourish: 'codex',
+    c1: '#67e8f9',
+    c2: '#6d28d9',
     fx: 'star',
   },
   'shiny-aura': {
